@@ -60,6 +60,18 @@ export function createIpcHandlers({
     reconnectRelay: handle(ipcContract.reconnectRelay, async () => {
       await relay.reconnect();
     }),
+    startPairing: handle(ipcContract.startPairing, ({ kind }) => relay.pairing.start(kind)),
+    cancelPairing: handle(ipcContract.cancelPairing, () => {
+      relay.pairing.cancel();
+      return undefined;
+    }),
+    answerPairing: handle(ipcContract.answerPairing, (answer) => {
+      relay.pairing.answer(answer);
+      return undefined;
+    }),
+    revokeDevice: handle(ipcContract.revokeDevice, async ({ id }) => {
+      await relay.devices.revoke(id);
+    }),
     loginClaude: handle(ipcContract.loginClaude, async ({ mode }) => {
       await claude.login(mode);
     }),

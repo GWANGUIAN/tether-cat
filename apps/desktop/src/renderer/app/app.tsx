@@ -1,7 +1,14 @@
-import { FolderIcon, GearSixIcon, PulseIcon, WrenchIcon } from '@phosphor-icons/react';
+import {
+  DeviceMobileIcon,
+  FolderIcon,
+  GearSixIcon,
+  PulseIcon,
+  WrenchIcon,
+} from '@phosphor-icons/react';
 import { cn, EmptyState, Mascot, Spinner } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../shared/app-state.js';
+import { DevicesPage } from '../features/devices/index.js';
 import { DevChatPage } from '../features/dev-chat/index.js';
 import { Onboarding } from '../features/onboarding/index.js';
 import { SettingsPage } from '../features/settings/index.js';
@@ -36,9 +43,10 @@ export function App() {
   );
 }
 
-/** 폰 연결(S08)과 연동(S13)은 화면을 만들 때 더합니다. */
+/** 연동(S13)은 화면을 만들 때 더합니다. */
 const pages = [
   { id: 'status', label: '상태', Icon: PulseIcon, Page: StatusPage },
+  { id: 'devices', label: '폰', Icon: DeviceMobileIcon, Page: DevicesPage },
   { id: 'workspaces', label: '폴더', Icon: FolderIcon, Page: WorkspacesPage },
   { id: 'settings', label: '설정', Icon: GearSixIcon, Page: SettingsPage },
   { id: 'dev', label: '개발', Icon: WrenchIcon, Page: DevChatPage },

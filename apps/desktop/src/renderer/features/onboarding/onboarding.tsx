@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { ClaudeLogin } from '../claude/index.js';
+import { PairingPanel } from '../devices/index.js';
 import { RelayForm } from '../relay/index.js';
 import { AddWorkspaceButton, WorkspaceList } from '../workspaces/index.js';
 
@@ -28,8 +29,8 @@ const intro: Record<Step, { pose: MascotPose; title: string; description: string
   },
   phone: {
     pose: 'connect',
-    title: 'PC 준비가 끝났어요',
-    description: '폰 앱이 준비되면 이 PC의 폰 연결 화면에서 QR로 연결할 수 있습니다.',
+    title: '폰을 연결해 주세요',
+    description: '폰에 TetherCat 앱을 설치한 뒤 연결합니다. 나중에 폰 메뉴에서 해도 됩니다.',
   },
 };
 
@@ -71,7 +72,14 @@ function StepBody({ state, step }: { state: AppState; step: Step }): ReactNode {
         </div>
       );
     case 'phone':
-      return <FinishStepButton step="phone">시작하기</FinishStepButton>;
+      return (
+        <div className="flex flex-col gap-6">
+          <PairingPanel pairing={state.pairing} />
+          <FinishStepButton step="phone">
+            {state.devices.length > 0 ? '시작하기' : '나중에 연결'}
+          </FinishStepButton>
+        </div>
+      );
   }
 }
 

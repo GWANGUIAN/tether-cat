@@ -17,6 +17,18 @@ export const ipcContract = {
     output: none,
   },
   reconnectRelay: { input: none, output: none },
+  /** 새 QR이나 코드를 만듭니다. 비밀 값이라 이 결과로만 보내고 저장하지 않습니다. */
+  startPairing: {
+    input: z.strictObject({ kind: z.enum(['qr', 'code']) }),
+    output: z.object({ kind: z.enum(['qr', 'code']), value: z.string(), expiresAt: z.int() }),
+  },
+  cancelPairing: { input: none, output: none },
+  /** `digits`는 답할 때 화면에 보이던 숫자입니다. 그사이 바뀌었으면 무시합니다. */
+  answerPairing: {
+    input: z.strictObject({ digits: z.string().min(1).max(20), matches: z.boolean() }),
+    output: none,
+  },
+  revokeDevice: { input: z.strictObject({ id: uuidSchema }), output: none },
   /** 진행 중이면 끝내고 새로 시작합니다. */
   loginClaude: { input: z.strictObject({ mode: z.enum(['browser', 'console']) }), output: none },
   cancelClaudeLogin: { input: none, output: none },
