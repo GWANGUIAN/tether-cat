@@ -42,5 +42,13 @@ function toLastMessage(event: NewRoomEvent): LastMessage | undefined {
   if (event.type === 'message.assistant') {
     return { from: 'assistant', text: event.markdown.slice(0, PREVIEW_LENGTH), ts: event.ts };
   }
+  // 글 없이 카드로만 답하기도 합니다.
+  if (event.type === 'card.presented') {
+    return {
+      from: 'assistant',
+      text: event.card.fallbackText.slice(0, PREVIEW_LENGTH),
+      ts: event.ts,
+    };
+  }
   return undefined;
 }

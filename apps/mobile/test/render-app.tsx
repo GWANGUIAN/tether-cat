@@ -31,7 +31,8 @@ export interface TestApp {
   pc: FakePc;
   client: SyncClient;
   store: LocalStore;
-  platform: Platform & { openLink: ReturnType<typeof vi.fn>; copyText: ReturnType<typeof vi.fn> };
+  platform: Platform &
+    Record<'openLink' | 'copyText' | 'saveFile' | 'shareFile', ReturnType<typeof vi.fn>>;
 }
 
 /** 실제 앱처럼 저장된 내용을 읽은 뒤 방 목록을 그립니다. PC와는 `pc.connect()`를 불러야 이어집니다. */
@@ -54,6 +55,8 @@ export async function openApp({
     deviceName: async () => '내 폰',
     openLink: vi.fn<(url: string) => void>(),
     copyText: vi.fn<(text: string) => Promise<boolean>>(async () => true),
+    saveFile: vi.fn<Platform['saveFile']>(async () => true),
+    shareFile: vi.fn<Platform['shareFile']>(async () => {}),
     applyTheme: () => {},
     onNetworkChange: () => () => {},
     onResume: () => () => {},

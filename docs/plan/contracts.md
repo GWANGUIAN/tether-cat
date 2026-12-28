@@ -112,9 +112,9 @@ type Frame = {
 | `plan.updated` | `items: { text, status }[]` |
 | `card.presented` | `card` |
 | `approval.requested` | `requestId`, `risk`, `title`, `preview`, `expiresAt` |
-| `question.requested` | `requestId`, `questions` |
+| `question.requested` | `requestId`, `questions`, `expiresAt?` |
 | `secret.requested` | `requestId`, `host`, `reason`, `fields`, `expiresAt` |
-| `request.resolved` | `requestId`, `outcome: 'allowed' \| 'denied' \| 'answered' \| 'submitted' \| 'cancelled' \| 'expired'` |
+| `request.resolved` | `requestId`, `outcome: 'allowed' \| 'denied' \| 'answered' \| 'submitted' \| 'cancelled' \| 'expired'`, `answers?`(질문의 답) |
 | `files.changed` | `files: { path, change, additions, deletions }[]` |
 | `image.captured` | `blobId`, `alt` |
 | `room.renamed` | `title`, `source: 'auto' \| 'user'` |
@@ -142,7 +142,7 @@ type Card =
 type Fact = { label: string; value: string; emphasis?: boolean; copyable?: boolean };
 ```
 
-모든 카드에 `fallbackText`가 있습니다. 앱이 카드 내용으로 만들며 에이전트에게 요구하지 않습니다.
+`present`에 넘기는 형식은 위와 같고, `files`만 `blobId` 대신 `paths`를 받습니다. 모든 카드에 `fallbackText`가 있습니다. 앱이 카드 내용으로 만들며 에이전트에게 요구하지 않습니다.
 
 | 상황 | 사용할 형식 |
 |---|---|
@@ -151,10 +151,10 @@ type Fact = { label: string; value: string; emphasis?: boolean; copyable?: boole
 | 접수번호, 금액처럼 확인하거나 복사할 값 | `facts` |
 | 두 개 이상을 비교 | `table` (폰에서는 열 3개 이하) |
 | 놓치면 손해가 생기는 주의점 | `notice` |
-| 다음 행동 제안 | `choices` (3개 이하). 누르면 해당 메시지를 전송 |
+| 다음 행동 제안 | `choices` (3개 이하). 누르면 해당 메시지를 전송. 폰은 답변이 끝난 뒤 맨 아래에 표시 |
 
 - 검증에 실패하면 이유를 도구 오류로 돌려줘 에이전트가 고치게 합니다. 두 번 실패하면 텍스트로 답하게 합니다.
-- 파일 카드의 경로는 PC가 허용된 폴더인지 확인한 뒤 `blobId`로 바꿉니다. 에이전트가 `blobId`를 직접 만들 수 없습니다.
+- 파일 카드의 경로는 PC가 허용된 폴더인지 확인한 뒤 `blobId`로 바꿉니다. 에이전트가 `blobId`를 직접 만들 수 없습니다. 파일은 20MB까지 보내며, 원본이 바뀌거나 지워져도 보여 준 내용이 남도록 사본을 보관합니다.
 - 링크는 `https`만 허용하고 실제 도메인을 함께 표시합니다. 마크다운의 HTML과 원격 이미지는 렌더링하지 않습니다.
 - SDK의 `outputFormat`은 최종 응답을 JSON으로 고정해 스트리밍 채팅과 맞지 않으므로 사용하지 않습니다.
 

@@ -10,8 +10,10 @@ export interface ChatActions {
   copy: CopyAction;
   /** 실패를 짧은 알림으로 보여 줍니다. */
   report: (error: unknown) => void;
-  /** 하던 대화에 이어서 다시 시도하게 합니다. */
-  retryRun: () => void;
+  /** 사용자의 메시지로 보냅니다. */
+  sendText: (text: string) => void;
+  /** 작업 상세를 엽니다. */
+  openRun: (runId: string) => void;
 }
 
 export const ChatActionsContext = createContext<ChatActions | null>(null);

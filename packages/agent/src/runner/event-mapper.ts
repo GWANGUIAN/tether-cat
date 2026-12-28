@@ -2,7 +2,7 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentEvent, AgentTool } from '@tethercat/core';
 import { z } from 'zod';
 import { findAppTool } from './app-tools.js';
-import { findBuiltinTool } from './builtin-tools.js';
+import { ASK_USER_QUESTION, findBuiltinTool } from './builtin-tools.js';
 import { PlanTracker } from './plan-tracker.js';
 
 const toolResults = z.array(z.unknown()).transform((blocks) =>
@@ -66,8 +66,11 @@ export class EventMapper {
       }
       if (block.type !== 'tool_use') return [];
       if (this.#plan.started(block.id, block.name, block.input)) return [];
+      const appTool = findAppTool(this.#tools, block.name);
+      // 카드와 질문은 대화에 그대로 나타나므로 과정에 또 남기지 않습니다.
+      if (appTool?.silent || block.name === ASK_USER_QUESTION) return [];
       this.#openSteps.add(block.id);
-      const tool = findAppTool(this.#tools, block.name) ?? findBuiltinTool(block.name);
+      const tool = appTool ?? findBuiltinTool(block.name);
       return [
         {
           type: 'step.started',

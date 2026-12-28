@@ -23,6 +23,8 @@ export function TableFrame({
       className={cn(
         'w-full border-separate border-spacing-0 text-label',
         '[&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_th]:px-2 [&_th]:py-1.5 [&_th]:align-top',
+        // 옆 칸이 길어도 짧은 이름이 한 글자씩 끊기지 않게 합니다.
+        '[&_th]:min-w-18',
         '[&_tr>:first-child]:rounded-l-sm [&_tr>:last-child]:rounded-r-sm',
         '[&_td]:font-medium [&_td]:tabular-nums',
         '[&_thead_th]:text-caption [&_thead_th]:font-medium [&_thead_th]:text-text-muted',

@@ -1,5 +1,5 @@
 import { createPhoneRequests, type Device, RoomService, systemClock } from '@tethercat/core';
-import { createMemoryStore, FakeAgentRunner } from '@tethercat/core/testing';
+import { createMemoryStore, FakeAgentRunner, MemoryBlobStore } from '@tethercat/core/testing';
 import { createDeviceIdentity, PcLink, registerPc, RelayClient } from '@tethercat/link';
 import { MemoryRequestLedger } from '@tethercat/link/testing';
 import { REGISTRATION_KEY } from './relay-process.js';
@@ -15,6 +15,7 @@ export async function installPc(relayUrl: string) {
     relayUrl,
     identity,
     store: createMemoryStore(),
+    blobs: new MemoryBlobStore(),
     ledger: new MemoryRequestLedger(),
     // Claude의 대화 기록도 디스크에 남아 다시 켠 뒤에 이어집니다.
     runner: new FakeAgentRunner(),
@@ -24,7 +25,14 @@ export async function installPc(relayUrl: string) {
 export type PcInstallation = Awaited<ReturnType<typeof installPc>>;
 
 /** `core`의 규칙과 가짜 실행기를 실제 중계 서버에 연결합니다. */
-export async function startPc({ relayUrl, identity, store, ledger, runner }: PcInstallation) {
+export async function startPc({
+  relayUrl,
+  identity,
+  store,
+  blobs,
+  ledger,
+  runner,
+}: PcInstallation) {
   const relay = new RelayClient({ relayUrl, pcDeviceId: identity.deviceId, identity });
   const connected = Promise.withResolvers<void>();
   /** 시험이 바꿔 가며 확인 숫자에 답합니다. */
@@ -37,6 +45,7 @@ export async function startPc({ relayUrl, identity, store, ledger, runner }: PcI
     runner,
     clock: systemClock,
     tools: [],
+    blobs,
     findFolder: async () => '/',
     onEvent: ({ roomId }) => {
       link.notifyEvents(roomId);
@@ -51,6 +60,7 @@ export async function startPc({ relayUrl, identity, store, ledger, runner }: PcI
     pcName: identity.name,
     store,
     rooms,
+    blobs,
     isClaudeReady: () => true,
   });
   const publish = async () => link.sendSnapshot(await phone.snapshot());
@@ -93,6 +103,7 @@ export async function startPc({ relayUrl, identity, store, ledger, runner }: PcI
   return {
     identity,
     store,
+    blobs,
     rooms,
     runner,
     screen,

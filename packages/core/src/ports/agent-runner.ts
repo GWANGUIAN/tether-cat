@@ -1,4 +1,12 @@
-import type { AppError, ApprovalPreview, PlanItem, Risk, StepKind } from '@tethercat/protocol';
+import type {
+  AppError,
+  ApprovalPreview,
+  PlanItem,
+  Question,
+  QuestionAnswers,
+  Risk,
+  StepKind,
+} from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
 
 /**
@@ -31,6 +39,8 @@ export interface AgentRunRequest {
   onEvent: (event: AgentEvent) => void;
   /** 위험한 도구를 실행하기 전에 부릅니다. `allowed`가 아니면 실행하지 않습니다. */
   requestApproval: (request: ApprovalRequest) => Promise<ApprovalOutcome>;
+  /** 에이전트가 사용자에게 물을 때 부릅니다. 답을 받으면 같은 실행을 이어 갑니다. */
+  askQuestions: (request: QuestionRequest) => Promise<QuestionOutcome>;
 }
 
 export interface ApprovalRequest {
@@ -41,6 +51,15 @@ export interface ApprovalRequest {
   signal: AbortSignal;
 }
 export type ApprovalOutcome = 'allowed' | 'denied' | 'cancelled' | 'expired';
+
+export interface QuestionRequest {
+  questions: Question[];
+  /** 질문이 끊기면 울립니다. */
+  signal: AbortSignal;
+}
+/** `cancelled`는 작업을 멈췄거나, 카드에 답하는 대신 메시지를 보낸 것입니다. */
+export type QuestionOutcome =
+  { outcome: 'answered'; answers: QuestionAnswers } | { outcome: 'cancelled' | 'expired' };
 
 export interface AgentRun {
   /** `false`면 마무리 중이라 더 받지 않습니다. `finished`를 기다린 뒤 새로 시작합니다. */

@@ -167,6 +167,83 @@ it('폰에서 진행 중인 작업을 중단합니다', async () => {
   await client.stop();
 });
 
+it('카드와 과정, 결과 파일이 폰에 오고, 앱을 다시 켜도 그대로입니다', async () => {
+  const data = new Uint8Array(300 * 1024).fill(65);
+  pc.blobs.files.set('결과.txt', data);
+  pc.runner.script = async (turn) => {
+    for (let i = 1; i <= 200; i++) {
+      const stepId = `step-${i}`;
+      turn.emit({ type: 'step.started', stepId, kind: 'file', label: `파일 ${i}` });
+      turn.emit({ type: 'step.finished', stepId, status: 'done' });
+    }
+    const outside = { kind: 'files', paths: ['밖.txt'] };
+    const refused = await turn.useTool('present', { card: outside });
+    expect(refused.text).toContain('작업 폴더 밖');
+    await turn.useTool('present', { card: { kind: 'files', paths: ['결과.txt'] } });
+  };
+  const roomId = await pc.say('파일 만들어 줘');
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const room = client.openRoom(roomId);
+  await until(() => room.getView().room.status === 'done');
+  const { items, runs } = room.getView().room;
+  expect(Object.values(runs).map(({ stepCount }) => stepCount)).toEqual([200]);
+  const cards = items.flatMap((item) => (item.kind === 'card' ? [item.card] : []));
+  expect(cards).toMatchObject([{ kind: 'files', files: [{ name: '결과.txt' }] }]);
+  const [card] = cards;
+  const blobId = card?.kind === 'files' ? (card.files[0]?.blobId ?? '') : '';
+  expect(await client.blobs.get(blobId)).toEqual(data);
+  await client.stop();
+  await pc.stop();
+
+  const second = await openPhone(record, store);
+  const restored = second.client.openRoom(roomId);
+  await until(() => restored.getView().status === 'ready');
+  expect(restored.getView().room.items).toEqual(items);
+  expect(await second.client.blobs.get(blobId)).toEqual(data);
+  pc.runner.script = echoScript;
+  await second.client.stop();
+});
+
+it('질문에 답하면 앱을 다시 켠 뒤여도 같은 작업이 이어집니다', async () => {
+  pc.runner.script = async (turn) => {
+    const outcome = await turn.ask([
+      {
+        id: 'when',
+        text: '언제 가세요?',
+        options: [{ label: '토요일' }, { label: '일요일' }],
+        multiSelect: false,
+        allowText: true,
+      },
+    ]);
+    await turn.say(JSON.stringify(outcome));
+  };
+  const roomId = await pc.say('일정 짜 줘');
+  const first = await openPhone(record, store);
+  await first.synced();
+  const before = first.client.openRoom(roomId);
+  await until(() => before.getView().room.status === 'waiting');
+  await first.client.stop();
+
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const room = client.openRoom(roomId);
+  const findRequest = () => room.getView().room.items.find(({ kind }) => kind === 'request');
+  await until(() => findRequest() !== undefined);
+  const request = findRequest();
+  if (request?.kind !== 'request') throw new Error('질문이 없습니다.');
+  await expect(client.answerQuestion(request.request.requestId, {})).rejects.toThrow(
+    'INVALID_INPUT',
+  );
+  await client.answerQuestion(request.request.requestId, { when: ['토요일'] });
+  await until(() => room.getView().room.status === 'done');
+  expect(texts(room).at(-1)).toContain('토요일');
+  expect(Object.keys(room.getView().room.runs)).toHaveLength(1);
+  expect(findRequest()).toMatchObject({ outcome: 'answered', answers: { when: ['토요일'] } });
+  pc.runner.script = echoScript;
+  await client.stop();
+});
+
 it('PC에서 해제하면 폰이 바로 끊기고 저장한 대화를 지웁니다', async () => {
   const roomId = await pc.say('비밀 이야기');
   await until(roomIsIdle(roomId));

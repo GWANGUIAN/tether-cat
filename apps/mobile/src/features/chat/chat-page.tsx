@@ -14,12 +14,10 @@ import { currentStatus, headerStatus, isActiveStatus } from './chat-status.js';
 import { MessageList } from './message-list.js';
 import { NewChatChips } from './new-chat-chips.js';
 import { toRoomOptions, useNewChatChoice } from './new-chat-options.js';
+import { RunSheet } from './run-sheet.js';
 
 /** 아직 방이 없는 새 채팅에서 쓰던 글을 보관하는 이름입니다. */
 export const NEW_CHAT_DRAFT = 'new';
-
-/** 하던 대화에 이어서 다시 하게 하는 말입니다. 전달되지 않은 지시도 함께 전해집니다. */
-const RETRY_TEXT = '다시 시도해 주세요.';
 
 export interface ChatPageProps {
   client: SyncClient;
@@ -37,6 +35,7 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
   const room = useSyncExternalStore(session.subscribe, () => session.getView().room);
   const queued = useSyncExternalStore(client.outbox.subscribe, client.outbox.getMessages);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [openedRunId, setOpenedRunId] = useState<string>();
   const [choice, setChoice] = useNewChatChoice(snapshot?.workspaces ?? []);
   const toast = useToast();
   useBack(true, onBack);
@@ -72,8 +71,8 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
         },
       },
       report,
-      retryRun: () =>
-        void client.outbox.add({ roomId, text: RETRY_TEXT, delivery: 'next' }).catch(report),
+      sendText: (text) => void client.outbox.add({ roomId, text, delivery: 'next' }).catch(report),
+      openRun: setOpenedRunId,
     }),
     [roomId, client, platform, report, toast],
   );
@@ -120,6 +119,12 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
               />
             )
           }
+        />
+        <RunSheet
+          room={room}
+          runId={openedRunId}
+          isOnline={isOnline}
+          onClose={() => setOpenedRunId(undefined)}
         />
         <RoomActionsSheet
           client={client}

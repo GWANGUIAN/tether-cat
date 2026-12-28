@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { AppErrorException, createAppError, reduceRoom, type RoomEvent } from '@tethercat/protocol';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { defineAgentTool } from '../agent/agent-tool.js';
+import { type AgentToolResult, defineAgentTool } from '../agent/agent-tool.js';
 import type { Store } from '../ports/store.js';
 import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
 import { FakeClock } from '../testing/fake-clock.js';
+import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { INTERRUPT_GRACE_MS, RUN_TIMEOUT_MS } from './active-run.js';
-import { APPROVAL_TIMEOUT_MS } from './pending-approvals.js';
+import { APPROVAL_TIMEOUT_MS, QUESTION_TIMEOUT_MS } from './pending-requests.js';
 import { RoomService } from './room-service.js';
 
 const MINUTE = 60_000;
@@ -43,12 +44,14 @@ function setUp({
   const published: RoomEvent[] = [];
   const deltas: string[] = [];
   const errors: unknown[] = [];
+  const blobs = new MemoryBlobStore();
   const folder = { find: async () => 'C:\\work' };
   const service = new RoomService({
     rooms: store.rooms,
     runner,
     clock,
     tools: [sendMail],
+    blobs,
     findFolder: () => folder.find(),
     onEvent: (event) => published.push(event),
     onEphemeral: (item) => item.kind === 'text.delta' && deltas.push(item.text),
@@ -69,6 +72,7 @@ function setUp({
     deltas,
     errors,
     folder,
+    blobs,
     room,
     events,
     types: (id: string) => events(id).map((event) => event.type),
@@ -483,6 +487,132 @@ describe('승인', () => {
     app.service.respondToApproval(requestIdOf(app.events(id)), 'allow');
     await app.clock.advance(MINUTE);
     expect(app.statusOf(id)).toBe('done');
+  });
+});
+
+const ask: FakeScript = async (turn) => {
+  const result = await turn.ask([
+    {
+      id: 'when',
+      text: '언제 갈까요?',
+      options: [{ label: '토요일' }, { label: '일요일' }],
+      multiSelect: false,
+      allowText: true,
+    },
+  ]);
+  await turn.say(
+    result.outcome === 'answered' ? `답: ${result.answers['when']?.join()}` : result.outcome,
+  );
+};
+const questionIdOf = (events: RoomEvent[]) => {
+  const request = events.findLast((event) => event.type === 'question.requested');
+  if (!request) throw new Error('질문이 없습니다.');
+  return request.requestId;
+};
+
+describe('질문', () => {
+  it('답하면 같은 실행을 이어 가고, 고른 답을 기록에 남깁니다', async () => {
+    const app = setUp({ script: ask });
+    const id = app.create();
+    await app.send(id, '여행 가자');
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('waiting');
+    expect(app.service.pendingRequests()).toMatchObject([{ type: 'question.requested' }]);
+    const requestId = questionIdOf(app.events(id));
+    for (const answers of [
+      {},
+      { when: [] },
+      { when: ['토요일', '일요일'] },
+      { other: ['토요일'] },
+    ]) {
+      expect(() => app.service.respondToQuestions(requestId, answers)).toThrow('INVALID_INPUT');
+    }
+    app.service.respondToQuestions(requestId, { when: ['토요일'] });
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('done');
+    expect(app.replies(id)).toEqual(['답: 토요일']);
+    expect(app.runner.requests).toHaveLength(1);
+    expect(reduceRoom(app.events(id)).items).toContainEqual(
+      expect.objectContaining({
+        kind: 'request',
+        outcome: 'answered',
+        answers: { when: ['토요일'] },
+      }),
+    );
+    expect(() => app.service.respondToQuestions(requestId, { when: ['토요일'] })).toThrow(
+      'REQUEST_EXPIRED',
+    );
+  });
+
+  it('답하는 대신 메시지를 보내거나 시간이 지나면 질문을 닫고 이어 갑니다', async () => {
+    const app = setUp({ script: ask });
+    const [talked, expired] = [app.create(), app.create()];
+    await app.send(talked, '1');
+    await app.send(expired, '2');
+    await app.clock.advance(0);
+    await app.send(talked, '안 갈래');
+    await app.clock.advance(0);
+    expect(app.replies(talked)).toEqual(['cancelled']);
+    expect(app.room(talked).pendingInputs).toEqual([]);
+    await app.clock.advance(QUESTION_TIMEOUT_MS);
+    expect(app.replies(expired)).toEqual(['expired']);
+    expect(app.statusOf(expired)).toBe('done');
+    expect(app.service.pendingRequests()).toEqual([]);
+  });
+
+  it('기다리는 동안 앱이 꺼지면 다시 켤 때 질문을 닫습니다', async () => {
+    const store = createMemoryStore();
+    const before = setUp({ script: ask, store });
+    const id = before.create();
+    await before.send(id, '1');
+    await before.clock.advance(0);
+    const after = setUp({ store });
+    after.service.recover();
+    expect(after.statusOf(id)).toBe('interrupted');
+    expect(reduceRoom(after.events(id)).items).toContainEqual(
+      expect.objectContaining({ kind: 'request', outcome: 'cancelled' }),
+    );
+  });
+});
+
+describe('카드', () => {
+  const facts = { kind: 'facts', facts: [{ label: '번호', value: '12' }] };
+
+  it('대화에 남기고 단계로 세지 않습니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        await turn.useTool('present', { card: facts });
+      },
+    });
+    const id = app.create();
+    await app.send(id, '번호 알려줘');
+    await app.clock.advance(0);
+    expect(app.events(id)).toContainEqual(
+      expect.objectContaining({
+        type: 'card.presented',
+        card: { ...facts, fallbackText: '번호: 12' },
+      }),
+    );
+    expect(finishedRun(app.events(id))).toMatchObject({ status: 'done', stepCount: 0 });
+    expect(app.room(id).lastMessage).toMatchObject({ from: 'assistant', text: '번호: 12' });
+  });
+
+  it('작업 폴더 밖의 파일은 카드로 만들지 않습니다', async () => {
+    const results: AgentToolResult[] = [];
+    const app = setUp({
+      script: async (turn) => {
+        for (const path of ['a.txt', 'C:\\Windows\\win.ini']) {
+          results.push(await turn.useTool('present', { card: { kind: 'files', paths: [path] } }));
+        }
+      },
+    });
+    app.blobs.files.set('a.txt', new Uint8Array(3));
+    const id = app.create();
+    await app.send(id, '파일 줘');
+    await app.clock.advance(0);
+    expect(app.types(id).filter((type) => type === 'card.presented')).toHaveLength(1);
+    expect(results.map(({ isError = false }) => isError)).toEqual([false, true]);
+    expect(results[1]?.text).toContain('작업 폴더 밖');
   });
 });
 

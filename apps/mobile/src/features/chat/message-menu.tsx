@@ -7,8 +7,9 @@ import { markdownLabels } from './labels.js';
 import { findLinks } from './message-links.js';
 
 export interface MenuTarget {
-  from: 'user' | 'assistant';
   text: string;
+  /** 에이전트가 쓴 글은 마크다운입니다. */
+  isMarkdown: boolean;
 }
 
 /** 메시지를 길게 누르면 나오는 메뉴입니다. */
@@ -81,16 +82,16 @@ function MenuItems({
   );
 }
 
-function SelectableText({ from, text }: MenuTarget) {
+function SelectableText({ text, isMarkdown }: MenuTarget) {
   const { openLink } = useChatActions();
   return (
     <div className="pb-4 select-text">
-      {from === 'user' ? (
-        <p className="text-chat whitespace-pre-wrap">{text}</p>
-      ) : (
+      {isMarkdown ? (
         <Markdown labels={markdownLabels} onOpenLink={openLink}>
           {text}
         </Markdown>
+      ) : (
+        <p className="text-chat whitespace-pre-wrap">{text}</p>
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import { defineAgentTool } from '../agent/agent-tool.js';
 import { RoomService } from '../rooms/room-service.js';
 import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
 import { FakeClock } from '../testing/fake-clock.js';
+import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { createPhoneRequests, type ExecutablePhoneRequest } from './phone-requests.js';
 
@@ -22,17 +23,25 @@ const deleteFile = defineAgentTool({
 function setUp(script: FakeScript = echoScript) {
   const store = createMemoryStore();
   const clock = new FakeClock();
+  const blobs = new MemoryBlobStore();
   const rooms = new RoomService({
     rooms: store.rooms,
     runner: new FakeAgentRunner({ script, clock }),
     clock,
     tools: [deleteFile],
+    blobs,
     findFolder: async () => 'C:\\work',
     onEvent: () => {},
     onEphemeral: () => {},
     onError: () => {},
   });
-  const phone = createPhoneRequests({ pcName: 'PC', store, rooms, isClaudeReady: () => true });
+  const phone = createPhoneRequests({
+    pcName: 'PC',
+    store,
+    rooms,
+    blobs,
+    isClaudeReady: () => true,
+  });
   const create = async (roomId: string = randomUUID()) => {
     await phone.execute({
       id: randomUUID(),
@@ -57,7 +66,7 @@ function setUp(script: FakeScript = echoScript) {
     await clock.advance(0);
     return id;
   };
-  return { store, phone, create, send, clock };
+  return { store, blobs, phone, create, send, clock };
 }
 
 const codeOf = async (work: Promise<unknown>) => {
@@ -173,4 +182,36 @@ it('같은 ID로 다시 만들어도 이미 있는 방을 그대로 둡니다', 
   await send(roomId, '안녕');
   await create(roomId);
   expect(store.rooms.list()).toMatchObject([{ id: roomId, lastSeq: 6 }]);
+});
+
+it('질문에 답하고, 결과 파일을 조각으로 줍니다', async () => {
+  const { phone, blobs, create, send, clock } = setUp(async (turn) => {
+    await turn.ask([
+      {
+        id: '0',
+        text: '어느 것?',
+        options: [{ label: 'A' }],
+        multiSelect: false,
+        allowText: false,
+      },
+    ]);
+  });
+  await send(await create(), '골라 줘');
+  const [request] = (await phone.snapshot()).pendingRequests;
+  const answer = (value: string): ExecutablePhoneRequest => ({
+    id: randomUUID(),
+    type: 'question.respond',
+    requestId: request?.requestId ?? '',
+    answers: { 0: [value] },
+  });
+  expect(await codeOf(phone.execute(answer('없는 항목')))).toBe('INVALID_INPUT');
+  await phone.execute(answer('A'));
+  await clock.advance(0);
+  expect((await phone.snapshot()).pendingRequests).toEqual([]);
+
+  blobs.files.set('a.txt', new TextEncoder().encode('hello'));
+  const { blobId } = await blobs.addFile('C:\\work', 'a.txt');
+  const chunk = await phone.readBlob(blobId, 1, 3);
+  expect(new TextDecoder().decode(chunk.data)).toBe('ell');
+  expect(chunk.totalSize).toBe(5);
 });

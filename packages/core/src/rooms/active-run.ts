@@ -2,11 +2,15 @@ import { randomUUID } from 'node:crypto';
 import {
   type AppError,
   AppErrorException,
+  type Card,
   createAppError,
   type Ephemeral,
+  presentCard,
+  type QuestionAnswers,
   type RunStatus,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
+import { createPresentTool } from '../cards/present-tool.js';
 import type {
   AgentEvent,
   AgentInput,
@@ -15,10 +19,18 @@ import type {
   AgentRunResult,
   ApprovalOutcome,
   ApprovalRequest,
+  QuestionOutcome,
+  QuestionRequest,
 } from '../ports/agent-runner.js';
+import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
 import type { Room, RoomChanges, RoomStore } from '../ports/store.js';
-import { PendingApprovals } from './pending-approvals.js';
+import {
+  APPROVAL_TIMEOUT_MS,
+  PendingRequests,
+  QUESTION_TIMEOUT_MS,
+  type Unanswered,
+} from './pending-requests.js';
 import type { EventDraft, RoomLog } from './room-log.js';
 
 /** 응답을 기다리는 시간은 빼고 셉니다. */
@@ -34,6 +46,7 @@ export interface ActiveRunDeps {
   runner: AgentRunner;
   clock: Clock;
   tools: readonly AgentTool[];
+  blobs: BlobStore;
   findFolder: (room: Room) => Promise<string>;
   onEphemeral: (item: Ephemeral) => void;
   /** 예상하지 못한 오류입니다. 진단 로그에 남깁니다. */
@@ -42,6 +55,14 @@ export interface ActiveRunDeps {
 
 /** 종류마다 따로 뺍니다. */
 type WithoutRunId<T> = T extends unknown ? Omit<T, 'runId'> : never;
+
+interface Approval {
+  outcome: 'allowed' | 'denied';
+}
+interface Answered {
+  outcome: 'answered';
+  answers: QuestionAnswers;
+}
 
 type StopReason = 'user' | 'timeout' | 'shutdown';
 
@@ -56,7 +77,8 @@ export class ActiveRun {
   readonly finished: Promise<RunStatus>;
   readonly #roomId: string;
   readonly #deps: ActiveRunDeps;
-  readonly #approvals: PendingApprovals;
+  readonly #approvals: PendingRequests<Approval>;
+  readonly #questions: PendingRequests<Answered>;
   #startedAt = 0;
   #stepCount = 0;
   #agentRun: AgentRun | undefined;
@@ -75,16 +97,12 @@ export class ActiveRun {
   constructor(roomId: string, deps: ActiveRunDeps) {
     this.#roomId = roomId;
     this.#deps = deps;
-    this.#approvals = new PendingApprovals(deps.clock, (requestId, outcome) => {
-      const isWaiting = this.#approvals.size > 0;
-      if (!isWaiting && !this.#stopReason) this.#resumeTimer();
-      return this.#guard(() =>
-        this.#append(
-          { type: 'request.resolved', requestId, outcome },
-          { status: isWaiting ? 'waiting' : 'running' },
-        ),
-      );
-    });
+    this.#approvals = new PendingRequests(deps.clock, APPROVAL_TIMEOUT_MS, (id, result) =>
+      this.#resolved(id, result),
+    );
+    this.#questions = new PendingRequests(deps.clock, QUESTION_TIMEOUT_MS, (id, result) =>
+      this.#resolved(id, result),
+    );
     this.finished = this.#run();
   }
 
@@ -102,10 +120,16 @@ export class ActiveRun {
   send(input: AgentInput, delivery: 'next' | 'now'): void {
     if (delivery === 'now') this.#isCutting = true;
     this.#agentRun?.send(input, delivery);
+    // 카드에 답하는 대신 메시지를 보냈습니다. 닫지 않으면 메시지가 답을 기다리는 동안 전달되지 않습니다.
+    this.#questions.cancelAll();
   }
 
-  respond(requestId: string, outcome: 'allowed' | 'denied'): boolean {
-    return this.#approvals.settle(requestId, outcome);
+  respondToApproval(requestId: string, outcome: Approval['outcome']): boolean {
+    return this.#approvals.settle(requestId, { outcome });
+  }
+
+  respondToQuestions(requestId: string, answers: QuestionAnswers): boolean {
+    return this.#questions.settle(requestId, { outcome: 'answered', answers });
   }
 
   /** 끝날 때까지 기다리려면 `finished`를 씁니다. */
@@ -113,7 +137,7 @@ export class ActiveRun {
     if (this.#stopReason || this.#isFinished) return;
     this.#stopReason = reason;
     this.#cancelTimer();
-    this.#approvals.cancelAll();
+    this.#cancelRequests();
     this.#agentRun?.interrupt();
     const graceMs = reason === 'shutdown' ? SHUTDOWN_GRACE_MS : INTERRUPT_GRACE_MS;
     this.#cancelTimer = this.#deps.clock.schedule(graceMs, () => this.#agentRun?.kill());
@@ -133,7 +157,7 @@ export class ActiveRun {
     this.#cancelTimer();
     const { status, error } = this.#outcome(result);
     try {
-      this.#approvals.cancelAll();
+      this.#cancelRequests();
       this.#saveCutAnswer();
       this.#append(
         {
@@ -156,7 +180,7 @@ export class ActiveRun {
   }
 
   async #execute(): Promise<AgentRunResult> {
-    const { rooms, runner, tools, findFolder } = this.#deps;
+    const { rooms, runner, tools, blobs, findFolder } = this.#deps;
     const room = rooms.get(this.#roomId);
     if (!room) throw new Error('room is missing');
     const folder = await findFolder(room);
@@ -168,10 +192,17 @@ export class ActiveRun {
       folder,
       ...(room.sessionId !== undefined && { sessionId: room.sessionId }),
       ...(room.model !== undefined && { model: room.model }),
-      tools,
+      tools: [
+        ...tools,
+        createPresentTool({
+          show: (card) => this.#showCard(card),
+          addFile: (path) => blobs.addFile(folder, path),
+        }),
+      ],
       needsTitle: room.titleSource === 'default',
       onEvent: (event) => this.#guard(() => this.#record(event)),
       requestApproval: (request) => this.#requestApproval(request),
+      askQuestions: (request) => this.#askQuestions(request),
     });
     this.#resumeTimer();
     return this.#agentRun.finished;
@@ -265,25 +296,74 @@ export class ActiveRun {
     return { kind: 'text.delta', roomId: this.#roomId, runId: this.id, messageId, offset, text };
   }
 
+  #showCard(card: Card): void {
+    if (this.#isFinished) return;
+    this.#guard(() => this.#append({ type: 'card.presented', card: presentCard(card) }));
+  }
+
   async #requestApproval({
     risk,
     title,
     preview,
     signal,
   }: ApprovalRequest): Promise<ApprovalOutcome> {
-    if (this.#stopReason || this.#isFinished || signal.aborted) return 'cancelled';
-    const { requestId, expiresAt, outcome } = this.#approvals.open();
-    this.#pauseTimer();
+    const { outcome } = await this.#ask(this.#approvals, signal, (requestId, expiresAt) => ({
+      type: 'approval.requested',
+      requestId,
+      risk,
+      title,
+      preview,
+      expiresAt,
+    }));
+    return outcome;
+  }
+
+  #askQuestions({ questions, signal }: QuestionRequest): Promise<QuestionOutcome> {
+    return this.#ask(this.#questions, signal, (requestId, expiresAt) => ({
+      type: 'question.requested',
+      requestId,
+      questions,
+      expiresAt,
+    }));
+  }
+
+  /** 요청을 기록하고 답이 올 때까지 실행을 멈춰 둡니다. */
+  async #ask<T>(
+    requests: PendingRequests<T>,
+    signal: AbortSignal,
+    toEvent: (requestId: string, expiresAt: number) => WithoutRunId<EventDraft>,
+  ): Promise<T | Unanswered> {
+    if (this.#stopReason || this.#isFinished || signal.aborted) return { outcome: 'cancelled' };
+    if (!this.#isWaiting) this.#pauseTimer();
+    const { requestId, expiresAt, result } = requests.open();
     const saved = this.#guard(() =>
+      this.#append(toEvent(requestId, expiresAt), { status: 'waiting' }),
+    );
+    if (!saved) return { outcome: 'cancelled' };
+    const cancel = () => requests.settle(requestId, { outcome: 'cancelled' });
+    signal.addEventListener('abort', cancel, { once: true });
+    return result.finally(() => signal.removeEventListener('abort', cancel));
+  }
+
+  get #isWaiting(): boolean {
+    return this.#approvals.size + this.#questions.size > 0;
+  }
+
+  /** 답을 저장했으면 `true`입니다. */
+  #resolved(requestId: string, result: Approval | Answered | Unanswered): boolean {
+    const isWaiting = this.#isWaiting;
+    if (!isWaiting && !this.#stopReason) this.#resumeTimer();
+    return this.#guard(() =>
       this.#append(
-        { type: 'approval.requested', requestId, risk, title, preview, expiresAt },
-        { status: 'waiting' },
+        { type: 'request.resolved', requestId, ...result },
+        { status: isWaiting ? 'waiting' : 'running' },
       ),
     );
-    if (!saved) return 'cancelled';
-    const cancel = () => this.#approvals.settle(requestId, 'cancelled');
-    signal.addEventListener('abort', cancel, { once: true });
-    return outcome.finally(() => signal.removeEventListener('abort', cancel));
+  }
+
+  #cancelRequests(): void {
+    this.#approvals.cancelAll();
+    this.#questions.cancelAll();
   }
 
   #resumeTimer(): void {
@@ -293,8 +373,6 @@ export class ActiveRun {
   }
 
   #pauseTimer(): void {
-    // 이미 다른 응답을 기다리고 있으면 멈춰 있습니다.
-    if (this.#approvals.size > 1) return;
     this.#cancelTimer();
     this.#remainingMs -= this.#deps.clock.now() - this.#timerStartedAt;
   }

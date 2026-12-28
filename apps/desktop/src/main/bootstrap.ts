@@ -12,6 +12,7 @@ import {
 import type { RoomEvent } from '@tethercat/protocol';
 import type { AppState } from '../shared/app-state.js';
 import { type Encryption, FileSecretStore } from './adapters/secrets-windows/file-secret-store.js';
+import { FileBlobStore } from './adapters/file-blob-store.js';
 import { nodeFolderLookup } from './adapters/node-folder-lookup.js';
 import { createPrivateFolders } from './adapters/private-folders.js';
 import { openDatabase } from './adapters/store-sqlite/database.js';
@@ -82,6 +83,7 @@ export function bootstrap({
     data: realpathSync(paths.root),
   });
 
+  const blobs = new FileBlobStore(paths.blobs);
   const rooms = new RoomService({
     rooms: store.rooms,
     runner:
@@ -93,8 +95,9 @@ export function bootstrap({
         onError: (error) => log.writeError('agent.failed', error),
       }),
     clock: systemClock,
-    // 응답 카드(S10), 브라우저(S12), 연동(S13)의 도구를 이곳에 더합니다.
+    // 브라우저(S12), 연동(S13)의 도구를 이곳에 더합니다.
     tools: [],
+    blobs,
     findFolder: (room) =>
       findRoomFolder(room, {
         workspaces: store.workspaces,
@@ -131,6 +134,7 @@ export function bootstrap({
     pcName,
     store,
     rooms,
+    blobs,
     isClaudeReady: () => claude.state.account.status === 'signed_in',
   });
   /** 방 목록과 PC 상태가 바뀔 때마다 연결된 폰에 알립니다. */
@@ -216,6 +220,7 @@ function changesRoomList({ type }: RoomEvent): boolean {
   return (
     type === 'message.user' ||
     type === 'message.assistant' ||
+    type === 'card.presented' ||
     type === 'run.started' ||
     type === 'run.finished' ||
     type === 'room.renamed' ||

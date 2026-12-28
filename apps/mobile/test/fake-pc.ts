@@ -1,7 +1,8 @@
 import type { ClientLink, LinkEvents } from '@tethercat/client';
 import { createId, type ExecutableRequest } from '@tethercat/link';
 import {
-  type AppErrorException,
+  AppErrorException,
+  createAppError,
   type ReceivedRoomEvent,
   type RoomEvent,
   type RoomStatus,
@@ -25,6 +26,7 @@ interface FakeRoom {
 
 /** 처음 연결한 방에서 보내는 최근 이벤트의 앞은 이력으로 요청해야 합니다. */
 const PAGE = 50;
+const CHUNK = 192 * 1024;
 
 /** 화면을 시험하는 PC입니다. 암호화와 전송은 `packages/link`에서 시험합니다. */
 export class FakePc {
@@ -34,6 +36,10 @@ export class FakePc {
   /** 받은 메시지를 바로 대화에 넣습니다. */
   autoReceive = true;
   failNext: AppErrorException | undefined;
+  /** 폰이 받을 수 있는 파일입니다. */
+  readonly files = new Map<string, Uint8Array>();
+  /** 파일 조각 하나를 보내기 전에 기다립니다. */
+  beforeChunk: () => Promise<void> = async () => {};
   /** 이전 대화를 달라는 요청에 `releaseHistory`를 부를 때까지 답하지 않습니다. */
   holdHistory = false;
   #held = Promise.withResolvers<void>();
@@ -54,7 +60,7 @@ export class FakePc {
       },
       reconnectNow: () => {},
       request: async (request, schema) => schema.parse(await this.#execute(request)),
-      readBlobChunk: () => Promise.reject(new Error('파일이 없습니다.')),
+      readBlobChunk: (blobId, offset) => this.#readChunk(blobId, offset),
     };
   };
 
@@ -171,6 +177,24 @@ export class FakePc {
       connectors: [],
       pendingRequests: [],
       pc: { name: '내 PC', claude: 'ready', browser: 'ready' },
+    };
+  }
+
+  async #readChunk(blobId: string, offset: number) {
+    await this.beforeChunk();
+    const data = this.files.get(blobId);
+    if (!data) throw new AppErrorException(createAppError('NOT_FOUND', '파일이 없습니다.'));
+    const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(data));
+    return {
+      type: 'blob.chunk' as const,
+      requestId: createId(),
+      blobId,
+      data: data.slice(offset, offset + CHUNK),
+      offset,
+      totalSize: data.length,
+      sha256: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+        '',
+      ),
     };
   }
 

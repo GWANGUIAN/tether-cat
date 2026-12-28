@@ -37,6 +37,7 @@ export function describeAgentRunner(
       needsTitle: false,
       onEvent: (event) => events.push(event),
       requestApproval: async () => 'cancelled',
+      askQuestions: async () => ({ outcome: 'cancelled' }),
       ...options,
     });
     return {

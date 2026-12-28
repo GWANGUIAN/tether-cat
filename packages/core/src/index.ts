@@ -20,7 +20,10 @@ export type {
   AgentRunResult,
   ApprovalOutcome,
   ApprovalRequest,
+  QuestionOutcome,
+  QuestionRequest,
 } from './ports/agent-runner.js';
+export type { BlobChunk, BlobStore } from './ports/blob-store.js';
 export { type Clock, systemClock } from './ports/clock.js';
 export { type SecretName, type SecretStore, SecretStoreError } from './ports/secret-store.js';
 export type {
@@ -46,6 +49,7 @@ export {
   type RoomUpdate,
 } from './rooms/room-service.js';
 export { type AppSettings, appSettingsSchema } from './settings/app-settings.js';
+export { FileAccess } from './workspaces/file-access.js';
 export {
   checkFolder,
   type FolderRejection,

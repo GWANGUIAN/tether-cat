@@ -49,13 +49,25 @@ const answer = (id: string, ts?: number): Input => ({
   ...(ts !== undefined && { ts }),
 });
 const started: Input = { type: 'run.started', runId: 'run', trigger: 'user' };
-const finished = (status: 'done' | 'interrupted'): Input => ({
+const finished = (status: 'done' | 'interrupted', stepCount = 0): Input => ({
   type: 'run.finished',
   runId: 'run',
   status,
   durationMs: HOUR,
-  stepCount: 1,
+  stepCount,
 });
+const choices: Input = {
+  type: 'card.presented',
+  id: 'card',
+  card: {
+    kind: 'choices',
+    prompt: '다음은?',
+    options: [{ label: '예약', message: '예약해 줘' }],
+    fallbackText: '다음은?',
+  },
+};
+const isLatest = (rows: readonly Row[]) =>
+  rows.flatMap((row) => (row.kind === 'card' ? [row.isLatest] : []));
 const received = (messageId: string): Input => ({ type: 'message.received', messageId });
 const step: Input = {
   type: 'step.started',
@@ -76,7 +88,7 @@ const rowsOfRun = (withStep: boolean) =>
     received('a'),
     ...(withStep ? [step] : []),
     { ...answer('b'), runId: 'run' },
-    finished('done'),
+    finished('done', withStep ? 1 : 0),
     user('c', noon + 2 * HOUR),
   ]);
 
@@ -147,5 +159,26 @@ describe('buildRows', () => {
   it('안 읽은 곳은 첫 안 읽은 답변 앞에 한 번만 표시합니다', () => {
     const rows = rowsOf([answer('a'), user('b'), answer('c'), answer('d')], { unreadAfter: 1 });
     expect(keys(rows)).toEqual(['a', 'unread', 'c', 'd', 'c-b']);
+  });
+
+  it('선택지는 뒤에 보낸 메시지가 없을 때만 누를 수 있습니다', () => {
+    expect(isLatest(rowsOf([user('a'), choices, answer('b')]))).toEqual([true]);
+    expect(isLatest(rowsOf([user('a'), choices, user('c')]))).toEqual([false]);
+    const outbox: OutboxMessage[] = [
+      { id: 'x', roomId: 'room', text: 'x', delivery: 'next', createdAt: noon, status: 'queued' },
+    ];
+    expect(isLatest(rowsOf([user('a'), choices], { outbox }))).toEqual([false]);
+  });
+
+  it('선택지는 글보다 먼저 와도 답변이 끝난 뒤 맨 아래에 놓습니다', () => {
+    const items: Input[] = [
+      user('a'),
+      started,
+      received('a'),
+      { ...choices, runId: 'run' },
+      { ...answer('b'), runId: 'run' },
+    ];
+    expect(keys(rowsOf(items))).toEqual(['c-a', 'b']);
+    expect(keys(rowsOf([...items, finished('done')]))).toEqual(['c-a', 'b', 'card']);
   });
 });

@@ -15,7 +15,7 @@
 | [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 완료 | [14](https://github.com/GWANGUIAN/tether-cat/pull/14) |
 | [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 완료 | [15](https://github.com/GWANGUIAN/tether-cat/pull/15) |
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 완료 | [16](https://github.com/GWANGUIAN/tether-cat/pull/16) |
-| [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 대기 | |
+| [S10](sessions/S10.md) | 진행·결과 화면 | S09 | PR | [19](https://github.com/GWANGUIAN/tether-cat/pull/19) |
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 대기 | |
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 대기 | |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 대기 | |
@@ -42,11 +42,18 @@
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
 
+### S10 (2026-12-28)
+
+- 프로토콜이 `2.1`입니다. 이전 앱과도 연결되지만, 새 화면을 쓰려면 PC 앱과 폰 앱을 모두 새로 설치합니다.
+- 승인(S11)은 질문과 같은 길을 씁니다. `core`의 `pending-requests.ts`가 기다림과 만료를, 폰은 `rows.ts`의 `request` 줄이 담당합니다. 승인 카드는 `question-item.tsx` 옆에 더합니다.
+- 보낸 파일의 사본은 `~/.tethercat/blobs`에 쌓이고 아직 지우지 않습니다. 화면 캡처(S12)를 넣거나 방 삭제를 만들 때 함께 정리합니다.
+- 프롬프트를 바꾸면 실제 Claude의 답을 폰 폭에서 확인합니다. 순서나 개수처럼 꼭 지킬 것은 프롬프트로는 지켜지지 않아 코드로 정했습니다(선택지는 항상 맨 아래).
+- 웹 검색 도구가 아직 없어 조사 작업은 폴더의 파일로 확인했습니다.
+
 ### S09 (2026-12-28)
 
 - 프로토콜이 `2.0`입니다. PC 앱과 폰 앱을 **둘 다** 새로 설치해야 연결됩니다.
 - 대화 목록은 거꾸로 쌓여 맨 아래가 `scrollTop` 0입니다. 새 항목은 `rows.ts`와 `row-view.tsx`에 더하고, 스크롤 위치를 직접 옮기지 않습니다([ADR 0008](../adr/0008-chat-screen.md)).
-- 작업 카드는 `run-summary.tsx`가 현재 단계와 단계 수만 보여 줍니다. S10에서 이 파일을 타임라인으로 바꿉니다.
 - 디버그 앱은 `com.tethercat.app.debug`로 따로 설치됩니다. S15에서 Firebase에 이 ID도 등록해야 디버그 빌드가 됩니다.
 - 화면 테스트는 `apps/mobile/test/fake-pc.ts`로 PC를 흉내 냅니다. 버튼 이름은 전체가 같아야 찾으므로 일부만 쓸 때는 정규식을 씁니다.
 

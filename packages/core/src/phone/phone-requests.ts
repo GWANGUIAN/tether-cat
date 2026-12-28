@@ -7,6 +7,7 @@ import {
   type RoomSummary,
   type Snapshot,
 } from '@tethercat/protocol';
+import type { BlobStore } from '../ports/blob-store.js';
 import type { Room, Store } from '../ports/store.js';
 import type { RoomService } from '../rooms/room-service.js';
 
@@ -14,6 +15,7 @@ export interface PhoneRequestsOptions {
   pcName: string;
   store: Pick<Store, 'rooms' | 'workspaces'>;
   rooms: RoomService;
+  blobs: BlobStore;
   isClaudeReady: () => boolean;
 }
 
@@ -21,7 +23,13 @@ export interface PhoneRequestsOptions {
 export type ExecutablePhoneRequest = Exclude<PhoneRequest, { type: 'sync.start' | 'file.read' }>;
 
 /** 폰의 요청을 실행하고 폰이 볼 상태를 만듭니다. `link`의 `PcLinkHandler`로 그대로 쓸 수 있습니다. */
-export function createPhoneRequests({ pcName, store, rooms, isClaudeReady }: PhoneRequestsOptions) {
+export function createPhoneRequests({
+  pcName,
+  store,
+  rooms,
+  blobs,
+  isClaudeReady,
+}: PhoneRequestsOptions) {
   const history = (
     roomId: string,
     beforeSeq: number,
@@ -85,6 +93,8 @@ export function createPhoneRequests({ pcName, store, rooms, isClaudeReady }: Pho
           rooms.respondToApproval(request.requestId, request.decision);
           return null;
         case 'question.respond':
+          rooms.respondToQuestions(request.requestId, request.answers);
+          return null;
         case 'secret.respond':
         case 'browser.watch':
           throw unsupported();
@@ -104,10 +114,8 @@ export function createPhoneRequests({ pcName, store, rooms, isClaudeReady }: Pho
     currentAnswers: () => rooms.currentAnswers(),
     eventsAfter: async (roomId: string, afterSeq: number, limit: number) =>
       store.rooms.eventsAfter(roomId, afterSeq, limit),
-    // 폰에 보낼 파일은 S10에서 만듭니다.
-    readBlob: async (): Promise<never> => {
-      throw failure('NOT_FOUND', '파일을 찾지 못했습니다.');
-    },
+    readBlob: (blobId: string, offset: number, maxBytes: number) =>
+      blobs.read(blobId, offset, maxBytes),
   };
 }
 

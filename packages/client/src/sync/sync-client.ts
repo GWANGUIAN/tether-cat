@@ -9,6 +9,7 @@ import {
   AppErrorException,
   createAppError,
   type Ephemeral,
+  type QuestionAnswers,
   type ReceivedRoomEvent,
   roomHistoryResultSchema,
   type Snapshot,
@@ -159,6 +160,11 @@ export class SyncClient {
   /** 실행이 끝났는데도 전달되지 않은 지시를 뺍니다. */
   async cancelMessage(roomId: string, messageId: string): Promise<void> {
     await this.#request({ type: 'message.cancel', roomId, messageId });
+  }
+
+  /** 이미 끝난 질문이면 `REQUEST_EXPIRED`를 던집니다. */
+  async answerQuestion(requestId: string, answers: QuestionAnswers): Promise<void> {
+    await this.#request({ type: 'question.respond', requestId, answers });
   }
 
   async interrupt(roomId: string, runId?: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve, win32 } from 'node:path';
-import { isInsideFolder } from '@tethercat/core';
+import { isInsideFolder } from './folder-policy.js';
 
 /** `**`나 `*` 앞의 고정된 부분입니다. 링크를 거쳐 밖으로 나가는지 확인할 때 씁니다. */
 const fixedPart = (pattern: string) => pattern.split(/[*?[{(!]/, 1)[0] ?? '';

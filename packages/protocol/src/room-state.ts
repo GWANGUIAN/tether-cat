@@ -4,6 +4,7 @@ import type {
   FileChange,
   PendingRequest,
   PlanItem,
+  QuestionAnswers,
   ReceivedRoomEvent,
   RequestOutcome,
   RunStatus,
@@ -13,6 +14,8 @@ import type { RoomStatus } from './messages.js';
 
 export interface StepState {
   id: string;
+  /** 시작한 이벤트의 순번입니다. 작업 중에 쓴 글과 앞뒤를 맞출 때 씁니다. */
+  seq: number;
   parentId?: string;
   kind: StepKind;
   label: string;
@@ -24,8 +27,11 @@ export interface RunState {
   id: string;
   status: 'running' | RunStatus;
   startedAt: number;
+  /** 없으면 기록을 중간부터 받아 시작을 모릅니다. `startedAt`과 `steps`가 전체가 아닙니다. */
   trigger?: 'user' | 'schedule';
   durationMs?: number;
+  /** 끝난 실행의 전체 단계 수입니다. */
+  stepCount?: number;
   error?: AppError;
   steps: StepState[];
   plan: PlanItem[];
@@ -52,7 +58,12 @@ export type TimelineItem = ItemBase &
     | { kind: 'assistant'; markdown: string }
     | { kind: 'run'; runId: string }
     | { kind: 'card'; card: ReceivedCard }
-    | { kind: 'request'; request: PendingRequest; outcome?: RequestOutcome }
+    | {
+        kind: 'request';
+        request: PendingRequest;
+        outcome?: RequestOutcome;
+        answers?: QuestionAnswers;
+      }
     | { kind: 'files'; files: FileChange[] }
     | { kind: 'image'; blobId: string; alt: string }
     | { kind: 'unknown'; fallbackText?: string }
@@ -127,6 +138,7 @@ function applyContent(state: RoomState, event: ReceivedRoomEvent): RoomState {
           ...run.steps.filter((step) => step.id !== event.stepId),
           {
             id: event.stepId,
+            seq: event.seq,
             kind: event.kind,
             label: event.label,
             status: 'running',
@@ -160,7 +172,11 @@ function applyContent(state: RoomState, event: ReceivedRoomEvent): RoomState {
         ...state,
         items: state.items.map((item) =>
           item.kind === 'request' && item.request.requestId === event.requestId
-            ? { ...item, outcome: event.outcome }
+            ? {
+                ...item,
+                outcome: event.outcome,
+                ...(event.answers !== undefined && { answers: event.answers }),
+              }
             : item,
         ),
       };
@@ -227,6 +243,7 @@ function finishRun(
     ...run,
     status: event.status,
     durationMs: event.durationMs,
+    stepCount: event.stepCount,
     ...(event.error !== undefined && { error: event.error }),
     steps: run.steps.map((step) =>
       step.status === 'running' ? { ...step, status: 'interrupted' } : step,

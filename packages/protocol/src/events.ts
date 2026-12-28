@@ -71,6 +71,10 @@ export const questionSchema = z.object({
 });
 export type Question = z.infer<typeof questionSchema>;
 
+/** 질문 `id`마다 고른 항목이나 직접 쓴 글입니다. */
+export const questionAnswersSchema = z.record(z.string(), z.array(z.string()));
+export type QuestionAnswers = z.infer<typeof questionAnswersSchema>;
+
 export const secretFieldSchema = z.object({
   name: z.string().min(1),
   label: z.string().min(1),
@@ -102,6 +106,8 @@ const questionRequestedSchema = eventBaseSchema.extend({
   type: z.literal('question.requested'),
   requestId,
   questions: z.array(questionSchema).min(1),
+  /** 이 시각이 지나면 답을 기다리지 않습니다. 2.0에는 없습니다. */
+  expiresAt: timestampSchema.optional(),
 });
 
 const secretRequestedSchema = eventBaseSchema.extend({
@@ -173,6 +179,8 @@ const plainEventSchemas = [
     type: z.literal('request.resolved'),
     requestId,
     outcome: requestOutcomeSchema,
+    /** 질문에 답했을 때만 있습니다. */
+    answers: questionAnswersSchema.optional(),
   }),
   eventBaseSchema.extend({
     type: z.literal('files.changed'),

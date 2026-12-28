@@ -9,6 +9,10 @@ const storedViewSchema = z.object({
   position: z.object({ seq: z.int().min(1), offset: z.number() }).optional(),
 });
 
+/** 글 없이 카드로만 답하기도 합니다. */
+const isAnswer = (type: ReceivedRoomEvent['type']) =>
+  type === 'message.assistant' || type === 'card.presented';
+
 /** 방마다 어디까지 읽었는지 폰에 기억하고 안 읽은 답변을 셉니다. */
 export class ReadTracker {
   readonly #store: LocalStore;
@@ -65,7 +69,7 @@ export class ReadTracker {
   /** 새로 받은 이벤트마다 한 번씩만 부릅니다. */
   count(roomId: string, events: readonly ReceivedRoomEvent[]): void {
     const readSeq = this.readSeq(roomId);
-    const added = events.filter(({ type, seq }) => type === 'message.assistant' && seq > readSeq);
+    const added = events.filter(({ type, seq }) => isAnswer(type) && seq > readSeq);
     if (added.length > 0) this.#setCount(roomId, (this.getUnread()[roomId] ?? 0) + added.length);
   }
 

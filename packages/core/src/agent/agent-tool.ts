@@ -1,5 +1,6 @@
 import type { Risk, StepKind } from '@tethercat/protocol';
 import type { z } from 'zod';
+import { describeIssues } from './describe-issues.js';
 
 export interface AgentToolResult {
   /** 에이전트에게 돌려줄 글입니다. 비밀 값을 넣지 않습니다. */
@@ -23,6 +24,8 @@ export interface AgentTool {
   inputSchema: z.ZodObject;
   kind: StepKind;
   risk: Risk | 'none';
+  /** 결과가 대화에 따로 나타나 과정에 단계로 남기지 않는 도구입니다. */
+  silent: boolean;
   /** 진행 화면에 보일 문장입니다. 예: "Gmail에서 메일을 찾는 중" */
   label(input: unknown): string;
   /** 입력이 틀리면 이유를 돌려줘 에이전트가 고치게 합니다. */
@@ -35,6 +38,7 @@ export interface AgentToolDefinition<S extends z.ZodObject> {
   inputSchema: S;
   kind: StepKind;
   risk: Risk | 'none';
+  silent?: boolean;
   label: string | ((input: z.output<S>) => string);
   execute(input: z.output<S>, context: AgentToolContext): Promise<AgentToolResult>;
 }
@@ -43,13 +47,14 @@ export interface AgentToolDefinition<S extends z.ZodObject> {
 export function defineAgentTool<S extends z.ZodObject>(
   definition: AgentToolDefinition<S>,
 ): AgentTool {
-  const { name, description, inputSchema, kind, risk, label } = definition;
+  const { name, description, inputSchema, kind, risk, silent = false, label } = definition;
   return {
     name,
     description,
     inputSchema,
     kind,
     risk,
+    silent,
     label: (input) => {
       if (typeof label === 'string') return label;
       const parsed = inputSchema.safeParse(input);
@@ -58,10 +63,10 @@ export function defineAgentTool<S extends z.ZodObject>(
     execute: async (input, context) => {
       const parsed = inputSchema.safeParse(input);
       if (parsed.success) return definition.execute(parsed.data, context);
-      const reasons = parsed.error.issues.map(
-        ({ path, message }) => `${path.join('.') || '입력'}: ${message}`,
-      );
-      return { text: `입력이 올바르지 않습니다.\n${reasons.join('\n')}`, isError: true };
+      return {
+        text: `입력이 올바르지 않습니다.\n${describeIssues(parsed.error)}`,
+        isError: true,
+      };
     },
   };
 }

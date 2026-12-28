@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { fileRefSchema } from './cards.js';
 import { appErrorSchema } from './errors.js';
-import { pendingRequestSchema, receivedRoomEventSchema } from './events.js';
+import { pendingRequestSchema, questionAnswersSchema, receivedRoomEventSchema } from './events.js';
 import { bytesSchema, cursorSchema, seqSchema, timestampSchema, uuidSchema } from './ids.js';
 
 export const permissionModeSchema = z.enum(['read_only', 'ask', 'auto_edit']);
@@ -65,8 +65,7 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   }),
   request('question.respond').extend({
     requestId: uuidSchema,
-    /** 질문 `id`마다 고른 항목이나 직접 쓴 글을 담습니다. */
-    answers: z.record(z.string(), z.array(z.string())),
+    answers: questionAnswersSchema,
   }),
   request('secret.respond').extend({
     requestId: uuidSchema,

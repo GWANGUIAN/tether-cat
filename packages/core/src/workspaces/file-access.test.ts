@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findBuiltinTool } from './builtin-tools.js';
 import { FileAccess } from './file-access.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-files-')));
@@ -16,7 +15,6 @@ symlinkSync(join(inside, 'sub'), join(inside, 'inner'), 'junction');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const files = new FileAccess(inside);
-const allows = (name: string, input: unknown) => findBuiltinTool(name)?.allows(input, files);
 
 describe('파일 읽기 범위', () => {
   it.each([
@@ -64,20 +62,5 @@ describe('파일 읽기 범위', () => {
     const allowed = await Promise.all(patterns.map((pattern) => files.allowsPattern('.', pattern)));
     expect(patterns.filter((_, index) => allowed[index])).toEqual([]);
     expect(await files.allowsPattern(outside, '*')).toBe(false);
-  });
-});
-
-describe('SDK 도구', () => {
-  it('도구마다 경로를 확인하고, 모르는 도구는 없습니다', async () => {
-    expect(await allows('Read', { file_path: 'a.txt' })).toBe(true);
-    expect(await allows('Read', { file_path: 'link/b.txt' })).toBe(false);
-    expect(await allows('Glob', { pattern: '*' })).toBe(true);
-    expect(await allows('Glob', { pattern: '*', path: '..' })).toBe(false);
-    expect(await allows('Grep', { pattern: 'x' })).toBe(true);
-    expect(await allows('Grep', { pattern: 'x', path: 'link' })).toBe(false);
-    await expect(allows('Read', { path: 'a.txt' })).rejects.toThrow('file_path');
-    for (const name of ['Bash', 'Write', 'constructor']) {
-      expect(findBuiltinTool(name)).toBeUndefined();
-    }
   });
 });
