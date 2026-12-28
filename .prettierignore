@@ -1,0 +1,6 @@
+# 문서의 표는 손으로 맞춥니다. PoC는 수정하지 않습니다.
+*.md
+poc/
+pnpm-lock.yaml
+dist/
+.turbo/

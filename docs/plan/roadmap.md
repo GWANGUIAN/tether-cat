@@ -6,7 +6,7 @@
 
 | 세션 | 제목 | 선행 | 상태 | PR |
 |---|---|---|---|---|
-| [S01](sessions/S01.md) | 기반 | - | 대기 | |
+| [S01](sessions/S01.md) | 기반 | - | PR | [1](https://github.com/GWANGUIAN/tether-cat/pull/1) |
 | [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | 대기 | |
 | [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | 대기 | |
 | [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 대기 | |
@@ -44,9 +44,15 @@
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
 
+### S01 (2026-12-28)
+
+- 새 패키지는 `packages/protocol`을 본떠 만들고 `exports`의 `@tethercat/source` 조건을 빠뜨리지 않습니다. 의존 검사가 이 조건으로 소스를 찾습니다.
+- 검사 명령을 바꾸면 일부러 규칙을 어겨 종료 코드를 확인합니다. pnpm의 묶음 실행이 실패를 숨긴 적이 있습니다([ADR 0001](../adr/0001-monorepo-and-boundaries.md)).
+- 현재 GitHub 요금제에서는 비공개 저장소의 브랜치 보호를 쓸 수 없습니다. CI가 실패해도 병합이 막히지 않으니 직접 확인하고 병합합니다.
+- `protocol`의 버전 확인과 `core`의 `checkPeerVersion`은 뼈대 검증용 최소 코드입니다. S04에서 규격에 맞게 바꿔도 됩니다.
+
 ### 계획 세션 (2026-12-28)
 
-- 아직 git 저장소가 아닙니다. S01에서 만듭니다.
 - PoC의 모바일 앱은 Flutter라 화면 코드는 재사용하지 않습니다. PC 쪽의 Agent SDK, 브라우저, 비밀 값 처리는 옮겨 쓸 가치가 있습니다.
 - SDK의 `priority`, 자동 제목, claude.ai 커넥터 선택은 타입 정의에서만 확인했습니다. S07과 S13에서 실제로 시험해야 합니다.
 - 이 PC에는 전역 wrangler가 없고, wrangler 로그인 프로필은 `default`와 `kano` 두 개입니다. `default` 로그인이 아직 유효한지는 확인하지 않았습니다.
