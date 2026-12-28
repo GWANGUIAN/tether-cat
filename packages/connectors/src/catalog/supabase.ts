@@ -60,7 +60,6 @@ export const supabase: CatalogEntry = {
     ...special('마이그레이션 적용하기', 'apply_migration', { risk: sqlRisk }),
     ...change('Edge Function 배포하기', 'deploy_edge_function'),
     ...change('노트북 만들기', 'create_notebook'),
-    ...change('노트북 실행하기', 'run_notebook'),
     ...remove('노트북 지우기', 'delete_notebook'),
   },
   off: [
@@ -76,6 +75,8 @@ export const supabase: CatalogEntry = {
     'get_publishable_keys',
     'create_edge_function_secret',
     'update_storage_config',
+    // 저장된 SQL을 실행하지만 입력에는 번호만 있어 승인 화면에 SQL을 보여 줄 수 없습니다. `execute_sql`을 씁니다.
+    'run_notebook',
     'submit_feedback',
     'delete_feedback',
   ],
