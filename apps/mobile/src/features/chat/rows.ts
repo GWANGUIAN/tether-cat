@@ -49,8 +49,14 @@ export type Row = RowBase &
       }
     | { kind: 'run'; run: RunState; canRetry: boolean; isWaiting: boolean }
     | { kind: 'card'; card: ReceivedCard; isLatest: boolean }
-    | { kind: 'request'; item: Extract<TimelineItem, { kind: 'request' }> }
-    | { kind: 'other'; item: Extract<TimelineItem, { kind: 'files' | 'image' | 'unknown' }> }
+    | {
+        kind: 'request';
+        item: Extract<TimelineItem, { kind: 'request' }>;
+        /** 여러 요청이 기다리면 가장 먼저 온 것부터 답합니다. */
+        isNext: boolean;
+      }
+    | { kind: 'changes'; item: Extract<TimelineItem, { kind: 'files' }> }
+    | { kind: 'other'; item: Extract<TimelineItem, { kind: 'image' | 'unknown' }> }
   );
 
 export interface RowSource {
@@ -69,6 +75,7 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
   /** 에이전트가 아직 읽지 않은 지시는 지금 쓰는 답변보다 뒤에 놓습니다. */
   const unreadInputs: UserItem[] = [];
   const lastRunId = room.items.findLast(({ kind }) => kind === 'run')?.runId;
+  const nextRequest = findPendingRequest(room.items);
   const runEnds = findRunEnds(room.items);
   /** 선택지는 글보다 먼저 와도 답변이 끝난 뒤 맨 아래에 놓습니다. */
   const choices = new Map<string, Row[]>();
@@ -102,7 +109,15 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
         choices.set(runId, [...(choices.get(runId) ?? []), row]);
       } else rows.push({ kind: 'card', key, seq, card, isLatest });
     } else if (item.kind === 'request') {
-      rows.push({ kind: 'request', key: item.id, seq: item.seq, item });
+      rows.push({
+        kind: 'request',
+        key: item.id,
+        seq: item.seq,
+        item,
+        isNext: item === nextRequest,
+      });
+    } else if (item.kind === 'files') {
+      rows.push({ kind: 'changes', key: item.id, seq: item.seq, item });
     } else if (item.kind !== 'run') rows.push({ kind: 'other', key: item.id, seq: item.seq, item });
 
     for (const runId of runEnds.get(index) ?? []) {
@@ -123,9 +138,7 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
   for (const answer of streaming) rows.push(streamingRow(answer));
   const current = lastRunId === undefined ? undefined : room.runs[lastRunId];
   if (current?.status === 'running' && isRunShown(current)) {
-    const isWaiting = room.items.some(
-      (item) => item.kind === 'request' && item.outcome === undefined,
-    );
+    const isWaiting = nextRequest !== undefined;
     rows.push({ kind: 'run', key: `run:${current.id}`, run: current, canRetry: false, isWaiting });
   }
   for (const item of unreadInputs) {
@@ -177,6 +190,10 @@ const streamingRow = ({ id, text }: StreamingAnswer): Row => ({
   isFirst: true,
   isLast: true,
 });
+
+/** 답을 기다리는 요청 중 가장 먼저 온 것입니다. */
+export const findPendingRequest = (items: readonly TimelineItem[]) =>
+  items.find((item) => item.kind === 'request' && item.outcome === undefined);
 
 /** 글 없이 카드로만 답하기도 합니다. */
 export const isAnswer = ({ kind }: TimelineItem): boolean =>

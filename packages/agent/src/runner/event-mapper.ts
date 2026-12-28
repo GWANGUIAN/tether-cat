@@ -21,12 +21,18 @@ const toolResult = z.object({
 export class EventMapper {
   readonly #tools: readonly AgentTool[];
   readonly #plan = new PlanTracker();
+  #lastText: string | undefined;
   readonly #openSteps = new Set<string>();
   /** 거부한 이유입니다. 단계가 끝날 때 함께 보여 줍니다. */
   readonly #refusals = new Map<string, string>();
 
   constructor(tools: readonly AgentTool[]) {
     this.#tools = tools;
+  }
+
+  /** 도구를 부르기 전에 Claude가 마지막으로 쓴 글입니다. */
+  get lastText(): string | undefined {
+    return this.#lastText;
   }
 
   refused(callId: string, reason: string): void {
@@ -62,6 +68,7 @@ export class EventMapper {
     return message.content.flatMap((block): AgentEvent[] => {
       if (block.type === 'text') {
         const isAnswer = parentId === null && block.text.trim() !== '';
+        if (isAnswer) this.#lastText = block.text;
         return isAnswer ? [{ type: 'message', markdown: block.text }] : [];
       }
       if (block.type !== 'tool_use') return [];

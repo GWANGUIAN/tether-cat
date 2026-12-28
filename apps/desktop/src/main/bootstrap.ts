@@ -3,6 +3,7 @@ import { homedir, hostname } from 'node:os';
 import { ClaudeAuth, type ClaudeCli, createClaudeCli, createClaudeRunner } from '@tethercat/agent';
 import {
   type AgentRunner,
+  ChangeStore,
   createPhoneRequests,
   findRoomFolder,
   RoomService,
@@ -98,6 +99,7 @@ export function bootstrap({
     // 브라우저(S12), 연동(S13)의 도구를 이곳에 더합니다.
     tools: [],
     blobs,
+    changes: new ChangeStore(paths.changes),
     findFolder: (room) =>
       findRoomFolder(room, {
         workspaces: store.workspaces,

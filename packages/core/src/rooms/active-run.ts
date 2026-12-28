@@ -10,17 +10,19 @@ import {
   type RunStatus,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
+import { decideApproval } from '../approvals/decide-approval.js';
 import { createPresentTool } from '../cards/present-tool.js';
+import type { ChangeStore, RunChanges } from '../changes/change-store.js';
 import type {
   AgentEvent,
   AgentInput,
   AgentRun,
   AgentRunner,
   AgentRunResult,
-  ApprovalOutcome,
-  ApprovalRequest,
+  Authorization,
   QuestionOutcome,
   QuestionRequest,
+  ToolRequest,
 } from '../ports/agent-runner.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
@@ -47,6 +49,7 @@ export interface ActiveRunDeps {
   clock: Clock;
   tools: readonly AgentTool[];
   blobs: BlobStore;
+  changes: ChangeStore;
   findFolder: (room: Room) => Promise<string>;
   onEphemeral: (item: Ephemeral) => void;
   /** 예상하지 못한 오류입니다. 진단 로그에 남깁니다. */
@@ -56,9 +59,10 @@ export interface ActiveRunDeps {
 /** 종류마다 따로 뺍니다. */
 type WithoutRunId<T> = T extends unknown ? Omit<T, 'runId'> : never;
 
-interface Approval {
-  outcome: 'allowed' | 'denied';
-}
+/** 승인 요청에 대한 사용자의 답입니다. */
+export type ApprovalAnswer =
+  /** `allowedEdits`면 이번 작업의 나머지 편집도 허용합니다. */
+  { outcome: 'allowed'; allowedEdits?: true } | { outcome: 'denied'; note?: string };
 interface Answered {
   outcome: 'answered';
   answers: QuestionAnswers;
@@ -77,7 +81,7 @@ export class ActiveRun {
   readonly finished: Promise<RunStatus>;
   readonly #roomId: string;
   readonly #deps: ActiveRunDeps;
-  readonly #approvals: PendingRequests<Approval>;
+  readonly #approvals: PendingRequests<ApprovalAnswer>;
   readonly #questions: PendingRequests<Answered>;
   #startedAt = 0;
   #stepCount = 0;
@@ -90,6 +94,9 @@ export class ActiveRun {
   #answer: { id: string; text: string } | undefined;
   /** 바로 반영할 지시를 보내 하던 일을 끊고 있습니다. */
   #isCutting = false;
+  /** 사용자가 이번 작업 동안 폴더 안의 편집을 허용했습니다. */
+  #editsAllowed = false;
+  #changes: RunChanges | undefined;
   #cancelTimer = () => {};
   #remainingMs = RUN_TIMEOUT_MS;
   #timerStartedAt = 0;
@@ -118,14 +125,18 @@ export class ActiveRun {
 
   /** 저장한 뒤에 부릅니다. */
   send(input: AgentInput, delivery: 'next' | 'now'): void {
-    if (delivery === 'now') this.#isCutting = true;
+    if (delivery === 'now') {
+      this.#isCutting = true;
+      // 끊긴 도구의 승인에 늦게 답해도 실행되지 않게 먼저 닫습니다.
+      this.#approvals.cancelAll();
+    }
     this.#agentRun?.send(input, delivery);
     // 카드에 답하는 대신 메시지를 보냈습니다. 닫지 않으면 메시지가 답을 기다리는 동안 전달되지 않습니다.
     this.#questions.cancelAll();
   }
 
-  respondToApproval(requestId: string, outcome: Approval['outcome']): boolean {
-    return this.#approvals.settle(requestId, { outcome });
+  respondToApproval(requestId: string, answer: ApprovalAnswer): boolean {
+    return this.#approvals.settle(requestId, answer);
   }
 
   respondToQuestions(requestId: string, answers: QuestionAnswers): boolean {
@@ -155,6 +166,7 @@ export class ActiveRun {
     }
     this.#isFinished = true;
     this.#cancelTimer();
+    await this.#recordChanges();
     const { status, error } = this.#outcome(result);
     try {
       this.#cancelRequests();
@@ -187,6 +199,7 @@ export class ActiveRun {
     if (this.#stopReason) return { status: 'interrupted' };
     // 폴더를 찾는 동안 더 온 지시까지 함께 전달합니다.
     const inputs = rooms.get(this.#roomId)?.pendingInputs ?? [];
+    this.#changes = this.#deps.changes.open(this.id, folder);
     this.#agentRun = runner.start({
       inputs,
       folder,
@@ -199,9 +212,11 @@ export class ActiveRun {
           addFile: (path) => blobs.addFile(folder, path),
         }),
       ],
+      permissionMode: room.permissionMode,
       needsTitle: room.titleSource === 'default',
       onEvent: (event) => this.#guard(() => this.#record(event)),
-      requestApproval: (request) => this.#requestApproval(request),
+      authorize: (request) => this.#authorize(request),
+      changes: this.#changes,
       askQuestions: (request) => this.#askQuestions(request),
     });
     this.#resumeTimer();
@@ -301,21 +316,47 @@ export class ActiveRun {
     this.#guard(() => this.#append({ type: 'card.presented', card: presentCard(card) }));
   }
 
-  async #requestApproval({
-    risk,
+  /** 모든 도구 호출이 지나는 곳입니다. 규칙은 `decideApproval`에만 둡니다. */
+  async #authorize({
     title,
-    preview,
+    preview: createPreview,
     signal,
-  }: ApprovalRequest): Promise<ApprovalOutcome> {
-    const { outcome } = await this.#ask(this.#approvals, signal, (requestId, expiresAt) => ({
+    ...action
+  }: ToolRequest): Promise<Authorization> {
+    const isStopped = () => this.#stopReason !== undefined || this.#isFinished || signal.aborted;
+    if (isStopped()) return { outcome: 'cancelled' };
+    // 작업 중에 권한을 바꾸면 다음 호출부터 바로 적용합니다. 방이 없으면 아무것도 허용하지 않습니다.
+    const mode = this.#deps.rooms.get(this.#roomId)?.permissionMode ?? 'read_only';
+    const decision = decideApproval(action, { mode, editsAllowed: this.#editsAllowed });
+    if (decision.decision === 'deny') return { outcome: decision.reason };
+    const { risk } = action;
+    if (decision.decision === 'allow' || risk === 'none') return { outcome: 'allowed' };
+    const { canAllowEdits } = decision;
+    const preview = await createPreview();
+    const answer = await this.#ask(this.#approvals, signal, (requestId, expiresAt) => ({
       type: 'approval.requested',
       requestId,
       risk,
       title,
       preview,
+      ...(canAllowEdits && { canAllowEdits }),
       expiresAt,
     }));
-    return outcome;
+    if (answer.outcome !== 'allowed') return answer;
+    // 허용하는 순간에 중단됐을 수 있습니다.
+    if (isStopped()) return { outcome: 'cancelled' };
+    if (answer.allowedEdits) this.#editsAllowed = true;
+    return { outcome: 'allowed' };
+  }
+
+  /** 실패하거나 중단한 작업도 이미 바꾼 파일은 되돌릴 수 있게 남깁니다. */
+  async #recordChanges(): Promise<void> {
+    try {
+      const files = (await this.#changes?.summarize()) ?? [];
+      if (files.length > 0) this.#append({ type: 'files.changed', files });
+    } catch (error) {
+      this.#deps.onError(error);
+    }
   }
 
   #askQuestions({ questions, signal }: QuestionRequest): Promise<QuestionOutcome> {
@@ -350,7 +391,7 @@ export class ActiveRun {
   }
 
   /** 답을 저장했으면 `true`입니다. */
-  #resolved(requestId: string, result: Approval | Answered | Unanswered): boolean {
+  #resolved(requestId: string, result: ApprovalAnswer | Answered | Unanswered): boolean {
     const isWaiting = this.#isWaiting;
     if (!isWaiting && !this.#stopReason) this.#resumeTimer();
     return this.#guard(() =>

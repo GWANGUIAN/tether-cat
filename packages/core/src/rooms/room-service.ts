@@ -7,16 +7,18 @@ import {
   type PendingRequest,
   type PermissionMode,
   type QuestionAnswers,
+  type UndoResult,
   reduceRoom,
   type RoomEvent,
   type RoomState,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
+import type { ChangeStore } from '../changes/change-store.js';
 import type { AgentRunner } from '../ports/agent-runner.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
 import type { Room, RoomStore } from '../ports/store.js';
-import { ActiveRun, type ActiveRunDeps, shutdownError } from './active-run.js';
+import { ActiveRun, type ActiveRunDeps, type ApprovalAnswer, shutdownError } from './active-run.js';
 import { isValidAnswer } from './check-answers.js';
 import { RoomLog } from './room-log.js';
 
@@ -31,6 +33,8 @@ export interface RoomServiceOptions {
   tools: readonly AgentTool[];
   /** 결과로 보여 줄 파일을 보관합니다. */
   blobs: BlobStore;
+  /** 작업이 바꾼 파일의 원래 내용을 보관합니다. */
+  changes: ChangeStore;
   findFolder: ActiveRunDeps['findFolder'];
   /** 저장한 뒤에 순번대로 부릅니다. */
   onEvent: (event: RoomEvent) => void;
@@ -62,6 +66,13 @@ export interface OutgoingMessage {
   text: string;
   clientMessageId: string;
   delivery: 'next' | 'now';
+}
+
+export interface UndoFilesOptions {
+  runId: string;
+  /** `files.changed`에 있는 위치입니다. */
+  paths: readonly string[];
+  overwrite: boolean;
 }
 
 /** 채팅방을 만들고 바꾸며, 방마다 하나씩 작업을 실행합니다. 쓰기 전에 `recover`를 한 번 부릅니다. */
@@ -122,7 +133,7 @@ export class RoomService {
     return this.#require(id);
   }
 
-  /** 모델과 권한은 다음 실행부터 적용됩니다. */
+  /** 모델은 다음 실행부터, 권한은 하던 작업의 다음 도구부터 적용됩니다. */
   update(roomId: string, { title, ...changes }: RoomUpdate): void {
     if (title === undefined) this.#rooms.update(roomId, changes);
     else {
@@ -207,10 +218,34 @@ export class RoomService {
   }
 
   /** 이미 처리했거나 기다리지 않는 요청이면 `REQUEST_EXPIRED`입니다. */
-  respondToApproval(requestId: string, decision: 'allow' | 'deny'): void {
-    const outcome = decision === 'allow' ? 'allowed' : 'denied';
-    for (const run of this.#active.values()) if (run.respondToApproval(requestId, outcome)) return;
+  respondToApproval(requestId: string, answer: ApprovalAnswer): void {
+    const request = this.#pending.get(requestId);
+    if (request?.type !== 'approval.requested') throw requestExpired();
+    if (answer.outcome === 'allowed' && answer.allowedEdits && !request.canAllowEdits) {
+      throw failure('INVALID_INPUT', '이 요청은 한 번씩만 허용할 수 있습니다.');
+    }
+    for (const run of this.#active.values()) if (run.respondToApproval(requestId, answer)) return;
     throw requestExpired();
+  }
+
+  /** 작업이 바꾼 파일을 되돌립니다. 작업 뒤에 바뀐 파일이 있으면 `overwrite` 없이는 바꾸지 않습니다. */
+  async undoFiles(
+    roomId: string,
+    { runId, paths, overwrite }: UndoFilesOptions,
+  ): Promise<UndoResult> {
+    const room = this.#require(roomId);
+    const isBusy = () => this.#active.has(roomId) || this.#queue.includes(roomId);
+    if (isBusy()) throw failure('INVALID_INPUT', '작업이 끝난 뒤에 되돌릴 수 있습니다.');
+    const changed = this.#replay(roomId).items.find(
+      (item) => item.kind === 'files' && item.runId === runId,
+    );
+    // 다른 방의 작업은 되돌릴 수 없습니다.
+    if (!changed) throw failure('NOT_FOUND', '바뀐 파일의 기록을 찾지 못했습니다.');
+    const folder = await this.#options.findFolder(room);
+    if (isBusy()) throw failure('INVALID_INPUT', '작업이 끝난 뒤에 되돌릴 수 있습니다.');
+    return this.#options.changes.undo({ runId, folder, paths, overwrite }, (undone) => {
+      this.#log.append(roomId, { type: 'files.undone', runId, paths: undone });
+    });
   }
 
   /** 답을 받은 작업은 멈췄던 곳부터 이어 갑니다. */

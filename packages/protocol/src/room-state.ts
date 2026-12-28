@@ -63,8 +63,16 @@ export type TimelineItem = ItemBase &
         request: PendingRequest;
         outcome?: RequestOutcome;
         answers?: QuestionAnswers;
+        note?: string;
+        allowedEdits?: boolean;
       }
-    | { kind: 'files'; files: FileChange[] }
+    | {
+        kind: 'files';
+        runId: string;
+        files: FileChange[];
+        /** 되돌린 파일의 위치입니다. */
+        undone: string[];
+      }
     | { kind: 'image'; blobId: string; alt: string }
     | { kind: 'unknown'; fallbackText?: string }
   );
@@ -176,12 +184,29 @@ function applyContent(state: RoomState, event: ReceivedRoomEvent): RoomState {
                 ...item,
                 outcome: event.outcome,
                 ...(event.answers !== undefined && { answers: event.answers }),
+                ...(event.note !== undefined && { note: event.note }),
+                ...(event.allowedEdits !== undefined && { allowedEdits: event.allowedEdits }),
               }
             : item,
         ),
       };
     case 'files.changed':
-      return add({ ...base, kind: 'files', files: event.files });
+      return add({
+        ...base,
+        kind: 'files',
+        runId: event.runId,
+        files: event.files,
+        undone: [],
+      });
+    case 'files.undone':
+      return {
+        ...state,
+        items: state.items.map((item) =>
+          item.kind === 'files' && item.runId === event.runId
+            ? { ...item, undone: [...new Set([...item.undone, ...event.paths])] }
+            : item,
+        ),
+      };
     case 'image.captured':
       return add({ ...base, kind: 'image', blobId: event.blobId, alt: event.alt });
     case 'room.renamed':

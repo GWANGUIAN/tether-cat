@@ -1,19 +1,25 @@
+import { rmSync } from 'node:fs';
 import { pairByCode, pairByQr } from '@tethercat/client';
 import { createDeviceIdentity, pairWithCode, RelayClient } from '@tethercat/link';
 import type { ErrorCode } from '@tethercat/protocol';
 import { afterAll, afterEach, beforeAll, expect, inject, it } from 'vitest';
-import { installPc, startPc, type TestPc } from './support/pc.js';
+import { installPc, type PcInstallation, startPc, type TestPc } from './support/pc.js';
 
 const relayUrl = inject('relayUrl');
+let installation: PcInstallation;
 let pc: TestPc;
 beforeAll(async () => {
-  pc = await startPc(await installPc(relayUrl));
+  installation = await installPc(relayUrl);
+  pc = await startPc(installation);
 });
 afterEach(async () => {
   for (const { id } of pc.store.devices.list()) await pc.revoke(id);
   pc.clock.skewMs = 0;
 });
-afterAll(() => pc.stop());
+afterAll(async () => {
+  await pc.stop();
+  rmSync(installation.root, { recursive: true, force: true });
+});
 
 const always = async () => true;
 const rejectedAs = (code: ErrorCode) => ({ appError: { code } });

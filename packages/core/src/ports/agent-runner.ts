@@ -1,13 +1,15 @@
 import type {
   AppError,
   ApprovalPreview,
+  PermissionMode,
   PlanItem,
   Question,
   QuestionAnswers,
-  Risk,
   StepKind,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
+import type { ToolAction } from '../approvals/decide-approval.js';
+import type { RunChanges } from '../changes/change-store.js';
 
 /**
  * 에이전트로 작업을 실행합니다. 실제 구현은 `packages/agent`, 테스트 구현은 `core/testing`에 있으며
@@ -28,29 +30,44 @@ export interface AgentInput {
 export interface AgentRunRequest {
   /** 순서대로 한 번에 전달합니다. 하나 이상이어야 합니다. */
   inputs: readonly AgentInput[];
-  /** 작업 폴더의 실제 경로입니다. 이 폴더 밖의 파일은 읽을 수 없습니다. */
+  /** 작업 폴더의 실제 경로입니다. 이 폴더 밖의 파일은 읽거나 바꿀 수 없습니다. */
   folder: string;
   /** 있으면 이전 대화를 이어 갑니다. */
   sessionId?: string;
   model?: string;
   tools: readonly AgentTool[];
+  /** 시작할 때의 권한입니다. 안내와 도구 목록에만 쓰고, 실행해도 되는지는 `authorize`에 묻습니다. */
+  permissionMode: PermissionMode;
   /** 제목이 필요하면 `title` 이벤트를 보냅니다. */
   needsTitle: boolean;
   onEvent: (event: AgentEvent) => void;
-  /** 위험한 도구를 실행하기 전에 부릅니다. `allowed`가 아니면 실행하지 않습니다. */
-  requestApproval: (request: ApprovalRequest) => Promise<ApprovalOutcome>;
+  /**
+   * 도구를 부를 때마다 실행하기 직전에 부릅니다. 읽기도 예외가 아닙니다. `allowed`가 아니면 실행하지
+   * 않으며, 허용은 물어본 그 입력으로 한 번 실행하는 데만 씁니다.
+   */
+  authorize: (request: ToolRequest) => Promise<Authorization>;
+  /** 편집 도구로 바꾸는 파일의 앞뒤를 알려 되돌릴 수 있게 합니다. */
+  changes: RunChanges;
   /** 에이전트가 사용자에게 물을 때 부릅니다. 답을 받으면 같은 실행을 이어 갑니다. */
   askQuestions: (request: QuestionRequest) => Promise<QuestionOutcome>;
 }
 
-export interface ApprovalRequest {
-  risk: Risk;
+export interface ToolRequest extends ToolAction {
+  /** 무엇을 하는지입니다. 예: "notes.md 고치기" */
   title: string;
-  preview: ApprovalPreview;
+  /** 승인을 받아야 할 때만 부릅니다. */
+  preview: () => ApprovalPreview | Promise<ApprovalPreview>;
   /** 도구가 끊기면 울립니다. 기다리던 승인은 `cancelled`로 닫힙니다. */
   signal: AbortSignal;
 }
-export type ApprovalOutcome = 'allowed' | 'denied' | 'cancelled' | 'expired';
+
+export type Authorization =
+  | { outcome: 'allowed' }
+  /** `note`는 사용자가 거절하며 남긴 지시입니다. */
+  | { outcome: 'denied'; note?: string }
+  | { outcome: 'cancelled' | 'expired' }
+  /** 묻지 않고 거부했습니다. */
+  | { outcome: 'outside_folder' | 'read_only' };
 
 export interface QuestionRequest {
   questions: Question[];

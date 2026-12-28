@@ -1,5 +1,6 @@
 // 실제 Claude를 씁니다. `pnpm e2e:claude`로만 실행합니다.
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findBundledExecutable } from '@tethercat/agent/bundled-executable';
@@ -35,6 +36,7 @@ async function startApp() {
       // 이미 로그인한 전용 폴더입니다. 다른 폴더를 쓰려면 변수로 바꿉니다.
       claude: process.env['TETHERCAT_CLAUDE_DIR'] ?? join(homedir(), '.tethercat', 'claude'),
       blobs: join(dataDir, 'blobs'),
+      changes: join(dataDir, 'changes'),
       rooms: join(dataDir, 'rooms'),
       scratch: join(dataDir, 'scratch'),
       electron: join(dataDir, 'electron'),
@@ -68,6 +70,8 @@ async function startApp() {
     chat,
     room,
     addWorkspace: () => dispatch('addWorkspace', app.handlers.addWorkspace, undefined, log),
+    rooms: app.rooms,
+    store: app.store,
     workspaces: () => app.store.workspaces.list(),
     createRoom: async (workspaceId?: string) => {
       const before = new Set(app.store.rooms.list().map(({ id }) => id));
@@ -166,3 +170,39 @@ it(
     expect((await app.room(b)).title).toBe('직접 지은 이름');
   },
 );
+
+it('폴더의 파일을 승인받아 고치고, 비교하고, 되돌립니다', { timeout: 90_000 }, async () => {
+  const app = (running ??= await startApp());
+  if (app.workspaces().length === 0) {
+    mkdirSync(workspace, { recursive: true });
+    await app.addWorkspace();
+  }
+  const file = join(workspace, 'plan.txt');
+  writeFileSync(file, '출발은 토요일\n');
+  const workspaceId = app.workspaces()[0]?.id ?? '';
+  const { id } = app.rooms.create({
+    permissionMode: 'ask',
+    connectorIds: [],
+    workspaceId,
+    model: 'haiku',
+  });
+  const text = 'plan.txt의 토요일을 일요일로 고쳐 줘. 다른 일은 하지 마.';
+  await app.rooms.send({ roomId: id, text, delivery: 'next', clientMessageId: randomUUID() });
+  const events = () => app.store.rooms.eventsAfter(id, 0, 1000);
+  const request = await vi.waitUntil(
+    () => events().find((event) => event.type === 'approval.requested'),
+    { timeout: 40_000, interval: 100 },
+  );
+  expect(request).toMatchObject({ risk: 'edit', preview: { diff: { path: 'plan.txt' } } });
+  expect(readFileSync(file, 'utf8')).toBe('출발은 토요일\n');
+  app.rooms.respondToApproval(request.requestId, { outcome: 'allowed' });
+  const changed = await vi.waitUntil(
+    () => events().find((event) => event.type === 'files.changed'),
+    { timeout: 40_000, interval: 100 },
+  );
+  expect(readFileSync(file, 'utf8')).toBe('출발은 일요일\n');
+  await vi.waitUntil(() => app.store.rooms.get(id)?.status === 'done', { timeout: 10_000 });
+  const target = { runId: changed.runId, paths: ['plan.txt'], overwrite: false };
+  expect(await app.rooms.undoFiles(id, target)).toEqual({ status: 'done', failed: [] });
+  expect(readFileSync(file, 'utf8')).toBe('출발은 토요일\n');
+});

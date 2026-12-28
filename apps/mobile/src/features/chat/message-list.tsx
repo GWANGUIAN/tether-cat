@@ -1,6 +1,6 @@
 import type { RoomSession, SyncClient } from '@tethercat/client';
 import type { RoomStatus } from '@tethercat/protocol';
-import { EmptyState, Mascot, ScrollToBottom, Skeleton } from '@tethercat/ui';
+import { Button, EmptyState, Mascot, ScrollToBottom, Skeleton } from '@tethercat/ui';
 import {
   memo,
   type MouseEvent,
@@ -17,7 +17,7 @@ import { LiveStatus } from './live-status.js';
 import { type MenuTarget, MessageMenu } from './message-menu.js';
 import { OlderMessages } from './older-messages.js';
 import { RowView } from './row-view.js';
-import { buildRows, isAnswer, type Row } from './rows.js';
+import { buildRows, findPendingRequest, isAnswer, type Row } from './rows.js';
 import { useChatScroll, usePageVisible } from './use-chat-scroll.js';
 
 /** 방을 열 때 먼저 그리는 줄의 수입니다. 화면을 채우고 남으며, 나머지는 바로 뒤에 그립니다. */
@@ -117,6 +117,12 @@ function Conversation({ client, session, status, isOnline, view, outbox }: Conve
     ? 0
     : streaming.length + room.items.filter((item) => isAnswer(item) && item.seq > seenSeq).length;
 
+  const pendingRequest = isOnline ? findPendingRequest(room.items) : undefined;
+  const showRequest = () =>
+    scroller.current
+      ?.querySelector(`[data-row="${CSS.escape(pendingRequest?.id ?? '')}"]`)
+      ?.scrollIntoView({ block: 'center' });
+
   const openMenu = (event: MouseEvent) => {
     const element = event.target instanceof Element ? event.target.closest('[data-row]') : null;
     const row = rows.find(({ key }) => key === element?.getAttribute('data-row'));
@@ -157,6 +163,11 @@ function Conversation({ client, session, status, isOnline, view, outbox }: Conve
           />
         </section>
       </div>
+      {isAway && pendingRequest && (
+        <Button size="sm" className="absolute bottom-4.5 left-4" onClick={showRequest}>
+          답을 기다리는 요청 보기
+        </Button>
+      )}
       {(isAway || newCount > 0) && (
         <ScrollToBottom
           label={newCount > 0 ? `맨 아래로, 새 메시지 ${newCount}개` : '맨 아래로'}

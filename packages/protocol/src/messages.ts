@@ -7,6 +7,9 @@ import { bytesSchema, cursorSchema, seqSchema, timestampSchema, uuidSchema } fro
 export const permissionModeSchema = z.enum(['read_only', 'ask', 'auto_edit']);
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
+/** 거절하며 남기는 지시의 최대 길이입니다. */
+export const MAX_NOTE_LENGTH = 2_000;
+
 const connectorIdsSchema = z.array(z.string().min(1));
 
 /** 새 채팅을 시작할 때 고르는 것입니다. */
@@ -61,7 +64,17 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   request('approval.respond').extend({
     requestId: uuidSchema,
     decision: z.enum(['allow', 'deny']),
-    note: z.string().optional(),
+    /** 거절하며 남기는 지시입니다. */
+    note: z.string().max(MAX_NOTE_LENGTH).optional(),
+    /** 이번 작업의 나머지 편집도 허용합니다. `canAllowEdits`인 요청에만 쓸 수 있습니다. */
+    allowEdits: z.boolean().optional(),
+  }),
+  request('files.undo').extend({
+    roomId: uuidSchema,
+    runId: uuidSchema,
+    paths: z.array(z.string().min(1)).min(1),
+    /** 작업 뒤에 바뀐 파일도 덮어씁니다. 사용자에게 확인한 뒤에만 씁니다. */
+    overwrite: z.boolean(),
   }),
   request('question.respond').extend({
     requestId: uuidSchema,
@@ -124,7 +137,14 @@ export type RoomSummary = z.infer<typeof roomSummarySchema>;
 
 export const snapshotSchema = z.object({
   rooms: z.array(roomSummarySchema),
-  workspaces: z.array(z.object({ id: uuidSchema, name: z.string() })),
+  workspaces: z.array(
+    z.object({
+      id: uuidSchema,
+      name: z.string(),
+      /** 이 폴더로 시작하는 새 채팅의 기본 권한입니다. */
+      permissionMode: permissionModeSchema,
+    }),
+  ),
   connectors: z.array(
     z.object({
       id: z.string().min(1),
@@ -203,6 +223,18 @@ export type PcMessage = z.infer<typeof pcMessageSchema>;
 /** `room.history`의 결과입니다. `beforeSeq` 바로 앞까지의 이벤트를 순번대로 담습니다. */
 export const roomHistoryResultSchema = z.object({ events: z.array(receivedRoomEventSchema) });
 export type RoomHistoryResult = z.infer<typeof roomHistoryResultSchema>;
+
+/** `files.undo`의 결과입니다. `conflict`면 아무것도 바꾸지 않았습니다. */
+export const undoResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('done'),
+    /** 다른 프로그램이 쓰고 있는 것처럼, 바꿀 수 없어 그대로 둔 파일입니다. */
+    failed: z.array(z.string()),
+  }),
+  /** 작업 뒤에 바뀐 파일입니다. 되돌리면 그 내용이 사라집니다. */
+  z.object({ status: z.literal('conflict'), paths: z.array(z.string()) }),
+]);
+export type UndoResult = z.infer<typeof undoResultSchema>;
 
 function knownItems(items: unknown[]): Ephemeral[] {
   return items.flatMap((item) => {

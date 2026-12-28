@@ -1,4 +1,13 @@
-import { createPhoneRequests, type Device, RoomService, systemClock } from '@tethercat/core';
+import { mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  ChangeStore,
+  createPhoneRequests,
+  type Device,
+  RoomService,
+  systemClock,
+} from '@tethercat/core';
 import { createMemoryStore, FakeAgentRunner, MemoryBlobStore } from '@tethercat/core/testing';
 import { createDeviceIdentity, PcLink, registerPc, RelayClient } from '@tethercat/link';
 import { MemoryRequestLedger } from '@tethercat/link/testing';
@@ -11,9 +20,12 @@ import { REGISTRATION_KEY } from './relay-process.js';
 export async function installPc(relayUrl: string) {
   const identity = createDeviceIdentity('시험 PC');
   await registerPc(relayUrl, REGISTRATION_KEY, identity);
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-e2e-')));
   return {
     relayUrl,
     identity,
+    /** 임시 폴더입니다. 시험이 끝나면 지웁니다. */
+    root,
     store: createMemoryStore(),
     blobs: new MemoryBlobStore(),
     ledger: new MemoryRequestLedger(),
@@ -28,6 +40,7 @@ export type PcInstallation = Awaited<ReturnType<typeof installPc>>;
 export async function startPc({
   relayUrl,
   identity,
+  root,
   store,
   blobs,
   ledger,
@@ -46,7 +59,9 @@ export async function startPc({
     clock: systemClock,
     tools: [],
     blobs,
-    findFolder: async () => '/',
+    changes: new ChangeStore(join(root, 'changes')),
+    findFolder: async ({ workspaceId }) =>
+      store.workspaces.list().find(({ id }) => id === workspaceId)?.path ?? root,
     onEvent: ({ roomId }) => {
       link.notifyEvents(roomId);
       void publish();

@@ -65,7 +65,8 @@ type Frame = {
 | `message.send` | `roomId`, `text`, `attachments`, `delivery: 'next' \| 'now'` |
 | `message.cancel` | `roomId`, `messageId`. 에이전트가 아직 읽지 않은 지시만 취소 |
 | `run.interrupt` | `roomId`, `runId?`. 아직 시작하지 않은 대기 중인 작업은 `runId` 없이 중단 |
-| `approval.respond` | `requestId`, `decision: 'allow' \| 'deny'`, `note?` |
+| `approval.respond` | `requestId`, `decision: 'allow' \| 'deny'`, `note?`(거절하며 남기는 지시, 최대 2,000자), `allowEdits?`(이번 작업의 나머지 편집도 허용. `canAllowEdits`인 요청만) |
+| `files.undo` | `roomId`, `runId`, `paths`, `overwrite`. 작업 뒤에 바뀐 파일이 있으면 아무것도 바꾸지 않고 `{ status: 'conflict', paths }`로 답함. 사용자에게 확인한 뒤 `overwrite`로 다시 요청 |
 | `question.respond` | `requestId`, `answers: { [questionId]: string[] }` |
 | `secret.respond` | `requestId`, `response`(`values` 또는 `cancelled`). **저장과 로그 금지.** 로그에는 `describeRequest`만 사용 |
 | `browser.watch` | `roomId`, `enabled` |
@@ -81,7 +82,7 @@ type Frame = {
 | 종류 | 내용 |
 |---|---|
 | `response` | 요청 `id`와 성공 결과 또는 `AppError` |
-| `snapshot` | 방 목록, 폴더, 연동 상태, 대기 중인 요청, PC 상태. `sync.start`의 답이면 `syncId`가 있음 |
+| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동 상태, 대기 중인 요청, PC 상태. `sync.start`의 답이면 `syncId`가 있음 |
 | `room.event` | 저장되는 `RoomEvent` |
 | `ephemeral` | `text.delta`(`messageId`, `offset`, `text`), `browser.frame`, `activity`를 약 80ms 단위로 묶은 `items`. 저장하지 않음 |
 | `blob.chunk` | 이미지와 파일 조각. 마지막에 SHA-256으로 확인. 실패하면 대신 `response`로 오류를 보냄 |
@@ -111,16 +112,18 @@ type Frame = {
 | `step.finished` | `stepId`, `status`, `detail?` |
 | `plan.updated` | `items: { text, status }[]` |
 | `card.presented` | `card` |
-| `approval.requested` | `requestId`, `risk`, `title`, `preview`, `expiresAt` |
+| `approval.requested` | `requestId`, `risk`, `title`, `preview`(`facts`, `body?`, `diff?`), `canAllowEdits?`, `expiresAt` |
 | `question.requested` | `requestId`, `questions`, `expiresAt?` |
 | `secret.requested` | `requestId`, `host`, `reason`, `fields`, `expiresAt` |
-| `request.resolved` | `requestId`, `outcome: 'allowed' \| 'denied' \| 'answered' \| 'submitted' \| 'cancelled' \| 'expired'`, `answers?`(질문의 답) |
-| `files.changed` | `files: { path, change, additions, deletions }[]` |
+| `request.resolved` | `requestId`, `outcome: 'allowed' \| 'denied' \| 'answered' \| 'submitted' \| 'cancelled' \| 'expired'`, `answers?`(질문의 답), `note?`(거절하며 남긴 지시), `allowedEdits?` |
+| `files.changed` | `runId`, `files: { path, change, additions, deletions, hunks, omitted?, canUndo }[]`. 편집 도구로 바꾼 파일만. 실행이 끝날 때 한 번 |
+| `files.undone` | `runId`, `paths`. 사용자가 되돌린 파일 |
 | `image.captured` | `blobId`, `alt` |
 | `room.renamed` | `title`, `source: 'auto' \| 'user'` |
 
 - `step.kind`: `think`, `browser`, `file`, `command`, `connector`, `web`, `agent`, `other`
 - `label`은 "Gmail에서 메일을 찾는 중"처럼 사람이 읽는 문장입니다. 도구의 원래 이름과 입력은 진단 로그에만 가려서 남깁니다.
+- `hunks`는 앞뒤 세 줄을 포함한 바뀐 부분입니다. `omitted`가 `secret`(비밀 값이 있을 수 있는 이름), `binary`면 내용을 담지 않고, `too_large`면 앞부분만 담습니다.
 - `risk`: `edit`, `command`, `send`, `payment`, `delete`, `publish`, `unknown`
 
 ## 5. 응답 카드

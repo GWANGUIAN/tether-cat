@@ -47,6 +47,29 @@ describe('파일 읽기 범위', () => {
     expect(await files.allowsPath(path)).toBe(false);
   });
 
+  it.each([
+    // SDK는 앞뒤 공백을 자르고 읽습니다. 공백을 붙이면 폴더 안의 이름처럼 보입니다.
+    ` ${join(outside, 'b.txt')}`,
+    `${join(outside, 'b.txt')} `,
+    '\tC:\\Windows\\win.ini',
+    ' ~/.ssh/id_rsa',
+    // Windows는 끝의 점과 공백을 무시하고, 콜론 뒤는 파일 안의 숨은 내용으로 봅니다.
+    'a.txt.',
+    'sub /a.txt',
+    'a.txt::$DATA',
+    'a.txt:hidden',
+    'NUL',
+    'sub/con.txt',
+    'a\u0000.txt',
+  ])('%j 처럼 다르게 읽힐 수 있는 경로는 폴더 안이어도 거부합니다', async (path) => {
+    expect(await files.allowsPath(path)).toBe(false);
+  });
+
+  it('도구에 넘길 경로는 링크를 모두 푼 실제 위치입니다', async () => {
+    expect(await files.resolvePath('inner/new/b.txt')).toBe(join(inside, 'sub', 'new', 'b.txt'));
+    expect(files.relative(join(inside, 'sub', 'b.txt'))).toBe('sub/b.txt');
+  });
+
   it('찾기 패턴으로도 밖을 볼 수 없습니다', async () => {
     expect(await files.allowsPattern('.', '**/*.txt')).toBe(true);
     expect(await files.allowsPattern('sub', '*.{txt,md}')).toBe(true);
@@ -58,6 +81,8 @@ describe('파일 읽기 범위', () => {
       '~/*',
       'link/*',
       'C:/Windows/*',
+      ' C:/Windows/*',
+      ' ../*',
     ];
     const allowed = await Promise.all(patterns.map((pattern) => files.allowsPattern('.', pattern)));
     expect(patterns.filter((_, index) => allowed[index])).toEqual([]);

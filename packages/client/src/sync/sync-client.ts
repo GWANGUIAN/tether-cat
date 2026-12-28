@@ -9,10 +9,13 @@ import {
   AppErrorException,
   createAppError,
   type Ephemeral,
+  type PermissionMode,
   type QuestionAnswers,
   type ReceivedRoomEvent,
   roomHistoryResultSchema,
   type Snapshot,
+  type UndoResult,
+  undoResultSchema,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { LocalStore, ReadingPosition } from '../storage/local-store.js';
@@ -59,6 +62,10 @@ export interface SyncClientOptions {
   createId?: () => string;
   now?: () => number;
 }
+
+export type ApprovalAnswer =
+  /** `allowEdits`면 이번 작업의 나머지 편집도 허용합니다. */
+  { decision: 'allow'; allowEdits?: boolean } | { decision: 'deny'; note?: string };
 
 /** 저장된 내용을 먼저 보여 주고, PC와 연결되면 달라진 부분만 반영합니다. 화면을 모릅니다. */
 export class SyncClient {
@@ -153,7 +160,10 @@ export class SyncClient {
   }
 
   /** 연결돼 있어야 합니다. 바뀐 결과는 방 목록으로 옵니다. */
-  async updateRoom(roomId: string, changes: { title?: string; archived?: boolean }): Promise<void> {
+  async updateRoom(
+    roomId: string,
+    changes: { title?: string; archived?: boolean; permissionMode?: PermissionMode },
+  ): Promise<void> {
     await this.#request({ type: 'room.update', roomId, ...changes });
   }
 
@@ -165,6 +175,22 @@ export class SyncClient {
   /** 이미 끝난 질문이면 `REQUEST_EXPIRED`를 던집니다. */
   async answerQuestion(requestId: string, answers: QuestionAnswers): Promise<void> {
     await this.#request({ type: 'question.respond', requestId, answers });
+  }
+
+  /** 이미 끝난 승인 요청이면 `REQUEST_EXPIRED`를 던집니다. */
+  async respondToApproval(requestId: string, answer: ApprovalAnswer): Promise<void> {
+    await this.#request({ type: 'approval.respond', requestId, ...answer });
+  }
+
+  /** 작업이 바꾼 파일을 되돌립니다. `conflict`면 사용자에게 확인하고 `overwrite`로 다시 부릅니다. */
+  undoFiles(
+    roomId: string,
+    target: { runId: string; paths: string[]; overwrite: boolean },
+  ): Promise<UndoResult> {
+    return this.#online().request(
+      { id: this.#createId(), type: 'files.undo', roomId, ...target },
+      undoResultSchema,
+    );
   }
 
   async interrupt(roomId: string, runId?: string): Promise<void> {

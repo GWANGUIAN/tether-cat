@@ -11,5 +11,7 @@ export function createClaudeEnv(
     if (value !== undefined && !/^(CLAUDE|ANTHROPIC)/i.test(name)) env[name] = value;
   }
   env['CLAUDE_CONFIG_DIR'] = configDir;
+  // 작업을 멈추거나 끝낸 뒤에도 계속 실행되는 명령을 만들지 않습니다.
+  env['CLAUDE_CODE_DISABLE_BACKGROUND_TASKS'] = '1';
   return env;
 }

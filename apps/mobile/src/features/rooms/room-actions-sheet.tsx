@@ -1,10 +1,20 @@
-import { ArchiveIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+import { ArchiveIcon, PencilSimpleIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
-import { Button, List, ListItem, Sheet, SheetContent, TextField, useToast } from '@tethercat/ui';
+import {
+  Button,
+  List,
+  ListItem,
+  RadioGroup,
+  Sheet,
+  SheetContent,
+  TextField,
+  useToast,
+} from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
+import { permissionOptions } from './permission-options.js';
 
 const MAX_TITLE_LENGTH = 60;
 
@@ -16,13 +26,15 @@ export interface RoomActionsSheetProps {
   onArchived?: () => void;
 }
 
-/** 채팅방의 이름을 바꾸거나 보관합니다. */
+type View = 'menu' | 'rename' | 'permission';
+
+/** 채팅방의 이름과 권한을 바꾸거나 보관합니다. */
 export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActionsSheetProps) {
-  const [isRenaming, setIsRenaming] = useState(false);
+  const [view, setView] = useState<View>('menu');
   const toast = useToast();
   const report = (error: unknown) => toast({ title: errorMessage(error), tone: 'danger' });
   const close = () => {
-    setIsRenaming(false);
+    setView('menu');
     onClose();
   };
   useBack(room !== undefined, close);
@@ -49,8 +61,21 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
   return (
     <Sheet open={room !== undefined} onOpenChange={(open) => !open && close()}>
       {room && (
-        <SheetContent title={isRenaming ? '이름 바꾸기' : room.title} closeLabel="닫기">
-          {isRenaming ? (
+        <SheetContent title={titles[view] ?? room.title} closeLabel="닫기">
+          {view === 'permission' && (
+            <RadioGroup
+              label="권한"
+              hideLabel
+              options={permissionOptions}
+              value={room.permissionMode}
+              onValueChange={(value) => {
+                const mode = permissionOptions.find((option) => option.value === value)?.value;
+                close();
+                client.updateRoom(room.id, { ...(mode && { permissionMode: mode }) }).catch(report);
+              }}
+            />
+          )}
+          {view === 'rename' && (
             <RenameForm
               title={room.title}
               onSave={async (title) => {
@@ -58,12 +83,21 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                 close();
               }}
             />
-          ) : (
+          )}
+          {view === 'menu' && (
             <List aria-label="채팅방으로 할 일">
               <ListItem
                 title="이름 바꾸기"
                 leading={<PencilSimpleIcon aria-hidden className="size-6" />}
-                onSelect={() => setIsRenaming(true)}
+                onSelect={() => setView('rename')}
+              />
+              <ListItem
+                title="권한"
+                description={
+                  permissionOptions.find(({ value }) => value === room.permissionMode)?.label
+                }
+                leading={<ShieldCheckIcon aria-hidden className="size-6" />}
+                onSelect={() => setView('permission')}
               />
               <ListItem
                 title="보관"
@@ -78,6 +112,8 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
     </Sheet>
   );
 }
+
+const titles: Partial<Record<View, string>> = { rename: '이름 바꾸기', permission: '권한' };
 
 function RenameForm({
   title,

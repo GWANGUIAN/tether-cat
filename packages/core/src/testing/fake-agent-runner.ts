@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { AppErrorException, createAppError, type Question } from '@tethercat/protocol';
+import { needsCare } from '../changes/file-rules.js';
+import { diffFile } from '../changes/diff-file.js';
+import { FileAccess } from '../workspaces/file-access.js';
 import type { AgentToolResult } from '../agent/agent-tool.js';
+import { runAgentTool } from '../agent/run-agent-tool.js';
 import type {
   AgentEvent,
   AgentInput,
@@ -8,6 +14,7 @@ import type {
   AgentRunner,
   AgentRunRequest,
   AgentRunResult,
+  Authorization,
   QuestionOutcome,
 } from '../ports/agent-runner.js';
 import { type Clock, systemClock } from '../ports/clock.js';
@@ -33,6 +40,8 @@ export interface FakeTurn {
   say(markdown: string): Promise<void>;
   /** 승인이 필요하면 받은 뒤 도구를 실행하고, 단계의 시작과 끝을 알립니다. */
   useTool(name: string, input: unknown): Promise<AgentToolResult>;
+  /** 승인을 받은 뒤 작업 폴더의 파일을 실제로 씁니다. */
+  editFile(path: string, text: string): Promise<Authorization>;
   /** 사용자의 답을 기다립니다. */
   ask(questions: Question[]): Promise<QuestionOutcome>;
   sleep(ms: number): Promise<void>;
@@ -134,7 +143,7 @@ class FakeRun implements AgentRun {
 
   #createTurn(history: string[]): FakeTurn {
     const { signal } = this.#turn;
-    const { onEvent, tools, requestApproval, askQuestions } = this.#request;
+    const { onEvent, tools, authorize, askQuestions } = this.#request;
     const inputs: string[] = [];
     const receive = () => {
       for (const input of this.#waiting.splice(0)) {
@@ -174,6 +183,12 @@ class FakeRun implements AgentRun {
         receive();
         return outcome;
       },
+      editFile: async (path, text) => {
+        signal.throwIfAborted();
+        const outcome = await untilAborted(editFile(this.#request, signal, path, text), signal);
+        receive();
+        return outcome;
+      },
       useTool: async (name, input) => {
         signal.throwIfAborted();
         const tool = tools.find((candidate) => candidate.name === name);
@@ -183,15 +198,8 @@ class FakeRun implements AgentRun {
         if (!tool.silent) {
           onEvent({ type: 'step.started', stepId, kind: tool.kind, label: title });
         }
-        const run = async (): Promise<AgentToolResult> => {
-          if (tool.risk !== 'none') {
-            const request = { risk: tool.risk, title, preview: { facts: [] }, signal };
-            const outcome = await requestApproval(request);
-            if (outcome !== 'allowed') return { text: `승인되지 않음: ${outcome}`, isError: true };
-          }
-          return tool.execute(input, { signal });
-        };
-        const result = await untilAborted(run(), signal).catch((error: unknown) => {
+        const run = runAgentTool(tool, input, { authorize, signal });
+        const result = await untilAborted(run, signal).catch((error: unknown) => {
           if (!tool.silent) onEvent({ type: 'step.finished', stepId, status: 'failed' });
           throw error;
         });
@@ -203,6 +211,35 @@ class FakeRun implements AgentRun {
       },
     };
   }
+}
+
+async function editFile(
+  { folder, authorize, changes }: AgentRunRequest,
+  signal: AbortSignal,
+  path: string,
+  text: string,
+): Promise<Authorization> {
+  const file = await new FileAccess(folder).resolvePath(path);
+  const authorization = await authorize({
+    risk: 'edit',
+    isOutsideFolder: file === undefined,
+    needsCare: needsCare(path),
+    title: '이 파일을 고칠까요?',
+    preview: async () => {
+      const before = file && (await readFile(file).catch(() => undefined));
+      const after = new TextEncoder().encode(text);
+      return { facts: [], diff: diffFile({ path, ...(before && { before }), after }) };
+    },
+    signal,
+  });
+  if (authorization.outcome !== 'allowed' || file === undefined || signal.aborted) {
+    return authorization;
+  }
+  await changes.willEdit(file);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, text);
+  await changes.didEdit(file);
+  return authorization;
 }
 
 function failed(error: unknown): AgentRunResult {

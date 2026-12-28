@@ -4,7 +4,20 @@ export {
   type AgentToolDefinition,
   type AgentToolResult,
   defineAgentTool,
+  rawPreview,
 } from './agent/agent-tool.js';
+export { runAgentTool, type RunAgentToolOptions } from './agent/run-agent-tool.js';
+export {
+  type ApprovalContext,
+  type ApprovalDecision,
+  decideApproval,
+  type ToolAction,
+} from './approvals/decide-approval.js';
+export { refusalForAgent, refusalForUser } from './approvals/refusal.js';
+export { visibleText } from './approvals/visible-text.js';
+export { ChangeStore, type RunChanges } from './changes/change-store.js';
+export { diffFile, type FileVersions } from './changes/diff-file.js';
+export { needsCare } from './changes/file-rules.js';
 export { checkPeerVersion, type PeerVersionResult } from './check-peer-version.js';
 export {
   createPhoneRequests,
@@ -18,10 +31,10 @@ export type {
   AgentRunner,
   AgentRunRequest,
   AgentRunResult,
-  ApprovalOutcome,
-  ApprovalRequest,
+  Authorization,
   QuestionOutcome,
   QuestionRequest,
+  ToolRequest,
 } from './ports/agent-runner.js';
 export type { BlobChunk, BlobStore } from './ports/blob-store.js';
 export { type Clock, systemClock } from './ports/clock.js';
@@ -40,6 +53,7 @@ export type {
   Workspace,
   WorkspaceStore,
 } from './ports/store.js';
+export type { ApprovalAnswer } from './rooms/active-run.js';
 export { findRoomFolder, type RoomFolderOptions } from './rooms/room-folder.js';
 export {
   type NewRoomOptions,
@@ -47,6 +61,7 @@ export {
   RoomService,
   type RoomServiceOptions,
   type RoomUpdate,
+  type UndoFilesOptions,
 } from './rooms/room-service.js';
 export { type AppSettings, appSettingsSchema } from './settings/app-settings.js';
 export { FileAccess } from './workspaces/file-access.js';

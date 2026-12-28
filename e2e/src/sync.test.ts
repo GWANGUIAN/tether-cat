@@ -1,8 +1,20 @@
-import { type LocalStore, pairByQr, type PairingRecord } from '@tethercat/client';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { type LocalStore, pairByQr, type PairingRecord, type RoomSession } from '@tethercat/client';
 import { createMemoryLocalStore } from '@tethercat/client/testing';
 import { echoScript } from '@tethercat/core/testing';
 import type { RoomOptions } from '@tethercat/protocol';
-import { afterEach, beforeAll, beforeEach, expect, inject, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from 'vitest';
 import { installPc, type PcInstallation, startPc, type TestPc } from './support/pc.js';
 import { openPhone, texts, until, WAIT } from './support/phone.js';
 
@@ -15,6 +27,7 @@ let store: LocalStore;
 beforeAll(async () => {
   installation = await installPc(relayUrl);
 });
+afterAll(() => rmSync(installation.root, { recursive: true, force: true }));
 beforeEach(async () => {
   pc = await startPc(installation);
   record = await pairByQr(await pc.createQr(), '내 폰');
@@ -242,6 +255,137 @@ it('질문에 답하면 앱을 다시 켠 뒤여도 같은 작업이 이어집�
   expect(findRequest()).toMatchObject({ outcome: 'answered', answers: { when: ['토요일'] } });
   pc.runner.script = echoScript;
   await client.stop();
+});
+
+const pendingApproval = (room: RoomSession) =>
+  room
+    .getView()
+    .room.items.flatMap((item) =>
+      item.kind === 'request' && item.outcome === undefined ? [item.request.requestId] : [],
+    )[0];
+const changedFiles = (room: RoomSession) =>
+  room.getView().room.items.find((item) => item.kind === 'files');
+
+/** 폰에서 폴더를 골라 새 채팅으로 지시합니다. */
+async function startWork() {
+  const id = crypto.randomUUID();
+  const folder = join(installation.root, id);
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'a.txt'), '사과');
+  pc.store.workspaces.save({
+    id,
+    name: '문서',
+    path: folder,
+    permissionMode: 'ask',
+    createdAt: Date.now(),
+  });
+  pc.runner.script = async (turn) => {
+    const { outcome } = await turn.editFile('a.txt', '포도');
+    await turn.say(`결과: ${outcome}`);
+  };
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const workspace = client.getState().snapshot?.workspaces.find((item) => item.id === id);
+  const room = client.openNewRoom();
+  await client.outbox.add({
+    roomId: room.roomId,
+    text: '고쳐 줘',
+    delivery: 'next',
+    newRoom: {
+      ...newRoom,
+      workspaceId: id,
+      permissionMode: workspace?.permissionMode ?? 'read_only',
+    },
+  });
+  await until(() => pendingApproval(room) !== undefined);
+  return {
+    client,
+    room,
+    requestId: pendingApproval(room) ?? '',
+    read: () => readFileSync(join(folder, 'a.txt'), 'utf8'),
+    write: (text: string) => writeFileSync(join(folder, 'a.txt'), text),
+  };
+}
+
+describe('폴더 작업과 승인', () => {
+  afterEach(() => {
+    pc.runner.script = echoScript;
+  });
+
+  it('폰에서 폴더를 골라 고치고, 비교하고, 되돌립니다', async () => {
+    const { client, room, requestId, read, write } = await startWork();
+    expect(read()).toBe('사과');
+    await client.respondToApproval(requestId, { decision: 'allow' });
+    // 두 번 눌러도 한 번만 실행합니다.
+    await expect(client.respondToApproval(requestId, { decision: 'allow' })).rejects.toThrow(
+      'REQUEST_EXPIRED',
+    );
+    await until(() => room.getView().room.status === 'done');
+    expect(read()).toBe('포도');
+    expect(texts(room).at(-1)).toBe('결과: allowed');
+    const changed = changedFiles(room);
+    expect(changed).toMatchObject({
+      files: [{ path: 'a.txt', additions: 1, deletions: 1, canUndo: true }],
+    });
+    const target = { runId: changed?.runId ?? '', paths: ['a.txt'] };
+    write('내가 고침');
+    expect(await client.undoFiles(room.roomId, { ...target, overwrite: false })).toEqual({
+      status: 'conflict',
+      paths: ['a.txt'],
+    });
+    expect(read()).toBe('내가 고침');
+    await client.undoFiles(room.roomId, { ...target, overwrite: true });
+    expect(read()).toBe('사과');
+    await until(() => {
+      const item = changedFiles(room);
+      return item?.kind === 'files' && item.undone.includes('a.txt');
+    });
+    await client.stop();
+  });
+
+  it('거절하며 쓴 지시를 전하고 실행하지 않습니다', async () => {
+    const { client, room, requestId, read } = await startWork();
+    await client.respondToApproval(requestId, { decision: 'deny', note: '  그대로 두세요  ' });
+    await until(() => room.getView().room.status === 'done');
+    expect(read()).toBe('사과');
+    const request = room.getView().room.items.find((item) => item.kind === 'request');
+    expect(request).toMatchObject({ outcome: 'denied', note: '그대로 두세요' });
+    await client.stop();
+  });
+
+  it('끊긴 폰에서는 답할 수 없고, 다시 이어지면 같은 요청에 답합니다', async () => {
+    const { client, requestId, room, read } = await startWork();
+    await client.stop();
+    const second = await openPhone(record, store);
+    const again = second.client.openRoom(room.roomId);
+    // 저장된 요청은 PC와 확인하기 전에는 보이기만 합니다.
+    await expect(second.client.respondToApproval(requestId, { decision: 'allow' })).rejects.toThrow(
+      'PC_OFFLINE',
+    );
+    expect(read()).toBe('사과');
+    await second.synced();
+    await until(() => pendingApproval(again) === requestId);
+    await second.client.respondToApproval(requestId, { decision: 'allow' });
+    await until(() => again.getView().room.status === 'done');
+    expect(read()).toBe('포도');
+    await second.client.stop();
+  });
+
+  it('승인을 기다리다 PC 앱이 꺼지면 실행하지 않고, 지난 요청에는 답할 수 없습니다', async () => {
+    const { client, requestId, room, read } = await startWork();
+    await pc.stop();
+    await until(() => !client.getState().synced || client.getState().pcOnline === false);
+    // 꺼진 동안 누른 허용이 다시 연결된 뒤에 도착해도 실행하지 않습니다.
+    const late = client.respondToApproval(requestId, { decision: 'allow' }).catch(String);
+    pc = await startPc(installation);
+    expect(await late).toMatch(/REQUEST_EXPIRED|PC_OFFLINE/);
+    await until(() => client.getState().synced && pendingApproval(room) === undefined);
+    await expect(client.respondToApproval(requestId, { decision: 'allow' })).rejects.toThrow(
+      'REQUEST_EXPIRED',
+    );
+    expect(read()).toBe('사과');
+    await client.stop();
+  });
 });
 
 it('PC에서 해제하면 폰이 바로 끊기고 저장한 대화를 지웁니다', async () => {

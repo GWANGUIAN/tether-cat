@@ -1,2 +1,3 @@
+export { permissionOptions } from './permission-options.js';
 export { RoomActionsSheet } from './room-actions-sheet.js';
 export { RoomsPage } from './rooms-page.js';

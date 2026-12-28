@@ -8,7 +8,7 @@ import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
-import { type ChatActions, ChatActionsContext } from './chat-actions.js';
+import { type ChatActions, ChatActionsContext, type RunTab } from './chat-actions.js';
 import { ChatComposer } from './chat-composer.js';
 import { currentStatus, headerStatus, isActiveStatus } from './chat-status.js';
 import { MessageList } from './message-list.js';
@@ -35,7 +35,7 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
   const room = useSyncExternalStore(session.subscribe, () => session.getView().room);
   const queued = useSyncExternalStore(client.outbox.subscribe, client.outbox.getMessages);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [openedRunId, setOpenedRunId] = useState<string>();
+  const [openedRun, setOpenedRun] = useState<{ id: string; tab: RunTab }>();
   const [choice, setChoice] = useNewChatChoice(snapshot?.workspaces ?? []);
   const toast = useToast();
   useBack(true, onBack);
@@ -72,7 +72,7 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
       },
       report,
       sendText: (text) => void client.outbox.add({ roomId, text, delivery: 'next' }).catch(report),
-      openRun: setOpenedRunId,
+      openRun: (id, tab = 'process') => setOpenedRun({ id, tab }),
     }),
     [roomId, client, platform, report, toast],
   );
@@ -122,9 +122,10 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
         />
         <RunSheet
           room={room}
-          runId={openedRunId}
+          opened={openedRun}
           isOnline={isOnline}
-          onClose={() => setOpenedRunId(undefined)}
+          isActive={isActiveStatus(status)}
+          onClose={() => setOpenedRun(undefined)}
         />
         <RoomActionsSheet
           client={client}

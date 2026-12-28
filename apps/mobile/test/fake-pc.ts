@@ -4,11 +4,13 @@ import {
   AppErrorException,
   createAppError,
   type ReceivedRoomEvent,
+  type PermissionMode,
   type RoomEvent,
   type RoomStatus,
   type RoomSummary,
   reduceRoom,
   type Snapshot,
+  type UndoResult,
 } from '@tethercat/protocol';
 
 type EventInput = RoomEvent extends infer E
@@ -22,6 +24,7 @@ interface FakeRoom {
   events: RoomEvent[];
   workspaceId?: string;
   archived: boolean;
+  permissionMode: PermissionMode;
 }
 
 /** 처음 연결한 방에서 보내는 최근 이벤트의 앞은 이력으로 요청해야 합니다. */
@@ -32,6 +35,8 @@ const CHUNK = 192 * 1024;
 export class FakePc {
   readonly rooms = new Map<string, FakeRoom>();
   readonly requests: ExecutableRequest[] = [];
+  /** 다음 되돌리기의 결과입니다. */
+  undoResults: UndoResult[] = [];
   readonly workspaces: Snapshot['workspaces'] = [];
   /** 받은 메시지를 바로 대화에 넣습니다. */
   autoReceive = true;
@@ -93,7 +98,7 @@ export class FakePc {
 
   addRoom({ title = '방', count = 0 }: { title?: string; count?: number } = {}): string {
     const roomId = createId();
-    this.rooms.set(roomId, { title, events: [], archived: false });
+    this.rooms.set(roomId, { title, events: [], archived: false, permissionMode: 'ask' });
     for (let i = 1; i <= count; i++) {
       if (i % 2 === 1) this.say(roomId, `질문 ${i}`);
       else this.answer(roomId, `답변 ${i}\n\n${'내용이 이어집니다. '.repeat((i % 7) + 1)}`);
@@ -211,6 +216,7 @@ export class FakePc {
           title: '새 채팅',
           events: [],
           archived: false,
+          permissionMode: request.permissionMode,
           ...(request.workspaceId !== undefined && { workspaceId: request.workspaceId }),
         });
         this.#sent.set(request.roomId, 0);
@@ -234,6 +240,7 @@ export class FakePc {
         const room = this.#room(request.roomId);
         room.title = request.title ?? room.title;
         room.archived = request.archived ?? room.archived;
+        room.permissionMode = request.permissionMode ?? room.permissionMode;
         this.#link?.onSnapshot(this.#snapshot());
         return null;
       }
@@ -242,6 +249,12 @@ export class FakePc {
         const end = request.beforeSeq - 1;
         const limit = Math.min(request.limit, PAGE);
         return { events: this.#room(request.roomId).events.slice(Math.max(0, end - limit), end) };
+      }
+      case 'files.undo': {
+        const result = this.undoResults.shift() ?? { status: 'done', failed: [] };
+        const { roomId, runId, paths } = request;
+        if (result.status === 'done') this.add(roomId, { type: 'files.undone', runId, paths });
+        return result;
       }
       case 'approval.respond':
       case 'question.respond':
@@ -253,7 +266,10 @@ export class FakePc {
   }
 }
 
-function summaryOf(id: string, { title, events, workspaceId, archived }: FakeRoom): RoomSummary {
+function summaryOf(
+  id: string,
+  { title, events, workspaceId, archived, permissionMode }: FakeRoom,
+): RoomSummary {
   const last = events.findLast(
     ({ type }) => type === 'message.user' || type === 'message.assistant',
   );
@@ -265,7 +281,7 @@ function summaryOf(id: string, { title, events, workspaceId, archived }: FakeRoo
     updatedAt: events.at(-1)?.ts ?? 0,
     pinned: false,
     archived,
-    permissionMode: 'ask',
+    permissionMode,
     connectorIds: [],
     ...(workspaceId !== undefined && { workspaceId }),
     ...(last?.type === 'message.user' && {
