@@ -26,6 +26,9 @@
     "@phosphor-icons/react": "2.1.10",
     "clsx": "2.1.1",
     "radix-ui": "1.10.1",
+    "react-markdown": "10.1.0",
+    "remark-cjk-friendly": "2.3.6",
+    "remark-gfm": "4.0.1",
     "tailwind-merge": "3.7.3",
     "tailwindcss": "catalog:"
   },
@@ -34,6 +37,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@types/hast": "3.0.4",
     "@types/node": "^24.19.5",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
