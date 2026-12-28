@@ -21,6 +21,7 @@
     "@phosphor-icons/react": "2.1.10",
     "@tailwindcss/vite": "catalog:",
     "@tethercat/agent": "workspace:*",
+    "@tethercat/browser": "workspace:*",
     "@tethercat/core": "workspace:*",
     "@tethercat/link": "workspace:*",
     "@tethercat/protocol": "workspace:*",

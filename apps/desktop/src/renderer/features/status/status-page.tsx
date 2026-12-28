@@ -1,4 +1,4 @@
-import { CloudIcon } from '@phosphor-icons/react';
+import { BrowserIcon, CloudIcon } from '@phosphor-icons/react';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -56,6 +56,24 @@ export function StatusPage({ state }: { state: AppState }) {
           title="Claude"
           summary={claude}
           action={state.claude.account.status === 'signed_in' && <LogoutButton />}
+        />
+        <StatusRow
+          icon={<BrowserIcon weight="fill" />}
+          title="브라우저"
+          summary={
+            state.browser.installed
+              ? {
+                  status: 'connected',
+                  label: '사용 가능',
+                  detail: '작업할 때 평소 쓰는 창과 별도로 전용 Chrome을 엽니다.',
+                }
+              : {
+                  status: 'attention',
+                  label: 'Chrome 없음',
+                  detail: 'Chrome을 설치하면 웹사이트 작업도 할 수 있습니다.',
+                }
+          }
+          action={null}
         />
       </List>
       {needsLogin && <ClaudeLogin claude={state.claude} />}

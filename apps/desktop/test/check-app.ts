@@ -231,6 +231,22 @@ async function checkTitleBar(app: ElectronApplication, page: Page): Promise<void
   step(`상단바에 ${name}과 버튼이 있고, 키보드로 트레이로 내렸다가 다시 엽니다`);
 }
 
+/** PC 앱에 함께 넣은 Playwright가 앱 안에서 실제 Chrome을 켜는지 봅니다. */
+async function checkChrome(app: ElectronApplication): Promise<void> {
+  const version = await app.evaluate(async ({ app: electronApp }) => {
+    const main = `${electronApp.getAppPath()}/dist/main.js`;
+    const load = process.getBuiltinModule('node:module').createRequire(main);
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- require는 형식을 알 수 없습니다.
+    const { chromium }: typeof import('playwright-core') = load('playwright-core');
+    const chrome = await chromium.launch({ channel: 'chrome', headless: true });
+    const found = chrome.version();
+    await chrome.close();
+    return found;
+  });
+  assert.match(version, /^\d+\./);
+  step(`PC 앱 안에서 Chrome ${version}을 켜고 닫습니다`);
+}
+
 let relay = await startRelay();
 let current: ElectronApplication | undefined;
 try {
@@ -293,6 +309,7 @@ try {
   step('다시 켜면 저장된 기기 키로 연결합니다');
 
   await checkTitleBar(app, page);
+  await checkChrome(app);
 
   stopTree(relay);
   await text(page, '연결 끊김');
@@ -330,6 +347,16 @@ try {
   await page.getByRole('option', { name: '어둡게' }).click();
   await page.waitForFunction("matchMedia('(prefers-color-scheme: dark)').matches");
   await shot(page, '5-settings-dark');
+  await page.getByLabel('열지 않을 사이트').fill('없는 주소');
+  await page.getByRole('button', { name: '추가', exact: true }).click();
+  await page.getByText(/사이트 주소를 확인해 주세요/).waitFor();
+  await page.getByLabel('열지 않을 사이트').fill('https://blocked.example.com/path?q=1');
+  await page.getByRole('button', { name: '추가', exact: true }).click();
+  await text(page, 'blocked.example.com');
+  await shot(page, '5-settings-browser');
+  await page.getByRole('button', { name: 'blocked.example.com 빼기' }).click();
+  await page.getByText('blocked.example.com', { exact: true }).waitFor({ state: 'detached' });
+  step('열지 않을 사이트를 더하고 뺍니다');
   await page.getByRole('button', { name: '보기' }).click();
   await page.getByText('app.started').first().waitFor();
   await shot(page, '5-log');

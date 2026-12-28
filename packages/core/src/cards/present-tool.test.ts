@@ -15,7 +15,11 @@ function setUp() {
       return { name: path, blobId: crypto.randomUUID(), size: 1, mime: 'text/plain' };
     },
   });
-  return { tool, shown, present: (card: unknown) => tool.execute({ card }, { signal }) };
+  return {
+    tool,
+    shown,
+    present: async (card: unknown) => (await tool.inspect({ card }, { signal })).execute(),
+  };
 }
 
 const facts = { kind: 'facts', facts: [{ label: '번호', value: '12' }] };

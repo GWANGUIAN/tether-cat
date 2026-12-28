@@ -13,6 +13,7 @@ import {
 } from '@tethercat/ui';
 import { useMemo } from 'react';
 import { useBack } from '../../lib/back-stack.js';
+import { BrowserView } from './browser-view.js';
 import { CardView } from './cards/card-view.js';
 import { ChangesPanel } from './changes/changes-panel.js';
 import { type RunTab, useChatActions } from './chat-actions.js';
@@ -42,6 +43,7 @@ export function RunSheet({ room, opened, isOnline, isActive, onClose }: RunSheet
             run={run}
             items={room.items}
             tab={opened.tab}
+            isOnline={isOnline}
             canUndo={isOnline && !isActive}
           />
         </SheetContent>
@@ -70,22 +72,26 @@ function RunDetails({
   run,
   items,
   tab,
+  isOnline,
   canUndo,
 }: {
   run: RunState;
   items: readonly TimelineItem[];
   tab: RunTab;
+  isOnline: boolean;
   canUndo: boolean;
 }) {
   const { process, results } = useMemo(() => splitRun(run, items), [run, items]);
   const { openLink } = useChatActions();
   const changes = items.find((item) => item.kind === 'files' && item.runId === run.id);
   const hasCommand = run.steps.some(({ kind }) => kind === 'command');
+  const usesBrowser = run.steps.some(({ kind }) => kind === 'browser');
   const hidden = countSteps(run) - run.steps.length;
   return (
     <Tabs defaultValue={tab}>
       <TabsList className="w-full">
         <TabsTrigger value="process">과정</TabsTrigger>
+        {usesBrowser && <TabsTrigger value="screen">화면</TabsTrigger>}
         <TabsTrigger value="result">결과</TabsTrigger>
         {(changes ?? hasCommand) && <TabsTrigger value="changes">바뀐 파일</TabsTrigger>}
       </TabsList>
@@ -104,6 +110,11 @@ function RunDetails({
           items={process.map((item) => toRow(item, openLink))}
         />
       </TabsContent>
+      {usesBrowser && (
+        <TabsContent value="screen">
+          <BrowserView isRunning={run.status === 'running'} isOnline={isOnline} />
+        </TabsContent>
+      )}
       <TabsContent value="result" className="flex flex-col gap-4">
         {results.length === 0 && (
           <p className="py-6 text-center text-label text-text-muted">

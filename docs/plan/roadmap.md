@@ -17,8 +17,8 @@
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 완료 | [16](https://github.com/GWANGUIAN/tether-cat/pull/16) |
 | [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 완료 | [19](https://github.com/GWANGUIAN/tether-cat/pull/19) |
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 완료 | [22](https://github.com/GWANGUIAN/tether-cat/pull/22) |
-| [S11b](sessions/S11b.md) | PC 앱 마무리·앱 이름 | S11 | PR | [23](https://github.com/GWANGUIAN/tether-cat/pull/23) |
-| [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 대기 | |
+| [S11b](sessions/S11b.md) | PC 앱 마무리·앱 이름 | S11 | 완료 | [23](https://github.com/GWANGUIAN/tether-cat/pull/23) |
+| [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | PR | [25](https://github.com/GWANGUIAN/tether-cat/pull/25) |
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 대기 | |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 대기 | |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 대기 | |
@@ -51,6 +51,14 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S12 (2026-12-29)
+
+- 프로토콜은 `3.1` 그대로지만 로그인 카드와 화면 보기를 쓰려면 PC 앱과 폰 앱을 모두 새로 설치합니다.
+- 입력만으로 위험을 알 수 없는 도구는 `AgentTool`의 `inspect`를 씁니다. `risk`와 `preview`로 충분하면 그대로 둡니다. 브라우저를 고치기 전에 [ADR 0011](../adr/0011-browser.md)의 확인한 동작과 한계를 봅니다.
+- 브라우저 테스트는 화면 없는 Chromium을 씁니다. `TETHERCAT_TEST_CHANNEL=chrome`을 주면 실제 Chrome으로 실행합니다. Playwright를 올리면 둘 다 실행합니다.
+- Playwright의 오류 글에는 입력한 비밀번호가 들어 있습니다. 로그에 남기거나 다른 오류의 `cause`로 붙이지 않습니다.
+- 사이트의 로그인 상태는 `~/.tethercat/browser`, 내려받은 파일은 `~/.tethercat/downloads`에 있습니다. 캡처는 `blobs`에 쌓이고 아직 지우지 않습니다.
 
 ### S11b (2026-12-28)
 

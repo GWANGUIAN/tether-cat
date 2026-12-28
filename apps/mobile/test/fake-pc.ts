@@ -154,6 +154,13 @@ export class FakePc {
     });
   }
 
+  /** 작업이 쓰는 브라우저의 지금 화면을 보냅니다. */
+  showBrowser(roomId: string, runId: string, image: Uint8Array): void {
+    const blobId = createId();
+    this.files.set(blobId, image);
+    this.#link?.onEphemeral([{ kind: 'browser.frame', roomId, runId, blobId }]);
+  }
+
   /** 저장하지 않고 화면에만 보내는, 쓰는 중인 답변입니다. */
   write(roomId: string, runId: string, messageId: string, offset: number, text: string): void {
     this.#link?.onEphemeral([{ kind: 'text.delta', roomId, runId, messageId, offset, text }]);

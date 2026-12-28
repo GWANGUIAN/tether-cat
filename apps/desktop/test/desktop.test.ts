@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ClaudeAccount } from '@tethercat/agent';
-import { FakeAgentRunner } from '@tethercat/core/testing';
+import { FakeAgentRunner, FakeBrowser } from '@tethercat/core/testing';
 import {
   createDeviceIdentity,
   type DeviceIdentity,
@@ -30,6 +30,7 @@ let running: ReturnType<typeof startApp> | undefined;
 /** 밖의 것(Electron, 네트워크, Claude)만 가짜로 바꾼 PC 앱입니다. */
 function startApp(encryption = new FakeEncryption(), devTools = true) {
   const runner = new FakeAgentRunner();
+  const browser = new FakeBrowser();
   const dataDir = join(root, 'data');
   const paths = {
     root: dataDir,
@@ -41,6 +42,8 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     claude: join(dataDir, 'claude'),
     rooms: join(dataDir, 'rooms'),
     blobs: join(dataDir, 'blobs'),
+    browser: join(dataDir, 'browser'),
+    downloads: join(dataDir, 'downloads'),
     changes: join(dataDir, 'changes'),
     scratch: join(dataDir, 'scratch'),
     electron: join(dataDir, 'electron'),
@@ -88,6 +91,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     onState: (state) => states.push(state),
     overrides: {
       agentRunner: runner,
+      browser: Object.assign(browser, { stop: async () => {} }),
       claudeCli: {
         readAccount: async () => claude.account,
         startLogin: () => {
@@ -144,6 +148,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     ...app,
     dataDir,
     runner,
+    browser,
     states,
     registered,
     links,
@@ -395,9 +400,73 @@ describe('폰 연결', () => {
     expect(app.store.rooms.list()).toMatchObject([{ id: roomId }]);
     await vi.waitFor(() => expect(app.sent.at(-1)?.rooms).toMatchObject([{ id: roomId }]));
   });
+
+  it('폰이 보낸 로그인 값은 브라우저에만 전하고 파일에 남기지 않습니다', async () => {
+    const { app, link } = await startConnected();
+    await app.invoke('loginClaude', { mode: 'browser' });
+    await vi.waitFor(async () =>
+      expect((await app.state()).claude.account.status).toBe('signed_in'),
+    );
+    app.runner.script = async (turn) => {
+      await turn.say((await turn.useTool('browser_login', {})).text);
+    };
+    const context = { deviceId: phone.deviceId };
+    const roomId = randomUUID();
+    await link.handler.execute(
+      { id: randomUUID(), type: 'room.create', roomId, permissionMode: 'ask', connectorIds: [] },
+      context,
+    );
+    await link.handler.execute(
+      {
+        id: randomUUID(),
+        type: 'message.send',
+        roomId,
+        text: '로그인해 줘',
+        attachments: [],
+        delivery: 'next',
+      },
+      context,
+    );
+    const request = await vi.waitFor(() => {
+      const pending = app.sent.at(-1)?.pendingRequests[0];
+      if (pending?.type !== 'secret.requested') throw new Error('아직 묻지 않았습니다.');
+      return pending;
+    });
+    const values = { field1: 'cat@example.test', field2: 'Mock-Pa55&word!' };
+    await link.handler.execute(
+      {
+        id: randomUUID(),
+        type: 'secret.respond',
+        requestId: request.requestId,
+        response: { kind: 'values', values },
+      },
+      context,
+    );
+    await vi.waitFor(() => expect(app.store.rooms.get(roomId)?.status).toBe('done'));
+    expect(app.browser.received).toEqual([values]);
+    expect(app.browser.openCount).toBe(0);
+    for (const file of readdirSync(app.dataDir, { recursive: true, withFileTypes: true })) {
+      if (!file.isFile()) continue;
+      const content = readFileSync(join(file.parentPath, file.name)).toString('latin1');
+      expect(Object.values(values).filter((value) => content.includes(value))).toEqual([]);
+    }
+  });
 });
 
 describe('폴더와 설정', () => {
+  it('열지 않을 사이트는 도메인만 저장하고, 주소가 아니면 거부합니다', async () => {
+    let app = await restart();
+    await app.invoke('blockSite', { site: 'https://Blocked.example.com/path?token=1' });
+    await app.invoke('blockSite', { site: 'blocked.example.com' });
+    expect(await app.invoke('blockSite', { site: '없는 주소' })).toMatchObject({
+      error: { code: 'INVALID_INPUT' },
+    });
+    app = await restart();
+    expect((await app.state()).settings.blockedSites).toEqual(['blocked.example.com']);
+    await app.invoke('unblockSite', { site: 'blocked.example.com' });
+    expect((await app.state()).settings.blockedSites).toEqual([]);
+  });
+
   it('다시 켜도 남아 있고, 사라진 폴더는 표시합니다', async () => {
     const folder = join(root, '문서');
     mkdirSync(folder);

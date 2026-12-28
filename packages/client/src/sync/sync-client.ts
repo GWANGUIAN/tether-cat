@@ -20,6 +20,7 @@ import {
 import { z } from 'zod';
 import type { LocalStore, ReadingPosition } from '../storage/local-store.js';
 import { BlobCache } from './blob-cache.js';
+import { BrowserWatcher } from './browser-watcher.js';
 import {
   type Cache,
   CACHE_VERSION,
@@ -72,6 +73,7 @@ export class SyncClient {
   readonly outbox: Outbox;
   readonly blobs: BlobCache;
   readonly reads: ReadTracker;
+  readonly #watcher: BrowserWatcher;
   readonly #options: SyncClientOptions;
   readonly #createId: () => string;
   readonly #state = new Observable<ClientState>({
@@ -112,6 +114,10 @@ export class SyncClient {
       },
     });
     this.blobs = new BlobCache(options.store, () => this.#online());
+    this.#watcher = new BrowserWatcher({
+      setWatching: (roomId, enabled) => this.#request({ type: 'browser.watch', roomId, enabled }),
+      download: (blobId, isCancelled) => this.blobs.peek(blobId, { isCancelled }),
+    });
     this.reads = new ReadTracker(options.store, (error) => this.#log('view.unwritable', error));
   }
 
@@ -180,6 +186,30 @@ export class SyncClient {
   /** 이미 끝난 승인 요청이면 `REQUEST_EXPIRED`를 던집니다. */
   async respondToApproval(requestId: string, answer: ApprovalAnswer): Promise<void> {
     await this.#request({ type: 'approval.respond', requestId, ...answer });
+  }
+
+  /**
+   * 로그인 값을 PC에 보냅니다. 보내지 못해도 저장하거나 다시 보내지 않습니다. 이미 끝난 요청이면
+   * `REQUEST_EXPIRED`를 던집니다.
+   */
+  async submitSecrets(requestId: string, values: Record<string, string>): Promise<void> {
+    await this.#request({
+      type: 'secret.respond',
+      requestId,
+      response: { kind: 'values', values },
+    });
+  }
+
+  async cancelSecrets(requestId: string): Promise<void> {
+    await this.#request({ type: 'secret.respond', requestId, response: { kind: 'cancelled' } });
+  }
+
+  /**
+   * 작업이 쓰는 브라우저 화면(JPEG)을 받습니다. 연결이 끊겼다 이어지면 다시 받고, 돌려받은 함수를
+   * 부르면 PC도 더 보내지 않습니다.
+   */
+  watchBrowser(roomId: string, onFrame: (image: Uint8Array) => void): () => void {
+    return this.#watcher.watch(roomId, onFrame);
   }
 
   /** 작업이 바꾼 파일을 되돌립니다. `conflict`면 사용자에게 확인하고 `overwrite`로 다시 부릅니다. */
@@ -328,6 +358,7 @@ export class SyncClient {
     });
     if (!isFirst) return;
     this.outbox.setOnline(true);
+    this.#watcher.resume();
     void this.#prefetch(snapshot, writer);
   }
 
@@ -343,6 +374,7 @@ export class SyncClient {
 
   #handleEphemeral(items: readonly Ephemeral[]): void {
     for (const item of items) {
+      if (item.kind === 'browser.frame') this.#watcher.receive(item.roomId, item.blobId);
       if (item.kind !== 'text.delta') continue;
       const answers = addDelta(this.#answers.get(item.roomId) ?? [], item);
       this.#answers.set(item.roomId, answers);

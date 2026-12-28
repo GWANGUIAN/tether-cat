@@ -43,13 +43,18 @@ function setUp(script: FakeScript = echoScript) {
     onEphemeral: () => {},
     onError: () => {},
   });
-  const phone = createPhoneRequests({
+  const requests = createPhoneRequests({
     pcName: 'PC',
     store,
     rooms,
     blobs,
     isClaudeReady: () => true,
+    isBrowserReady: () => false,
   });
+  const phone = {
+    ...requests,
+    execute: (request: ExecutablePhoneRequest) => requests.execute(request, { deviceId: 'phone' }),
+  };
   const create = async (roomId: string = randomUUID()) => {
     await phone.execute({
       id: randomUUID(),
@@ -153,8 +158,8 @@ it('중단하면 기다리던 승인도 상태에서 사라집니다', async () 
   expect((await phone.snapshot()).pendingRequests).toEqual([]);
 });
 
-it('없는 방과 폴더, 아직 만들지 않은 기능을 오류로 알립니다', async () => {
-  const { phone, create } = setUp();
+it('없는 방과 폴더를 오류로 알립니다', async () => {
+  const { phone } = setUp();
   const id = randomUUID();
   const missing = randomUUID();
   expect(
@@ -178,10 +183,8 @@ it('없는 방과 폴더, 아직 만들지 않은 기능을 오류로 알립니�
     ),
   ).toBe('NOT_FOUND');
   expect(
-    await codeOf(
-      phone.execute({ id, type: 'browser.watch', roomId: await create(), enabled: true }),
-    ),
-  ).toBe('INTERNAL');
+    await codeOf(phone.execute({ id, type: 'browser.watch', roomId: missing, enabled: true })),
+  ).toBe('NOT_FOUND');
 });
 
 it('같은 ID로 다시 만들어도 이미 있는 방을 그대로 둡니다', async () => {

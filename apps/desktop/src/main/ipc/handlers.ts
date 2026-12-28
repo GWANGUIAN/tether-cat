@@ -1,4 +1,5 @@
 import type { ClaudeAuth } from '@tethercat/agent';
+import { parseSite } from '@tethercat/browser';
 import type { Store, WorkspaceService } from '@tethercat/core';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { z } from 'zod';
@@ -111,6 +112,22 @@ export function createIpcHandlers({
       }
       if (closeAction !== undefined) store.settings.update({ closeAction });
       if (launchAtLogin !== undefined) shell.setLaunchAtLogin(launchAtLogin);
+      return undefined;
+    }),
+    blockSite: handle(ipcContract.blockSite, ({ site: text }) => {
+      const site = parseSite(text);
+      if (site === undefined) {
+        throw new AppErrorException(
+          createAppError('INVALID_INPUT', '사이트 주소를 확인해 주세요. 예: example.com'),
+        );
+      }
+      const { blockedSites } = store.settings.get();
+      store.settings.update({ blockedSites: [...new Set([...blockedSites, site])].toSorted() });
+      return undefined;
+    }),
+    unblockSite: handle(ipcContract.unblockSite, ({ site }) => {
+      const { blockedSites } = store.settings.get();
+      store.settings.update({ blockedSites: blockedSites.filter((saved) => saved !== site) });
       return undefined;
     }),
     hideToTray: handle(ipcContract.hideToTray, () => {

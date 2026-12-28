@@ -17,6 +17,8 @@ const methods: Record<IpcMethod, true> = {
   updateWorkspace: true,
   removeWorkspace: true,
   updateSettings: true,
+  blockSite: true,
+  unblockSite: true,
   hideToTray: true,
   finishOnboardingStep: true,
   readLog: true,

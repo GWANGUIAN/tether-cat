@@ -4,6 +4,7 @@ export {
   type AgentToolDefinition,
   type AgentToolResult,
   defineAgentTool,
+  type InspectedToolCall,
   rawPreview,
 } from './agent/agent-tool.js';
 export { runAgentTool, type RunAgentToolOptions } from './agent/run-agent-tool.js';
@@ -37,6 +38,13 @@ export type {
   ToolRequest,
 } from './ports/agent-runner.js';
 export type { BlobChunk, BlobStore } from './ports/blob-store.js';
+export type {
+  BrowserHost,
+  BrowserPort,
+  BrowserSession,
+  SecretOutcome,
+  SecretRequest,
+} from './ports/browser.js';
 export { type Clock, systemClock } from './ports/clock.js';
 export { type SecretName, type SecretStore, SecretStoreError } from './ports/secret-store.js';
 export type {
@@ -53,7 +61,7 @@ export type {
   Workspace,
   WorkspaceStore,
 } from './ports/store.js';
-export type { ApprovalAnswer } from './rooms/active-run.js';
+export type { ApprovalAnswer, SecretAnswer } from './rooms/active-run.js';
 export { findRoomFolder, type RoomFolderOptions } from './rooms/room-folder.js';
 export {
   type NewRoomOptions,

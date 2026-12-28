@@ -12,6 +12,7 @@ import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { RelayForm } from '../relay/index.js';
+import { BlockedSites } from './blocked-sites.js';
 import { DiagnosticLogDialog } from './diagnostic-log-dialog.js';
 
 type Settings = AppState['settings'];
@@ -74,6 +75,9 @@ export function SettingsPage({ state }: { state: AppState }) {
             trailing={<RegisterDialog url={state.relay.url} />}
           />
         </List>
+      </Section>
+      <Section title="브라우저">
+        <BlockedSites sites={state.settings.blockedSites} />
       </Section>
       <Section title="진단">
         <List variant="card">

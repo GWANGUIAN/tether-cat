@@ -1,13 +1,15 @@
-import { Banner, cn } from '@tethercat/ui';
+import { cn } from '@tethercat/ui';
 import { memo } from 'react';
 import { AnswerMessage } from './answer-message.js';
 import { ApprovalItem } from './approval-item.js';
+import { CaptureItem } from './capture-item.js';
 import { CardView } from './cards/card-view.js';
 import { ChangesItem } from './changes/changes-item.js';
 import { formatDay } from './labels.js';
 import { QuestionItem } from './question-item.js';
 import { isSameRow, type Row } from './rows.js';
 import { RunSummary } from './run-summary.js';
+import { SecretItem } from './secret-item.js';
 import { UserMessage } from './user-message.js';
 
 const rowClass =
@@ -101,21 +103,16 @@ function RequestItem({
       />
     );
   }
-  // 로그인 값 입력은 S12에서 만듭니다.
   return (
-    <Banner tone={outcome === undefined ? 'accent' : 'neutral'} title="로그인 값이 필요해요">
-      {outcome === undefined ? '이 버전의 앱에서는 아직 답할 수 없습니다.' : '처리했습니다.'}
-    </Banner>
+    <SecretItem request={request} isOnline={isOnline} {...(outcome !== undefined && { outcome })} />
   );
 }
 
 function OtherItem({ item }: { item: Extract<Row, { kind: 'other' }>['item'] }) {
+  if (item.kind === 'image') return <CaptureItem item={item} />;
   return (
     <p className="text-caption text-text-muted">
-      {item.kind === 'unknown'
-        ? (item.fallbackText ?? '앱을 업데이트하면 볼 수 있는 내용입니다.')
-        : // 화면 캡처는 S12부터 보여 줍니다.
-          '아직 보여 줄 수 없는 결과입니다.'}
+      {item.fallbackText ?? '앱을 업데이트하면 볼 수 있는 내용입니다.'}
     </p>
   );
 }

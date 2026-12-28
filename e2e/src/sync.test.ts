@@ -431,3 +431,53 @@ it('PC에서 해제하면 폰이 바로 끊기고 저장한 대화를 지웁니�
   expect(await store.readDraft(roomId)).toBeUndefined();
   expect(client.getState().snapshot).toBeUndefined();
 });
+
+it('로그인 값은 PC의 도구에만 전하고 어디에도 남기지 않습니다', async () => {
+  const password = 'Mock-Pa55&word!';
+  pc.runner.script = async (turn) => {
+    await turn.say((await turn.useTool('browser_login', {})).text);
+  };
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const roomId = await pc.say('로그인해 줘');
+  const room = client.openRoom(roomId);
+  const request = () => client.getState().snapshot?.pendingRequests[0];
+  await until(() => request()?.type === 'secret.requested');
+  const values = { field1: 'cat@example.test', field2: password };
+  await client.submitSecrets(request()?.requestId ?? '', values);
+  await until(roomIsIdle(roomId));
+  expect(pc.browser.received).toEqual([values]);
+  await until(() => texts(room).includes('submitted'));
+  await client.stop();
+  const cache = await store.readCache();
+  const saved = JSON.stringify([
+    cache,
+    await store.readOutbox(),
+    pc.store.rooms.eventsAfter(roomId, 0, 100),
+    pc.runner.requests.map(({ inputs }) => inputs),
+  ]);
+  expect(saved).not.toContain(password);
+  pc.runner.script = echoScript;
+});
+
+it('폰이 화면을 보는 동안만 브라우저 화면을 보냅니다', async () => {
+  pc.browser.screen = new Uint8Array([1, 2, 3]);
+  pc.runner.script = (turn) => turn.sleep(60_000);
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const roomId = await pc.say('화면 보여 줘');
+  const frames: Uint8Array[] = [];
+  const close = client.watchBrowser(roomId, (image) => frames.push(image));
+  await until(() => frames.length === 1);
+  expect(frames[0]).toEqual(new Uint8Array([1, 2, 3]));
+  pc.browser.screen = new Uint8Array([4]);
+  await until(() => frames.length === 2);
+  close();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  pc.browser.screen = new Uint8Array([5]);
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect(frames).toHaveLength(2);
+  await client.stop();
+  await pc.rooms.interrupt(roomId);
+  pc.runner.script = echoScript;
+});

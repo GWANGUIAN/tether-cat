@@ -1,8 +1,9 @@
 import type { FileRef } from '@tethercat/protocol';
 import { Markdown } from '@tethercat/ui';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
 import { markdownLabels } from '../labels.js';
+import { BytesImage } from './bytes-image.js';
 
 /** 긴 글을 한 번에 그리면 화면이 멈춥니다. 나머지는 저장해서 봅니다. */
 const MAX_PREVIEW_CHARS = 50_000;
@@ -21,18 +22,11 @@ const NoPreview = () => (
 
 function ImagePreview({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuffer> }) {
   const [isBroken, setIsBroken] = useState(false);
-  const show = useCallback(
-    (image: HTMLImageElement) => {
-      const url = URL.createObjectURL(new Blob([data], { type: file.mime }));
-      image.src = url;
-      return () => URL.revokeObjectURL(url);
-    },
-    [data, file.mime],
-  );
   if (isBroken) return <NoPreview />;
   return (
-    <img
-      ref={show}
+    <BytesImage
+      data={data}
+      mime={file.mime}
       alt={file.name}
       onError={() => setIsBroken(true)}
       className="mx-auto max-h-[60dvh] rounded-md object-contain"

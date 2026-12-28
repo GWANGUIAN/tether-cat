@@ -18,6 +18,7 @@ export interface PhoneRequestsOptions {
   rooms: RoomService;
   blobs: BlobStore;
   isClaudeReady: () => boolean;
+  isBrowserReady: () => boolean;
 }
 
 /** 이어받기와 파일 조각은 `link`가 처리하고, 나머지 요청만 넘깁니다. */
@@ -30,6 +31,7 @@ export function createPhoneRequests({
   rooms,
   blobs,
   isClaudeReady,
+  isBrowserReady,
 }: PhoneRequestsOptions) {
   const history = (
     roomId: string,
@@ -44,7 +46,10 @@ export function createPhoneRequests({
   };
 
   return {
-    execute: async (request: ExecutablePhoneRequest): Promise<unknown> => {
+    execute: async (
+      request: ExecutablePhoneRequest,
+      { deviceId }: { deviceId: string },
+    ): Promise<unknown> => {
       switch (request.type) {
         case 'room.create': {
           const { roomId, workspaceId, permissionMode, connectorIds, model } = request;
@@ -100,9 +105,20 @@ export function createPhoneRequests({
         case 'question.respond':
           rooms.respondToQuestions(request.requestId, request.answers);
           return null;
-        case 'secret.respond':
+        case 'secret.respond': {
+          const { requestId, response } = request;
+          rooms.respondToSecrets(
+            requestId,
+            response.kind === 'values'
+              ? { outcome: 'submitted', values: response.values }
+              : { outcome: 'cancelled' },
+          );
+          return null;
+        }
         case 'browser.watch':
-          throw unsupported();
+          requireRoom(store, request.roomId);
+          rooms.watch.set(request.roomId, deviceId, request.enabled);
+          return null;
       }
     },
     snapshot: async (): Promise<Snapshot> => ({
@@ -115,15 +131,16 @@ export function createPhoneRequests({
       pc: {
         name: pcName,
         claude: isClaudeReady() ? 'ready' : 'login_required',
-        browser: 'unavailable',
+        browser: isBrowserReady() ? 'ready' : 'unavailable',
         ...(rooms.work().paused && { paused: true }),
       },
     }),
     currentAnswers: () => rooms.currentAnswers(),
     eventsAfter: async (roomId: string, afterSeq: number, limit: number) =>
       store.rooms.eventsAfter(roomId, afterSeq, limit),
-    readBlob: (blobId: string, offset: number, maxBytes: number) =>
-      blobs.read(blobId, offset, maxBytes),
+    /** 실시간 화면은 저장하지 않아 메모리에서 읽습니다. */
+    readBlob: async (blobId: string, offset: number, maxBytes: number) =>
+      rooms.watch.read(blobId, offset, maxBytes) ?? blobs.read(blobId, offset, maxBytes),
   };
 }
 

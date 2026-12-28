@@ -24,6 +24,12 @@ import type {
   QuestionRequest,
   ToolRequest,
 } from '../ports/agent-runner.js';
+import type {
+  BrowserPort,
+  BrowserSession,
+  SecretOutcome,
+  SecretRequest,
+} from '../ports/browser.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
 import type { Room, RoomChanges, RoomStore } from '../ports/store.js';
@@ -31,6 +37,7 @@ import {
   APPROVAL_TIMEOUT_MS,
   PendingRequests,
   QUESTION_TIMEOUT_MS,
+  SECRET_TIMEOUT_MS,
   type Unanswered,
 } from './pending-requests.js';
 import type { EventDraft, RoomLog } from './room-log.js';
@@ -50,6 +57,8 @@ export interface ActiveRunDeps {
   tools: readonly AgentTool[];
   blobs: BlobStore;
   changes: ChangeStore;
+  /** 없으면 브라우저 도구를 주지 않습니다. */
+  browser?: BrowserPort;
   findFolder: (room: Room) => Promise<string>;
   onEphemeral: (item: Ephemeral) => void;
   /** 예상하지 못한 오류입니다. 진단 로그에 남깁니다. */
@@ -68,6 +77,10 @@ interface Answered {
   answers: QuestionAnswers;
 }
 
+/** 폰이 보낸 로그인 값입니다. 이벤트에는 `outcome`만 남깁니다. */
+export type SecretAnswer =
+  Extract<SecretOutcome, { outcome: 'submitted' }> | { outcome: 'cancelled' };
+
 type StopReason = 'user' | 'timeout' | 'shutdown';
 
 /** 앱이 꺼져 끝난 작업입니다. 저절로 다시 실행하지 않고 사용자가 이어 가게 합니다. */
@@ -83,6 +96,7 @@ export class ActiveRun {
   readonly #deps: ActiveRunDeps;
   readonly #approvals: PendingRequests<ApprovalAnswer>;
   readonly #questions: PendingRequests<Answered>;
+  readonly #secrets: PendingRequests<SecretAnswer>;
   #startedAt = 0;
   #stepCount = 0;
   #agentRun: AgentRun | undefined;
@@ -97,6 +111,7 @@ export class ActiveRun {
   /** 사용자가 이번 작업 동안 폴더 안의 편집을 허용했습니다. */
   #editsAllowed = false;
   #changes: RunChanges | undefined;
+  #browser: BrowserSession | undefined;
   #cancelTimer = () => {};
   #remainingMs = RUN_TIMEOUT_MS;
   #timerStartedAt = 0;
@@ -109,6 +124,10 @@ export class ActiveRun {
     );
     this.#questions = new PendingRequests(deps.clock, QUESTION_TIMEOUT_MS, (id, result) =>
       this.#resolved(id, result),
+    );
+    // 로그인 값은 도구에만 넘기고 기록에는 결과만 남깁니다.
+    this.#secrets = new PendingRequests(deps.clock, SECRET_TIMEOUT_MS, (id, { outcome }) =>
+      this.#resolved(id, { outcome }),
     );
     this.finished = this.#run();
   }
@@ -133,6 +152,12 @@ export class ActiveRun {
     this.#agentRun?.send(input, delivery);
     // 카드에 답하는 대신 메시지를 보냈습니다. 닫지 않으면 메시지가 답을 기다리는 동안 전달되지 않습니다.
     this.#questions.cancelAll();
+    this.#secrets.cancelAll();
+  }
+
+  /** 브라우저를 쓰고 있으면 지금 화면입니다. */
+  async captureBrowser(): Promise<Uint8Array | undefined> {
+    return this.#isFinished ? undefined : this.#browser?.capture();
   }
 
   respondToApproval(requestId: string, answer: ApprovalAnswer): boolean {
@@ -141,6 +166,10 @@ export class ActiveRun {
 
   respondToQuestions(requestId: string, answers: QuestionAnswers): boolean {
     return this.#questions.settle(requestId, { outcome: 'answered', answers });
+  }
+
+  respondToSecrets(requestId: string, answer: SecretAnswer): boolean {
+    return this.#secrets.settle(requestId, answer);
   }
 
   /** 끝날 때까지 기다리려면 `finished`를 씁니다. */
@@ -166,6 +195,7 @@ export class ActiveRun {
     }
     this.#isFinished = true;
     this.#cancelTimer();
+    await this.#browser?.close().catch(this.#deps.onError);
     await this.#recordChanges();
     const { status, error } = this.#outcome(result);
     try {
@@ -200,6 +230,18 @@ export class ActiveRun {
     // 폴더를 찾는 동안 더 온 지시까지 함께 전달합니다.
     const inputs = rooms.get(this.#roomId)?.pendingInputs ?? [];
     this.#changes = this.#deps.changes.open(this.id, folder);
+    this.#browser = this.#deps.browser?.open({
+      folder,
+      requestSecrets: (request) => this.#requestSecrets(request),
+      askQuestions: (request) => this.#askQuestions(request),
+      showImage: async (jpeg, alt) => {
+        const blobId = await blobs.addImage(jpeg);
+        this.#show({ type: 'image.captured', blobId, alt });
+      },
+      showFile: async (from, path) => {
+        this.#showCard({ kind: 'files', files: [await blobs.addFile(from, path)] });
+      },
+    });
     this.#agentRun = runner.start({
       inputs,
       folder,
@@ -207,6 +249,7 @@ export class ActiveRun {
       ...(room.model !== undefined && { model: room.model }),
       tools: [
         ...tools,
+        ...(this.#browser?.tools ?? []),
         createPresentTool({
           show: (card) => this.#showCard(card),
           addFile: (path) => blobs.addFile(folder, path),
@@ -312,8 +355,11 @@ export class ActiveRun {
   }
 
   #showCard(card: Card): void {
-    if (this.#isFinished) return;
-    this.#guard(() => this.#append({ type: 'card.presented', card: presentCard(card) }));
+    this.#show({ type: 'card.presented', card: presentCard(card) });
+  }
+
+  #show(event: WithoutRunId<EventDraft>): void {
+    if (!this.#isFinished) this.#guard(() => this.#append(event));
   }
 
   /** 모든 도구 호출이 지나는 곳입니다. 규칙은 `decideApproval`에만 둡니다. */
@@ -368,6 +414,17 @@ export class ActiveRun {
     }));
   }
 
+  #requestSecrets({ host, reason, fields, signal }: SecretRequest): Promise<SecretOutcome> {
+    return this.#ask(this.#secrets, signal, (requestId, expiresAt) => ({
+      type: 'secret.requested',
+      requestId,
+      host,
+      reason,
+      fields,
+      expiresAt,
+    }));
+  }
+
   /** 요청을 기록하고 답이 올 때까지 실행을 멈춰 둡니다. */
   async #ask<T>(
     requests: PendingRequests<T>,
@@ -387,11 +444,14 @@ export class ActiveRun {
   }
 
   get #isWaiting(): boolean {
-    return this.#approvals.size + this.#questions.size > 0;
+    return this.#approvals.size + this.#questions.size + this.#secrets.size > 0;
   }
 
   /** 답을 저장했으면 `true`입니다. */
-  #resolved(requestId: string, result: ApprovalAnswer | Answered | Unanswered): boolean {
+  #resolved(
+    requestId: string,
+    result: ApprovalAnswer | Answered | Unanswered | { outcome: 'submitted' },
+  ): boolean {
     const isWaiting = this.#isWaiting;
     if (!isWaiting && !this.#stopReason) this.#resumeTimer();
     return this.#guard(() =>
@@ -405,6 +465,7 @@ export class ActiveRun {
   #cancelRequests(): void {
     this.#approvals.cancelAll();
     this.#questions.cancelAll();
+    this.#secrets.cancelAll();
   }
 
   #resumeTimer(): void {

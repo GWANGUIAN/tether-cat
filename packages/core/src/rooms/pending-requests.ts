@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Clock } from '../ports/clock.js';
 
 export const APPROVAL_TIMEOUT_MS = 10 * 60_000;
+/** 로그인 화면은 오래 두면 만료되므로 승인만큼만 기다립니다. */
+export const SECRET_TIMEOUT_MS = 10 * 60_000;
 /** 질문은 위험한 일을 붙잡고 있지 않으므로 더 오래 기다립니다. */
 export const QUESTION_TIMEOUT_MS = 30 * 60_000;
 

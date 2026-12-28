@@ -8,6 +8,7 @@ interface StateSources {
   devices: AppState['devices'];
   pairing: AppState['pairing'];
   claude: ClaudeAuthState;
+  browser: AppState['browser'];
   workspaces: WorkspaceView[];
   work: WorkSummary;
   settings: AppSettings;
@@ -15,14 +16,25 @@ interface StateSources {
 }
 
 export function buildAppState(sources: StateSources): AppState {
-  const { app, relay, devices, pairing, claude, workspaces, work, settings, launchAtLogin } =
-    sources;
+  const {
+    app,
+    relay,
+    devices,
+    pairing,
+    claude,
+    browser,
+    workspaces,
+    work,
+    settings,
+    launchAtLogin,
+  } = sources;
   return {
     app,
     relay,
     devices,
     pairing,
     claude,
+    browser,
     workspaces: workspaces.map(({ id, name, path, permissionMode, missing }) => ({
       id,
       name,
@@ -31,7 +43,12 @@ export function buildAppState(sources: StateSources): AppState {
       missing,
     })),
     work,
-    settings: { theme: settings.theme, closeAction: settings.closeAction, launchAtLogin },
+    settings: {
+      theme: settings.theme,
+      closeAction: settings.closeAction,
+      launchAtLogin,
+      blockedSites: settings.blockedSites,
+    },
     onboarding: onboardingStep(sources),
   };
 }
