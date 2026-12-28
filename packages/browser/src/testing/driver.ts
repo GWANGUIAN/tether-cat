@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import {
   type Authorization,
   type BrowserSession,
+  MyInfoService,
   runAgentTool,
   type SecretOutcome,
   type SecretRequest,
   systemClock,
   type ToolRequest,
 } from '@tethercat/core';
+import { MemorySecretStore } from '@tethercat/core/testing';
 import type { ApprovalPreview } from '@tethercat/protocol';
 import { PlaywrightBrowser } from '../playwright-browser.js';
 import type { TestSite } from './test-site.js';
@@ -18,6 +20,8 @@ interface AskedApproval {
   risk: ToolRequest['risk'];
   title: string;
   preview: ApprovalPreview;
+  /** 내 정보를 넣는 요청이면 그 사이트입니다. */
+  site?: string;
 }
 
 interface Answers {
@@ -55,6 +59,13 @@ export async function startDriver(site: TestSite) {
     /** 도구가 돌려준 모든 글입니다. Claude가 보는 내용과 같습니다. */
     seen: [] as string[],
   };
+  const myInfo = new MyInfoService({
+    secrets: new MemorySecretStore(),
+    clock: systemClock,
+    onError: (error) => {
+      throw error;
+    },
+  });
   const answers: Answers = {
     approve: async () => ({ outcome: 'denied' }),
     secrets: async () => ({ outcome: 'cancelled' }),
@@ -71,6 +82,12 @@ export async function startDriver(site: TestSite) {
         state.questions.push(questions[0]?.text ?? '');
         return { outcome: 'answered', answers: { done: [await answers.question()] } };
       },
+      myInfo: {
+        usable: () => myInfo.usable(),
+        registered: () => myInfo.registered(),
+        isAllowedSite: (host) => myInfo.isAllowedSite(host),
+        used: (items, host) => myInfo.recordUse({ items, site: host }),
+      },
       showImage: async (jpeg) => void state.images.push(jpeg),
       showFile: async (_, path) => void state.files.push(path),
     });
@@ -81,9 +98,17 @@ export async function startDriver(site: TestSite) {
       if (!tool) throw new Error(`없는 도구입니다: ${name}`);
       const { text } = await runAgentTool(tool, input, {
         signal,
-        authorize: async ({ risk, title, preview }) => {
+        // 실제 규칙은 `core`의 `ActiveRun`에 있습니다. 여기서는 같은 순간에 묻는지만 봅니다.
+        authorize: async ({ risk: classified, title, preview, outgoing = '', site: fillSite }) => {
+          const isLeaking = (await myInfo.findIn(outgoing)).length > 0;
+          const risk = classified === 'none' && isLeaking ? 'personal' : classified;
           if (risk === 'none') return { outcome: 'allowed' };
-          const asked = { risk, title, preview: await preview() };
+          const asked = {
+            risk,
+            title,
+            preview: await preview(),
+            ...(fillSite !== undefined && { site: fillSite }),
+          };
           state.approvals.push(asked);
           return answers.approve(asked);
         },
@@ -96,6 +121,7 @@ export async function startDriver(site: TestSite) {
     folder,
     state,
     answers,
+    myInfo,
     openSession,
     caller,
     stop: async () => {

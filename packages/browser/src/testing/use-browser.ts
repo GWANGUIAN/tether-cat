@@ -1,4 +1,5 @@
 import type { Authorization, BrowserSession } from '@tethercat/core';
+import { MY_INFO_ITEMS } from '@tethercat/protocol';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { refOf, startDriver } from './driver.js';
 import { startTestSite, type TestSite } from './test-site.js';
@@ -41,7 +42,15 @@ export function useBrowser() {
     answers.approve = deny;
     answers.secrets = async () => ({ outcome: 'cancelled' });
     answers.question = async () => '다 했어요';
-    for (const list of [...Object.values(state), site.actions, site.requests, site.notes]) {
+    await current.myInfo.delete(MY_INFO_ITEMS);
+    await current.myInfo.setEnabled(true);
+    for (const list of [
+      ...Object.values(state),
+      site.actions,
+      site.requests,
+      site.urls,
+      site.notes,
+    ]) {
       list.length = 0;
     }
   });

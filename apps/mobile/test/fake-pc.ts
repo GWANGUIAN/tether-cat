@@ -3,6 +3,7 @@ import { createId, type ExecutableRequest } from '@tethercat/link';
 import {
   AppErrorException,
   createAppError,
+  type MyInfo,
   type ReceivedRoomEvent,
   type PermissionMode,
   type RoomEvent,
@@ -38,6 +39,8 @@ export class FakePc {
   readonly requests: ExecutableRequest[] = [];
   /** 다음 되돌리기의 결과입니다. */
   undoResults: UndoResult[] = [];
+  /** 폰에서 등록한 내 정보입니다. */
+  myInfo: MyInfo = { enabled: true, values: {}, sites: [], uses: [] };
   readonly workspaces: Snapshot['workspaces'] = [];
   readonly connectors: Snapshot['connectors'] = [];
   /** 새 작업을 받지 않습니다. */
@@ -278,6 +281,26 @@ export class FakePc {
         if (result.status === 'done') this.add(roomId, { type: 'files.undone', runId, paths });
         return result;
       }
+      case 'my_info.read':
+        return this.myInfo;
+      case 'my_info.save':
+        this.myInfo = { ...this.myInfo, values: { ...this.myInfo.values, ...request.values } };
+        return null;
+      case 'my_info.delete': {
+        const values = { ...this.myInfo.values };
+        for (const item of request.items) delete values[item];
+        this.myInfo = { ...this.myInfo, values };
+        return null;
+      }
+      case 'my_info.set_enabled':
+        this.myInfo = { ...this.myInfo, enabled: request.enabled };
+        return null;
+      case 'my_info.forget_site':
+        this.myInfo = {
+          ...this.myInfo,
+          sites: this.myInfo.sites.filter((site) => site !== request.site),
+        };
+        return null;
       case 'connector.connect':
         this.changeConnector(request.connectorId, { connecting: true });
         return null;

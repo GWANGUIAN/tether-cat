@@ -32,6 +32,8 @@ export const riskSchema = z.enum([
   'payment',
   'delete',
   'publish',
+  /** 등록한 내 정보가 PC 밖으로 나갈 수 있습니다. */
+  'personal',
   /** 외부 서비스의 내용을 바꿉니다. 3.1 이하의 폰은 `unknown`으로 봅니다. */
   'change',
   'unknown',
@@ -127,6 +129,8 @@ const approvalRequestedSchema = eventBaseSchema.extend({
   preview: approvalPreviewSchema,
   /** 이번 작업의 나머지 편집까지 한 번에 허용할 수 있습니다. */
   canAllowEdits: z.boolean().optional(),
+  /** 이 사이트에는 다음부터 묻지 않고 내 정보를 입력하게 할 수 있습니다. */
+  canAllowSite: z.boolean().optional(),
   expiresAt: timestampSchema,
 });
 
@@ -213,6 +217,8 @@ const plainEventSchemas = [
     note: z.string().optional(),
     /** 이번 작업의 나머지 편집도 허용했습니다. */
     allowedEdits: z.boolean().optional(),
+    /** 이 사이트에는 다음부터 묻지 않고 내 정보를 입력하게 했습니다. */
+    allowedSite: z.boolean().optional(),
   }),
   /** 작업 하나가 편집 도구로 바꾼 파일입니다. 명령이 바꾼 파일은 들어 있지 않습니다. */
   eventBaseSchema.extend({

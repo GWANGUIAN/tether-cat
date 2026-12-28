@@ -38,7 +38,10 @@ export async function describeTarget(
 /* oxlint-disable unicorn/consistent-function-scoping */
 function inspect(
   start: Node,
-  { purpose, marks }: { purpose: 'click' | 'focus'; marks: { private: string; fromUser: string } },
+  {
+    purpose,
+    marks,
+  }: { purpose: 'click' | 'focus'; marks: { private: string; fromUser: string; myInfo: string } },
 ): { description: Description; actor: Element | null } {
   const MAX_TEXT = 2_000;
   const INTERACTIVE =
@@ -153,6 +156,9 @@ function inspect(
           label: fieldLabel(control),
           value: text !== '' && isPrivate(control) ? '[가림]' : text,
           isFromUser: control.hasAttribute(marks.fromUser),
+          ...(control.hasAttribute(marks.myInfo) && {
+            myInfo: control.getAttribute(marks.myInfo) ?? '',
+          }),
         },
       ];
     });
@@ -226,7 +232,9 @@ function inspect(
       isMultiline: element instanceof HTMLTextAreaElement || isEditable,
       isSearch: isSearchField(element),
       isFile: type === 'file',
-      isSensitive: isPrivate(element),
+      // 내 정보를 넣은 칸은 가리지만, 에이전트가 다른 글로 바꿀 수 있습니다.
+      isSensitive:
+        isPrivate(element) && (type === 'password' || !element.hasAttribute(marks.myInfo)),
       isPayment: PAYMENT.test(about(element)),
       ...(form instanceof HTMLFormElement && {
         form: describeForm(form, isSubmit ? element : null),

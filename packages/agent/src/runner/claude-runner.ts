@@ -226,6 +226,7 @@ class ClaudeRun implements AgentRun {
             unavailable: this.#request.connectors?.unavailable ?? [],
           },
           canBrowse: this.#request.tools.some(({ name }) => name.startsWith('browser_')),
+          myInfoItems: this.#request.myInfoItems,
         }),
         snapshot: false,
       },

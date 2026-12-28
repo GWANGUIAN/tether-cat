@@ -25,6 +25,7 @@ const risks: Record<ApprovalRequest['risk'], { label: string; allow: string }> =
   payment: { label: '결제', allow: '결제하기' },
   delete: { label: '삭제', allow: '지우기' },
   publish: { label: '게시', allow: '게시하기' },
+  personal: { label: '내 정보 사용', allow: '허용하기' },
   change: { label: '연동 내용 변경', allow: '바꾸기' },
   unknown: { label: '확인이 필요한 작업', allow: '실행하기' },
 };
@@ -34,7 +35,7 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
   const { client, report, copy } = useChatActions();
   const [submitting, setSubmitting] = useState<ApprovalAnswer['decision']>();
   const [isWriting, setIsWriting] = useState(false);
-  const { requestId, risk, title, preview, expiresAt, canAllowEdits } = request;
+  const { requestId, risk, title, preview, expiresAt, canAllowEdits, canAllowSite } = request;
   const state = approvalState(item.outcome, isOnline && isNext, submitting);
 
   const respond = (answer: ApprovalAnswer) => {
@@ -76,6 +77,14 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
                 },
               ]
             : []),
+          ...(canAllowSite
+            ? [
+                {
+                  label: '허용하고 다음부터 이 사이트에는 묻지 않기',
+                  onSelect: () => respond({ decision: 'allow', allowSite: true }),
+                },
+              ]
+            : []),
           { label: '거절하고 지시하기', onSelect: () => setIsWriting(true) },
         ]}
       >
@@ -111,7 +120,7 @@ function approvalState(
 
 function statusText(
   state: ApprovalState,
-  { note, allowedEdits }: RequestItem,
+  { note, allowedEdits, allowedSite }: RequestItem,
   expiresAt: number,
 ): string {
   switch (state) {
@@ -123,6 +132,7 @@ function statusText(
     case 'denying':
       return '답을 전하고 있어요';
     case 'allowed':
+      if (allowedSite) return '허용했고, 다음부터 이 사이트에는 묻지 않아요';
       return allowedEdits ? '이번 작업 동안 편집을 허용했어요' : '허용했어요';
     case 'denied':
       return note === undefined ? '거절했어요' : `거절하고 지시했어요: ${note}`;

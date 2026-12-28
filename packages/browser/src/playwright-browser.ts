@@ -6,6 +6,7 @@ import type { AddressPolicy } from './policy/address.js';
 import { PageSession } from './session/page-session.js';
 import { createAskUserTool } from './tools/ask-user-tool.js';
 import { createFileTools } from './tools/file-tools.js';
+import { createFillMyInfoTool } from './my-info/fill-my-info-tool.js';
 import { createInputTools } from './tools/input-tools.js';
 import { createLoginTool } from './tools/login-tool.js';
 import { createPageTools } from './tools/page-tools.js';
@@ -58,6 +59,7 @@ export class PlaywrightBrowser implements BrowserPort {
         ...createPressTools(session),
         ...createInputTools(session),
         createLoginTool(session),
+        ...(host.myInfo ? [createFillMyInfoTool(session, host.myInfo)] : []),
         createAskUserTool(session),
         ...createFileTools(session),
       ],
