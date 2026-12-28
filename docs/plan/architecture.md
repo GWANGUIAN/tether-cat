@@ -77,7 +77,7 @@ docs/adr/          기술 결정 기록
 | `BrowserPort` | 화면 조작, 비밀 값 입력 | Playwright | 메모리 구현 |
 | `Store` | 방, 이벤트, 설정 저장 | SQLite | 메모리 구현 |
 | `SecretStore` | 토큰, 기기 키 암호화 보관 | Electron `safeStorage` | 메모리 구현 |
-| `Notifier` | 폰 푸시 요청 | 중계 서버 → FCM | 호출 기록 |
+| `Notifier` | 폰 푸시 요청 | 중계 서버 → FCM(안드로이드), 웹 푸시(아이폰) | 호출 기록 |
 | `Clock` | 시간, 제한 시간 | 시스템 시계 | 가짜 시계 |
 
 포트는 이를 사용하는 기능을 만들 때 추가합니다. 예를 들어 `BrowserPort`는 S12에서 만듭니다. 테스트 구현과 규격 테스트는 `@tethercat/core/testing`으로 공개합니다.
@@ -181,7 +181,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 **연결 후**
 - 기기의 고정 키로 서로 확인하고, 연결할 때마다 새 임시 키를 교환합니다. 직접 암호 규격을 만들지 않고 Noise 패턴과 검증된 라이브러리를 씁니다. 선택과 이유는 [ADR 0004](../adr/0004-link-encryption.md)에 있습니다.
 - 메시지 번호로 재전송과 순서 변경을 막습니다.
-- 중계 서버가 볼 수 있는 것은 기기 ID, 서명용 공개 키, 접속 시간과 IP, 메시지 크기, 8자리 코드, 푸시 토큰입니다. 이 중 저장하는 것은 기기 ID, 서명용 공개 키, 5분짜리 코드와 IP별 횟수입니다.
+- 중계 서버가 볼 수 있는 것은 기기 ID, 서명용 공개 키, 접속 시간과 IP, 메시지 크기, 8자리 코드, 푸시 토큰이나 웹 푸시 구독 정보입니다. 이 중 저장하는 것은 기기 ID, 서명용 공개 키, 5분짜리 코드와 IP별 횟수입니다.
 
 **보관**
 - PC: 토큰과 기기 키는 `safeStorage`로 암호화합니다. 채팅 DB는 사용자 폴더에 저장하며 같은 Windows 계정의 다른 프로그램은 읽을 수 있습니다.
@@ -191,6 +191,22 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 **로그인 값:** [PoC의 비밀번호가 지나는 길](../../poc/docs/architecture.md)을 유지합니다. 폰에서 받은 값을 PC가 직접 입력하고 Claude에는 "채웠습니다"만 알립니다.
 
 **Electron:** `contextIsolation`과 `sandbox`를 켜고 `nodeIntegration`을 끕니다. IPC 발신자를 확인하고 외부 링크는 기본 브라우저로 엽니다.
+
+## 도메인과 아이폰 웹 앱
+
+| 주소 | 내용 | 코드 |
+|---|---|---|
+| `tethercat.app` | 기기별 설치 안내 | `apps/site` (S12b) |
+| `app.tethercat.app` | 아이폰용 웹 앱 | `apps/mobile`의 웹용 빌드 (S12b) |
+| `relay.tethercat.app` | production 중계 서버 | `apps/relay` |
+
+staging은 `workers.dev` 주소를 씁니다. 세 주소는 Worker를 따로 배포해 하나를 되돌려도 다른 것에 영향이 없게 합니다.
+
+- **화면은 하나:** 안드로이드와 아이폰은 같은 화면 코드를 씁니다. 차이는 `platform/`에만 둡니다. S12b 이후에 폰 기능을 추가하면 두 구현을 함께 만들고, 아이폰에서 안 되면 버튼을 숨기거나 다른 방법을 안내합니다.
+- **최소 버전:** 아이폰은 iOS 18.4 이상입니다. 서비스 워커에 의존하지 않는 [선언형 웹 푸시](https://webkit.org/blog/16535/meet-declarative-web-push/)를 쓰기 위해서입니다.
+- **저장:** 홈 화면 앱의 저장 공간은 Safari와 나뉘고, 7일 동안 쓰지 않으면 지우는 규칙에서 [제외됩니다](https://webkit.org/tracking-prevention/). 그래도 지워질 수 있으므로 원본은 항상 PC에 둡니다.
+- **남는 위험:** 웹 앱은 화면 코드를 서버에서 받습니다. Cloudflare 계정이나 배포 과정이 뚫리면 바뀐 코드가 그 아이폰의 대화를 읽고 승인을 대신할 수 있습니다. 종단 간 암호화로는 막지 못합니다. 그래서 외부 스크립트를 금지하고, production 배포를 직접 실행이나 태그로 제한하고, 로그인 입력을 기본으로 끕니다. 안드로이드 앱은 계속 화면을 APK에 포함합니다.
+- **APK는 비공개:** 처음 설치할 때는 PC 앱이 만든 10분짜리 일회용 링크로만 받습니다(S18).
 
 ## 중계 서버 사용량
 
