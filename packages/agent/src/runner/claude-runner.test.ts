@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AgentEvent, AgentRunRequest } from '@tethercat/core';
+import { type AgentEvent, type AgentRunRequest, ChangeStore } from '@tethercat/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { findBundledExecutable } from '../bundled-executable.js';
 import { createClaudeRunner } from './claude-runner.js';
@@ -30,7 +30,9 @@ describe('로그인하지 않은 실행', () => {
       tools: [],
       needsTitle: true,
       onEvent: (event) => events.push(event),
-      requestApproval: async () => 'cancelled',
+      permissionMode: 'ask',
+      authorize: async () => ({ outcome: 'cancelled' }),
+      changes: new ChangeStore(join(root, 'changes')).open('run', root),
       askQuestions: async () => ({ outcome: 'cancelled' }),
     };
     return { run: runner.start(request), events, errors };

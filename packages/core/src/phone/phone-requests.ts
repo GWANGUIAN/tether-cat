@@ -9,6 +9,7 @@ import {
 } from '@tethercat/protocol';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Room, Store } from '../ports/store.js';
+import type { ApprovalAnswer } from '../rooms/active-run.js';
 import type { RoomService } from '../rooms/room-service.js';
 
 export interface PhoneRequestsOptions {
@@ -90,8 +91,12 @@ export function createPhoneRequests({
           await rooms.interrupt(request.roomId, request.runId);
           return null;
         case 'approval.respond':
-          rooms.respondToApproval(request.requestId, request.decision);
+          rooms.respondToApproval(request.requestId, toApprovalAnswer(request));
           return null;
+        case 'files.undo': {
+          const { roomId, runId, paths, overwrite } = request;
+          return rooms.undoFiles(roomId, { runId, paths, overwrite });
+        }
         case 'question.respond':
           rooms.respondToQuestions(request.requestId, request.answers);
           return null;
@@ -102,7 +107,9 @@ export function createPhoneRequests({
     },
     snapshot: async (): Promise<Snapshot> => ({
       rooms: store.rooms.list().map(toSummary),
-      workspaces: store.workspaces.list().map(({ id, name }) => ({ id, name })),
+      workspaces: store.workspaces
+        .list()
+        .map(({ id, name, permissionMode }) => ({ id, name, permissionMode })),
       connectors: [],
       pendingRequests: rooms.pendingRequests(),
       pc: {
@@ -117,6 +124,16 @@ export function createPhoneRequests({
     readBlob: (blobId: string, offset: number, maxBytes: number) =>
       blobs.read(blobId, offset, maxBytes),
   };
+}
+
+function toApprovalAnswer({
+  decision,
+  note = '',
+  allowEdits = false,
+}: Extract<PhoneRequest, { type: 'approval.respond' }>): ApprovalAnswer {
+  if (decision === 'allow')
+    return { outcome: 'allowed', ...(allowEdits && { allowedEdits: true }) };
+  return { outcome: 'denied', ...(note.trim() !== '' && { note: note.trim() }) };
 }
 
 /** 세션 ID나 전달되지 않은 지시처럼 PC에서만 쓰는 값은 넣지 않습니다. */

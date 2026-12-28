@@ -14,7 +14,8 @@ import {
 import { useMemo } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { CardView } from './cards/card-view.js';
-import { useChatActions } from './chat-actions.js';
+import { ChangesPanel } from './changes/changes-panel.js';
+import { type RunTab, useChatActions } from './chat-actions.js';
 import { formatDuration } from './format-duration.js';
 import { groupSteps, type ProcessItem } from './group-steps.js';
 import { markdownLabels, planStatusLabels, stepKindLabels, stepStatusLabels } from './labels.js';
@@ -22,20 +23,27 @@ import { countSteps } from './rows.js';
 
 export interface RunSheetProps {
   room: RoomState;
-  runId: string | undefined;
+  opened: { id: string; tab: RunTab } | undefined;
   isOnline: boolean;
+  /** 방이 작업 중이면 파일을 되돌릴 수 없습니다. */
+  isActive: boolean;
   onClose: () => void;
 }
 
-/** 작업 하나의 과정과 결과를 나눠 보여 줍니다. */
-export function RunSheet({ room, runId, isOnline, onClose }: RunSheetProps) {
-  const run = runId === undefined ? undefined : room.runs[runId];
+/** 작업 하나의 과정, 결과, 바뀐 파일을 나눠 보여 줍니다. */
+export function RunSheet({ room, opened, isOnline, isActive, onClose }: RunSheetProps) {
+  const run = opened && room.runs[opened.id];
   useBack(run !== undefined, onClose);
   return (
     <Sheet open={run !== undefined} onOpenChange={(open) => !open && onClose()}>
-      {run && (
+      {run && opened && (
         <SheetContent title="작업 상세" description={describe(run, isOnline)} closeLabel="닫기">
-          <RunDetails run={run} items={room.items} />
+          <RunDetails
+            run={run}
+            items={room.items}
+            tab={opened.tab}
+            canUndo={isOnline && !isActive}
+          />
         </SheetContent>
       )}
     </Sheet>
@@ -58,15 +66,28 @@ function describe(run: RunState, isOnline: boolean): string {
   ].join(' · ');
 }
 
-function RunDetails({ run, items }: { run: RunState; items: readonly TimelineItem[] }) {
+function RunDetails({
+  run,
+  items,
+  tab,
+  canUndo,
+}: {
+  run: RunState;
+  items: readonly TimelineItem[];
+  tab: RunTab;
+  canUndo: boolean;
+}) {
   const { process, results } = useMemo(() => splitRun(run, items), [run, items]);
   const { openLink } = useChatActions();
+  const changes = items.find((item) => item.kind === 'files' && item.runId === run.id);
+  const hasCommand = run.steps.some(({ kind }) => kind === 'command');
   const hidden = countSteps(run) - run.steps.length;
   return (
-    <Tabs defaultValue="process">
+    <Tabs defaultValue={tab}>
       <TabsList className="w-full">
         <TabsTrigger value="process">과정</TabsTrigger>
         <TabsTrigger value="result">결과</TabsTrigger>
+        {(changes ?? hasCommand) && <TabsTrigger value="changes">바뀐 파일</TabsTrigger>}
       </TabsList>
       <TabsContent value="process" className="flex flex-col gap-4">
         {run.plan.length > 0 && (
@@ -98,6 +119,13 @@ function RunDetails({ run, items }: { run: RunState; items: readonly TimelineIte
             </Markdown>
           ),
         )}
+      </TabsContent>
+      <TabsContent value="changes">
+        <ChangesPanel
+          item={changes?.kind === 'files' ? changes : undefined}
+          hasCommand={hasCommand}
+          canUndo={canUndo}
+        />
       </TabsContent>
     </Tabs>
   );

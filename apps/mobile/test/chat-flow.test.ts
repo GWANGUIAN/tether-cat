@@ -106,11 +106,14 @@ describe('상태', () => {
 describe('새 채팅과 방 목록', () => {
   it('첫 메시지를 보내면 고른 폴더와 모델로 방을 만들고 다음에도 기억합니다', async () => {
     const pc = new FakePc();
-    pc.workspaces.push({ id: createId(), name: '문서' });
+    pc.workspaces.push({ id: createId(), name: '문서', permissionMode: 'read_only' });
     await openSyncedApp(pc);
     await page.getByRole('button', { name: '새 채팅' }).click();
     await page.getByRole('button', { name: '작업할 폴더: 폴더 없이' }).click();
     await page.getByRole('radio', { name: '문서' }).click();
+    // 폴더에서 정한 권한으로 시작하고, 이 채팅에서만 바꿀 수 있습니다.
+    await page.getByRole('button', { name: '권한: 읽기 전용' }).click();
+    await page.getByRole('radio', { name: '편집 자동 허용' }).click();
     await page.getByRole('button', { name: '모델: 기본 모델' }).click();
     await page.getByRole('radio', { name: 'Sonnet' }).click();
     expect(pc.requests.filter(({ type }) => type === 'room.create')).toEqual([]);
@@ -119,12 +122,13 @@ describe('새 채팅과 방 목록', () => {
     expect(pc.requests.find(({ type }) => type === 'room.create')).toMatchObject({
       workspaceId: pc.workspaces[0]?.id,
       model: 'sonnet',
-      permissionMode: 'ask',
+      permissionMode: 'auto_edit',
     });
     await expect.element(page.getByText('README를 읽어 줘')).toBeVisible();
     await page.getByRole('button', { name: '뒤로' }).click();
     await page.getByRole('button', { name: '새 채팅', exact: true }).last().click();
     await expect.element(page.getByRole('button', { name: '작업할 폴더: 문서' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: '권한: 읽기 전용' })).toBeVisible();
     await expect.element(input()).toHaveValue('');
   });
 

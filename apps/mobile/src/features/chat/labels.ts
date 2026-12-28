@@ -6,7 +6,7 @@ import type {
   ShowMoreLabels,
   TimelineStatus,
 } from '@tethercat/ui';
-import type { StepKind } from '@tethercat/protocol';
+import type { FileDiff, StepKind } from '@tethercat/protocol';
 
 export const composerLabels: ComposerLabels = {
   input: '메시지',
@@ -71,6 +71,25 @@ export const stepKindLabels: Record<StepKind, string> = {
   web: '웹 검색',
   agent: '나눠서 작업',
   other: '작업',
+};
+
+export const changeLabels: Record<FileDiff['change'], string> = {
+  added: '새 파일',
+  modified: '수정',
+  deleted: '삭제',
+  renamed: '이름 변경',
+};
+
+/** 파일의 내용을 모두 보여 주지 못한 이유입니다. */
+export const omittedLabels: Record<NonNullable<FileDiff['omitted']>, string> = {
+  secret: '비밀 값이 있을 수 있는 파일이라 내용을 보여 주지 않아요.',
+  binary: '글이 아닌 파일이라 내용을 보여 줄 수 없어요.',
+  too_large: '바뀐 내용이 너무 길어 일부만 보여 줘요.',
+};
+
+export const diffLabels: ShowMoreLabels = {
+  getMore: (count) => `나머지 ${count}줄 보기`,
+  less: '접기',
 };
 
 const time = new Intl.DateTimeFormat('ko', { timeStyle: 'short' });

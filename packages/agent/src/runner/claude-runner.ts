@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import {
-  type HookCallback,
   type Options,
   type Query,
   query,
@@ -8,25 +7,25 @@ import {
   type SDKRateLimitInfo,
   type SDKResultMessage,
 } from '@anthropic-ai/claude-agent-sdk';
-import {
-  type AgentInput,
-  type AgentRun,
-  type AgentRunner,
-  type AgentRunRequest,
-  type AgentRunResult,
-  FileAccess,
+import type {
+  AgentInput,
+  AgentRun,
+  AgentRunner,
+  AgentRunRequest,
+  AgentRunResult,
 } from '@tethercat/core';
 import { createAppError } from '@tethercat/protocol';
 import type { ClaudeRuntime } from '../claude-cli.js';
 import { createSystemPrompt } from '../prompt/system-prompt.js';
 import { askUserQuestion } from './ask-user-question.js';
-import { appToolName, createAppTools, findAppTool } from './app-tools.js';
+import { appToolName, createAppTools } from './app-tools.js';
 import { baseOptions } from './base-options.js';
-import { ASK_USER_QUESTION, builtinToolNames, findBuiltinTool } from './builtin-tools.js';
+import { ASK_USER_QUESTION, builtinToolNames } from './builtin-tools.js';
 import { EventMapper } from './event-mapper.js';
 import { InputStream } from './input-stream.js';
 import { toRunError } from './run-error.js';
 import { generateTitle, readSessionTitle } from './title.js';
+import { ToolGuard } from './tool-guard.js';
 
 /** 중단 요청을 받은 뒤 마지막 결과를 기다리는 시간입니다. */
 const INTERRUPTED_RESULT_MS = 2_000;
@@ -52,9 +51,9 @@ export function createClaudeRunner(options: ClaudeRunnerOptions): AgentRunner {
   };
 }
 
-/** 허용하지 않은 도구가 켜져 있습니다. SDK가 바뀌었거나 격리 설정이 빠졌습니다. */
-class UnexpectedToolError extends Error {
-  override readonly name = 'UnexpectedToolError';
+/** 권한 확인이 빠질 수 있는 상태입니다. SDK가 바뀌었거나, PC의 정책이 훅을 껐거나, 격리 설정이 빠졌습니다. */
+class UnsafeRunError extends Error {
+  override readonly name = 'UnsafeRunError';
 }
 
 /** 실행 하나에 프로세스 하나를 씁니다. */
@@ -65,6 +64,9 @@ class ClaudeRun implements AgentRun {
   readonly #input = new InputStream();
   readonly #abort = new AbortController();
   readonly #mapper: EventMapper;
+  readonly #guard: ToolGuard;
+  readonly #toolNames: readonly string[];
+  #unsafe: UnsafeRunError | undefined;
   /** SDK에 보냈지만 아직 결과가 나오지 않은 메시지와, 그 안에 담은 지시입니다. */
   readonly #outstanding = new Map<string, string[]>();
   readonly #unread = new Set<string>();
@@ -81,6 +83,18 @@ class ClaudeRun implements AgentRun {
     this.#request = request;
     this.#options = options;
     this.#mapper = new EventMapper(request.tools);
+    this.#toolNames = builtinToolNames(request.permissionMode === 'read_only');
+    this.#guard = new ToolGuard({
+      request,
+      runSignal: this.#abort.signal,
+      lastText: () => this.#mapper.lastText,
+      onRefused: (callId, reason) => this.#mapper.refused(callId, reason),
+      onBreach: () => {
+        this.#unsafe = new UnsafeRunError('unchecked tool call');
+        this.kill();
+      },
+      onError: options.onError,
+    });
     this.#needsTitle = request.needsTitle;
     this.#send(request.inputs);
     this.finished = this.#start();
@@ -124,14 +138,14 @@ class ClaudeRun implements AgentRun {
       await Promise.resolve();
       return await Promise.race([this.#run(), killed]);
     } catch (error) {
-      if (this.#isStopping) return { status: 'interrupted' };
-      this.#options.onError(error);
+      const unsafe = this.#unsafe ?? (error instanceof UnsafeRunError ? error : undefined);
+      if (this.#isStopping && !unsafe) return { status: 'interrupted' };
+      this.#options.onError(unsafe ?? error);
       return {
         status: 'failed',
-        error:
-          error instanceof UnexpectedToolError
-            ? createAppError('INTERNAL', '허용하지 않은 도구가 있어 작업을 멈췄습니다.')
-            : toRunError(this.#errorKind, this.#rateLimit),
+        error: unsafe
+          ? createAppError('INTERNAL', '권한을 확인하지 못한 도구가 있어 작업을 멈췄습니다.')
+          : toRunError(this.#errorKind, this.#rateLimit),
       };
     } finally {
       this.#isClosing = true;
@@ -155,64 +169,43 @@ class ClaudeRun implements AgentRun {
       // 실패한 결과를 보낸 뒤에는 같은 내용으로 예외도 던집니다.
       if (!result) throw error;
     }
+    if (this.#unsafe) throw this.#unsafe;
     if (result) return result;
     if (this.#isStopping) return { status: 'interrupted' };
     throw new Error('claude ended without a result');
   }
 
   #createOptions(): Options {
-    const { folder, sessionId, model, tools, requestApproval, askQuestions } = this.#request;
+    const { folder, sessionId, model, tools, authorize, permissionMode, askQuestions } =
+      this.#request;
     const mcpServers = createAppTools({
       tools,
-      requestApproval,
+      authorize,
       runSignal: this.#abort.signal,
       onError: this.#options.onError,
     });
     const base = baseOptions(this.#options, folder);
     return {
       ...base,
-      canUseTool: async (name, input, { signal }) =>
+      canUseTool: async (name, input, { signal, toolUseID }) =>
         name === ASK_USER_QUESTION
           ? askUserQuestion(input, AbortSignal.any([this.#abort.signal, signal]), askQuestions)
-          : base.canUseTool(),
+          : this.#guard.confirm(toolUseID, input),
       abortController: this.#abort,
       ...(sessionId !== undefined && { resume: sessionId }),
       ...(model !== undefined && { model }),
-      tools: builtinToolNames,
+      tools: [...this.#toolNames],
       mcpServers,
-      hooks: { PreToolUse: [{ hooks: [this.#createToolCheck()] }] },
+      hooks: this.#guard.hooks,
       includePartialMessages: true,
       // 지시가 반영되는 순간을 알려 줍니다.
-      extraArgs: { 'replay-user-messages': null },
+      extraArgs: { ...base.extraArgs, 'replay-user-messages': null },
       // 앱을 업데이트하면 이전 대화에도 새 안내를 씁니다.
-      systemPrompt: { type: 'custom', prompt: createSystemPrompt(folder), snapshot: false },
-    };
-  }
-
-  /** 폴더 안의 읽기는 `canUseTool`을 거치지 않으므로 모든 호출이 지나는 이곳에서 확인합니다. */
-  #createToolCheck(): HookCallback {
-    const files = new FileAccess(this.#request.folder);
-    return async (input) => {
-      if (input.hook_event_name !== 'PreToolUse') return {};
-      const { tool_name: name, tool_input: toolInput, tool_use_id: callId } = input;
-      if (findAppTool(this.#request.tools, name)) {
-        // 위험한 도구는 실행하기 직전에 승인을 받습니다(app-tools.ts).
-        return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } };
-      }
-      const allowed = await findBuiltinTool(name)
-        ?.allows(toolInput, files)
-        // 확인하지 못한 호출은 거부합니다.
-        .catch(() => false);
-      if (allowed) return {};
-      const reason = '작업 폴더 밖이거나 허용되지 않은 접근이라 거부했습니다.';
-      this.#mapper.refused(callId, reason);
-      return {
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'deny',
-          permissionDecisionReason: reason,
-        },
-      };
+      systemPrompt: {
+        type: 'custom',
+        prompt: createSystemPrompt(folder, permissionMode),
+        snapshot: false,
+      },
     };
   }
 
@@ -220,12 +213,18 @@ class ClaudeRun implements AgentRun {
     const { onEvent } = this.#request;
     if (message.type === 'system' && message.subtype === 'init') {
       this.#checkTools(message.tools);
+      if (message.permissionMode !== 'default') throw new UnsafeRunError('permission mode');
+      // 슬래시 명령에 적힌 셸 명령은 승인을 거치지 않습니다.
+      if (message.slash_commands.length > 0) throw new UnsafeRunError('slash commands');
       if (this.#sessionId !== message.session_id) {
         this.#sessionId = message.session_id;
         onEvent({ type: 'session', sessionId: message.session_id });
       }
       return;
     }
+    // 답변이 시작됐는데 훅이 한 번도 불리지 않았으면, 이어질 도구 호출도 확인할 수 없습니다.
+    const isAnswering = message.type === 'stream_event' || message.type === 'assistant';
+    if (isAnswering && !this.#guard.isConnected) throw new UnsafeRunError('hooks are off');
     if (message.type === 'rate_limit_event') {
       this.#rateLimit = message.rate_limit_info;
       return;
@@ -284,7 +283,7 @@ class ClaudeRun implements AgentRun {
     this.#unread.add(uuid);
     this.#input.push({
       type: 'user',
-      message: { role: 'user', content: inputs.map(({ text }) => text).join('\n\n') },
+      message: { role: 'user', content: toPrompt(inputs) },
       parent_tool_use_id: null,
       uuid,
       ...(priority && { priority }),
@@ -300,10 +299,10 @@ class ClaudeRun implements AgentRun {
 
   #checkTools(names: readonly string[]): void {
     const allowed = new Set([
-      ...builtinToolNames,
+      ...this.#toolNames,
       ...this.#request.tools.map(({ name }) => appToolName(name)),
     ]);
-    if (names.some((name) => !allowed.has(name))) throw new UnexpectedToolError();
+    if (names.some((name) => !allowed.has(name))) throw new UnsafeRunError('unexpected tool');
   }
 
   async #lookUpTitle(): Promise<void> {
@@ -325,4 +324,10 @@ class ClaudeRun implements AgentRun {
     this.#input.end();
     this.#query?.close();
   }
+}
+
+/** SDK는 `/`로 시작하는 글을 명령으로 보고 Claude에게 전달하지 않습니다. 앞에 줄을 바꾸면 글로 봅니다. */
+function toPrompt(inputs: readonly AgentInput[]): string {
+  const text = inputs.map((input) => input.text).join('\n\n');
+  return text.startsWith('/') ? `\n${text}` : text;
 }

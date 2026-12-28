@@ -19,7 +19,11 @@ describe('환경 격리', () => {
       },
       'C:\\data\\claude',
     );
-    expect(env).toEqual({ PATH: 'x', CLAUDE_CONFIG_DIR: 'C:\\data\\claude' });
+    expect(env).toEqual({
+      PATH: 'x',
+      CLAUDE_CONFIG_DIR: 'C:\\data\\claude',
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    });
   });
 });
 

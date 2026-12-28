@@ -1,14 +1,20 @@
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { AppErrorException, roomHistoryResultSchema, snapshotSchema } from '@tethercat/protocol';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { defineAgentTool } from '../agent/agent-tool.js';
 import { RoomService } from '../rooms/room-service.js';
 import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
+import { ChangeStore } from '../changes/change-store.js';
 import { FakeClock } from '../testing/fake-clock.js';
 import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { createPhoneRequests, type ExecutablePhoneRequest } from './phone-requests.js';
+
+/** 파일을 바꾸지 않는 시험에서는 만들지 않습니다. */
+const changesRoot = join(tmpdir(), 'tethercat-changes');
 
 const deleteFile = defineAgentTool({
   name: 'delete_file',
@@ -30,6 +36,7 @@ function setUp(script: FakeScript = echoScript) {
     clock,
     tools: [deleteFile],
     blobs,
+    changes: new ChangeStore(changesRoot),
     findFolder: async () => 'C:\\work',
     onEvent: () => {},
     onEphemeral: () => {},

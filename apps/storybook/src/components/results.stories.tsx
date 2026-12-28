@@ -316,6 +316,15 @@ export const Diffs: Story = {
         ]}
       />
       <DiffView
+        path="설정/.env"
+        change="modified"
+        changeLabel="수정"
+        additions={0}
+        deletions={0}
+        labels={showMore}
+        note="비밀 값이 있을 수 있어 내용을 보여 주지 않아요."
+      />
+      <DiffView
         path="임시.txt"
         change="deleted"
         changeLabel="삭제"

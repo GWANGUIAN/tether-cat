@@ -13,6 +13,8 @@ export function baseOptions({ executable, configDir }: ClaudeRuntime, folder: st
     // 없으면 claude.ai 계정의 커넥터(Gmail 등)가 저절로 추가됩니다.
     strictMcpConfig: true,
     permissionMode: 'default',
+    // `/security-review` 같은 명령은 적힌 셸 명령을 승인 없이 실행합니다.
+    extraArgs: { 'disable-slash-commands': null },
     // `canUseTool`까지 왔다면 미리 허용한 호출이 아닙니다.
     canUseTool: async () => ({ behavior: 'deny', message: '허용되지 않은 작업입니다.' }),
   } satisfies Options;

@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { type AgentTool, defineAgentTool } from '../agent/agent-tool.js';
+import { ChangeStore } from '../changes/change-store.js';
 import type {
   AgentEvent,
   AgentRun,
   AgentRunner,
   AgentRunRequest,
-  ApprovalOutcome,
+  Authorization,
 } from '../ports/agent-runner.js';
 
 export interface AgentRunnerSetup {
@@ -36,7 +39,10 @@ export function describeAgentRunner(
       tools: [],
       needsTitle: false,
       onEvent: (event) => events.push(event),
-      requestApproval: async () => 'cancelled',
+      permissionMode: 'ask',
+      authorize: async ({ risk }) => ({ outcome: risk === 'none' ? 'allowed' : 'cancelled' }),
+      // 파일을 바꾸지 않으면 폴더도 만들지 않습니다.
+      changes: new ChangeStore(join(tmpdir(), 'tethercat-changes')).open(randomUUID(), folder),
       askQuestions: async () => ({ outcome: 'cancelled' }),
       ...options,
     });
@@ -146,7 +152,7 @@ export function describeAgentRunner(
           return { text: '보냈습니다.' };
         },
       });
-      const decisions = new Map<string, ApprovalOutcome>([
+      const decisions = new Map<string, Authorization['outcome'] & ('denied' | 'allowed')>([
         ['사과', 'denied'],
         ['포도', 'allowed'],
       ]);
@@ -154,9 +160,10 @@ export function describeAgentRunner(
         'send_memo 도구로 "사과"를 보내고, 이어서 "포도"를 보내세요. "사과"가 거절돼도 "포도"는 보내세요.',
         {
           tools: [memo],
-          requestApproval: async ({ risk, title }) => {
+          authorize: async ({ risk, title }) => {
             asked.push(`${risk} ${title}`);
-            return [...decisions].find(([text]) => title.includes(text))?.[1] ?? 'cancelled';
+            const found = [...decisions].find(([text]) => title.includes(text));
+            return { outcome: found?.[1] ?? 'cancelled' };
           },
         },
       );

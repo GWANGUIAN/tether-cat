@@ -13,6 +13,8 @@ export interface DataPaths {
   rooms: string;
   /** 폰에 보여 준 결과 파일의 사본 */
   blobs: string;
+  /** 작업이 바꾼 파일의 원래 내용. 되돌릴 때 씁니다. */
+  changes: string;
   /** 파일이 필요 없는 짧은 Claude 실행이 쓰는 빈 폴더 */
   scratch: string;
   /** Electron이 쓰는 폴더. `secrets`를 푸는 열쇠도 Windows 계정으로 보호된 채 이곳에 있습니다. */
@@ -36,6 +38,7 @@ export function resolveDataPaths(isPackaged: boolean): DataPaths {
     claude: join(root, 'claude'),
     rooms: join(root, 'rooms'),
     blobs: join(root, 'blobs'),
+    changes: join(root, 'changes'),
     scratch: join(root, 'scratch'),
     electron: join(root, 'electron'),
   };

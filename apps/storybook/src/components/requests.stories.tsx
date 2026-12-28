@@ -16,11 +16,12 @@ import { Page, Specimen } from '../layout.js';
 const onAllow = fn();
 const onDeny = fn();
 const onAnswer = fn();
+const onAllowEdits = fn();
 
 const meta = {
   title: '에이전트/요청',
   beforeEach: () => {
-    for (const mock of [onAllow, onDeny, onAnswer]) mock.mockClear();
+    for (const mock of [onAllow, onDeny, onAnswer, onAllowEdits]) mock.mockClear();
   },
 } satisfies Meta;
 export default meta;
@@ -66,6 +67,9 @@ export const ApprovalRisks: Story = {
               { label: '받는 곳', value: '기차 예매 사이트' },
             ],
           })}
+          {...(risk === 'edit' && {
+            actions: [{ label: '이번 작업 동안 이 폴더의 편집 허용', onSelect: onAllowEdits }],
+          })}
           {...(risk === 'command' && {
             body: 'Remove-Item -Path .\\임시 -Recurse -Confirm:$false',
           })}
@@ -81,6 +85,8 @@ export const ApprovalRisks: Story = {
     if (!deny) throw new Error('거절 버튼을 찾지 못했습니다.');
     await userEvent.click(deny);
     await expect(onDeny).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole('button', { name: /편집 허용/ }));
+    await expect(onAllowEdits).toHaveBeenCalledOnce();
   },
 };
 
@@ -110,6 +116,7 @@ export const ApprovalStates: Story = {
           labels={{ allow: '보내기', deny: '거절' }}
           onAllow={onAllow}
           onDeny={onDeny}
+          actions={[{ label: '거절하고 지시하기', onSelect: onDeny }]}
         />
       ))}
     </Page>

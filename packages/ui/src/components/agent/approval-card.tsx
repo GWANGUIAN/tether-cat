@@ -38,6 +38,8 @@ export interface ApprovalCardProps {
   labels: { allow: string; deny: string };
   onAllow: () => void;
   onDeny: () => void;
+  /** 허용과 거절 말고 고를 수 있는 답입니다. */
+  actions?: readonly { label: string; onSelect: () => void }[];
   copy?: CopyAction | undefined;
   className?: string;
 }
@@ -64,6 +66,7 @@ export function ApprovalCard({
   labels,
   onAllow,
   onDeny,
+  actions = [],
   copy,
   className,
 }: ApprovalCardProps) {
@@ -100,6 +103,17 @@ export function ApprovalCard({
             >
               {labels.allow}
             </Button>
+            {actions.map(({ label, onSelect }) => (
+              <Button
+                key={label}
+                variant="ghost"
+                className="w-full"
+                disabled={state !== 'pending'}
+                onClick={onSelect}
+              >
+                {label}
+              </Button>
+            ))}
           </div>
         )
       }
@@ -109,7 +123,7 @@ export function ApprovalCard({
         <p
           className={
             risk === 'command'
-              ? 'rounded-md bg-surface-strong px-3.5 py-3 font-mono text-caption whitespace-pre-wrap'
+              ? 'rounded-md bg-surface-strong px-3.5 py-3 font-mono text-caption wrap-anywhere whitespace-pre-wrap'
               : 'rounded-md bg-surface-strong px-3.5 py-3 text-label whitespace-pre-wrap'
           }
         >

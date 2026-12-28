@@ -22,6 +22,8 @@ export interface DiffViewProps {
   deletions: number;
   /** 떨어져 있는 부분마다 하나씩입니다. 없으면 파일 이름만 보입니다. */
   hunks?: readonly { lines: readonly DiffLine[] }[];
+  /** 내용을 모두 보여 주지 못한 이유나 되돌린 파일이라는 안내입니다. */
+  note?: string | undefined;
   labels: ShowMoreLabels;
   className?: string;
 }
@@ -46,6 +48,7 @@ export function DiffView({
   additions,
   deletions,
   hunks = [],
+  note,
   labels,
   className,
 }: DiffViewProps) {
@@ -73,6 +76,7 @@ export function DiffView({
           <Badge tone={tone}>{changeLabel}</Badge>
         </span>
       </div>
+      {note !== undefined && <p className="px-4 pb-3 text-caption text-text-muted">{note}</p>}
       {visible.length > 0 && (
         <div className="bg-bg/60 py-1.5 font-mono text-caption">
           {visible.map((line) => (

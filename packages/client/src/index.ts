@@ -18,4 +18,9 @@ export { type ClientLink, type LinkEvents, openPhoneLink } from './sync/open-pho
 export type { OutboxMessage } from './sync/outbox.js';
 export type { RoomOpening, RoomSession, RoomView } from './sync/room-session.js';
 export type { StreamingAnswer } from './sync/streaming-answers.js';
-export { type ClientState, SyncClient, type SyncClientOptions } from './sync/sync-client.js';
+export {
+  type ApprovalAnswer,
+  type ClientState,
+  SyncClient,
+  type SyncClientOptions,
+} from './sync/sync-client.js';

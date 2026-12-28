@@ -1,7 +1,9 @@
 import { Banner, cn } from '@tethercat/ui';
 import { memo } from 'react';
 import { AnswerMessage } from './answer-message.js';
+import { ApprovalItem } from './approval-item.js';
 import { CardView } from './cards/card-view.js';
+import { ChangesItem } from './changes/changes-item.js';
 import { formatDay } from './labels.js';
 import { QuestionItem } from './question-item.js';
 import { isSameRow, type Row } from './rows.js';
@@ -57,7 +59,9 @@ function RowContent({ row, isOnline }: RowViewProps) {
     case 'card':
       return <CardView card={row.card} isLatest={row.isLatest} />;
     case 'request':
-      return <RequestItem item={row.item} isOnline={isOnline} />;
+      return <RequestItem row={row} isOnline={isOnline} />;
+    case 'changes':
+      return <ChangesItem item={row.item} />;
     case 'other':
       return <OtherItem item={row.item} />;
   }
@@ -77,12 +81,16 @@ function Divider({ strong = false, children }: { strong?: boolean; children: str
 }
 
 function RequestItem({
-  item: { request, outcome, answers },
+  row: { item, isNext },
   isOnline,
 }: {
-  item: Extract<Row, { kind: 'request' }>['item'];
+  row: Extract<Row, { kind: 'request' }>;
   isOnline: boolean;
 }) {
+  const { request, outcome, answers } = item;
+  if (request.type === 'approval.requested') {
+    return <ApprovalItem item={item} request={request} isNext={isNext} isOnline={isOnline} />;
+  }
   if (request.type === 'question.requested') {
     return (
       <QuestionItem
@@ -93,12 +101,9 @@ function RequestItem({
       />
     );
   }
-  // 승인은 S11, 로그인 값 입력은 S12에서 만듭니다.
+  // 로그인 값 입력은 S12에서 만듭니다.
   return (
-    <Banner
-      tone={outcome === undefined ? 'accent' : 'neutral'}
-      title={request.type === 'approval.requested' ? request.title : '로그인 값이 필요해요'}
-    >
+    <Banner tone={outcome === undefined ? 'accent' : 'neutral'} title="로그인 값이 필요해요">
       {outcome === undefined ? '이 버전의 앱에서는 아직 답할 수 없습니다.' : '처리했습니다.'}
     </Banner>
   );
@@ -109,7 +114,7 @@ function OtherItem({ item }: { item: Extract<Row, { kind: 'other' }>['item'] }) 
     <p className="text-caption text-text-muted">
       {item.kind === 'unknown'
         ? (item.fallbackText ?? '앱을 업데이트하면 볼 수 있는 내용입니다.')
-        : // 바뀐 파일은 S11, 화면 캡처는 S12부터 보여 줍니다.
+        : // 화면 캡처는 S12부터 보여 줍니다.
           '아직 보여 줄 수 없는 결과입니다.'}
     </p>
   );

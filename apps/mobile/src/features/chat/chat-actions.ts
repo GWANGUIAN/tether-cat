@@ -2,6 +2,8 @@ import type { SyncClient } from '@tethercat/client';
 import type { CopyAction } from '@tethercat/ui';
 import { createContext, useContext } from 'react';
 
+export type RunTab = 'process' | 'result' | 'changes';
+
 /** 대화의 줄에서 할 수 있는 일입니다. 줄을 다시 그리지 않도록 바뀌지 않는 값만 둡니다. */
 export interface ChatActions {
   roomId: string;
@@ -13,7 +15,7 @@ export interface ChatActions {
   /** 사용자의 메시지로 보냅니다. */
   sendText: (text: string) => void;
   /** 작업 상세를 엽니다. */
-  openRun: (runId: string) => void;
+  openRun: (runId: string, tab?: RunTab) => void;
 }
 
 export const ChatActionsContext = createContext<ChatActions | null>(null);

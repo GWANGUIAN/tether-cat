@@ -55,10 +55,36 @@ export const planItemSchema = z.object({
 });
 export type PlanItem = z.infer<typeof planItemSchema>;
 
+export const diffLineSchema = z.object({
+  kind: z.enum(['context', 'added', 'removed']),
+  /** 지운 줄은 이전 파일의, 나머지는 새 파일의 줄 번호입니다. */
+  number: z.int().positive(),
+  text: z.string(),
+});
+export type DiffLine = z.infer<typeof diffLineSchema>;
+
+/** 파일 하나가 어떻게 바뀌는지입니다. */
+export const fileDiffSchema = z.object({
+  /** 작업 폴더에서의 위치입니다. */
+  path: z.string().min(1),
+  change: z.enum(['added', 'modified', 'deleted', 'renamed']),
+  additions: z.int().nonnegative(),
+  deletions: z.int().nonnegative(),
+  /** 떨어져 있는 부분마다 하나씩입니다. */
+  hunks: z.array(z.object({ lines: z.array(diffLineSchema) })),
+  /**
+   * 내용을 모두 담지 못한 이유입니다. `secret`은 비밀 값이 있을 수 있는 파일, `binary`는 글이 아닌
+   * 파일, `too_large`는 너무 길어 `hunks`에 앞부분만 담은 파일입니다.
+   */
+  omitted: z.enum(['secret', 'binary', 'too_large']).optional().catch('too_large'),
+});
+export type FileDiff = z.infer<typeof fileDiffSchema>;
+
 /** 승인할 내용입니다. 명령이나 메일 본문은 줄이지 않고 `body`에 모두 넣습니다. */
 export const approvalPreviewSchema = z.object({
   facts: z.array(factSchema),
   body: z.string().optional(),
+  diff: fileDiffSchema.optional(),
 });
 export type ApprovalPreview = z.infer<typeof approvalPreviewSchema>;
 
@@ -82,11 +108,9 @@ export const secretFieldSchema = z.object({
 });
 export type SecretField = z.infer<typeof secretFieldSchema>;
 
-export const fileChangeSchema = z.object({
-  path: z.string().min(1),
-  change: z.enum(['added', 'modified', 'deleted', 'renamed']),
-  additions: z.int().nonnegative(),
-  deletions: z.int().nonnegative(),
+export const fileChangeSchema = fileDiffSchema.extend({
+  /** 원래 내용을 보관해 되돌릴 수 있습니다. */
+  canUndo: z.boolean(),
 });
 export type FileChange = z.infer<typeof fileChangeSchema>;
 
@@ -99,6 +123,8 @@ const approvalRequestedSchema = eventBaseSchema.extend({
   risk: riskSchema.catch('unknown'),
   title: z.string(),
   preview: approvalPreviewSchema,
+  /** 이번 작업의 나머지 편집까지 한 번에 허용할 수 있습니다. */
+  canAllowEdits: z.boolean().optional(),
   expiresAt: timestampSchema,
 });
 
@@ -181,10 +207,22 @@ const plainEventSchemas = [
     outcome: requestOutcomeSchema,
     /** 질문에 답했을 때만 있습니다. */
     answers: questionAnswersSchema.optional(),
+    /** 승인을 거절하며 남긴 말입니다. */
+    note: z.string().optional(),
+    /** 이번 작업의 나머지 편집도 허용했습니다. */
+    allowedEdits: z.boolean().optional(),
   }),
+  /** 작업 하나가 편집 도구로 바꾼 파일입니다. 명령이 바꾼 파일은 들어 있지 않습니다. */
   eventBaseSchema.extend({
     type: z.literal('files.changed'),
+    runId: uuidSchema,
     files: z.array(fileChangeSchema),
+  }),
+  /** 사용자가 되돌린 파일입니다. */
+  eventBaseSchema.extend({
+    type: z.literal('files.undone'),
+    runId: uuidSchema,
+    paths: z.array(z.string().min(1)),
   }),
   eventBaseSchema.extend({
     type: z.literal('image.captured'),

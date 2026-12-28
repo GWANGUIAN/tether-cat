@@ -1,4 +1,4 @@
-import { CaretDownIcon, FolderIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, FolderIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 import type { Snapshot } from '@tethercat/protocol';
 import {
   Button,
@@ -10,6 +10,7 @@ import {
 } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
+import { permissionOptions } from '../rooms/index.js';
 import type { NewChatChoice } from './new-chat-options.js';
 
 /** Radix는 빈 문자열을 값으로 쓸 수 없습니다. */
@@ -28,7 +29,7 @@ export interface NewChatChipsProps {
   onChange: (choice: NewChatChoice) => void;
 }
 
-/** 첫 메시지를 보내기 전에 폴더와 모델을 고르는 작은 버튼입니다. */
+/** 첫 메시지를 보내기 전에 폴더, 권한, 모델을 고르는 작은 버튼입니다. */
 export function NewChatChips({ workspaces, choice, onChange }: NewChatChipsProps) {
   const folder = workspaces.find(({ id }) => id === choice.workspaceId);
   const model = models.find(({ value }) => value === (choice.model ?? NONE));
@@ -46,6 +47,19 @@ export function NewChatChips({ workspaces, choice, onChange }: NewChatChipsProps
         onSelect={(value) => {
           const { workspaceId: _, ...rest } = choice;
           onChange(value === NONE ? rest : { ...rest, workspaceId: value });
+        }}
+      />
+      <ChoiceChip
+        title="권한"
+        icon={<ShieldCheckIcon weight="fill" />}
+        text={
+          permissionOptions.find(({ value }) => value === choice.permissionMode)?.label ?? '권한'
+        }
+        options={permissionOptions}
+        value={choice.permissionMode}
+        onSelect={(value) => {
+          const next = permissionOptions.find((option) => option.value === value);
+          if (next) onChange({ ...choice, permissionMode: next.value });
         }}
       />
       <ChoiceChip

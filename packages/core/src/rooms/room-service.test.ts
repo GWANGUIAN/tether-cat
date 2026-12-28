@@ -1,16 +1,23 @@
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { AppErrorException, createAppError, reduceRoom, type RoomEvent } from '@tethercat/protocol';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { type AgentToolResult, defineAgentTool } from '../agent/agent-tool.js';
 import type { Store } from '../ports/store.js';
 import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
+import { ChangeStore } from '../changes/change-store.js';
 import { FakeClock } from '../testing/fake-clock.js';
 import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { INTERRUPT_GRACE_MS, RUN_TIMEOUT_MS } from './active-run.js';
 import { APPROVAL_TIMEOUT_MS, QUESTION_TIMEOUT_MS } from './pending-requests.js';
 import { RoomService } from './room-service.js';
+
+/** 파일을 바꾸지 않는 시험에서는 만들지 않습니다. */
+const changesRoot = join(tmpdir(), 'tethercat-changes');
 
 const MINUTE = 60_000;
 const hang: FakeScript = () => new Promise(() => {});
@@ -37,7 +44,9 @@ const sendMail = defineAgentTool({
 function setUp({
   script = echoScript,
   store = createMemoryStore(),
-}: { script?: FakeScript; store?: Store } = {}) {
+  workFolder = 'C:\\work',
+  changes = changesRoot,
+}: { script?: FakeScript; store?: Store; workFolder?: string; changes?: string } = {}) {
   sent.length = 0;
   const clock = new FakeClock();
   const runner = new FakeAgentRunner({ script, clock });
@@ -45,13 +54,14 @@ function setUp({
   const deltas: string[] = [];
   const errors: unknown[] = [];
   const blobs = new MemoryBlobStore();
-  const folder = { find: async () => 'C:\\work' };
+  const folder = { find: async () => workFolder };
   const service = new RoomService({
     rooms: store.rooms,
     runner,
     clock,
     tools: [sendMail],
     blobs,
+    changes: new ChangeStore(changes),
     findFolder: () => folder.find(),
     onEvent: (event) => published.push(event),
     onEphemeral: (item) => item.kind === 'text.delta' && deltas.push(item.text),
@@ -423,9 +433,11 @@ describe('승인', () => {
     expect(app.statusOf(id)).toBe('waiting');
     expect(sent).toEqual([]);
     const requestId = requestIdOf(app.events(id));
-    app.service.respondToApproval(requestId, 'allow');
+    app.service.respondToApproval(requestId, { outcome: 'allowed' });
     expect(app.statusOf(id)).toBe('running');
-    expect(() => app.service.respondToApproval(requestId, 'allow')).toThrow('REQUEST_EXPIRED');
+    expect(() => app.service.respondToApproval(requestId, { outcome: 'allowed' })).toThrow(
+      'REQUEST_EXPIRED',
+    );
     await app.clock.advance(0);
     expect(app.statusOf(id)).toBe('done');
     expect(sent).toEqual(['a']);
@@ -436,7 +448,7 @@ describe('승인', () => {
     const [denied, expired, stopped] = [app.create(), app.create(), app.create()];
     await app.send(denied, '1');
     await app.clock.advance(0);
-    app.service.respondToApproval(requestIdOf(app.events(denied)), 'deny');
+    app.service.respondToApproval(requestIdOf(app.events(denied)), { outcome: 'denied' });
     await app.send(expired, '2');
     await app.clock.advance(APPROVAL_TIMEOUT_MS);
     await app.send(stopped, '3');
@@ -463,9 +475,9 @@ describe('승인', () => {
     const requestIds = app
       .events(id)
       .flatMap((event) => (event.type === 'approval.requested' ? [event.requestId] : []));
-    expect(() => app.service.respondToApproval(requestIds[0] ?? '', 'allow')).toThrow(
-      'REQUEST_EXPIRED',
-    );
+    expect(() =>
+      app.service.respondToApproval(requestIds[0] ?? '', { outcome: 'allowed' }),
+    ).toThrow('REQUEST_EXPIRED');
     expect(app.published).toContainEqual(
       expect.objectContaining({ type: 'request.resolved', outcome: 'cancelled' }),
     );
@@ -484,9 +496,151 @@ describe('승인', () => {
     const id = app.create();
     await app.send(id, '하나');
     await app.clock.advance(RUN_TIMEOUT_MS - 2 * MINUTE + 5 * MINUTE);
-    app.service.respondToApproval(requestIdOf(app.events(id)), 'allow');
+    app.service.respondToApproval(requestIdOf(app.events(id)), { outcome: 'allowed' });
     await app.clock.advance(MINUTE);
     expect(app.statusOf(id)).toBe('done');
+  });
+});
+
+describe('폴더 작업', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-rooms-')));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  function setUpFolder(script: FakeScript) {
+    const place = join(root, randomUUID());
+    const folder = join(place, 'work');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'a.txt'), '원래');
+    const changes = join(place, 'changes');
+    const app = setUp({ script, workFolder: folder, changes });
+    return {
+      ...app,
+      read: (path: string) => readFileSync(join(folder, path), 'utf8'),
+      write: (path: string, text: string) => writeFileSync(join(folder, path), text),
+      asks: (id: string) =>
+        app.events(id).flatMap((event) => (event.type === 'approval.requested' ? [event] : [])),
+      changed: (id: string) => app.events(id).findLast((event) => event.type === 'files.changed'),
+      waitForAsk: (id: string, count: number) =>
+        vi.waitFor(() =>
+          expect(app.types(id).filter((type) => type === 'approval.requested')).toHaveLength(count),
+        ),
+      waitForEnd: (id: string) =>
+        vi.waitFor(() => expect(finishedRun(app.events(id))).toBeDefined()),
+    };
+  }
+  const editTwice: FakeScript = async (turn) => {
+    await turn.editFile('a.txt', '하나');
+    await turn.editFile('b.txt', '둘');
+    await turn.editFile('CLAUDE.md', '셋');
+  };
+
+  it('이번 작업 동안 편집을 허용해도, 조심할 파일과 다음 작업은 다시 묻습니다', async () => {
+    const app = setUpFolder(editTwice);
+    const id = app.create();
+    await app.send(id, '고쳐 줘');
+    await app.waitForAsk(id, 1);
+    expect(app.read('a.txt')).toBe('원래');
+    const [first] = app.asks(id);
+    expect(first).toMatchObject({ canAllowEdits: true, preview: { diff: { path: 'a.txt' } } });
+    app.service.respondToApproval(first?.requestId ?? '', {
+      outcome: 'allowed',
+      allowedEdits: true,
+    });
+    await app.waitForAsk(id, 2);
+    expect(app.read('b.txt')).toBe('둘');
+    const second = app.asks(id)[1];
+    expect(second).toMatchObject({ preview: { diff: { path: 'CLAUDE.md' } } });
+    expect(second?.canAllowEdits).toBeUndefined();
+    const answer = { outcome: 'allowed', allowedEdits: true } as const;
+    expect(() => app.service.respondToApproval(second?.requestId ?? '', answer)).toThrow(
+      'INVALID_INPUT',
+    );
+    app.service.respondToApproval(second?.requestId ?? '', { outcome: 'denied', note: '그만' });
+    await app.waitForEnd(id);
+    const resolved = app.events(id).filter((event) => event.type === 'request.resolved');
+    expect(resolved).toMatchObject([
+      { outcome: 'allowed', allowedEdits: true },
+      { outcome: 'denied', note: '그만' },
+    ]);
+    expect(app.changed(id)?.files.map(({ path }) => path)).toEqual(['a.txt', 'b.txt']);
+
+    app.runner.script = async (turn) => void (await turn.editFile('a.txt', '넷'));
+    await app.send(id, '또 고쳐 줘');
+    await app.waitForAsk(id, 3);
+    expect(app.read('a.txt')).toBe('하나');
+    await app.service.stop();
+  });
+
+  it('작업 중에 권한을 바꾸면 다음 도구부터 바로 적용합니다', async () => {
+    const outcomes: string[] = [];
+    const { promise: isChanged, resolve } = Promise.withResolvers<void>();
+    const app = setUpFolder(async (turn) => {
+      outcomes.push((await turn.editFile('a.txt', '하나')).outcome);
+      await isChanged;
+      outcomes.push((await turn.editFile('a.txt', '둘')).outcome);
+    });
+    const { id } = app.service.create({ permissionMode: 'auto_edit', connectorIds: [] });
+    await app.send(id, '고쳐 줘');
+    await vi.waitFor(() => expect(outcomes).toEqual(['allowed']));
+    app.service.update(id, { permissionMode: 'read_only' });
+    resolve();
+    await app.waitForEnd(id);
+    expect(outcomes).toEqual(['allowed', 'read_only']);
+    expect(app.read('a.txt')).toBe('하나');
+    expect(app.asks(id)).toEqual([]);
+  });
+
+  it('실패한 작업도 되돌릴 수 있고, 사용자가 바꾼 파일은 먼저 확인합니다', async () => {
+    const app = setUpFolder(async (turn) => {
+      await turn.editFile('a.txt', '하나');
+      throw new Error('실패');
+    });
+    const { id } = app.service.create({ permissionMode: 'auto_edit', connectorIds: [] });
+    await app.send(id, '고쳐 줘');
+    await app.waitForEnd(id);
+    const runId = app.changed(id)?.runId ?? '';
+    const target = { runId, paths: ['a.txt'], overwrite: false };
+    app.write('a.txt', '사용자가 고침');
+    expect(await app.service.undoFiles(id, target)).toEqual({
+      status: 'conflict',
+      paths: ['a.txt'],
+    });
+    expect(app.read('a.txt')).toBe('사용자가 고침');
+    expect(await app.service.undoFiles(id, { ...target, overwrite: true })).toEqual({
+      status: 'done',
+      failed: [],
+    });
+    expect(app.read('a.txt')).toBe('원래');
+    expect(app.events(id).at(-1)).toMatchObject({ type: 'files.undone', paths: ['a.txt'] });
+    // 다른 방의 작업은 되돌릴 수 없습니다.
+    await expect(app.service.undoFiles(app.create(), target)).rejects.toThrow('NOT_FOUND');
+  });
+
+  it('작업 중인 방의 파일은 되돌리지 않습니다', async () => {
+    const app = setUpFolder((turn) => turn.editFile('a.txt', '하나').then(() => undefined));
+    const { id } = app.service.create({ permissionMode: 'auto_edit', connectorIds: [] });
+    await app.send(id, '고쳐 줘');
+    await app.waitForEnd(id);
+    const target = { runId: app.changed(id)?.runId ?? '', paths: ['a.txt'], overwrite: true };
+    app.runner.script = hang;
+    await app.send(id, '하나 더');
+    await expect(app.service.undoFiles(id, target)).rejects.toThrow('INVALID_INPUT');
+    expect(app.read('a.txt')).toBe('하나');
+  });
+
+  it('승인을 기다리다 앱이 꺼지면 실행하지 않고, 다시 켜면 닫힌 요청입니다', async () => {
+    const app = setUpFolder(async (turn) => void (await turn.editFile('a.txt', '하나')));
+    const id = app.create();
+    await app.send(id, '고쳐 줘');
+    await app.waitForAsk(id, 1);
+    // 저장소만 남기고 새로 켠 앱입니다.
+    const next = setUp({ store: app.store });
+    next.service.recover();
+    const requestId = app.asks(id)[0]?.requestId ?? '';
+    expect(() => next.service.respondToApproval(requestId, { outcome: 'allowed' })).toThrow(
+      'REQUEST_EXPIRED',
+    );
+    expect(app.read('a.txt')).toBe('원래');
   });
 });
 
