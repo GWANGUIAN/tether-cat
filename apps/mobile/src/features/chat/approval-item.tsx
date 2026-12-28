@@ -26,6 +26,7 @@ const risks: Record<ApprovalRequest['risk'], { label: string; allow: string }> =
   delete: { label: '삭제', allow: '지우기' },
   publish: { label: '게시', allow: '게시하기' },
   personal: { label: '내 정보 사용', allow: '허용하기' },
+  change: { label: '연동 내용 변경', allow: '바꾸기' },
   unknown: { label: '확인이 필요한 작업', allow: '실행하기' },
 };
 

@@ -9,6 +9,7 @@ interface StateSources {
   pairing: AppState['pairing'];
   claude: ClaudeAuthState;
   browser: AppState['browser'];
+  connectors: AppState['connectors'];
   workspaces: WorkspaceView[];
   work: WorkSummary;
   settings: AppSettings;
@@ -23,6 +24,7 @@ export function buildAppState(sources: StateSources): AppState {
     pairing,
     claude,
     browser,
+    connectors,
     workspaces,
     work,
     settings,
@@ -35,6 +37,7 @@ export function buildAppState(sources: StateSources): AppState {
     pairing,
     claude,
     browser,
+    connectors,
     workspaces: workspaces.map(({ id, name, path, permissionMode, missing }) => ({
       id,
       name,

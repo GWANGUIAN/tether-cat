@@ -1,10 +1,12 @@
 import type { ClaudeAuth } from '@tethercat/agent';
 import { parseSite } from '@tethercat/browser';
+import type { ConnectorService } from '@tethercat/connectors';
 import type { Store, WorkspaceService } from '@tethercat/core';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { z } from 'zod';
 import type { AppState } from '../../shared/app-state.js';
 import { ipcContract, type IpcMethod } from '../../shared/ipc-contract.js';
+import { describeCommand, splitCommand } from '../connectors/local-command.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import type { DevChat } from '../dev/dev-chat.js';
 import type { RelayService } from '../relay/relay-service.js';
@@ -16,6 +18,7 @@ const LOG_LINES = 300;
 export interface IpcServices {
   store: Store;
   workspaces: WorkspaceService;
+  connectors: ConnectorService;
   relay: RelayService;
   claude: ClaudeAuth;
   log: DiagnosticLog;
@@ -48,6 +51,7 @@ function handle<I, O>(
 export function createIpcHandlers({
   store,
   workspaces,
+  connectors,
   relay,
   claude,
   log,
@@ -130,6 +134,36 @@ export function createIpcHandlers({
       store.settings.update({ blockedSites: blockedSites.filter((saved) => saved !== site) });
       return undefined;
     }),
+    connectConnector: handle(ipcContract.connectConnector, async ({ id, method }) => {
+      await connectors.connect(id, method);
+    }),
+    disconnectConnector: handle(ipcContract.disconnectConnector, async ({ id }) => {
+      await connectors.disconnect(id);
+    }),
+    testConnector: handle(ipcContract.testConnector, ({ id }) => connectors.test(id)),
+    addRemoteConnector: handle(ipcContract.addRemoteConnector, async ({ name, url }) => {
+      await connectors.addCustom({ name, target: { kind: 'remote', url } });
+    }),
+    addLocalConnector: handle(ipcContract.addLocalConnector, async ({ name, command: text }) => {
+      const target = splitCommand(text);
+      // 확인 창은 main이 띄웁니다. 폰이나 화면이 대신 허용하지 못합니다.
+      const isAllowed = await shell.confirm({
+        title: '이 명령을 PC에서 실행할까요?',
+        detail: `${describeCommand(target)}\n\n이 PC의 파일과 인터넷을 모두 쓸 수 있는 프로그램입니다. 만든 곳을 믿을 수 있을 때만 허용하세요. 연동을 켠 채팅에서 작업할 때마다 실행합니다.`,
+        actionLabel: '허용하고 추가',
+      });
+      if (isAllowed) await connectors.addCustom({ name, target: { kind: 'local', ...target } });
+      return { added: isAllowed };
+    }),
+    removeConnector: handle(ipcContract.removeConnector, async ({ id }) => {
+      await connectors.removeCustom(id);
+    }),
+    registerConnectorClient: handle(
+      ipcContract.registerConnectorClient,
+      async ({ group, id, secret }) => {
+        await connectors.setClient(group, { id, secret });
+      },
+    ),
     hideToTray: handle(ipcContract.hideToTray, () => {
       actions.hideToTray();
       return undefined;

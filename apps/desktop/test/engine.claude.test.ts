@@ -66,6 +66,7 @@ async function startApp() {
     shell: {
       pickFolder: async () => workspace,
       openFolder: async () => {},
+      openUrl: async () => {},
       applyTheme: () => {},
       launchAtLogin: () => false,
       setLaunchAtLogin: () => {},

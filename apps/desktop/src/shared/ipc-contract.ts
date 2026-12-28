@@ -1,4 +1,9 @@
-import { type AppError, permissionModeSchema, uuidSchema } from '@tethercat/protocol';
+import {
+  type AppError,
+  connectorTestResultSchema,
+  permissionModeSchema,
+  uuidSchema,
+} from '@tethercat/protocol';
 import { z } from 'zod';
 import {
   type AppState,
@@ -10,6 +15,8 @@ import {
 import { devChatRequestSchema, devChatViewSchema } from './dev-chat.js';
 
 const none = z.undefined();
+const connectorId = z.string().min(1).max(100);
+const connectorName = z.string().trim().min(1).max(60);
 
 /** renderer가 부를 수 있는 기능 전부입니다. main은 입력과 출력을 이 형식으로 검증합니다. */
 export const ipcContract = {
@@ -62,6 +69,32 @@ export const ipcContract = {
   /** 주소를 적어도 도메인만 저장합니다. */
   blockSite: { input: z.strictObject({ site: z.string().trim().min(1).max(300) }), output: none },
   unblockSite: { input: z.strictObject({ site: z.string().min(1).max(300) }), output: none },
+  /** 연결을 시작하면 끝납니다. 결과는 상태로 옵니다. */
+  connectConnector: {
+    input: z.strictObject({ id: connectorId, method: z.string().max(40).optional() }),
+    output: none,
+  },
+  disconnectConnector: { input: z.strictObject({ id: connectorId }), output: none },
+  testConnector: { input: z.strictObject({ id: connectorId }), output: connectorTestResultSchema },
+  addRemoteConnector: {
+    input: z.strictObject({ name: connectorName, url: z.string().trim().min(1).max(2000) }),
+    output: none,
+  },
+  /** main이 실행할 명령을 그대로 보여 주고 확인을 받습니다. */
+  addLocalConnector: {
+    input: z.strictObject({ name: connectorName, command: z.string().trim().min(1).max(4000) }),
+    output: z.object({ added: z.boolean() }),
+  },
+  removeConnector: { input: z.strictObject({ id: connectorId }), output: none },
+  registerConnectorClient: {
+    // 상태나 기록에 남기지 않고 바로 암호화해 보관합니다.
+    input: z.strictObject({
+      group: z.string().max(40),
+      id: z.string().trim().min(1).max(500),
+      secret: z.string().trim().max(500),
+    }),
+    output: none,
+  },
   /** 상단바의 나머지 버튼은 Windows가 그리고 처리합니다. */
   hideToTray: { input: none, output: none },
   finishOnboardingStep: {

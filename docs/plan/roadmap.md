@@ -21,7 +21,7 @@
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 완료 | [25](https://github.com/GWANGUIAN/tether-cat/pull/25) |
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 완료* | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | PR | [30](https://github.com/GWANGUIAN/tether-cat/pull/30) |
-| [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 대기 | |
+| [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 완료* | [29](https://github.com/GWANGUIAN/tether-cat/pull/29) |
 | [S14](sessions/S14.md) | 연동 확장 | S13 | 대기 | |
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 대기 | |
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 대기 | |
@@ -44,10 +44,12 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
-- **S12c:** 아래는 아직 확인하지 못했습니다. 화면은 Chromium과 WebKit, 연결은 로컬 중계 서버, 예약 양식은 로컬 테스트 사이트와 실제 Claude로 통과했습니다(2026-12-29).
-  - 안드로이드 실기기의 내 정보 화면: S15 작업이 폰을 쓰고 있어 설치하지 않았습니다. 디버그 APK 빌드만 확인했습니다.
+- **S12c:** 아래는 아직 확인하지 못했습니다. 등록, 수정, 삭제는 안드로이드 실기기(Galaxy S20+, 디버그 앱)와 WebKit에서, 연결은 로컬 중계 서버, 예약 양식은 로컬 테스트 사이트와 실제 Claude로 통과했습니다(2026-12-29).
   - 실제 아이폰: S12b와 같은 이유로 남겨 둡니다.
   - 실제 예약 사이트: 값과 형식이 맞는지 사용자가 처음 쓸 때 확인합니다.
+- **S13:** 아래는 아직 확인하지 못했습니다. Gmail 검색, Calendar 조회, Drive 검색, 승인을 거절하면 보내지 않음, 승인하면 본인에게 시험 메일이 발송됨은 실제 계정으로, 나머지는 가짜 MCP·로그인 서버와 `e2e`로 확인했습니다(2026-12-29).
+  - 실제 폰에서 연결하고 승인하기: PC 앱과 폰 앱을 새로 설치해야 합니다.
+  - 구글에 직접 로그인하는 방식: Google Cloud 클라이언트가 필요합니다.
 - **S12b:** 아래는 아직 확인하지 못했습니다. `pnpm check`, `e2e:web`, WebKit 화면 테스트, PC 앱 `test:app`, 안드로이드 실기기 연결은 PC에서 통과했습니다(2026-12-29).
   - 실제 아이폰의 홈 화면 앱: 시험할 아이폰이 없어 완료 기준 중 아이폰 실기기 항목은 아이폰을 구할 때까지 남겨 둡니다. 안드로이드의 Chrome 결과로 대신하지 않습니다.
   - staging 웹 앱 배포와 `pnpm smoke:web`, 아이폰 크기 스크린샷: `main`에 병합하면 자동 배포됩니다.
@@ -67,6 +69,13 @@
 - 새 도구의 입력은 저절로 내 정보 검사를 거칩니다. 밖으로 보내지 않는 도구에만 `staysLocal`을 붙입니다. 막지 못하는 경우는 [ADR 0014](../adr/0014-my-info.md)에 있습니다.
 - 승인 종류에 `personal`이 생겼습니다. 위험 종류를 나누는 `Record`를 만들면 함께 넣습니다.
 - 값을 돌려주는 폰 요청은 `request-executor.ts`의 `readOnlyTypes`에 넣습니다. 빠뜨리면 값이 중복 실행 기록(DB)에 남습니다.
+
+### S13 (2026-12-29)
+
+- 연동을 더할 때는 `packages/connectors/src/catalog/`에 항목 하나만 넣습니다. 도구 이름과 입력은 공식 문서로 확인하고, 승인 화면이 할 일을 다 보여 주지 못하는 입력은 `refuse`로 막습니다([ADR 0013](../adr/0013-connectors.md)).
+- 위험도 `change`(외부 서비스의 내용 변경)와 `connector.*` 요청이 생겼습니다.
+- 로그인 오류의 원문에는 토큰이 있을 수 있어 기록하지 않습니다. MCP SDK의 오류를 `cause`로 붙이지 않습니다.
+- 가짜 MCP·로그인 서버는 `@tethercat/connectors/testing`의 `FakeService`입니다.
 
 ### S12b (2026-12-29)
 

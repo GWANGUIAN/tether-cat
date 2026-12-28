@@ -14,15 +14,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   type AgentEvent,
+  type AgentRunRequest,
+  type AgentTool,
   type Authorization,
   ChangeStore,
   decideApproval,
+  defineAgentTool,
+  type HostedConnector,
   type ToolRequest,
 } from '@tethercat/core';
 import type { ApprovalPreview, PermissionMode } from '@tethercat/protocol';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { type FakeReply, startFakeClaude } from '../testing/fake-claude.js';
 import { createClaudeRunner } from './claude-runner.js';
+import { HostedConnections } from './hosted-connectors.js';
 import { ToolGuard } from './tool-guard.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-guard-')));
@@ -38,6 +44,7 @@ interface Setup {
   mode?: PermissionMode;
   answer?: Answer;
   prompt?: string;
+  tools?: AgentTool[];
 }
 
 const isWindows = process.platform === 'win32';
@@ -74,7 +81,7 @@ function createAuthorize(mode: PermissionMode, answer: Answer) {
 
 async function start(
   replies: readonly FakeReply[],
-  { mode = 'ask', answer = () => denied, prompt = '해 줘' }: Setup = {},
+  { mode = 'ask', answer = () => denied, prompt = '해 줘', tools = [] }: Setup = {},
   place = createFolder(),
 ) {
   const { base, folder } = place;
@@ -93,7 +100,7 @@ async function start(
   const run = runner.start({
     inputs: [{ id: 'a', text: prompt }],
     folder,
-    tools: [],
+    tools,
     needsTitle: false,
     permissionMode: mode,
     onEvent: (event) => events.push(event),
@@ -345,7 +352,11 @@ describe.concurrent('실제 실행 파일의 도구 호출', { timeout: 90_000 }
   });
 });
 
-function createGuard(answer: Answer = () => denied) {
+function createGuard(
+  answer: Answer = () => denied,
+  hosted: HostedConnector[] = [],
+  customAuthorize?: AgentRunRequest['authorize'],
+) {
   const { folder, base } = createFolder();
   const { asked, authorize } = createAuthorize('auto_edit', answer);
   const refused: string[] = [];
@@ -354,12 +365,14 @@ function createGuard(answer: Answer = () => denied) {
     request: {
       folder,
       tools: [],
-      authorize,
+      connectors: { hosted, unavailable: [] },
+      authorize: customAuthorize ?? authorize,
       changes: new ChangeStore(join(base, 'changes')).open(randomUUID(), folder),
     },
     runSignal: new AbortController().signal,
     lastText: () => undefined,
     onRefused: (callId) => refused.push(callId),
+    onHostedFailure: () => {},
     onBreach: () => breaches.push('breach'),
     onError: () => {},
   });
@@ -443,5 +456,105 @@ describe('관문', () => {
       expect(matchers).toMatchObject([{ onFailure: 'block', timeout: 3600 }]);
       expect(matchers[0]?.matcher).toBeUndefined();
     }
+  });
+});
+
+describe('연동', () => {
+  const hosted: HostedConnector = {
+    key: 'mail',
+    server: { id: 's', url: 'https://mail.example.com' },
+    inspect: (tool) => ({
+      risk: tool === 'find' ? 'none' : tool === 'send' ? 'send' : 'unknown',
+      label: '메일을 쓰는 중',
+      title: `메일: ${tool}`,
+      preview: () => ({ facts: [] }),
+      ...(tool === 'hidden' && { refusal: '내용을 직접 적으세요.' }),
+    }),
+    onStatus: () => {},
+  };
+
+  it('claude.ai 커넥터는 앱의 분류로 확인하고, 볼 수 없는 호출은 묻지 않고 막는다', async () => {
+    const { asked, call } = createGuard(() => allowed, [hosted]);
+    expect(await call('PreToolUse', 'mcp__mail__find', {})).toMatchObject(decision('allow'));
+    expect(asked).toEqual([]);
+    expect(await call('PreToolUse', 'mcp__mail__send', { to: 'a' })).toMatchObject(
+      decision('allow'),
+    );
+    await call('PreToolUse', 'mcp__mail__new_tool', {});
+    expect(asked.map(({ risk }) => risk)).toEqual(['send', 'unknown']);
+    expect(await call('PreToolUse', 'mcp__mail__hidden', {})).toMatchObject(decision('deny'));
+    expect(asked).toHaveLength(2);
+  });
+
+  it('묻지 않는 호출도 밖으로 나가는 입력을 알려 내 정보가 있는지 확인하게 한다', async () => {
+    const authorize = vi.fn<AgentRunRequest['authorize']>(async () => denied);
+    const { call } = createGuard(undefined, [hosted], authorize);
+    const input = { query: '010-1234-5678' };
+    expect(await call('PreToolUse', 'mcp__mail__find', input)).toMatchObject(decision('deny'));
+    expect(authorize.mock.lastCall?.[0]).toMatchObject({
+      risk: 'none',
+      outgoing: JSON.stringify(input),
+    });
+  });
+
+  it('앱이 연결한 서비스의 도구를 받은 형식 그대로 알리고, 승인한 뒤에만 실행한다', async () => {
+    const executed: unknown[] = [];
+    const post = {
+      ...defineAgentTool({
+        name: 'notes_post',
+        description: '메모를 올립니다.',
+        inputSchema: z.looseObject({}),
+        kind: 'connector',
+        risk: 'send',
+        label: '메모 올리기',
+        execute: async (input) => {
+          executed.push(input);
+          return { text: '올렸습니다' };
+        },
+      }),
+      jsonSchema: { type: 'object', properties: { text: { type: 'string', maxLength: 7 } } },
+    };
+    const reply = { tool: 'mcp__connectors__notes_post', input: { text: '안녕' } };
+    let answer: Authorization = denied;
+    const { finished, asked, claude, errors } = await start([[reply], [reply]], {
+      tools: [post],
+      answer: () => {
+        const current = answer;
+        answer = allowed;
+        return current;
+      },
+    });
+    expect(await finished).toEqual({ status: 'done' });
+    expect(errors).toEqual([]);
+    expect(asked.map(({ title }) => title)).toEqual(['메모 올리기', '메모 올리기']);
+    expect(executed).toEqual([{ text: '안녕' }]);
+    expect(claude.received()).toContain('올렸습니다');
+    const sent = claude.requests[0]?.tools.find(({ name }) => name === reply.tool);
+    expect(sent).toMatchObject({ input_schema: { properties: { text: { maxLength: 7 } } } });
+  });
+
+  it('서비스의 확인에는 방금 승인한 호출이 있을 때만 답한다', async () => {
+    const { guard, call } = createGuard(() => allowed, [hosted]);
+    const connections = new HostedConnections([hosted], () => {});
+    const request = {
+      serverName: 'mail',
+      message: '보낼까요?',
+      requestedSchema: { type: 'object', properties: {} },
+    };
+    const answer = (more: object = {}) =>
+      connections.answer({ ...request, ...more }, guard.running);
+    await call('PreToolUse', 'mcp__mail__find', {}, { tool_use_id: 'read' });
+    expect(await answer()).toEqual({ action: 'decline' });
+    await call('PreToolUse', 'mcp__mail__send', {}, { tool_use_id: 'send' });
+    expect(await answer()).toEqual({ action: 'decline' });
+    await call('PostToolUse', 'mcp__mail__find', {}, { tool_use_id: 'read' });
+    expect(await answer()).toEqual({ action: 'accept', content: {} });
+    expect(await answer({ serverName: 'other' })).toEqual({ action: 'decline' });
+    expect(await answer({ mode: 'url' })).toEqual({ action: 'decline' });
+    expect(await answer({ requestedSchema: { type: 'object', properties: { code: {} } } })).toEqual(
+      { action: 'decline' },
+    );
+    await call('PostToolUse', 'mcp__mail__send', {}, { tool_use_id: 'send' });
+    expect(await answer()).toEqual({ action: 'decline' });
   });
 });

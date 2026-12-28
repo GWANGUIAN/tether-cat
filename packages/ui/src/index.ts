@@ -1,4 +1,6 @@
 export * from './components/agent/approval-card.js';
+export * from './components/agent/connector-browser.js';
+export * from './components/agent/connector-detail.js';
 export * from './components/agent/diff-view.js';
 export * from './components/agent/fact-list.js';
 export * from './components/agent/plan-list.js';
@@ -7,7 +9,16 @@ export * from './components/agent/result-cards.js';
 export * from './components/agent/run-card.js';
 export * from './components/agent/run-timeline.js';
 export * from './components/agent/secret-input-card.js';
-export * from './components/agent/tiles.js';
+export {
+  ConnectorTile,
+  type ConnectorTileProps,
+  DeviceTile,
+  type DeviceTileProps,
+  type TileProps,
+  type TileStatus,
+  WorkspaceTile,
+  type WorkspaceTileProps,
+} from './components/agent/tiles.js';
 export * from './components/chat/chat-header.js';
 export * from './components/chat/composer.js';
 export * from './components/chat/markdown.js';

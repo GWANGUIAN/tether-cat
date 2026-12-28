@@ -34,6 +34,8 @@ export const riskSchema = z.enum([
   'publish',
   /** 등록한 내 정보가 PC 밖으로 나갈 수 있습니다. */
   'personal',
+  /** 외부 서비스의 내용을 바꿉니다. 3.1 이하의 폰은 `unknown`으로 봅니다. */
+  'change',
   'unknown',
 ]);
 export type Risk = z.infer<typeof riskSchema>;

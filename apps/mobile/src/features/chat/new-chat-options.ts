@@ -7,11 +7,13 @@ const KEY = 'new-chat';
 const choiceSchema = z.object({
   workspaceId: z.string().optional(),
   model: z.enum(['opus', 'sonnet', 'haiku']).optional(),
+  connectorIds: z.array(z.string()).optional(),
 });
 /** 없는 항목은 "폴더 없이", "기본 모델"입니다. */
 type SavedChoice = z.infer<typeof choiceSchema>;
 export interface NewChatChoice extends SavedChoice {
   permissionMode: PermissionMode;
+  connectorIds: string[];
 }
 
 function readChoice(): SavedChoice {
@@ -23,19 +25,24 @@ function readChoice(): SavedChoice {
 }
 
 /**
- * 새 채팅에서 고른 것입니다. 폴더와 모델은 다음 새 채팅에서도 쓰고, 권한은 모르는 사이에 넓어지지
+ * 새 채팅에서 고른 것입니다. 폴더, 모델, 연동은 다음 새 채팅에서도 쓰고, 권한은 모르는 사이에 넓어지지
  * 않도록 매번 폴더의 설정에서 시작합니다.
  */
 export function useNewChatChoice(
   workspaces: Snapshot['workspaces'],
+  connectors: Snapshot['connectors'],
 ): [NewChatChoice, (choice: NewChatChoice) => void] {
   const [saved, setSaved] = useState(readChoice);
   const [mode, setMode] = useState<PermissionMode>();
-  const { workspaceId, model } = saved;
+  const { workspaceId, model, connectorIds = [] } = saved;
   // PC에서 해제한 폴더는 고르지 않은 것으로 봅니다.
   const folder = workspaces.find(({ id }) => id === workspaceId);
   const choice: NewChatChoice = {
     permissionMode: mode ?? folder?.permissionMode ?? 'ask',
+    // 해제한 연동은 고르지 않은 것으로 봅니다.
+    connectorIds: connectors
+      .filter(({ id, status }) => status !== 'disconnected' && connectorIds.includes(id))
+      .map(({ id }) => id),
     ...(folder && { workspaceId: folder.id }),
     ...(model !== undefined && { model }),
   };
@@ -52,9 +59,10 @@ export const toRoomOptions = ({
   workspaceId,
   model,
   permissionMode,
+  connectorIds,
 }: NewChatChoice): RoomOptions => ({
   permissionMode,
-  connectorIds: [],
+  connectorIds,
   ...(workspaceId !== undefined && { workspaceId }),
   ...(model !== undefined && { model }),
 });

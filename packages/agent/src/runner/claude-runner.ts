@@ -21,6 +21,7 @@ import { askUserQuestion } from './ask-user-question.js';
 import { appToolName, createAppTools } from './app-tools.js';
 import { baseOptions } from './base-options.js';
 import { ASK_USER_QUESTION, builtinToolNames } from './builtin-tools.js';
+import { HostedConnections, isHostedTool } from './hosted-connectors.js';
 import { EventMapper } from './event-mapper.js';
 import { InputStream } from './input-stream.js';
 import { toRunError } from './run-error.js';
@@ -68,6 +69,7 @@ class ClaudeRun implements AgentRun {
   readonly #mapper: EventMapper;
   readonly #guard: ToolGuard;
   readonly #toolNames: readonly string[];
+  readonly #hosted: HostedConnections;
   #unsafe: UnsafeRunError | undefined;
   /** SDK에 보냈지만 아직 결과가 나오지 않은 메시지와, 그 안에 담은 지시입니다. */
   readonly #outstanding = new Map<string, string[]>();
@@ -84,13 +86,15 @@ class ClaudeRun implements AgentRun {
   constructor(request: AgentRunRequest, options: ClaudeRunnerOptions) {
     this.#request = request;
     this.#options = options;
-    this.#mapper = new EventMapper(request.tools);
+    this.#hosted = new HostedConnections(request.connectors?.hosted ?? [], options.onError);
+    this.#mapper = new EventMapper(request.tools, request.connectors?.hosted);
     this.#toolNames = builtinToolNames(request.permissionMode === 'read_only');
     this.#guard = new ToolGuard({
       request,
       runSignal: this.#abort.signal,
       lastText: () => this.#mapper.lastText,
       onRefused: (callId, reason) => this.#mapper.refused(callId, reason),
+      onHostedFailure: () => void (this.#query && this.#hosted.report(this.#query)),
       onBreach: () => {
         this.#unsafe = new UnsafeRunError('unchecked tool call');
         this.kill();
@@ -160,7 +164,13 @@ class ClaudeRun implements AgentRun {
   async #run(): Promise<AgentRunResult> {
     if (this.#isStopping) return { status: 'interrupted' };
     let result: AgentRunResult | undefined;
-    this.#query = query({ prompt: this.#input, options: this.#createOptions() });
+    const ready = Promise.withResolvers<void>();
+    this.#query = query({
+      prompt: afterReady(ready.promise, this.#input),
+      options: this.#createOptions(),
+    });
+    // 첫 답변부터 쓸 수 있게, 고른 커넥터가 연결된 뒤에 지시를 보냅니다.
+    this.#hosted.waitUntilReady(this.#query).then(ready.resolve, ready.reject);
     try {
       for await (const message of this.#query) {
         if (result) continue;
@@ -197,7 +207,8 @@ class ClaudeRun implements AgentRun {
       ...(sessionId !== undefined && { resume: sessionId }),
       ...(model !== undefined && { model }),
       tools: [...this.#toolNames],
-      mcpServers,
+      mcpServers: { ...mcpServers, ...this.#hosted.servers },
+      onElicitation: (request) => this.#hosted.answer(request, this.#guard.running),
       hooks: this.#guard.hooks,
       includePartialMessages: true,
       // 지시가 반영되는 순간을 알려 줍니다.
@@ -209,6 +220,11 @@ class ClaudeRun implements AgentRun {
           assistantName: this.#options.assistantName,
           folder,
           mode: permissionMode,
+          connectors: {
+            hasTools:
+              this.#hosted.count > 0 || tools.some(({ jsonSchema }) => jsonSchema !== undefined),
+            unavailable: this.#request.connectors?.unavailable ?? [],
+          },
           canBrowse: this.#request.tools.some(({ name }) => name.startsWith('browser_')),
           myInfoItems: this.#request.myInfoItems,
         }),
@@ -306,11 +322,10 @@ class ClaudeRun implements AgentRun {
   }
 
   #checkTools(names: readonly string[]): void {
-    const allowed = new Set([
-      ...this.#toolNames,
-      ...this.#request.tools.map(({ name }) => appToolName(name)),
-    ]);
-    if (names.some((name) => !allowed.has(name))) throw new UnsafeRunError('unexpected tool');
+    const allowed = new Set([...this.#toolNames, ...this.#request.tools.map(appToolName)]);
+    const hosted = this.#request.connectors?.hosted ?? [];
+    if (names.some((name) => !allowed.has(name) && !isHostedTool(hosted, name)))
+      throw new UnsafeRunError('unexpected tool');
   }
 
   async #lookUpTitle(): Promise<void> {
@@ -332,6 +347,11 @@ class ClaudeRun implements AgentRun {
     this.#input.end();
     this.#query?.close();
   }
+}
+
+async function* afterReady<T>(ready: Promise<void>, input: AsyncIterable<T>): AsyncGenerator<T> {
+  await ready;
+  yield* input;
 }
 
 /** SDK는 `/`로 시작하는 글을 명령으로 보고 Claude에게 전달하지 않습니다. 앞에 줄을 바꾸면 글로 봅니다. */

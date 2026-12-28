@@ -1,12 +1,44 @@
-import { EmptyState, Mascot } from '@tethercat/ui';
+import type { SyncClient } from '@tethercat/client';
+import { ConnectorBrowser, EmptyState, Mascot } from '@tethercat/ui';
+import { useState, useSyncExternalStore } from 'react';
+import { ConnectorSheet } from './connector-sheet.js';
+import { tileState } from './tile-state.js';
 
-/** 연동 목록은 S13에서 만듭니다. */
-export function ConnectorsPage() {
+const labels = { recommended: '추천', connected: '연결됨', all: '전체', search: '연동 검색' };
+
+/** PC가 보내 준 연동을 보여 줍니다. 폰은 연동의 목록을 따로 갖지 않습니다. */
+export function ConnectorsPage({ client }: { client: SyncClient }) {
+  const { snapshot } = useSyncExternalStore(client.subscribe, client.getState);
+  const [openedId, setOpenedId] = useState<string>();
+  const connectors = snapshot?.connectors ?? [];
+  if (connectors.length === 0) {
+    return (
+      <EmptyState
+        image={<Mascot pose="connectors" size={140} />}
+        title="연동을 불러오지 못했어요"
+        description="PC와 연결되면 메일이나 캘린더 같은 서비스를 이곳에서 연결할 수 있어요."
+      />
+    );
+  }
   return (
-    <EmptyState
-      image={<Mascot pose="connectors" size={140} />}
-      title="연동을 준비하고 있어요"
-      description="메일이나 캘린더 같은 서비스를 이곳에서 연결하게 됩니다."
-    />
+    <>
+      <ConnectorBrowser
+        items={connectors.map((connector) => ({ ...connector, ...tileState(connector) }))}
+        labels={labels}
+        empty={
+          <EmptyState
+            image={<Mascot pose="connectors" size={140} />}
+            title="여기에는 연동이 없어요"
+            description="전체에서 다른 연동을 찾아보세요."
+          />
+        }
+        onSelect={setOpenedId}
+      />
+      <ConnectorSheet
+        client={client}
+        connector={connectors.find(({ id }) => id === openedId)}
+        onClose={() => setOpenedId(undefined)}
+      />
+    </>
   );
 }

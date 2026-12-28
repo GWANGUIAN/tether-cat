@@ -10,6 +10,7 @@ import type {
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
 import type { ToolAction } from '../approvals/decide-approval.js';
+import type { ConnectorSession } from './connectors.js';
 import type { RunChanges } from '../changes/change-store.js';
 
 /**
@@ -49,6 +50,8 @@ export interface AgentRunRequest {
    * 않으며, 허용은 물어본 그 입력으로 한 번 실행하는 데만 씁니다.
    */
   authorize: (request: ToolRequest) => Promise<Authorization>;
+  /** 실행기가 직접 연결할 연동과, 켰지만 쓸 수 없는 연동입니다. 나머지 연동의 도구는 `tools`에 있습니다. */
+  connectors?: Pick<ConnectorSession, 'hosted' | 'unavailable'>;
   /** 편집 도구로 바꾸는 파일의 앞뒤를 알려 되돌릴 수 있게 합니다. */
   changes: RunChanges;
   /** 에이전트가 사용자에게 물을 때 부릅니다. 답을 받으면 같은 실행을 이어 갑니다. */

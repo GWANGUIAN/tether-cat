@@ -75,13 +75,14 @@ production의 첫 배포 방법은 [relay.md](../relay.md)에 있습니다.
 
 ## Google Cloud (S13)
 
-S13에서 claude.ai 커넥터만으로 충분하다고 확인되면 건너뜁니다.
+claude.ai 커넥터만으로 쓸 수 있으므로 **1번만 하면 됩니다.** 2번부터는 구글에 직접 로그인하는 방식을 쓸 때만 필요합니다.
 
-1. claude.ai의 커넥터 설정에서 Gmail, Calendar, Drive가 연결되어 있는지 확인합니다.
-2. 직접 연결이 필요하면 Google Cloud 프로젝트를 만들고 [공식 안내](https://developers.google.com/workspace/guides/configure-mcp-servers)에 따라 API와 MCP 서비스, OAuth 동의 화면, 클라이언트를 설정합니다.
-3. 클라이언트 값은 TetherCat의 PC 앱에 입력합니다.
+1. claude.ai의 설정 → 커넥터에서 Gmail, Google Calendar, Google Drive를 연결합니다. 그다음 TetherCat의 연동에서 "claude.ai 커넥터로 연결"을 누릅니다.
+2. Google Cloud 프로젝트를 만들고 [공식 안내](https://developers.google.com/workspace/guides/configure-mcp-servers)에 따라 쓸 서비스의 API와 MCP 서비스를 켭니다.
+3. OAuth 동의 화면을 만들고 **데스크톱 앱** 클라이언트를 만듭니다. 이때 "Use this client for an AI-powered agent"를 고릅니다.
+4. 클라이언트 ID와 보안 비밀번호를 PC 앱의 연동 → Gmail → "직접 로그인해서 연결"에 넣습니다. 채팅이나 저장소에 적지 않습니다.
 
-동의 화면을 "테스트" 상태로 두면 7일마다 다시 로그인해야 할 수 있습니다. 게시 상태는 S13의 안내를 보고 정합니다.
+동의 화면이 "외부"이고 "테스트" 상태면 7일마다 다시 로그인해야 합니다. 게시하면 로그인할 때 "확인되지 않은 앱" 경고가 나올 수 있습니다. 구글 비밀번호를 바꾸면 Gmail은 다시 연결해야 합니다.
 
 ## Firebase (S15 전)
 

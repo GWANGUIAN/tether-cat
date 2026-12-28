@@ -56,6 +56,14 @@ export type {
   SecretOutcome,
   SecretRequest,
 } from './ports/browser.js';
+export type {
+  ClaudeConnector,
+  ClaudeConnectorDirectory,
+  ConnectorPort,
+  ConnectorSession,
+  HostedCall,
+  HostedConnector,
+} from './ports/connectors.js';
 export { type Clock, systemClock } from './ports/clock.js';
 export { type SecretName, type SecretStore, SecretStoreError } from './ports/secret-store.js';
 export type {
@@ -83,7 +91,13 @@ export {
   type UndoFilesOptions,
   type WorkSummary,
 } from './rooms/room-service.js';
-export { type AppSettings, appSettingsSchema } from './settings/app-settings.js';
+export {
+  type AppSettings,
+  appSettingsSchema,
+  type ConnectionMethodKind,
+  type CustomConnector,
+  type SavedConnector,
+} from './settings/app-settings.js';
 export { FileAccess } from './workspaces/file-access.js';
 export {
   checkFolder,
