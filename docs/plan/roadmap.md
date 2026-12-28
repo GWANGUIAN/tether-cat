@@ -17,7 +17,7 @@
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 완료 | [16](https://github.com/GWANGUIAN/tether-cat/pull/16) |
 | [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 완료 | [19](https://github.com/GWANGUIAN/tether-cat/pull/19) |
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 완료 | [22](https://github.com/GWANGUIAN/tether-cat/pull/22) |
-| [S11b](sessions/S11b.md) | PC 앱 마무리·앱 이름 | S11 | PR | |
+| [S11b](sessions/S11b.md) | PC 앱 마무리·앱 이름 | S11 | PR | [23](https://github.com/GWANGUIAN/tether-cat/pull/23) |
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 대기 | |
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 대기 | |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 대기 | |
