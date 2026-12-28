@@ -71,8 +71,10 @@ export function createMemoryStore(): Store {
       search: (query, limit) => {
         const words = toSearchWords(query);
         if (words.length === 0) return [];
+        // SQLite처럼 같은 때의 글은 나중에 저장한 것을 앞에 둡니다.
         const found = [...events.values()]
           .flat()
+          .toReversed()
           .filter(isMessage)
           .filter((event) => {
             const text = toSearchWords(searchableText(event)).join(' ');
