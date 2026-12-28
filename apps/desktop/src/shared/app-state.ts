@@ -7,7 +7,12 @@ const loginModeSchema = z.enum(['browser', 'console']);
 
 /** renderer가 그리는 모든 정보입니다. 비밀 값과 로그인 주소는 넣지 않습니다. */
 export const appStateSchema = z.object({
-  app: z.object({ version: z.string(), pcName: z.string() }),
+  app: z.object({
+    version: z.string(),
+    pcName: z.string(),
+    /** 개발용 화면을 보일지입니다. 설치한 앱에서는 항상 `false`입니다. */
+    devTools: z.boolean(),
+  }),
   onboarding: z.enum(['relay', 'claude', 'workspace', 'phone', 'done']),
   relay: z.object({
     /** `locked`는 저장한 기기 키를 풀 수 없어 다시 등록해야 하는 상태입니다. */

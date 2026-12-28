@@ -1,0 +1,67 @@
+import type { Risk, StepKind } from '@tethercat/protocol';
+import type { z } from 'zod';
+
+export interface AgentToolResult {
+  /** 에이전트에게 돌려줄 글입니다. 비밀 값을 넣지 않습니다. */
+  text: string;
+  isError?: boolean;
+}
+
+export interface AgentToolContext {
+  /** 작업이 중단되면 울립니다. 오래 걸리는 도구는 이 신호를 받으면 바로 멈춥니다. */
+  signal: AbortSignal;
+}
+
+/**
+ * 앱이 에이전트에 주는 도구입니다. 실행기는 `risk`가 `none`이 아니면 먼저 승인을 받습니다.
+ * 입력은 에이전트가 만든 값이므로 `label`과 `execute`가 스키마로 검증합니다.
+ */
+export interface AgentTool {
+  /** 영문 소문자와 밑줄만 씁니다. */
+  name: string;
+  description: string;
+  inputSchema: z.ZodObject;
+  kind: StepKind;
+  risk: Risk | 'none';
+  /** 진행 화면에 보일 문장입니다. 예: "Gmail에서 메일을 찾는 중" */
+  label(input: unknown): string;
+  /** 입력이 틀리면 이유를 돌려줘 에이전트가 고치게 합니다. */
+  execute(input: unknown, context: AgentToolContext): Promise<AgentToolResult>;
+}
+
+export interface AgentToolDefinition<S extends z.ZodObject> {
+  name: string;
+  description: string;
+  inputSchema: S;
+  kind: StepKind;
+  risk: Risk | 'none';
+  label: string | ((input: z.output<S>) => string);
+  execute(input: z.output<S>, context: AgentToolContext): Promise<AgentToolResult>;
+}
+
+/** 도구마다 다른 입력 형식을 감춰 한 목록에 담을 수 있게 합니다. */
+export function defineAgentTool<S extends z.ZodObject>(
+  definition: AgentToolDefinition<S>,
+): AgentTool {
+  const { name, description, inputSchema, kind, risk, label } = definition;
+  return {
+    name,
+    description,
+    inputSchema,
+    kind,
+    risk,
+    label: (input) => {
+      if (typeof label === 'string') return label;
+      const parsed = inputSchema.safeParse(input);
+      return parsed.success ? label(parsed.data) : '작업하는 중';
+    },
+    execute: async (input, context) => {
+      const parsed = inputSchema.safeParse(input);
+      if (parsed.success) return definition.execute(parsed.data, context);
+      const reasons = parsed.error.issues.map(
+        ({ path, message }) => `${path.join('.') || '입력'}: ${message}`,
+      );
+      return { text: `입력이 올바르지 않습니다.\n${reasons.join('\n')}`, isError: true };
+    },
+  };
+}

@@ -1,5 +1,5 @@
 // 빌드한 앱을 실제 Electron으로 켜서 확인합니다. 로컬 중계 서버와 임시 데이터 폴더를 씁니다.
-// Claude 로그인은 시작과 취소만 확인하고, 브라우저는 열지 않습니다.
+// Claude 로그인은 시작과 취소만 확인하고, 브라우저는 열지 않습니다. 로그인하지 않아 한도도 쓰지 않습니다.
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
@@ -181,6 +181,14 @@ try {
   await page.getByRole('button', { name: '폴더', exact: true }).click();
   await text(page, '세금');
   await text(page, '읽기 전용');
+
+  await page.getByRole('button', { name: '개발', exact: true }).click();
+  await page.getByRole('button', { name: '새 방', exact: true }).click();
+  await page.getByLabel('메시지').fill('안녕하세요');
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+  await page.getByText(/^실패: .*로그인/).waitFor();
+  await shot(page, '6-dev-chat');
+  step('개발용 화면에서 작업을 시작하고, 로그인하지 않았으면 이유를 알립니다');
 
   const second = spawn(executablePath, [appDir], {
     env: { ...process.env, TETHERCAT_DATA_DIR: dataDir },

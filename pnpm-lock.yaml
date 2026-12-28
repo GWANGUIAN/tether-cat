@@ -220,6 +220,12 @@ importers:
       '@anthropic-ai/claude-agent-sdk':
         specifier: 0.3.358
         version: 0.3.358(@anthropic-ai/sdk@1.25.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(zod@4.6.7)
+      '@tethercat/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tethercat/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       zod:
         specifier: 'catalog:'
         version: 4.6.7

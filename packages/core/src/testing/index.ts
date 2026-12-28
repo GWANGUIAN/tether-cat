@@ -1,3 +1,11 @@
+export { type AgentRunnerSetup, describeAgentRunner } from './agent-runner-contract.js';
+export {
+  echoScript,
+  FakeAgentRunner,
+  type FakeScript,
+  type FakeTurn,
+} from './fake-agent-runner.js';
+export { FakeClock } from './fake-clock.js';
 export { MemorySecretStore } from './memory-secret-store.js';
 export { createMemoryStore } from './memory-store.js';
 export { describeStore } from './store-contract.js';

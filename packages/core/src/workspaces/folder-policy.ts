@@ -23,15 +23,19 @@ export function checkFolder(
   if (!win32.isAbsolute(realPath) || /^[\\/]{2}[?.][\\/]/.test(realPath)) return 'not_local_path';
   const path = win32.resolve(realPath);
   if (win32.parse(path).root === path || win32.dirname(path) === path) return 'drive_root';
-  if (contains(folders.windows, path) || contains(path, folders.windows)) return 'windows';
-  if (contains(folders.data, path)) return 'app_data';
-  if (contains(path, folders.home)) return 'home';
-  if (contains(path, folders.data)) return 'app_data';
+  if (isInsideFolder(folders.windows, path) || isInsideFolder(path, folders.windows))
+    return 'windows';
+  if (isInsideFolder(folders.data, path)) return 'app_data';
+  if (isInsideFolder(path, folders.home)) return 'home';
+  if (isInsideFolder(path, folders.data)) return 'app_data';
   return undefined;
 }
 
-/** `child`가 `parent`와 같거나 그 안에 있는지 봅니다. 대소문자는 구분하지 않습니다. */
-function contains(parent: string, child: string): boolean {
+/**
+ * `child`가 `parent`와 같거나 그 안에 있는지 봅니다. 대소문자는 구분하지 않습니다.
+ * 글자만 비교하므로 링크로 피해 갈 수 없게 하려면 둘 다 실제 경로여야 합니다.
+ */
+export function isInsideFolder(parent: string, child: string): boolean {
   const relative = win32.relative(parent, child);
   return (
     relative === '' ||

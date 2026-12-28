@@ -56,6 +56,7 @@ async function run(log: DiagnosticLog): Promise<void> {
   const tray = createTray(assetsDir, () => window.show());
   const desktop = bootstrap({
     version: app.getVersion(),
+    devTools: !app.isPackaged,
     paths,
     log,
     claudeExecutable:
@@ -89,9 +90,11 @@ function devSetting(name: string): string | undefined {
 }
 
 function withStateUpdates({ handlers, stateChanged }: DesktopApp) {
-  const { getState, ...actions } = handlers;
+  // 읽기만 하거나 화면이 계속 부르는 요청은 상태를 다시 알리지 않습니다.
+  const { getState, devChat, ...actions } = handlers;
   return {
     getState,
+    devChat,
     ...Object.fromEntries(
       Object.entries(actions).map(([method, handler]) => [
         method,

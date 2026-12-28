@@ -1,0 +1,258 @@
+import { randomUUID } from 'node:crypto';
+import {
+  AppErrorException,
+  createAppError,
+  emptyRoomState,
+  type Ephemeral,
+  type PermissionMode,
+  reduceRoom,
+  type RoomEvent,
+  type RoomState,
+} from '@tethercat/protocol';
+import type { AgentTool } from '../agent/agent-tool.js';
+import type { AgentRunner } from '../ports/agent-runner.js';
+import type { Clock } from '../ports/clock.js';
+import type { Room, RoomStore } from '../ports/store.js';
+import { ActiveRun, type ActiveRunDeps, shutdownError } from './active-run.js';
+import { RoomLog } from './room-log.js';
+
+export const MAX_CONCURRENT_RUNS = 2;
+const DEFAULT_TITLE = '새 채팅';
+const HISTORY_PAGE = 500;
+
+export interface RoomServiceOptions {
+  rooms: RoomStore;
+  runner: AgentRunner;
+  clock: Clock;
+  tools: readonly AgentTool[];
+  findFolder: ActiveRunDeps['findFolder'];
+  /** 저장한 뒤에 순번대로 부릅니다. */
+  onEvent: (event: RoomEvent) => void;
+  onEphemeral: (item: Ephemeral) => void;
+  /** 예상하지 못한 오류입니다. 진단 로그에 남깁니다. */
+  onError: (error: unknown) => void;
+}
+
+export interface NewRoomOptions {
+  workspaceId?: string;
+  permissionMode: PermissionMode;
+  connectorIds: string[];
+}
+
+export interface RoomUpdate {
+  title?: string;
+  pinned?: boolean;
+  archived?: boolean;
+  permissionMode?: PermissionMode;
+  connectorIds?: string[];
+  model?: string;
+}
+
+export interface OutgoingMessage {
+  roomId: string;
+  text: string;
+  clientMessageId: string;
+  delivery: 'next' | 'now';
+}
+
+/** 채팅방을 만들고 바꾸며, 방마다 하나씩 작업을 실행합니다. 쓰기 전에 `recover`를 한 번 부릅니다. */
+export class RoomService {
+  readonly #options: RoomServiceOptions;
+  readonly #rooms: RoomStore;
+  readonly #log: RoomLog;
+  readonly #active = new Map<string, ActiveRun>();
+  /** 자리가 나기를 기다리는 방입니다. 먼저 온 순서입니다. */
+  readonly #queue: string[] = [];
+  #stopped = false;
+
+  constructor(options: RoomServiceOptions) {
+    this.#options = options;
+    this.#rooms = options.rooms;
+    this.#log = new RoomLog(options.rooms, options.clock, options.onEvent);
+  }
+
+  /** 앱이 갑자기 꺼져 남은 작업을 중단된 것으로 정리합니다. 저절로 다시 실행하지 않습니다. */
+  recover(): void {
+    for (const room of this.#rooms.list()) {
+      if (!['queued', 'running', 'waiting'].includes(room.status)) continue;
+      const run = Object.values(this.#replay(room.id).runs).findLast(
+        ({ status }) => status === 'running',
+      );
+      this.#finishWithoutRun(room.id, {
+        ...(run && { runId: run.id, startedAt: run.startedAt, stepCount: run.steps.length }),
+        error: shutdownError(),
+      });
+    }
+  }
+
+  create({ workspaceId, permissionMode, connectorIds }: NewRoomOptions): Room {
+    const id = randomUUID();
+    this.#rooms.create({
+      id,
+      title: DEFAULT_TITLE,
+      updatedAt: this.#options.clock.now(),
+      pinned: false,
+      archived: false,
+      permissionMode,
+      connectorIds,
+      ...(workspaceId !== undefined && { workspaceId }),
+    });
+    return this.#require(id);
+  }
+
+  /** 모델과 권한은 다음 실행부터 적용됩니다. */
+  update(roomId: string, { title, ...changes }: RoomUpdate): void {
+    if (title === undefined) this.#rooms.update(roomId, changes);
+    else {
+      this.#log.append(
+        roomId,
+        { type: 'room.renamed', title, source: 'user' },
+        { ...changes, title, titleSource: 'user' },
+      );
+    }
+  }
+
+  /** 작업 중이면 그 작업에 반영하고, 아니면 새로 실행합니다. 저장한 뒤에 끝납니다. */
+  async send({ roomId, text, clientMessageId, delivery }: OutgoingMessage): Promise<void> {
+    if (text.trim() === '') throw failure('INVALID_INPUT', '보낼 내용을 입력해 주세요.');
+    this.#require(roomId);
+    let active = this.#active.get(roomId);
+    while (active && !active.accepting) {
+      // 마무리하는 짧은 순간입니다. 실행이 끝난 뒤의 메시지로 기록해야 순서가 맞습니다.
+      await active.finished;
+      active = this.#active.get(roomId);
+    }
+    if (this.#stopped) throw failure('PC_OFFLINE', 'PC 앱을 종료하고 있습니다.');
+
+    const input = { id: randomUUID(), text };
+    this.#log.append(
+      roomId,
+      { type: 'message.user', id: input.id, text, attachments: [], clientMessageId },
+      {
+        pendingInputs: [...this.#require(roomId).pendingInputs, input],
+        ...(!active && { status: 'queued' }),
+      },
+    );
+    if (active) active.send(input, delivery);
+    else {
+      if (!this.#queue.includes(roomId)) this.#queue.push(roomId);
+      this.#startNext();
+    }
+  }
+
+  /** `runId`가 지금 실행과 다르면 이미 끝난 실행이므로 아무 일도 하지 않습니다. */
+  async interrupt(roomId: string, runId?: string): Promise<void> {
+    this.#require(roomId);
+    const active = this.#active.get(roomId);
+    if (active) {
+      if (runId !== undefined && runId !== active.id) return;
+      active.stop('user');
+      await active.finished;
+      return;
+    }
+    const position = this.#queue.indexOf(roomId);
+    if (position === -1 || runId !== undefined) return;
+    this.#queue.splice(position, 1);
+    this.#finishWithoutRun(roomId, {});
+  }
+
+  /** 이미 처리했거나 기다리지 않는 요청이면 `REQUEST_EXPIRED`입니다. */
+  respondToApproval(requestId: string, decision: 'allow' | 'deny'): void {
+    const outcome = decision === 'allow' ? 'allowed' : 'denied';
+    for (const run of this.#active.values()) if (run.respond(requestId, outcome)) return;
+    throw failure('REQUEST_EXPIRED', '이미 처리했거나 시간이 지난 요청입니다.');
+  }
+
+  /** 실행 중인 작업을 멈추고 기록이 끝나기를 기다립니다. */
+  async stop(): Promise<void> {
+    this.#stopped = true;
+    for (const roomId of this.#queue.splice(0)) {
+      this.#finishWithoutRun(roomId, { error: shutdownError() });
+    }
+    const running = [...this.#active.values()];
+    for (const run of running) run.stop('shutdown');
+    await Promise.all(running.map((run) => run.finished));
+  }
+
+  #startNext(): void {
+    while (!this.#stopped && this.#active.size < MAX_CONCURRENT_RUNS) {
+      const roomId = this.#queue.shift();
+      if (roomId === undefined) return;
+      const run = new ActiveRun(roomId, { ...this.#options, log: this.#log });
+      this.#active.set(roomId, run);
+      this.#finish(roomId, run).catch(this.#options.onError);
+    }
+  }
+
+  async #finish(roomId: string, run: ActiveRun): Promise<void> {
+    const status = await run.finished;
+    this.#active.delete(roomId);
+    this.#startNext();
+    if (status === 'done') await this.#ensureTitle(roomId);
+  }
+
+  /** 첫 작업이 끝났는데도 제목이 없으면 만듭니다. */
+  async #ensureTitle(roomId: string): Promise<void> {
+    if (this.#stopped || this.#rooms.get(roomId)?.titleSource !== 'default') return;
+    const first = this.#replay(roomId).items.find((item) => item.kind === 'user');
+    if (!first) return;
+    const title = await this.#options.runner.createTitle(first.text);
+    // 만드는 동안 사용자가 이름을 바꿨을 수 있습니다.
+    if (!title || this.#stopped || this.#rooms.get(roomId)?.titleSource !== 'default') return;
+    this.#log.append(
+      roomId,
+      { type: 'room.renamed', title, source: 'auto' },
+      { title, titleSource: 'auto' },
+    );
+  }
+
+  /** 실행한 적이 없거나 실행을 잃어버린 작업을 닫습니다. */
+  #finishWithoutRun(
+    roomId: string,
+    {
+      runId = randomUUID(),
+      startedAt,
+      stepCount = 0,
+      error,
+    }: {
+      runId?: string;
+      startedAt?: number;
+      stepCount?: number;
+      error?: ReturnType<typeof createAppError>;
+    },
+  ): void {
+    const { updatedAt } = this.#require(roomId);
+    this.#log.append(
+      roomId,
+      {
+        type: 'run.finished',
+        runId,
+        status: 'interrupted',
+        // 언제 꺼졌는지는 모르므로 마지막 기록까지의 시간으로 봅니다.
+        durationMs: Math.max(0, updatedAt - (startedAt ?? updatedAt)),
+        stepCount,
+        ...(error && { error }),
+      },
+      { status: 'interrupted' },
+    );
+  }
+
+  #replay(roomId: string): RoomState {
+    let state = emptyRoomState;
+    for (;;) {
+      const events = this.#rooms.eventsAfter(roomId, state.lastSeq, HISTORY_PAGE);
+      if (events.length === 0) return state;
+      state = reduceRoom(events, state);
+    }
+  }
+
+  #require(roomId: string): Room {
+    const room = this.#rooms.get(roomId);
+    if (!room) throw failure('NOT_FOUND', '채팅방을 찾지 못했습니다.');
+    return room;
+  }
+}
+
+function failure(...args: Parameters<typeof createAppError>): AppErrorException {
+  return new AppErrorException(createAppError(...args));
+}

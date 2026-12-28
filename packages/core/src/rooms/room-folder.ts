@@ -1,0 +1,35 @@
+import { win32 } from 'node:path';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
+import type { Room, WorkspaceStore } from '../ports/store.js';
+import type { FolderLookup } from '../workspaces/workspace-service.js';
+
+export interface RoomFolderOptions {
+  workspaces: WorkspaceStore;
+  folders: FolderLookup;
+  /** 등록한 폴더가 없는 방의 전용 폴더를 만들고 실제 경로를 돌려줍니다. */
+  createPrivateFolder: (roomId: string) => Promise<string>;
+}
+
+/** 방의 작업 폴더를 찾습니다. 등록한 뒤 사라졌거나 다른 곳을 가리키게 된 폴더는 쓰지 않습니다. */
+export async function findRoomFolder(
+  { workspaceId, id }: Pick<Room, 'id' | 'workspaceId'>,
+  { workspaces, folders, createPrivateFolder }: RoomFolderOptions,
+): Promise<string> {
+  const workspace = workspaces.list().find((candidate) => candidate.id === workspaceId);
+  if (!workspace) return createPrivateFolder(id);
+  const realPath = await folders.resolveFolder(workspace.path);
+  if (realPath === undefined) {
+    throw new AppErrorException(
+      createAppError('NOT_FOUND', `'${workspace.name}' 폴더를 찾지 못했습니다.`),
+    );
+  }
+  if (win32.relative(workspace.path, realPath) !== '') {
+    throw new AppErrorException(
+      createAppError(
+        'PATH_NOT_ALLOWED',
+        `'${workspace.name}' 폴더의 위치가 바뀌었습니다. PC에서 다시 추가해 주세요.`,
+      ),
+    );
+  }
+  return realPath;
+}

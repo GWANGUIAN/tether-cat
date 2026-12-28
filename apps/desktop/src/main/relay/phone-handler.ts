@@ -1,6 +1,11 @@
 import type { Store } from '@tethercat/core';
 import type { PcLinkHandler } from '@tethercat/link';
-import { AppErrorException, createAppError, type Snapshot } from '@tethercat/protocol';
+import {
+  AppErrorException,
+  createAppError,
+  roomSummarySchema,
+  type Snapshot,
+} from '@tethercat/protocol';
 
 export interface PhoneHandlerOptions {
   pcName: string;
@@ -8,7 +13,7 @@ export interface PhoneHandlerOptions {
   isClaudeReady: () => boolean;
 }
 
-/** 폰의 요청에 답합니다. 지금은 저장된 내용을 읽는 것만 되고, 실행은 S07부터 더합니다. */
+/** 폰의 요청에 답합니다. 지금은 저장된 내용을 읽는 것만 되고, 실행은 S08에서 `RoomService`에 연결합니다. */
 export function createPhoneHandler({
   pcName,
   store,
@@ -21,7 +26,8 @@ export function createPhoneHandler({
       );
     },
     snapshot: async (): Promise<Snapshot> => ({
-      rooms: store.rooms.list(),
+      // 세션 ID처럼 PC에서만 쓰는 값은 빠집니다.
+      rooms: store.rooms.list().map((room) => roomSummarySchema.parse(room)),
       workspaces: store.workspaces.list().map(({ id, name }) => ({ id, name })),
       connectors: [],
       pendingRequests: [],

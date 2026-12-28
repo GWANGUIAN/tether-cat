@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ClaudeAccount } from '@tethercat/agent';
+import { FakeAgentRunner } from '@tethercat/core/testing';
 import type { DeviceIdentity, PcLinkOptions } from '@tethercat/link';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ import { bootstrap } from '../src/main/bootstrap.js';
 import { DiagnosticLog } from '../src/main/diagnostic-log.js';
 import { dispatch } from '../src/main/ipc/dispatch.js';
 import { type AppState, appStateSchema } from '../src/shared/app-state.js';
+import { devChatViewSchema } from '../src/shared/dev-chat.js';
 import type { IpcMethod } from '../src/shared/ipc-contract.js';
 import { FakeEncryption } from './fake-encryption.js';
 
@@ -18,8 +20,9 @@ const REGISTRATION_KEY = 'registration-key-for-test';
 let root: string;
 let running: ReturnType<typeof startApp> | undefined;
 
-/** 밖의 것(Electron, 네트워크, Claude 로그인)만 가짜로 바꾼 PC 앱입니다. */
-function startApp(encryption = new FakeEncryption()) {
+/** 밖의 것(Electron, 네트워크, Claude)만 가짜로 바꾼 PC 앱입니다. */
+function startApp(encryption = new FakeEncryption(), devTools = true) {
+  const runner = new FakeAgentRunner();
   const dataDir = join(root, 'data');
   const paths = {
     root: dataDir,
@@ -28,6 +31,8 @@ function startApp(encryption = new FakeEncryption()) {
     secrets: join(dataDir, 'secrets'),
     logs: join(dataDir, 'logs'),
     claude: join(dataDir, 'claude'),
+    rooms: join(dataDir, 'rooms'),
+    scratch: join(dataDir, 'scratch'),
     electron: join(dataDir, 'electron'),
   };
   const log = new DiagnosticLog(paths.logs);
@@ -40,6 +45,7 @@ function startApp(encryption = new FakeEncryption()) {
 
   const app = bootstrap({
     version: '0.0.0',
+    devTools,
     paths,
     log,
     claudeExecutable: 'unused',
@@ -55,6 +61,7 @@ function startApp(encryption = new FakeEncryption()) {
     },
     onState: (state) => states.push(state),
     overrides: {
+      agentRunner: runner,
       claudeCli: {
         readAccount: async () => claude.account,
         startLogin: () => {
@@ -88,6 +95,7 @@ function startApp(encryption = new FakeEncryption()) {
   return {
     ...app,
     dataDir,
+    runner,
     states,
     registered,
     links,
@@ -99,9 +107,9 @@ function startApp(encryption = new FakeEncryption()) {
   };
 }
 
-async function restart(encryption?: FakeEncryption) {
+async function restart(encryption?: FakeEncryption, devTools?: boolean) {
   await running?.stop();
-  running = startApp(encryption);
+  running = startApp(encryption, devTools);
   await running.start();
   return running;
 }
@@ -250,6 +258,66 @@ describe('폴더와 설정', () => {
       });
     }
     expect((await app.state()).workspaces).toEqual([]);
+  });
+});
+
+describe('작업 실행', () => {
+  it('폴더마다 실행하고, 다시 켜도 대화를 이어 갑니다', async () => {
+    const folder = join(root, '문서');
+    mkdirSync(folder);
+    let app = await restart();
+    app.picked.path = folder;
+    await app.invoke('addWorkspace');
+    const [workspace] = (await app.state()).workspaces;
+    const chat = async (input: unknown) => {
+      const result = await app.invoke('devChat', input);
+      if (!result.ok) throw new AppErrorException(result.error);
+      return devChatViewSchema.parse(result.value).rooms;
+    };
+    const send = async (roomId: string | undefined, text: string) => {
+      await chat({ action: 'send', roomId, text, delivery: 'next' });
+      await vi.waitFor(async () => {
+        const room = (await chat({ action: 'read' })).find(({ id }) => id === roomId);
+        expect(room).toMatchObject({ status: 'done', title: '만든 제목', partial: '' });
+      });
+    };
+    const [a] = await chat({ action: 'create' });
+    await send(a?.id, '하나');
+    const b = (await chat({ action: 'create', workspaceId: workspace?.id })).find(
+      ({ id }) => id !== a?.id,
+    );
+    await send(b?.id, '둘');
+    expect(app.runner.requests.map((request) => request.folder)).toEqual([
+      join(app.dataDir, 'rooms', a?.id ?? ''),
+      folder,
+    ]);
+    const { sessionId } = app.store.rooms.get(a?.id ?? '') ?? {};
+
+    app = await restart();
+    const rooms = await chat({ action: 'read' });
+    expect(rooms.find(({ id }) => id === a?.id)?.lines.map(({ text }) => text)).toEqual([
+      '하나',
+      '완료',
+      '답변: 하나',
+    ]);
+    app.runner.script = () => new Promise(() => {});
+    await chat({ action: 'send', roomId: a?.id, text: '셋', delivery: 'next' });
+    await vi.waitFor(() => expect(app.runner.requests[0]?.sessionId).toBe(sessionId));
+
+    // 폰에는 PC에서만 쓰는 값을 보내지 않습니다.
+    await app.invoke('registerRelay', register);
+    const snapshot = await app.links[0]?.handler.snapshot();
+    expect(snapshot?.rooms).toHaveLength(2);
+    expect(JSON.stringify(snapshot)).not.toContain('sessionId');
+  });
+
+  it('설치한 앱에서는 개발용 요청을 거부합니다', async () => {
+    const app = await restart(undefined, false);
+    expect((await app.state()).app.devTools).toBe(false);
+    expect(await app.invoke('devChat', { action: 'read' })).toMatchObject({
+      ok: false,
+      error: { code: 'PERMISSION_DENIED' },
+    });
   });
 });
 
