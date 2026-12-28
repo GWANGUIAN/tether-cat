@@ -22,11 +22,16 @@
 | `packages/protocol` | zod 스키마, 타입, 버전 | 없음 |
 | `packages/link` | 페어링, 암호화, 재연결 | `protocol` |
 | `packages/core` | 채팅방·실행·승인 규칙, 포트 | `protocol` |
-| `packages/connectors` | 연동 목록, 연결 방식 | `protocol` |
+| `packages/client` | 폰의 동기화, 캐시, 미전송함 (화면 없음) | `protocol`, `link` |
+| `packages/agent` | Agent SDK 실행기, Claude 로그인 | `protocol`, `core` |
+| `packages/browser` | Playwright 조작, 도메인 정책, 비밀 값 가리기 | `protocol`, `core` |
+| `packages/connectors` | 연동 목록, 연결 방식, 내장 연동 도구 | `protocol`, `core` |
 | `packages/ui` | 디자인 시스템 | 없음 |
 | `apps/desktop`, `apps/mobile`, `apps/relay`, `apps/storybook` | 조립과 플랫폼 코드 | 필요한 패키지. 앱끼리는 금지 |
+| `e2e` | 폰–중계 서버–PC 통합 테스트 | 모든 패키지. 앱은 import하지 않고 실행만 함 |
 
-- `core`는 Electron, Agent SDK, Playwright, SQLite를 import하지 않습니다. 구현은 `apps/desktop/src/main/adapters/`에 둡니다.
+- `core`는 Electron, Agent SDK, Playwright, SQLite를 import하지 않습니다. `agent`, `browser`, `connectors`가 포트를 구현하고, SQLite와 Electron 전용 구현은 `apps/desktop/src/main/adapters/`에 둡니다.
+- 새 패키지를 만들기 전에 [ADR 0002](docs/adr/0002-package-split.md)의 분리 기준을 확인합니다.
 - 앱 코드는 `features/<기능>/` 단위로 나누고, 다른 기능은 그 기능의 `index.ts`로만 참조합니다.
 - `poc/`는 참고용입니다. 수정하거나 import하지 않습니다.
 
