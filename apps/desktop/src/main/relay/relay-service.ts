@@ -34,6 +34,8 @@ export interface RelayServiceOptions {
   handler: PcLinkHandler;
   log: WriteLog;
   onChange: () => void;
+  /** 폰의 연결이 끊겼습니다. */
+  onPhoneOffline: (deviceId: string) => void;
   /** 테스트에서 네트워크 없이 시험할 때 바꿉니다. */
   network?: {
     registerPc: typeof registerPc;
@@ -158,7 +160,7 @@ export class RelayService {
 
   #open(url: string, identity: DeviceIdentity): void {
     this.stop();
-    const { ledger, handler, log } = this.#options;
+    const { ledger, handler, log, onPhoneOffline } = this.#options;
     const client = this.#network.createClient({
       relayUrl: url,
       pcDeviceId: identity.deviceId,
@@ -177,7 +179,10 @@ export class RelayService {
         await client.registerPhone(phone);
         this.devices.add(phone);
       },
-      onPhoneChange: (deviceId, online) => this.devices.setOnline(deviceId, online),
+      onPhoneChange: (deviceId, online) => {
+        this.devices.setOnline(deviceId, online);
+        if (!online) onPhoneOffline(deviceId);
+      },
       onRelayChange: ({ connected, error }) => {
         // 이미 바꾼 이전 연결의 알림은 무시합니다.
         if (this.#connection?.link !== link) return;

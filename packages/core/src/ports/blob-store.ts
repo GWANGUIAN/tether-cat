@@ -14,6 +14,8 @@ export interface BlobStore {
    * 없거나 파일이 아니면 `NOT_FOUND`, 너무 크면 `INVALID_INPUT`입니다.
    */
   addFile(folder: string, path: string): Promise<FileRef>;
+  /** 앱이 만든 이미지를 보관하고 ID를 돌려줍니다. */
+  addImage(data: Uint8Array): Promise<string>;
   /** `offset`부터 `maxBytes`까지 읽습니다. 보관하지 않은 ID면 `NOT_FOUND`입니다. */
   read(blobId: string, offset: number, maxBytes: number): Promise<BlobChunk>;
 }

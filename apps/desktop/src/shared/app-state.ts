@@ -75,6 +75,8 @@ export const appStateSchema = z.object({
       }),
     ]),
   }),
+  /** 작업에 쓰는 Chrome입니다. */
+  browser: z.object({ installed: z.boolean() }),
   workspaces: z.array(
     z.object({
       id: uuidSchema,
@@ -98,6 +100,8 @@ export const appStateSchema = z.object({
     closeAction: closeActionSchema,
     /** 개발 실행처럼 자동 실행을 등록할 수 없으면 `null`입니다. */
     launchAtLogin: z.boolean().nullable(),
+    /** 작업에 쓰는 브라우저가 열지 않는 사이트입니다. */
+    blockedSites: z.array(z.string()),
   }),
 });
 export type AppState = z.infer<typeof appStateSchema>;

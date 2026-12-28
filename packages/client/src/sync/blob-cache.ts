@@ -37,6 +37,11 @@ export class BlobCache {
     return undefined;
   }
 
+  /** 실시간 화면처럼 한 번만 볼 그림을 받습니다. 폰에 저장하지 않습니다. */
+  peek(blobId: string, caller: Caller = {}): Promise<Uint8Array | undefined> {
+    return downloadBlob(this.#source(), { ...caller, blobId, maxBytes: MAX_FILE_BYTES });
+  }
+
   #start(blobId: string, first: Caller) {
     const callers = new Set([first]);
     const bytes = this.#download(blobId, {

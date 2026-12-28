@@ -1,5 +1,4 @@
 import type { SyncClient } from '@tethercat/client';
-import type { FileRef } from '@tethercat/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type Download =
@@ -9,7 +8,7 @@ export type Download =
   | { status: 'failed'; error: unknown };
 
 /** 열려 있는 동안 파일을 받습니다. 닫으면 받던 것을 그만둡니다. */
-export function useDownload(client: SyncClient, { blobId }: FileRef) {
+export function useDownload(client: SyncClient, { blobId }: { blobId: string }) {
   const [download, setDownload] = useState<Download>({ status: 'loading', received: 0 });
   const stopCurrent = useRef(() => {});
 

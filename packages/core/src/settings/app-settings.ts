@@ -13,6 +13,8 @@ export const appSettingsSchema = z.object({
   /** 창을 닫을 때 할 일입니다. `ask`면 물어보고 고른 것을 저장합니다. */
   closeAction: z.enum(['ask', 'tray', 'quit']).default('ask'),
   /** 새 작업을 시작하지 않습니다. 그동안 온 메시지는 보관합니다. */
+  /** 작업에 쓰는 브라우저가 열지 않을 사이트입니다. 하위 도메인도 막습니다. */
+  blockedSites: z.array(z.string()).default([]),
   newRunsPaused: z.boolean().default(false),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;

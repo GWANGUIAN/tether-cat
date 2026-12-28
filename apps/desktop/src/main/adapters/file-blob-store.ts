@@ -26,11 +26,20 @@ export class FileBlobStore implements BlobStore {
     }
     const name = win32.basename(path);
     const data = await readWhole(await realPathOf(resolve(folder, path), name), name);
+    const blobId = await this.#save(data);
+    return { name, blobId, size: data.length, mime: mimeOf(name) };
+  }
+
+  addImage(data: Uint8Array): Promise<string> {
+    return this.#save(data);
+  }
+
+  async #save(data: Uint8Array): Promise<string> {
     const blobId = randomUUID();
     const target = join(this.#root, blobId);
     await mkdir(target, { recursive: true });
     await writeFile(join(target, createHash('sha256').update(data).digest('hex')), data);
-    return { name, blobId, size: data.length, mime: mimeOf(name) };
+    return blobId;
   }
 
   async read(blobId: string, offset: number, maxBytes: number) {

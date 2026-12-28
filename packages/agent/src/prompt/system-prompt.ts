@@ -1,4 +1,5 @@
 import type { PermissionMode } from '@tethercat/protocol';
+import { browsing } from './browsing.js';
 import { cards } from './cards.js';
 import { honesty } from './honesty.js';
 import { role } from './role.js';
@@ -13,8 +14,19 @@ export interface SystemPromptOptions {
   assistantName: string;
   folder: string;
   mode: PermissionMode;
+  canBrowse: boolean;
 }
 
-export function createSystemPrompt({ assistantName, folder, mode }: SystemPromptOptions): string {
-  return [role(assistantName, mode), ...sections, `작업 폴더: ${folder}`].join('\n\n');
+export function createSystemPrompt({
+  assistantName,
+  folder,
+  mode,
+  canBrowse,
+}: SystemPromptOptions): string {
+  return [
+    role(assistantName, mode),
+    ...sections,
+    ...(canBrowse ? [browsing] : []),
+    `작업 폴더: ${folder}`,
+  ].join('\n\n');
 }

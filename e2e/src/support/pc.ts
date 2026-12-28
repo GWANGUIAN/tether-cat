@@ -8,7 +8,12 @@ import {
   RoomService,
   systemClock,
 } from '@tethercat/core';
-import { createMemoryStore, FakeAgentRunner, MemoryBlobStore } from '@tethercat/core/testing';
+import {
+  createMemoryStore,
+  FakeAgentRunner,
+  FakeBrowser,
+  MemoryBlobStore,
+} from '@tethercat/core/testing';
 import { createDeviceIdentity, PcLink, registerPc, RelayClient } from '@tethercat/link';
 import { MemoryRequestLedger } from '@tethercat/link/testing';
 import { REGISTRATION_KEY } from './relay-process.js';
@@ -53,12 +58,14 @@ export async function startPc({
   /** 시간을 앞당겨 QR 만료를 시험합니다. */
   const clock = { ...systemClock, skewMs: 0, now: () => Date.now() + clock.skewMs };
 
+  const browser = new FakeBrowser();
   const rooms: RoomService = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
     runner,
     clock: systemClock,
     tools: [],
+    browser,
     blobs,
     changes: new ChangeStore(join(root, 'changes')),
     findFolder: async ({ workspaceId }) =>
@@ -78,6 +85,7 @@ export async function startPc({
     rooms,
     blobs,
     isClaudeReady: () => true,
+    isBrowserReady: () => browser.isAvailable(),
   });
   const publish = async () => link.sendSnapshot(await phone.snapshot());
 
@@ -88,8 +96,8 @@ export async function startPc({
     clock,
     handler: {
       ...phone,
-      execute: async (request) => {
-        const result = await phone.execute(request);
+      execute: async (request, context) => {
+        const result = await phone.execute(request, context);
         await publish();
         return result;
       },
@@ -104,7 +112,9 @@ export async function startPc({
       const { deviceId: id, name, linkPublicKey, signingPublicKey } = paired;
       store.devices.save({ id, name, linkPublicKey, signingPublicKey, pairedAt: Date.now() });
     },
-    onPhoneChange: () => {},
+    onPhoneChange: (deviceId, online) => {
+      if (!online) rooms.watch.leave(deviceId);
+    },
     onRelayChange: ({ connected: isConnected, error }) => {
       if (isConnected) connected.resolve();
       else if (error) connected.reject(new Error(error.message));
@@ -122,6 +132,7 @@ export async function startPc({
     blobs,
     rooms,
     runner,
+    browser,
     screen,
     clock,
     /** 새 방을 만들어 메시지를 보내고, 작업이 끝날 때까지 기다리지 않습니다. */

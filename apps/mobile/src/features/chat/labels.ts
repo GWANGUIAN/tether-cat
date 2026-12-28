@@ -49,6 +49,14 @@ export const questionLabels = {
   customPlaceholder: '직접 입력',
 };
 
+export const secretLabels = {
+  submit: '입력하기',
+  cancel: '취소',
+  required: '입력해 주세요',
+  getShow: (field: string) => `${field} 보기`,
+  getHide: (field: string) => `${field} 가리기`,
+};
+
 export const stepStatusLabels: Record<TimelineStatus, string> = {
   running: '진행 중',
   done: '완료',

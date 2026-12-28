@@ -18,18 +18,20 @@ export async function runAgentTool(
 ): Promise<AgentToolResult> {
   // 승인을 기다리는 동안 밖에서 바꿔도 보여 준 내용대로 실행합니다.
   const input: unknown = structuredClone(rawInput);
-  const authorization = await authorize({
-    risk: tool.risk(input),
-    title: tool.label(input),
-    preview: () => tool.preview(input),
-    signal,
-  });
-  if (authorization.outcome !== 'allowed') {
-    return { text: refusalForAgent(authorization), isError: true };
-  }
-  if (signal.aborted) return { text: refusalForAgent({ outcome: 'cancelled' }), isError: true };
   try {
-    return await tool.execute(input, { signal });
+    const call = await tool.inspect(input, { signal });
+    const { risk, title } = call;
+    const authorization = await authorize({
+      risk,
+      title,
+      preview: () => call.preview(),
+      signal,
+    });
+    if (authorization.outcome !== 'allowed') {
+      return { text: refusalForAgent(authorization), isError: true };
+    }
+    if (signal.aborted) return { text: refusalForAgent({ outcome: 'cancelled' }), isError: true };
+    return await call.execute();
   } catch (error) {
     if (error instanceof AppErrorException) return { text: error.appError.message, isError: true };
     throw error;

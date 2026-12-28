@@ -20,6 +20,12 @@ export class MemoryBlobStore implements BlobStore {
     return { name: path, blobId, size: data.length, mime: 'text/plain' };
   };
 
+  addImage: BlobStore['addImage'] = async (data) => {
+    const blobId = randomUUID();
+    this.#blobs.set(blobId, data);
+    return blobId;
+  };
+
   read: BlobStore['read'] = async (blobId, offset, maxBytes) => {
     const data = this.#blobs.get(blobId);
     if (!data) {

@@ -1,8 +1,10 @@
 import { mkdirSync, realpathSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import { ClaudeAuth, type ClaudeCli, createClaudeCli, createClaudeRunner } from '@tethercat/agent';
+import { PlaywrightBrowser } from '@tethercat/browser';
 import {
   type AgentRunner,
+  type BrowserPort,
   ChangeStore,
   createPhoneRequests,
   findRoomFolder,
@@ -46,6 +48,7 @@ export interface BootstrapOptions {
   overrides?: {
     claudeCli?: ClaudeCli;
     agentRunner?: AgentRunner;
+    browser?: BrowserPort & { stop: () => Promise<void> };
     network?: RelayServiceOptions['network'];
   };
 }
@@ -89,6 +92,14 @@ export function bootstrap({
   });
 
   const blobs = new FileBlobStore(paths.blobs);
+  const browser =
+    overrides.browser ??
+    new PlaywrightBrowser({
+      profileDir: paths.browser,
+      downloadDir: paths.downloads,
+      clock: systemClock,
+      blockedSites: () => store.settings.get().blockedSites,
+    });
   const rooms = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
@@ -102,8 +113,9 @@ export function bootstrap({
         onError: (error) => log.writeError('agent.failed', error),
       }),
     clock: systemClock,
-    // 브라우저(S12), 연동(S13)의 도구를 이곳에 더합니다.
+    // 연동(S13)의 도구를 이곳에 더합니다.
     tools: [],
+    browser,
     blobs,
     changes: new ChangeStore(paths.changes),
     findFolder: (room) =>
@@ -144,6 +156,7 @@ export function bootstrap({
     rooms,
     blobs,
     isClaudeReady: () => claude.state.account.status === 'signed_in',
+    isBrowserReady: () => browser.isAvailable(),
   });
   /** 방 목록과 PC 상태가 바뀔 때마다 연결된 폰에 알립니다. */
   const snapshots = new StatePublisher(
@@ -159,9 +172,9 @@ export function bootstrap({
     ledger: createSqliteRequestLedger(db),
     handler: {
       ...phone,
-      execute: async (request) => {
+      execute: async (request, context) => {
         try {
-          return await phone.execute(request);
+          return await phone.execute(request, context);
         } finally {
           snapshots.changed();
         }
@@ -169,6 +182,7 @@ export function bootstrap({
     },
     log: log.write,
     onChange: () => publisher.changed(),
+    onPhoneOffline: (deviceId) => rooms.watch.leave(deviceId),
     ...(overrides.network && { network: overrides.network }),
   });
 
@@ -179,6 +193,7 @@ export function bootstrap({
       devices: relay.devices.list(),
       pairing: relay.pairing.state,
       claude: claude.state,
+      browser: { installed: browser.isAvailable() },
       workspaces: await workspaces.list(),
       work: rooms.work(),
       settings: store.settings.get(),
@@ -222,6 +237,7 @@ export function bootstrap({
       publisher.stop();
       snapshots.stop();
       await rooms.stop();
+      await browser.stop();
       relay.stop();
       await claude.cancelLogin();
       store.close();

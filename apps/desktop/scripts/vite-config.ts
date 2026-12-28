@@ -8,6 +8,9 @@ import { defaultClientConditions, defaultServerConditions, type InlineConfig } f
 export const appDir = resolve(import.meta.dirname, '..');
 export const distDir = join(appDir, 'dist');
 
+/** 실행하는 동안 자기 파일을 찾는 패키지라 묶지 않고 그대로 복사합니다. */
+const external = ['electron', 'playwright-core'];
+
 /** main과 preload입니다. 내부 패키지까지 한 파일로 묶어 설치 파일에 node_modules가 필요 없습니다. */
 function nodeConfig(entry: string, output: { file: string; format: 'es' | 'cjs' }): InlineConfig {
   return {
@@ -15,14 +18,14 @@ function nodeConfig(entry: string, output: { file: string; format: 'es' | 'cjs' 
     root: appDir,
     logLevel: 'warn',
     resolve: { conditions: ['@tethercat/source', ...defaultServerConditions] },
-    ssr: { noExternal: true, external: ['electron'] },
+    ssr: { noExternal: true, external },
     build: {
       ssr: join(appDir, entry),
       target: 'node24',
       outDir: distDir,
       emptyOutDir: false,
       rollupOptions: {
-        external: ['electron'],
+        external,
         output: { format: output.format, entryFileNames: output.file, codeSplitting: false },
       },
     },
@@ -45,6 +48,17 @@ export const rendererConfig: InlineConfig = {
   // 이유는 docs/adr/0003-design-system.md에 있습니다.
   build: { outDir: join(distDir, 'renderer'), emptyOutDir: true, cssTarget: 'chrome140' },
 };
+
+/** 의존성이 없는 패키지라 폴더 하나만 있으면 됩니다. 기록을 보는 화면은 쓰지 않아 뺍니다. */
+export function copyPlaywright(): void {
+  const source = dirname(createRequire(import.meta.url).resolve('playwright-core/package.json'));
+  const unused = join(source, 'lib', 'vite');
+  cpSync(source, join(distDir, 'node_modules', 'playwright-core'), {
+    recursive: true,
+    dereference: true,
+    filter: (path) => !path.startsWith(unused),
+  });
+}
 
 /** 트레이와 창의 아이콘은 `ui`의 그림을 씁니다. */
 export function copyAssets(): void {

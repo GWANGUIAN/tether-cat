@@ -59,6 +59,9 @@ export const ipcContract = {
     }),
     output: none,
   },
+  /** 주소를 적어도 도메인만 저장합니다. */
+  blockSite: { input: z.strictObject({ site: z.string().trim().min(1).max(300) }), output: none },
+  unblockSite: { input: z.strictObject({ site: z.string().min(1).max(300) }), output: none },
   /** 상단바의 나머지 버튼은 Windows가 그리고 처리합니다. */
   hideToTray: { input: none, output: none },
   finishOnboardingStep: {

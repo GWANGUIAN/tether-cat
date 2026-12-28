@@ -71,6 +71,9 @@ importers:
       '@tethercat/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@tethercat/browser':
+        specifier: workspace:*
+        version: link:../../packages/browser
       '@tethercat/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -351,6 +354,34 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+
+  packages/browser:
+    dependencies:
+      '@tethercat/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tethercat/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      playwright-core:
+        specifier: 1.66.1
+        version: 1.66.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      playwright:
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

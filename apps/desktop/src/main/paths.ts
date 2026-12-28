@@ -17,6 +17,10 @@ export interface DataPaths {
   blobs: string;
   /** 작업이 바꾼 파일의 원래 내용. 되돌릴 때 씁니다. */
   changes: string;
+  /** 작업에 쓰는 전용 Chrome의 프로필. 사이트의 로그인 상태가 들어 있습니다. */
+  browser: string;
+  /** 작업이 웹사이트에서 내려받은 파일 */
+  downloads: string;
   /** 파일이 필요 없는 짧은 Claude 실행이 쓰는 빈 폴더 */
   scratch: string;
   /** Electron이 쓰는 폴더. `secrets`를 푸는 열쇠도 Windows 계정으로 보호된 채 이곳에 있습니다. */
@@ -42,6 +46,8 @@ export function resolveDataPaths(isPackaged: boolean): DataPaths {
     rooms: join(root, 'rooms'),
     blobs: join(root, 'blobs'),
     changes: join(root, 'changes'),
+    browser: join(root, 'browser'),
+    downloads: join(root, 'downloads'),
     scratch: join(root, 'scratch'),
     electron: join(root, 'electron'),
   };

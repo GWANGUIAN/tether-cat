@@ -15,11 +15,19 @@ import {
 import type { AgentTool } from '../agent/agent-tool.js';
 import type { ChangeStore } from '../changes/change-store.js';
 import type { AgentRunner } from '../ports/agent-runner.js';
+import type { BrowserPort } from '../ports/browser.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
 import type { Room, RoomStore, SettingsStore } from '../ports/store.js';
-import { ActiveRun, type ActiveRunDeps, type ApprovalAnswer, shutdownError } from './active-run.js';
-import { isValidAnswer } from './check-answers.js';
+import { BrowserWatch } from '../browser/browser-watch.js';
+import {
+  ActiveRun,
+  type ActiveRunDeps,
+  type ApprovalAnswer,
+  type SecretAnswer,
+  shutdownError,
+} from './active-run.js';
+import { hasEveryField, isValidAnswer } from './check-answers.js';
 import { RoomLog } from './room-log.js';
 
 export const MAX_CONCURRENT_RUNS = 2;
@@ -37,6 +45,7 @@ export interface RoomServiceOptions {
   blobs: BlobStore;
   /** 작업이 바꾼 파일의 원래 내용을 보관합니다. */
   changes: ChangeStore;
+  browser?: BrowserPort;
   findFolder: ActiveRunDeps['findFolder'];
   /** 저장한 뒤에 순번대로 부릅니다. */
   onEvent: (event: RoomEvent) => void;
@@ -93,6 +102,8 @@ export class RoomService {
   readonly #options: RoomServiceOptions;
   readonly #rooms: RoomStore;
   readonly #log: RoomLog;
+  /** 폰이 보고 있는 브라우저 화면입니다. */
+  readonly watch: BrowserWatch;
   readonly #active = new Map<string, ActiveRun>();
   /** 자리가 나기를 기다리는 방입니다. 먼저 온 순서입니다. */
   readonly #queue: string[] = [];
@@ -106,6 +117,16 @@ export class RoomService {
     this.#log = new RoomLog(options.rooms, options.clock, (event) => {
       this.#trackPending(event);
       options.onEvent(event);
+    });
+    this.watch = new BrowserWatch({
+      clock: options.clock,
+      capture: async (roomId) => {
+        const run = this.#active.get(roomId);
+        const data = await run?.captureBrowser();
+        return run && data && { runId: run.id, data };
+      },
+      onFrame: options.onEphemeral,
+      onError: options.onError,
     });
   }
 
@@ -310,9 +331,21 @@ export class RoomService {
     throw requestExpired();
   }
 
+  /** 폰에서 입력한 로그인 값을 기다리던 도구에 바로 넘깁니다. 저장하거나 기록하지 않습니다. */
+  respondToSecrets(requestId: string, answer: SecretAnswer): void {
+    const request = this.#pending.get(requestId);
+    if (request?.type !== 'secret.requested') throw requestExpired();
+    if (answer.outcome === 'submitted' && !hasEveryField(request.fields, answer.values)) {
+      throw failure('INVALID_INPUT', '모든 칸을 입력해 주세요.');
+    }
+    for (const run of this.#active.values()) if (run.respondToSecrets(requestId, answer)) return;
+    throw requestExpired();
+  }
+
   /** 실행 중인 작업을 멈추고 기록이 끝나기를 기다립니다. */
   async stop(): Promise<void> {
     this.#stopped = true;
+    this.watch.stop();
     // 보관한 메시지는 다시 켠 뒤에도 이어서 기다립니다.
     if (!this.#isPaused) {
       for (const roomId of this.#queue.splice(0)) {
