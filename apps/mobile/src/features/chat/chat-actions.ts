@@ -1,4 +1,5 @@
 import type { SyncClient } from '@tethercat/client';
+import type { FileRef } from '@tethercat/protocol';
 import type { CopyAction } from '@tethercat/ui';
 import { createContext, useContext } from 'react';
 
@@ -13,7 +14,9 @@ export interface ChatActions {
   /** 실패를 짧은 알림으로 보여 줍니다. */
   report: (error: unknown) => void;
   /** 사용자의 메시지로 보냅니다. */
-  sendText: (text: string) => void;
+  sendText: (text: string, attachments?: readonly FileRef[]) => void;
+  /** 보내지 않고 입력창에 넣습니다. */
+  putInComposer: (text: string, attachments: readonly FileRef[]) => void;
   /** 작업 상세를 엽니다. */
   openRun: (runId: string, tab?: RunTab) => void;
 }

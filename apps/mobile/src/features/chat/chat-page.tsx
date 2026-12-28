@@ -2,7 +2,7 @@ import { ArrowLeftIcon, DotsThreeVerticalIcon } from '@phosphor-icons/react';
 import type { RoomSession, SyncClient } from '@tethercat/client';
 import type { RoomState } from '@tethercat/protocol';
 import { ChatHeader, IconButton, useToast } from '@tethercat/ui';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
@@ -11,7 +11,7 @@ import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js
 import { useNotifications } from '../notifications/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
 import { type ChatActions, ChatActionsContext, type RunTab } from './chat-actions.js';
-import { ChatComposer } from './chat-composer.js';
+import { ChatComposer, type ComposerHandle } from './chat-composer.js';
 import { currentStatus, headerStatus, isActiveStatus } from './chat-status.js';
 import { MessageList } from './message-list.js';
 import { NewChatChips } from './new-chat-chips.js';
@@ -89,6 +89,7 @@ export function ChatPage({
   };
 
   const platform = usePlatform();
+  const composer = useRef<ComposerHandle>(null);
   const actions = useMemo(
     (): ChatActions => ({
       roomId,
@@ -104,7 +105,16 @@ export function ChatPage({
         },
       },
       report,
-      sendText: (text) => void client.outbox.add({ roomId, text, delivery: 'next' }).catch(report),
+      sendText: (text, files = []) =>
+        void client.outbox
+          .add({
+            roomId,
+            text,
+            delivery: 'next',
+            ...(files.length > 0 && { attachments: [...files] }),
+          })
+          .catch(report),
+      putInComposer: (text, files) => composer.current?.put(text, files),
       openRun: (id, tab = 'process') => setOpenedRun({ id, tab }),
     }),
     [roomId, client, platform, report, toast],
@@ -144,6 +154,7 @@ export function ChatPage({
           isPaused={snapshot?.pc.paused === true}
         />
         <ChatComposer
+          ref={composer}
           client={client}
           attachments={attachments}
           draftKey={isNew ? NEW_CHAT_DRAFT : roomId}

@@ -50,14 +50,13 @@ export class AttachmentDrafts {
 
   /** 이미 PC에 있는 파일을 다시 첨부합니다. */
   reuse(key: string, files: readonly FileRef[]): void {
-    this.#set(
-      key,
-      files.map((file) => ({
-        id: file.blobId,
-        name: file.name,
-        prepared: { file, bytes: new Uint8Array() },
-      })),
-    );
+    const added = files.map((file) => ({
+      id: file.blobId,
+      name: file.name,
+      prepared: { file, bytes: new Uint8Array() },
+    }));
+    const others = this.get(key).filter(({ id }) => !added.some((item) => item.id === id));
+    this.#set(key, [...added, ...others].slice(0, MAX_ATTACHMENTS));
   }
 
   remove(key: string, id: string): void {

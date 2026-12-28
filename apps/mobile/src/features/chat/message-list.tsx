@@ -18,6 +18,7 @@ import { isActiveStatus, liveStatusText } from './chat-status.js';
 import { LiveStatus } from './live-status.js';
 import { type MenuTarget, MessageMenu } from './message-menu.js';
 import { OlderMessages } from './older-messages.js';
+import { findResend } from './resend.js';
 import { RowView } from './row-view.js';
 import { buildRows, findPendingRequest, isAnswer, type Row } from './rows.js';
 import { useChatScroll } from './use-chat-scroll.js';
@@ -147,7 +148,11 @@ function Conversation({
     const target = row && toMenuTarget(row);
     if (!target) return;
     event.preventDefault();
-    setMenuTarget(target);
+    const resend =
+      row.kind === 'user' && row.messageId !== undefined && outbox.length === 0 && !isActive
+        ? findResend(room, row.messageId)
+        : undefined;
+    setMenuTarget({ ...target, ...(resend && { resend }) });
   };
 
   return (

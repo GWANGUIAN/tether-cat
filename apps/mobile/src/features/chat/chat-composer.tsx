@@ -1,12 +1,25 @@
 import type { SyncClient } from '@tethercat/client';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type FileRef } from '@tethercat/protocol';
 import { Composer } from '@tethercat/ui';
-import { type ReactNode, useCallback, useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useImperativeHandle,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { type AttachmentDrafts, AttachSheet, type DraftAttachment } from '../attachments/index.js';
 import { BytesImage } from './files/bytes-image.js';
 import { composerLabels } from './labels.js';
 
+export interface ComposerHandle {
+  /** 쓰던 글 앞에 넣습니다. 보내지는 않습니다. */
+  put: (text: string, attachments: readonly FileRef[]) => void;
+}
+
 export interface ChatComposerProps {
+  ref: Ref<ComposerHandle>;
   client: SyncClient;
   attachments: AttachmentDrafts;
   /** 쓰던 글을 보관하는 이름입니다. 방의 ID이거나 `NEW_CHAT_DRAFT`입니다. */
@@ -26,6 +39,7 @@ export interface ChatComposerProps {
 
 /** 글자를 칠 때마다 대화까지 다시 그리지 않도록 쓰는 글을 이 안에만 둡니다. */
 export function ChatComposer({
+  ref,
   client,
   attachments,
   draftKey,
@@ -47,6 +61,13 @@ export function ChatComposer({
     // 보관하지 못해도 쓰는 데는 지장이 없습니다.
     client.saveDraft(draftKey, text).catch(() => {});
   };
+
+  useImperativeHandle(ref, () => ({
+    put: (text, files) => {
+      change([text, draft].filter(Boolean).join('\n'));
+      attachments.reuse(draftKey, files);
+    },
+  }));
 
   const send = async (delivery: 'next' | 'now') => {
     const text = draft.trim();
