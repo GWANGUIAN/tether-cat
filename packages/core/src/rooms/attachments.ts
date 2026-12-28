@@ -11,6 +11,12 @@ export const ATTACHMENT_FOLDER = '받은 파일';
 /** 이보다 큰 사진은 파일로 저장합니다. Claude가 한 번에 받는 크기를 넘지 않게 합니다. */
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
+export interface ReceivedAttachments {
+  content: Pick<PendingInput, 'images' | 'files'>;
+  /** 메시지로 남기지 못했을 때, 이번에 새로 보관한 파일을 지웁니다. */
+  discard: () => Promise<void>;
+}
+
 /** 폰이 첨부한 파일을 Claude가 볼 수 있는 곳에 둡니다. */
 export class Attachments {
   readonly #blobs: BlobStore;
@@ -20,19 +26,28 @@ export class Attachments {
   }
 
   /** 다 받은 파일을 보관하고, 사진이 아니면 작업 폴더에도 저장합니다. */
-  async receive(
-    folder: string,
-    files: readonly FileRef[],
-  ): Promise<Pick<PendingInput, 'images' | 'files'>> {
+  async receive(folder: string, files: readonly FileRef[]): Promise<ReceivedAttachments> {
     const images: string[] = [];
     const paths: string[] = [];
-    for (const { blobId, name } of files) {
-      await this.#blobs.keepUpload(blobId);
-      const data = await this.#blobs.readAll(blobId);
-      if (toImage(data)) images.push(blobId);
-      else paths.push(await saveFile(folder, name, data));
+    const kept: string[] = [];
+    const discard = async () => {
+      for (const blobId of kept) await this.#blobs.delete(blobId);
+    };
+    try {
+      for (const { blobId, name } of files) {
+        if (await this.#blobs.keepUpload(blobId)) kept.push(blobId);
+        const data = await this.#blobs.readAll(blobId);
+        if (toImage(data)) images.push(blobId);
+        else paths.push(await saveFile(folder, name, data));
+      }
+    } catch (error) {
+      await discard();
+      throw error;
     }
-    return { ...(images.length > 0 && { images }), ...(paths.length > 0 && { files: paths }) };
+    return {
+      content: { ...(images.length > 0 && { images }), ...(paths.length > 0 && { files: paths }) },
+      discard,
+    };
   }
 
   /** 에이전트에 넘길 사진을 읽습니다. */

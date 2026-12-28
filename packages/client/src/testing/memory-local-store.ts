@@ -1,3 +1,4 @@
+import { findBlobIds } from '../storage/blob-ids.js';
 import type { LocalStore, RoomRange, StoredMessage, StoredView } from '../storage/local-store.js';
 
 /** 브라우저와 Node에 모두 있지만, 이 패키지는 어느 쪽의 타입도 쓰지 않습니다. */
@@ -57,6 +58,9 @@ export function createMemoryLocalStore(): MemoryLocalStore {
         data.events.set(range.roomId, saved);
         data.ranges.set(range.roomId, range);
       }
+      if (removedRooms.length === 0) return;
+      const used = findBlobIds([...data.events.values()].map((events) => [...events.values()]));
+      for (const blobId of blobs.keys()) if (!used.has(blobId)) blobs.delete(blobId);
     },
     readEvents: async (roomId, beforeSeq, limit) =>
       structuredClone(

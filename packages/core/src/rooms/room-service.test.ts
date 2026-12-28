@@ -501,6 +501,26 @@ describe('방 삭제', () => {
     expect(app.errors).toEqual([]);
   });
 
+  it('첨부를 받는 도중에 지우면 받던 파일도 남지 않습니다', async () => {
+    const workFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-delete-')));
+    const app = setUp({ workFolder });
+    const id = app.create();
+    const data = new TextEncoder().encode('%PDF');
+    const file = { blobId: randomUUID(), name: '계약서.pdf', mime: 'application/pdf', size: 4 };
+    await app.blobs.writeUpload(file.blobId, { offset: 0, totalSize: 4, data });
+    const message = { roomId: id, text: '', delivery: 'next' as const, attachments: [file] };
+    const sending = app.service
+      .send({ ...message, clientMessageId: randomUUID() })
+      .catch((error: unknown) => error);
+    await app.service.delete(id);
+    // 전용 폴더에 늦게 저장한 파일도 함께 지울 수 있게 받기가 끝난 뒤에 지웁니다.
+    expect(app.deletedFolders).toEqual([id]);
+    await expect(app.blobs.readAll(file.blobId)).rejects.toThrow('NOT_FOUND');
+    expect(String(await sending)).toContain('NOT_FOUND');
+    expect(app.store.rooms.list()).toEqual([]);
+    rmSync(workFolder, { recursive: true });
+  });
+
   it('순서를 기다리던 방은 시작하지 않고 지웁니다', async () => {
     const app = setUp({ script: slowEcho });
     const ids = [app.create(), app.create(), app.create()];

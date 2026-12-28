@@ -83,8 +83,8 @@ describe('폰이 보내는 파일', () => {
     expect(await write(blobId, 7, 10, reopened)).toBe(4);
     await expect(reopened.keepUpload(blobId)).rejects.toThrow('NOT_FOUND');
     expect(await write(blobId, 4, 10, reopened)).toBe(10);
-    await reopened.keepUpload(blobId);
-    await reopened.keepUpload(blobId);
+    expect(await reopened.keepUpload(blobId)).toBe(true);
+    expect(await reopened.keepUpload(blobId)).toBe(false);
     expect(await blobs.readAll(blobId)).toEqual(Buffer.from(data));
     expect(readdirSync(uploads)).toEqual([]);
     // 메시지를 다시 보내도 파일은 또 받지 않습니다.

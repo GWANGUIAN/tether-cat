@@ -1,3 +1,4 @@
+export { findBlobIds } from './storage/blob-ids.js';
 export { type CodePairingRequest, pairByCode, pairByQr } from './pairing/pair.js';
 export {
   decodePairingRecord,

@@ -1,4 +1,10 @@
-import type { LocalStore, RoomRange, StoredMessage, StoredView } from '@tethercat/client';
+import {
+  findBlobIds,
+  type LocalStore,
+  type RoomRange,
+  type StoredMessage,
+  type StoredView,
+} from '@tethercat/client';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 
 /** 저장 내용은 `SyncClient`가 읽을 때 확인하므로 `unknown`으로 둡니다. */
@@ -59,13 +65,27 @@ function createStore(db: IDBPDatabase<Schema>): LocalStore {
       return { version, snapshot, ranges };
     },
     saveCache: async ({ snapshot, rooms, removedRooms }) => {
-      const tx = db.transaction(['meta', 'ranges', 'events', 'views'], 'readwrite');
-      const [meta, ranges, events, views] = [
+      const stores = ['meta', 'ranges', 'events', 'views', 'blobs', 'blobInfo'] as const;
+      const tx = db.transaction(stores, 'readwrite');
+      const [meta, ranges, events, views, blobs, blobInfo] = [
         tx.objectStore('meta'),
         tx.objectStore('ranges'),
         tx.objectStore('events'),
         tx.objectStore('views'),
+        tx.objectStore('blobs'),
+        tx.objectStore('blobInfo'),
       ];
+      const deleteUnusedBlobs = async () => {
+        const ids = await blobInfo.getAllKeys();
+        if (ids.length === 0) return;
+        // 위에서 부탁한 변경이 모두 반영된 뒤에 읽습니다.
+        const used = findBlobIds(await events.getAll());
+        await Promise.all(
+          ids
+            .filter((id) => !used.has(id))
+            .flatMap((id) => [blobs.delete(id), blobInfo.delete(id)]),
+        );
+      };
       await Promise.all([
         snapshot && meta.put(snapshot, 'snapshot'),
         ...removedRooms.flatMap((roomId) => [
@@ -82,6 +102,7 @@ function createStore(db: IDBPDatabase<Schema>): LocalStore {
             ranges.put(range, roomId),
           ];
         }),
+        removedRooms.length > 0 && deleteUnusedBlobs(),
         tx.done,
       ]);
     },

@@ -24,8 +24,11 @@ export interface BlobStore {
     blobId: string,
     chunk: { offset: number; totalSize: number; data: Uint8Array },
   ): Promise<number>;
-  /** 다 받은 파일을 보관합니다. 이미 보관했으면 그대로 두고, 다 받지 않았으면 `NOT_FOUND`입니다. */
-  keepUpload(blobId: string): Promise<void>;
+  /**
+   * 다 받은 파일을 보관하고, 이번에 새로 보관했는지 돌려줍니다. 이미 보관했으면 그대로 두고, 다 받지
+   * 않았으면 `NOT_FOUND`입니다.
+   */
+  keepUpload(blobId: string): Promise<boolean>;
   /** 파일 전체를 읽습니다. 보관하지 않은 ID면 `NOT_FOUND`입니다. */
   readAll(blobId: string): Promise<Uint8Array>;
   /** `offset`부터 `maxBytes`까지 읽습니다. 보관하지 않은 ID면 `NOT_FOUND`입니다. */

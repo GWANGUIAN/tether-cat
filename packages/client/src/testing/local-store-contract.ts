@@ -32,6 +32,21 @@ const messageOf = (text: string, createdAt: number): StoredMessage => ({
 });
 
 const fileOf = (blobId: string) => ({ blobId, name: 'a', mime: 'text/plain', size: 2 });
+const withFiles = (id: string, blobIds: string[]) => ({
+  range: { roomId: id, firstSeq: 1, lastSeq: 1 },
+  events: [
+    {
+      type: 'message.user' as const,
+      id: createId(),
+      roomId: id,
+      seq: 1,
+      ts: 1,
+      text: '',
+      attachments: blobIds.map(fileOf),
+      clientMessageId: createId(),
+    },
+  ],
+});
 
 /**
  * 모든 `LocalStore` 구현이 통과해야 하는 규격입니다. `open`은 비어 있는 저장소를 만들고, 돌려준
@@ -131,6 +146,20 @@ export function describeLocalStore(
       expect(await store.readViews()).toEqual([]);
       expect((await store.readCache()).ranges).toEqual([]);
       expect(await store.readEvents(roomId, 100, 100)).toEqual([]);
+    });
+
+    it('방이 없어지면 남은 대화에 없는 파일도 지웁니다', async () => {
+      const other = createId();
+      const [own, shared] = [createId(), createId()];
+      await store.saveCache({
+        rooms: [withFiles(roomId, [own, shared]), withFiles(other, [shared])],
+        removedRooms: [],
+      });
+      for (const blobId of [own, shared]) await store.saveBlob(blobId, new Uint8Array(3), 100);
+      await store.saveCache({ rooms: [], removedRooms: [roomId] });
+      expect(await store.readBlob(own)).toBeUndefined();
+      // 나눈 방이 함께 쓰는 파일입니다.
+      expect(await store.readBlob(shared)).toHaveLength(3);
     });
 
     it('캐시를 비워도 미전송함, 작성 중인 글, 읽은 위치는 남깁니다', async () => {

@@ -37,7 +37,10 @@ const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2
 
 it('사진은 Claude에 바로 넘기고, 다른 파일은 작업 폴더에 저장합니다', async () => {
   const photo = await upload('사진.png', png);
-  const input = await attachments.receive(folder, [photo, await upload('계약서.pdf', '%PDF')]);
+  const { content: input } = await attachments.receive(folder, [
+    photo,
+    await upload('계약서.pdf', '%PDF'),
+  ]);
   expect(input).toEqual({ images: [photo.blobId], files: ['받은 파일/계약서.pdf'] });
   expect(readFileSync(join(folder, '받은 파일', '계약서.pdf'), 'utf8')).toBe('%PDF');
   expect(readdirSync(join(folder, '받은 파일'))).toEqual(['계약서.pdf']);
@@ -57,14 +60,14 @@ it('이름만 사진이거나 너무 큰 사진은 파일로 저장합니다', a
       await upload('가짜.png', '사진이 아닙니다'),
       await upload('큰.png', big),
     ]),
-  ).toEqual({ files: ['받은 파일/가짜.png', '받은 파일/큰.png'] });
+  ).toMatchObject({ content: { files: ['받은 파일/가짜.png', '받은 파일/큰.png'] } });
 });
 
 it('있던 파일을 덮어쓰지 않고, 같은 내용이면 새로 만들지 않습니다', async () => {
   mkdirSync(join(folder, '받은 파일'));
   writeFileSync(join(folder, '받은 파일', '메모.txt'), '원래 내용');
   const receive = async (text: string) =>
-    (await attachments.receive(folder, [await upload('메모.txt', text)])).files;
+    (await attachments.receive(folder, [await upload('메모.txt', text)])).content.files;
   expect(await receive('새 내용')).toEqual(['받은 파일/메모 (2).txt']);
   expect(await receive('새 내용')).toEqual(['받은 파일/메모 (2).txt']);
   expect(await receive('다른 내용')).toEqual(['받은 파일/메모 (3).txt']);

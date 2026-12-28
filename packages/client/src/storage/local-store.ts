@@ -12,7 +12,10 @@ export interface CacheChanges {
   snapshot?: Snapshot;
   /** `events`를 더하고, `range`를 벗어난 이벤트는 지웁니다. */
   rooms: readonly { range: RoomRange; events: readonly ReceivedRoomEvent[] }[];
-  /** 이벤트와 읽은 위치를 함께 지웁니다. */
+  /**
+   * 이벤트와 읽은 위치를 함께 지웁니다. 보관한 파일은 어느 방의 것인지 모르므로, 하나라도 지우면 남은
+   * 이벤트에 없는 파일을 모두 지웁니다. 다른 방에서 다시 필요하면 PC에서 받습니다.
+   */
   removedRooms: readonly string[];
 }
 

@@ -189,6 +189,26 @@ it('큰 파일을 보내다 끊기거나 앱이 꺼져도 받은 곳부터 이�
   await second.client.stop();
 });
 
+it('방을 지우면 첨부한 파일이 PC와 폰에 남지 않습니다', async () => {
+  const roomId = await pc.say('하나');
+  await until(roomIsIdle(roomId));
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const bytes = new TextEncoder().encode('%PDF');
+  const file = { blobId: crypto.randomUUID(), name: '계약.pdf', mime: 'a/b', size: bytes.length };
+  await client.outbox.add({ roomId, text: '둘', delivery: 'next', attachments: [file] }, [
+    { blobId: file.blobId, bytes },
+  ]);
+  await until(() => pc.store.rooms.get(roomId)?.lastMessage?.text === '답변: 둘');
+  expect(await store.readBlob(file.blobId)).toEqual(bytes);
+  await client.deleteRoom(roomId);
+  await vi.waitFor(async () => {
+    expect(await store.readBlob(file.blobId)).toBeUndefined();
+  }, WAIT);
+  await expect(pc.blobs.readAll(file.blobId)).rejects.toThrow('NOT_FOUND');
+  await client.stop();
+});
+
 it('끊긴 동안 만든 방과 메시지 3개가 연결된 뒤 순서대로 한 번씩 실행됩니다', async () => {
   const { client, synced } = await openPhone(record, store);
   await synced();

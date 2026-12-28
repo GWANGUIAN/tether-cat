@@ -41,11 +41,12 @@ export class MemoryBlobStore implements BlobStore {
   };
 
   keepUpload: BlobStore['keepUpload'] = async (blobId) => {
-    if (this.#blobs.has(blobId)) return;
+    if (this.#blobs.has(blobId)) return false;
     const upload = this.#uploads.get(blobId);
     if (!upload || upload.received < upload.data.length) throw missing();
     this.#blobs.set(blobId, upload.data);
     this.#uploads.delete(blobId);
+    return true;
   };
 
   readAll: BlobStore['readAll'] = async (blobId) => {

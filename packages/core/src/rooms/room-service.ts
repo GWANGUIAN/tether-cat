@@ -16,7 +16,7 @@ import {
 import type { AgentTool } from '../agent/agent-tool.js';
 import type { ChangeStore } from '../changes/change-store.js';
 import type { MyInfoService } from '../my-info/my-info-service.js';
-import type { AgentRunner } from '../ports/agent-runner.js';
+import type { AgentInput, AgentRunner } from '../ports/agent-runner.js';
 import type { BrowserPort } from '../ports/browser.js';
 import type { ConnectorPort } from '../ports/connectors.js';
 import type { BlobStore } from '../ports/blob-store.js';
@@ -134,6 +134,8 @@ export class RoomService {
   readonly #pending = new Map<string, PendingRequest>();
   /** 지우는 중인 방입니다. 새 메시지를 받지 않습니다. */
   readonly #deleting = new Map<string, Promise<void>>();
+  /** 첨부를 받거나 앞 작업의 마무리를 기다리느라 아직 기록하지 못한 메시지입니다. */
+  readonly #receiving = new Map<string, Set<Promise<void>>>();
   #stopped = false;
 
   constructor(options: RoomServiceOptions) {
@@ -307,6 +309,9 @@ export class RoomService {
     this.#leaveQueue(roomId);
     const deletion = (async () => {
       await active?.finished;
+      // 늦게 저장한 파일이 남지 않게 받던 메시지가 거부될 때까지 기다립니다.
+      const receiving = this.#receiving.get(roomId);
+      if (receiving) await Promise.allSettled(receiving);
       await this.#deleteRecords(roomId, this.#rooms.get(roomId)?.sessionId ?? sessionId);
     })().finally(() => this.#deleting.delete(roomId));
     this.#deleting.set(roomId, deletion);
@@ -328,7 +333,21 @@ export class RoomService {
   }
 
   /** 작업 중이면 그 작업에 반영하고, 아니면 새로 실행합니다. 저장한 뒤에 끝납니다. */
-  async send({
+  async send(message: OutgoingMessage): Promise<void> {
+    const { roomId } = message;
+    const receiving = this.#receiving.get(roomId) ?? new Set();
+    this.#receiving.set(roomId, receiving);
+    const work = this.#receive(message);
+    receiving.add(work);
+    try {
+      await work;
+    } finally {
+      receiving.delete(work);
+      if (receiving.size === 0) this.#receiving.delete(roomId);
+    }
+  }
+
+  async #receive({
     roomId,
     text,
     attachments = [],
@@ -340,31 +359,43 @@ export class RoomService {
     const room = this.#require(roomId);
     const received =
       attachments.length === 0
-        ? {}
+        ? undefined
         : await this.#attachments.receive(await this.#options.findFolder(room), attachments);
-    const input = { id: randomUUID(), text, ...received };
-    const loaded = await this.#attachments.load(input);
-    let active = this.#active.get(roomId);
-    while (active && !active.accepting) {
-      // 마무리하는 짧은 순간입니다. 실행이 끝난 뒤의 메시지로 기록해야 순서가 맞습니다.
-      await active.finished;
+    const input = { id: randomUUID(), text, ...received?.content };
+    let loaded: AgentInput;
+    let active: ActiveRun | undefined;
+    try {
+      loaded = await this.#attachments.load(input);
       active = this.#active.get(roomId);
+      while (active && !active.accepting) {
+        // 마무리하는 짧은 순간입니다. 실행이 끝난 뒤의 메시지로 기록해야 순서가 맞습니다.
+        await active.finished;
+        active = this.#active.get(roomId);
+      }
+      if (this.#stopped) {
+        // 폰은 `PC_OFFLINE`이면 같은 ID로 다시 보내는데, PC는 그 ID의 결과를 이미 기록했습니다.
+        throw failure('RUN_FAILED', 'PC 앱이 꺼지고 있어 받지 못했습니다. 다시 보내 주세요.');
+      }
+      this.#log.append(
+        roomId,
+        {
+          type: 'message.user',
+          id: input.id,
+          text,
+          attachments: [...attachments],
+          clientMessageId,
+        },
+        {
+          pendingInputs: [...this.#require(roomId).pendingInputs, input],
+          // 보관한 방에서 다시 일을 시키면 승인 요청을 놓치지 않게 목록으로 꺼냅니다.
+          archived: false,
+          ...(!active && { status: 'queued' }),
+        },
+      );
+    } catch (error) {
+      await received?.discard();
+      throw error;
     }
-    if (this.#stopped) {
-      // 폰은 `PC_OFFLINE`이면 같은 ID로 다시 보내는데, PC는 그 ID의 결과를 이미 기록했습니다.
-      throw failure('RUN_FAILED', 'PC 앱이 꺼지고 있어 받지 못했습니다. 다시 보내 주세요.');
-    }
-
-    this.#log.append(
-      roomId,
-      { type: 'message.user', id: input.id, text, attachments: [...attachments], clientMessageId },
-      {
-        pendingInputs: [...this.#require(roomId).pendingInputs, input],
-        // 보관한 방에서 다시 일을 시키면 승인 요청을 놓치지 않게 목록으로 꺼냅니다.
-        archived: false,
-        ...(!active && { status: 'queued' }),
-      },
-    );
     if (active) active.send(loaded, delivery);
     else {
       if (!this.#queue.includes(roomId)) this.#queue.push(roomId);

@@ -86,9 +86,9 @@ export class FileBlobStore implements BlobStore {
     });
   }
 
-  keepUpload(blobId: string): Promise<void> {
+  keepUpload(blobId: string): Promise<boolean> {
     return this.#inOrder(blobId, async () => {
-      if (await this.#find(blobId)) return;
+      if (await this.#find(blobId)) return false;
       const folder = join(this.#root, UPLOAD_FOLDER);
       for (const name of await listFolder(folder)) {
         if (!name.startsWith(`${blobId}.`)) continue;
@@ -97,7 +97,7 @@ export class FileBlobStore implements BlobStore {
         const target = join(this.#root, blobId);
         await mkdir(target, { recursive: true });
         await rename(join(folder, name), join(target, hashOf(data)));
-        return;
+        return true;
       }
       throw notFound();
     });
