@@ -1,0 +1,226 @@
+/*
+ * 움직임의 거리와 크기는 변수로만 정합니다. 움직임 줄이기를 켜면 이 값이 0이 되어
+ * 같은 애니메이션이 투명도 변화만 남습니다.
+ */
+:root {
+  --motion-press: 0.97;
+  --motion-rise: 10px;
+  --motion-pop: 0.96;
+  --motion-slide: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: 1;
+    --motion-rise: 0px;
+    --motion-pop: 1;
+    --motion-slide: 0%;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--motion-rise);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: var(--motion-pop);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    scale: var(--motion-pop);
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: var(--sheet-hidden-opacity);
+    translate: 0 var(--motion-slide);
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: var(--sheet-hidden-opacity);
+    translate: 0 var(--motion-slide);
+  }
+}
+@keyframes accordion-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
+}
+@keyframes accordion-close {
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+@keyframes orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes glide {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 250% 0;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@utility pressable {
+  transition-property: scale, background-color, color, opacity, outline-color;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled, [aria-disabled='true'], [data-disabled]) {
+    scale: var(--motion-press);
+    transition-duration: 80ms;
+  }
+}
+
+/* Radix의 data-state에 맞춰 열리고 닫힙니다. */
+@utility motion-fade {
+  &[data-state='open'] {
+    animation: fade-in 200ms var(--ease-out);
+  }
+  &[data-state='closed'] {
+    animation: fade-out 160ms var(--ease-in) forwards;
+  }
+}
+@utility motion-pop {
+  &[data-state='open'],
+  &[data-state='delayed-open'],
+  &[data-state='instant-open'] {
+    animation: pop-in 180ms var(--ease-out);
+  }
+  &[data-state='closed'] {
+    animation: pop-out 120ms var(--ease-in) forwards;
+  }
+}
+@utility motion-sheet {
+  --sheet-hidden-opacity: 1;
+  transform: translateY(var(--sheet-offset, 0px));
+  transition: transform 240ms var(--ease-out);
+  &[data-dragging] {
+    transition: none;
+  }
+  &[data-state='open'] {
+    animation: sheet-in 240ms var(--ease-out);
+  }
+  &[data-state='closed'] {
+    animation: sheet-out 200ms var(--ease-in) forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    --sheet-hidden-opacity: 0;
+  }
+}
+@utility motion-accordion {
+  overflow: hidden;
+  &[data-state='open'] {
+    /* 높이는 모션에서만 정합니다. 고정하면 글자 크기나 폭이 바뀔 때 내용이 잘립니다. */
+    animation: accordion-open 220ms var(--ease-out);
+  }
+  &[data-state='closed'] {
+    animation: accordion-close 180ms var(--ease-out) forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state='open'] {
+      animation-name: fade-in;
+    }
+    &[data-state='closed'] {
+      animation-name: fade-out;
+    }
+  }
+}
+
+/* 목록의 항목이 차례로 나타납니다. 뒤쪽 항목이 늦지 않도록 여덟 번째부터는 함께 나타납니다. */
+@utility motion-reveal {
+  & > * {
+    animation: rise-in 240ms var(--ease-out) backwards;
+    animation-delay: calc(min(sibling-index() - 1, 7) * 28ms);
+  }
+}
+@utility motion-rise {
+  animation: rise-in 240ms var(--ease-out) backwards;
+}
+
+@utility motion-orbit {
+  animation: orbit 900ms linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+}
+@utility motion-breathe {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+@utility motion-glide {
+  animation: glide 1.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+}
+@utility motion-draw {
+  stroke-dasharray: 1;
+  animation: draw 200ms var(--ease-out);
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-in 120ms;
+  }
+}
+
+/* 옆으로 밀면 손가락을 따라가고, 놓은 자리에서 이어서 나갑니다. */
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    translate: var(--motion-slide) 0;
+  }
+}
+@utility motion-toast {
+  &[data-state='open'] {
+    animation: rise-in 240ms var(--ease-out);
+  }
+  &[data-state='closed'] {
+    animation: pop-out 140ms var(--ease-in) forwards;
+  }
+  &[data-swipe='move'] {
+    transform: translateX(var(--radix-toast-swipe-move-x));
+  }
+  &[data-swipe='cancel'] {
+    transform: none;
+    transition: transform 200ms var(--ease-out);
+  }
+  &[data-swipe='end'] {
+    transform: translateX(var(--radix-toast-swipe-end-x));
+    animation: toast-out 160ms var(--ease-out) forwards;
+  }
+}

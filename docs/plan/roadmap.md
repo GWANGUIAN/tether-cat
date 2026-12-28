@@ -6,8 +6,8 @@
 
 | 세션 | 제목 | 선행 | 상태 | PR |
 |---|---|---|---|---|
-| [S01](sessions/S01.md) | 기반 | - | PR | [1](https://github.com/GWANGUIAN/tether-cat/pull/1) |
-| [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | 대기 | |
+| [S01](sessions/S01.md) | 기반 | - | 완료 | [1](https://github.com/GWANGUIAN/tether-cat/pull/1) |
+| [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | PR | PRLINK |
 | [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | 대기 | |
 | [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 대기 | |
 | [S05](sessions/S05.md) | 중계 서버 | S04 | 대기 | |
@@ -38,11 +38,19 @@
 
 | 세션 | 항목 | 확인에 필요한 것 |
 |---|---|---|
-| | | |
+| S02 | 실제 폰의 WebView에서 시트 끌기, 부드러운 모서리, 탭 표시, 시스템 글자 크기 200% | 안드로이드 폰(S08) |
 
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S02 (2026-12-28)
+
+- 앱에서 `ui`를 쓰는 순서와 꼭 필요한 Vite 설정은 [ADR 0002](../adr/0002-design-system.md)에 있습니다. `cssTarget`을 빠뜨리면 개발 화면은 멀쩡하고 빌드에서만 테마가 어긋납니다.
+- 색은 `text-primary-strong`처럼 쓰임에 맞는 짝을 고릅니다. `primary`를 다크의 글자색으로 쓰면 어둡습니다.
+- 새 글자 크기, 모서리, 그림자 토큰은 `lib/cn.ts`에도 등록합니다. 빠뜨리면 클래스가 조용히 사라집니다.
+- 고양이 이미지 12장이 모두 있어 `Mascot`의 `pose`로 씁니다. 원본을 바꾸면 `pnpm --filter @tethercat/ui assets`를 실행합니다.
+- 스토리에서 상태를 멈춰 보여 줄 때는 `is-hovered`, `is-pressed`, `is-focused` 클래스를 붙입니다.
 
 ### S01 (2026-12-28)
 

@@ -1,0 +1,36 @@
+{
+  "name": "@tethercat/storybook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev --port 6006 --no-open --disable-telemetry",
+    "build": "storybook build --output-dir dist --disable-telemetry",
+    "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "@tethercat/ui": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.1.0",
+    "@storybook/addon-vitest": "11.1.0",
+    "@storybook/react-vite": "11.1.0",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "^24.19.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "1.66.1",
+    "storybook": "11.1.0",
+    "storybook-addon-pseudo-states": "11.1.0",
+    "typescript": "catalog:",
+    "vite": "8.4.6",
+    "vitest": "catalog:"
+  }
+}

@@ -11,6 +11,7 @@
     "check:format": "prettier --check .",
     "check:deps": "depcruise --config .dependency-cruiser.mjs .",
     "build": "turbo run build",
+    "dev:ui": "pnpm --filter @tethercat/storybook dev",
     "format": "prettier --write ."
   },
   "devDependencies": {

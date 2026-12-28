@@ -1,0 +1,51 @@
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    /* 한국어는 낱말 단위로 줄을 바꾸고, 긴 주소처럼 끊을 곳이 없을 때만 중간에서 자릅니다. */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role='menuitem'],
+  [role='option'] {
+    cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-glow) 45%, transparent);
+  }
+}
+
+@utility focus-ring {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  &:focus-visible {
+    outline-color: var(--color-focus);
+  }
+}
+
+/* 눈에 보이는 크기가 작아도 누르는 영역은 44px를 지킵니다. */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
+}
+
+/* 앱 아이콘처럼 모서리가 부드럽게 이어집니다. 지원하지 않는 브라우저에서는 보통 둥근 모서리입니다. */
+@utility squircle {
+  corner-shape: superellipse(1.5);
+}

@@ -1,0 +1,46 @@
+{
+  "name": "@tethercat/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "@tethercat/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./src/styles/index.css",
+    "./assets/*": "./assets/*"
+  },
+  "scripts": {
+    "assets": "node scripts/build-brand-images.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "clsx": "2.1.1",
+    "radix-ui": "1.10.1",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "sharp": "0.35.6",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

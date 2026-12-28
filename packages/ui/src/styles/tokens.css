@@ -1,0 +1,105 @@
+/*
+ * 색은 light-dark(라이트, 다크) 한 줄로 적습니다. 어느 쪽을 쓸지는 color-scheme이 정합니다.
+ *
+ * 색마다 쓰임이 정해져 있습니다.
+ *   <색>         채운 배경, 점, 아이콘
+ *   on-<색>      채운 배경 위의 글자
+ *   <색>-soft    옅은 배경
+ *   <색>-strong  옅은 배경이나 화면 위의 글자
+ */
+:root {
+  color-scheme: light dark;
+}
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme static {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-bg: light-dark(#ffffff, #0f172a);
+  --color-elevated: light-dark(#ffffff, #172136);
+  --color-surface: light-dark(#f8fafc, #1e293b);
+  --color-surface-strong: light-dark(#eef2f7, #334155);
+  /* 회색 바탕 위로 떠오른 조각입니다. 다크에서도 바탕보다 밝아야 떠 보입니다. */
+  --color-raised: light-dark(#ffffff, #4b5c75);
+  --color-line: light-dark(#e2e8f0, #334155);
+  --color-control: light-dark(#7c8ba1, #8494ab);
+  --color-text: light-dark(#1e293b, #f1f5f9);
+  --color-text-muted: light-dark(#556377, #b0bccd);
+  --color-user-bubble: light-dark(#dbeafe, #1e3a8a);
+
+  --color-primary: light-dark(#2563eb, #2f6bed);
+  --color-on-primary: #ffffff;
+  --color-primary-soft: light-dark(#e6eefe, #1c3160);
+  --color-primary-strong: light-dark(#1d4ed8, #a5cdfd);
+
+  --color-accent: light-dark(#e07a5f, #e98b72);
+  --color-on-accent: light-dark(#33110a, #33110a);
+  --color-accent-soft: light-dark(#fcefeb, #422f33);
+  --color-accent-strong: light-dark(#a0412a, #f6b9a8);
+
+  --color-success: light-dark(#15803d, #4ade80);
+  --color-on-success: light-dark(#ffffff, #052e16);
+  --color-success-soft: light-dark(#e6f6ec, #17393a);
+  --color-success-strong: light-dark(#166534, #86efac);
+
+  --color-danger: light-dark(#dc2626, #f87171);
+  --color-on-danger: light-dark(#ffffff, #3b0a0a);
+  --color-danger-soft: light-dark(#fdeeee, #452a38);
+  --color-danger-strong: light-dark(#b91c1c, #fcaaaa);
+
+  --color-focus: light-dark(#2563eb, #93c5fd);
+  --color-glow: light-dark(#93c5fd, #60a5fa);
+  --color-scrim: light-dark(rgb(15 23 42 / 0.36), rgb(2 6 23 / 0.64));
+
+  --font-*: initial;
+  --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'Roboto Mono', monospace;
+
+  /* 글자는 rem, 간격은 px입니다. 글자 크기를 키워도 여백은 그대로라 좁은 폰에서 내용이 남습니다. */
+  --spacing: 4px;
+  --text-*: initial;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.5;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.45;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.35;
+  --text-title--letter-spacing: -0.015em;
+  --text-display: 1.625rem;
+  --text-display--line-height: 1.3;
+  --text-display--letter-spacing: -0.025em;
+
+  /* control은 한 줄이면 알약이 되고, 글자가 커져 여러 줄이 돼도 모양이 무너지지 않습니다. */
+  --radius-*: initial;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+  --radius-control: 28px;
+
+  --shadow-*: initial;
+  --shadow-thumb: 0 1px 2px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.12);
+  --shadow-float:
+    0 0 0 1px light-dark(rgb(15 23 42 / 0.05), rgb(148 163 184 / 0.16)),
+    0 4px 12px light-dark(rgb(15 23 42 / 0.05), rgb(2 6 23 / 0.3)),
+    0 16px 40px light-dark(rgb(15 23 42 / 0.1), rgb(2 6 23 / 0.45));
+
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: var(--ease-out);
+
+  --animate-*: initial;
+}
