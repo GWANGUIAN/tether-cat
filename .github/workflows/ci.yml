@@ -48,6 +48,8 @@ jobs:
       # 바뀌지 않은 작업은 캐시로 건너뜁니다. --affected는 루트의 .oxlintrc.json 변경을 놓쳐 쓰지 않습니다.
       - run: pnpm check
       - run: pnpm build
+      # 폰, 실제 중계 서버, PC를 이어 시험합니다.
+      - run: pnpm e2e
       # 검사가 실패해도 성공한 작업의 결과는 저장합니다. 실패한 작업은 Turborepo가 저장하지 않습니다.
       - if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
