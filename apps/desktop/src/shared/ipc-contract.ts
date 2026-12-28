@@ -1,6 +1,7 @@
 import { type AppError, permissionModeSchema, uuidSchema } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AppState, appStateSchema, themeSchema } from './app-state.js';
+import { devChatRequestSchema, devChatViewSchema } from './dev-chat.js';
 
 const none = z.undefined();
 
@@ -45,6 +46,8 @@ export const ipcContract = {
   },
   readLog: { input: none, output: z.object({ lines: z.array(z.string()) }) },
   openLogFolder: { input: none, output: none },
+  /** 개발 실행에서만 받습니다. */
+  devChat: { input: devChatRequestSchema, output: devChatViewSchema },
 } as const;
 
 export type IpcMethod = keyof typeof ipcContract;

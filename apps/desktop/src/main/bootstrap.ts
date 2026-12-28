@@ -1,14 +1,22 @@
 import { mkdirSync, realpathSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
-import { ClaudeAuth, type ClaudeCli, createClaudeCli } from '@tethercat/agent';
-import { WorkspaceService } from '@tethercat/core';
+import { ClaudeAuth, type ClaudeCli, createClaudeCli, createClaudeRunner } from '@tethercat/agent';
+import {
+  type AgentRunner,
+  findRoomFolder,
+  RoomService,
+  systemClock,
+  WorkspaceService,
+} from '@tethercat/core';
 import type { AppState } from '../shared/app-state.js';
 import { type Encryption, FileSecretStore } from './adapters/secrets-windows/file-secret-store.js';
 import { nodeFolderLookup } from './adapters/node-folder-lookup.js';
+import { createPrivateFolders } from './adapters/private-folders.js';
 import { openDatabase } from './adapters/store-sqlite/database.js';
 import { createSqliteRequestLedger } from './adapters/store-sqlite/sqlite-request-ledger.js';
 import { createSqliteStore } from './adapters/store-sqlite/sqlite-store.js';
 import { buildAppState } from './app-state.js';
+import { DevChat } from './dev/dev-chat.js';
 import type { DiagnosticLog } from './diagnostic-log.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import type { DataPaths } from './paths.js';
@@ -19,6 +27,8 @@ import { StatePublisher } from './state-publisher.js';
 
 export interface BootstrapOptions {
   version: string;
+  /** 개발용 화면을 켭니다. 설치한 앱에서는 `false`여야 합니다. */
+  devTools: boolean;
   paths: DataPaths;
   log: DiagnosticLog;
   /** 공식 Claude 실행 파일의 위치 */
@@ -27,12 +37,17 @@ export interface BootstrapOptions {
   shell: DesktopShell;
   onState: (state: AppState) => void;
   /** 테스트에서만 바꿉니다. */
-  overrides?: { claudeCli?: ClaudeCli; network?: RelayServiceOptions['network'] };
+  overrides?: {
+    claudeCli?: ClaudeCli;
+    agentRunner?: AgentRunner;
+    network?: RelayServiceOptions['network'];
+  };
 }
 
 /** 포트에 실제 구현을 연결합니다. 업무 규칙은 `core`와 각 서비스에 둡니다. */
 export function bootstrap({
   version,
+  devTools,
   paths,
   log,
   claudeExecutable,
@@ -41,7 +56,7 @@ export function bootstrap({
   onState,
   overrides = {},
 }: BootstrapOptions) {
-  mkdirSync(paths.claude, { recursive: true });
+  for (const folder of [paths.claude, paths.scratch]) mkdirSync(folder, { recursive: true });
   const pcName = hostname();
   const db = openDatabase({ file: paths.database, backupDir: paths.backups });
   const store = createSqliteStore(db);
@@ -66,6 +81,46 @@ export function bootstrap({
     data: realpathSync(paths.root),
   });
 
+  const rooms = new RoomService({
+    rooms: store.rooms,
+    runner:
+      overrides.agentRunner ??
+      createClaudeRunner({
+        executable: claudeExecutable,
+        configDir: paths.claude,
+        scratchFolder: paths.scratch,
+        onError: (error) => log.writeError('agent.failed', error),
+      }),
+    clock: systemClock,
+    // 응답 카드(S10), 브라우저(S12), 연동(S13)의 도구를 이곳에 더합니다.
+    tools: [],
+    findFolder: (room) =>
+      findRoomFolder(room, {
+        workspaces: store.workspaces,
+        folders: nodeFolderLookup,
+        createPrivateFolder: createPrivateFolders(paths.rooms),
+      }),
+    onEvent: (event) => {
+      devChat?.onEvent(event);
+      if (event.type !== 'run.finished') return;
+      const { roomId, runId, status, durationMs, stepCount, error } = event;
+      log.write('run.finished', {
+        roomId,
+        runId,
+        status,
+        durationMs,
+        stepCount,
+        code: error?.code,
+      });
+      if (error?.code === 'CLAUDE_LOGIN_REQUIRED') {
+        claude.refresh().catch((failure: unknown) => log.writeError('claude.failed', failure));
+      }
+    },
+    onEphemeral: (item) => devChat?.onEphemeral(item),
+    onError: (error) => log.writeError('run.failed', error),
+  });
+  const devChat = devTools ? new DevChat(rooms, store.rooms) : undefined;
+
   const relay = new RelayService({
     pcName,
     store,
@@ -83,7 +138,7 @@ export function bootstrap({
 
   const readState = async (): Promise<AppState> =>
     buildAppState({
-      app: { version, pcName },
+      app: { version, pcName, devTools },
       relay: relay.state,
       claude: claude.state,
       workspaces: await workspaces.list(),
@@ -96,15 +151,28 @@ export function bootstrap({
 
   return {
     store,
+    rooms,
     relay,
-    handlers: createIpcHandlers({ store, workspaces, relay, claude, log, shell, readState }),
+    handlers: createIpcHandlers({
+      store,
+      workspaces,
+      relay,
+      claude,
+      log,
+      shell,
+      readState,
+      devChat,
+    }),
     /** 화면의 요청을 처리한 뒤 부릅니다. */
     stateChanged: publisher.changed,
     start: async (): Promise<void> => {
+      // 폰이 연결되기 전에 지난번에 끝내지 못한 작업부터 정리합니다.
+      rooms.recover();
       await Promise.all([relay.start(), claude.refresh()]);
     },
     stop: async (): Promise<void> => {
       publisher.stop();
+      await rooms.stop();
       relay.stop();
       await claude.cancelLogin();
       store.close();

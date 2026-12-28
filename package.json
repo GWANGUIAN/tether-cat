@@ -14,6 +14,7 @@
     "dev:desktop": "turbo run dev --filter=@tethercat/desktop",
     "dev:relay": "turbo run dev --filter=@tethercat/relay",
     "dist:desktop": "turbo run package --filter=@tethercat/desktop",
+    "e2e:claude": "pnpm build && pnpm --filter @tethercat/agent --filter @tethercat/desktop test:claude",
     "dev:ui": "pnpm --filter @tethercat/storybook dev",
     "format": "prettier --write ."
   },

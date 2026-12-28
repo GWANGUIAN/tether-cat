@@ -9,6 +9,10 @@ export interface DataPaths {
   logs: string;
   /** Claude 실행 파일의 전용 `CLAUDE_CONFIG_DIR` */
   claude: string;
+  /** 등록한 폴더가 없는 방의 전용 작업 폴더. 방마다 하나씩 만듭니다. */
+  rooms: string;
+  /** 파일이 필요 없는 짧은 Claude 실행이 쓰는 빈 폴더 */
+  scratch: string;
   /** Electron이 쓰는 폴더. `secrets`를 푸는 열쇠도 Windows 계정으로 보호된 채 이곳에 있습니다. */
   electron: string;
 }
@@ -28,6 +32,8 @@ export function resolveDataPaths(isPackaged: boolean): DataPaths {
     secrets: join(root, 'secrets'),
     logs: join(root, 'logs'),
     claude: join(root, 'claude'),
+    rooms: join(root, 'rooms'),
+    scratch: join(root, 'scratch'),
     electron: join(root, 'electron'),
   };
 }

@@ -1,7 +1,8 @@
-import { FolderIcon, GearSixIcon, PulseIcon } from '@phosphor-icons/react';
+import { FolderIcon, GearSixIcon, PulseIcon, WrenchIcon } from '@phosphor-icons/react';
 import { cn, EmptyState, Mascot, Spinner } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../shared/app-state.js';
+import { DevChatPage } from '../features/dev-chat/index.js';
 import { Onboarding } from '../features/onboarding/index.js';
 import { SettingsPage } from '../features/settings/index.js';
 import { StatusPage } from '../features/status/index.js';
@@ -40,11 +41,13 @@ const pages = [
   { id: 'status', label: '상태', Icon: PulseIcon, Page: StatusPage },
   { id: 'workspaces', label: '폴더', Icon: FolderIcon, Page: WorkspacesPage },
   { id: 'settings', label: '설정', Icon: GearSixIcon, Page: SettingsPage },
+  { id: 'dev', label: '개발', Icon: WrenchIcon, Page: DevChatPage },
 ] as const;
 
 function Main({ state }: { state: AppState }) {
   const [currentId, setCurrentId] = useState<(typeof pages)[number]['id']>('status');
-  const current = pages.find((page) => page.id === currentId) ?? pages[0];
+  const visiblePages = pages.filter(({ id }) => id !== 'dev' || state.app.devTools);
+  const current = visiblePages.find((page) => page.id === currentId) ?? pages[0];
   return (
     <div className="flex h-full">
       <nav aria-label="메뉴" className="flex w-48 shrink-0 flex-col gap-1 bg-surface p-3">
@@ -52,7 +55,7 @@ function Main({ state }: { state: AppState }) {
           <Mascot pose="face" size={32} />
           <span className="text-body font-bold">TetherCat</span>
         </div>
-        {pages.map(({ id, label, Icon }) => {
+        {visiblePages.map(({ id, label, Icon }) => {
           const isCurrent = id === current.id;
           return (
             <button
