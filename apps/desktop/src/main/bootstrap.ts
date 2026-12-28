@@ -16,6 +16,7 @@ import {
   type ClaudeConnectorDirectory,
   createPhoneRequests,
   findRoomFolder,
+  MyInfoService,
   Notifier,
   RoomService,
   systemClock,
@@ -103,6 +104,12 @@ export function bootstrap({
     data: realpathSync(paths.root),
   });
 
+  const secrets = new FileSecretStore(paths.secrets, encryption);
+  const myInfo = new MyInfoService({
+    secrets,
+    clock: systemClock,
+    onError: (error) => log.writeError('my_info.failed', error),
+  });
   const blobs = new FileBlobStore(paths.blobs);
   const browser =
     overrides.browser ??
@@ -112,7 +119,6 @@ export function bootstrap({
       clock: systemClock,
       blockedSites: () => store.settings.get().blockedSites,
     });
-  const secrets = new FileSecretStore(paths.secrets, encryption);
   const connectors = new ConnectorService({
     settings: store.settings,
     secrets,
@@ -142,6 +148,7 @@ export function bootstrap({
     clock: systemClock,
     tools: [],
     browser,
+    myInfo,
     connectors,
     blobs,
     changes: new ChangeStore(paths.changes),
@@ -192,6 +199,7 @@ export function bootstrap({
     rooms,
     notifier,
     blobs,
+    myInfo,
     connectors,
     isClaudeReady: () => claude.state.account.status === 'signed_in',
     isBrowserReady: () => browser.isAvailable(),
@@ -254,6 +262,7 @@ export function bootstrap({
   return {
     store,
     rooms,
+    myInfo,
     relay,
     actions,
     handlers: createIpcHandlers({

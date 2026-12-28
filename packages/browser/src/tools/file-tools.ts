@@ -89,6 +89,7 @@ export const createFileTools = (session: PageSession): AgentTool[] => [
   }),
   defineAgentTool({
     name: 'browser_show_download',
+    staysLocal: true,
     description: '내려받은 파일을 사용자의 대화에 보여 줍니다.',
     inputSchema: z.object({ name: z.string().min(1) }),
     kind: 'browser',
@@ -102,6 +103,7 @@ export const createFileTools = (session: PageSession): AgentTool[] => [
   }),
   defineAgentTool({
     name: 'browser_save_download',
+    staysLocal: true,
     description: '내려받은 파일을 작업 폴더에 저장합니다. 이미 있는 파일은 덮어쓰지 않습니다.',
     inputSchema: z.object({
       name: z.string().min(1),

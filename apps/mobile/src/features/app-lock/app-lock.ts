@@ -50,6 +50,11 @@ export class AppLock {
     return isOwner;
   }
 
+  /** 민감한 값을 보이기 전에 다시 확인합니다. 앱 잠금을 쓰지 않으면 묻지 않습니다. 버튼을 누른 직후에 부릅니다. */
+  async confirm(): Promise<boolean> {
+    return !this.state.get().isEnabled || (await this.#ask(() => this.#device.verify()));
+  }
+
   /** 켤 때도 끌 때도 본인을 확인합니다. */
   async setEnabled(isEnabled: boolean): Promise<boolean> {
     const isOwner = await this.#ask(() =>

@@ -4,6 +4,7 @@ import { appErrorSchema } from './errors.js';
 import { pendingRequestSchema, questionAnswersSchema, receivedRoomEventSchema } from './events.js';
 import { bytesSchema, cursorSchema, seqSchema, timestampSchema, uuidSchema } from './ids.js';
 import { notificationSettingsSchema } from './notifications.js';
+import { myInfoItemSchema, myInfoValuesSchema } from './my-info.js';
 
 export const permissionModeSchema = z.enum(['read_only', 'ask', 'auto_edit']);
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
@@ -70,6 +71,8 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     note: z.string().max(MAX_NOTE_LENGTH).optional(),
     /** 이번 작업의 나머지 편집도 허용합니다. `canAllowEdits`인 요청에만 쓸 수 있습니다. */
     allowEdits: z.boolean().optional(),
+    /** 이 사이트에는 다음부터 묻지 않고 내 정보를 입력합니다. `canAllowSite`인 요청에만 쓸 수 있습니다. */
+    allowSite: z.boolean().optional(),
   }),
   request('files.undo').extend({
     roomId: uuidSchema,
@@ -106,6 +109,14 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   /** 알림을 눌렀습니다. 어느 방의 일인지 묻습니다. */
   request('notification.open').extend({ ref: uuidSchema }),
   request('file.read').extend({ blobId: uuidSchema, offset: z.int().nonnegative() }),
+  /** 결과는 `myInfoSchema`입니다. 값이 들어 있으므로 PC도 폰도 기록하지 않습니다. */
+  request('my_info.read'),
+  /** 넣은 항목만 바꿉니다. 결과에는 값을 넣지 않습니다. */
+  request('my_info.save').extend({ values: myInfoValuesSchema }),
+  request('my_info.delete').extend({ items: z.array(myInfoItemSchema).min(1) }),
+  request('my_info.set_enabled').extend({ enabled: z.boolean() }),
+  /** 허용한 사이트를 지웁니다. 다음에 입력할 때 다시 묻습니다. */
+  request('my_info.forget_site').extend({ site: z.string().min(1) }),
 ]);
 export type PhoneRequest = z.infer<typeof phoneRequestSchema>;
 export type PhoneRequestType = PhoneRequest['type'];

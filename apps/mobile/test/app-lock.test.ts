@@ -95,6 +95,22 @@ describe('앱 잠금', () => {
     await expect.element(page.getByText('질문 3')).toBeVisible();
   });
 
+  it('앱 잠금을 켰으면 내 정보를 열 때 다시 확인합니다', async () => {
+    localStorage.setItem('app-lock', 'on');
+    const pc = new FakePc();
+    pc.myInfo = { ...pc.myInfo, values: { name: '홍길동' } };
+    const lock = createLock(true);
+    await openSyncedApp(pc, { lock });
+    await button('설정').click();
+    lock.verify.mockResolvedValue(false);
+    await button('내 정보').click();
+    await expect.element(page.getByText(/확인하지 못해 열지 않았습니다/)).toBeVisible();
+    expect(pc.requests.some(({ type }) => type === 'my_info.read')).toBe(false);
+    lock.verify.mockResolvedValue(true);
+    await button('내 정보').click();
+    await expect.element(page.getByText('홍길동')).toBeVisible();
+  });
+
   it('확인할 방법이 없으면 연결을 지우고 다시 시작할 수 있습니다', async () => {
     localStorage.setItem('app-lock', 'on');
     const pc = new FakePc();

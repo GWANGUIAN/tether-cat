@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   type AgentEvent,
+  type AgentRunRequest,
   type AgentTool,
   type Authorization,
   ChangeStore,
@@ -37,7 +38,7 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-type Asked = Pick<ToolRequest, 'risk' | 'title'> & { preview: ApprovalPreview };
+type Asked = Pick<ToolRequest, 'risk' | 'title' | 'outgoing'> & { preview: ApprovalPreview };
 type Answer = (asked: Asked) => Authorization | Promise<Authorization>;
 interface Setup {
   mode?: PermissionMode;
@@ -69,7 +70,8 @@ function createAuthorize(mode: PermissionMode, answer: Answer) {
     const decision = decideApproval(action, { mode, editsAllowed: false });
     if (decision.decision === 'deny') return { outcome: decision.reason };
     if (decision.decision === 'allow') return allowed;
-    const request = { risk: action.risk, title, preview: await preview() };
+    const { risk, outgoing } = action;
+    const request = { risk, title, preview: await preview(), ...(outgoing && { outgoing }) };
     asked.push(request);
     signal.throwIfAborted();
     return answer(request);
@@ -350,7 +352,11 @@ describe.concurrent('실제 실행 파일의 도구 호출', { timeout: 90_000 }
   });
 });
 
-function createGuard(answer: Answer = () => denied, hosted: HostedConnector[] = []) {
+function createGuard(
+  answer: Answer = () => denied,
+  hosted: HostedConnector[] = [],
+  customAuthorize?: AgentRunRequest['authorize'],
+) {
   const { folder, base } = createFolder();
   const { asked, authorize } = createAuthorize('auto_edit', answer);
   const refused: string[] = [];
@@ -360,7 +366,7 @@ function createGuard(answer: Answer = () => denied, hosted: HostedConnector[] = 
       folder,
       tools: [],
       connectors: { hosted, unavailable: [] },
-      authorize,
+      authorize: customAuthorize ?? authorize,
       changes: new ChangeStore(join(base, 'changes')).open(randomUUID(), folder),
     },
     runSignal: new AbortController().signal,
@@ -411,6 +417,10 @@ describe('관문', () => {
       body: '{\n  "a": 1\n}',
     });
     expect(refused).toHaveLength(names.length);
+    // 내 정보가 들어 있는지는 `core`가 확인합니다.
+    expect(asked[0]?.outgoing).toBe('{"a":1}');
+    await call('PreToolUse', 'Bash', { command: 'echo 010' });
+    expect(asked.at(-1)?.outgoing).toBe('echo 010');
   });
 
   it('훅에서 허용한 입력과 다르면 SDK가 다시 물어도 거부하고, 실행됐으면 작업을 끝냅니다', async () => {
@@ -474,6 +484,17 @@ describe('연동', () => {
     expect(asked.map(({ risk }) => risk)).toEqual(['send', 'unknown']);
     expect(await call('PreToolUse', 'mcp__mail__hidden', {})).toMatchObject(decision('deny'));
     expect(asked).toHaveLength(2);
+  });
+
+  it('묻지 않는 호출도 밖으로 나가는 입력을 알려 내 정보가 있는지 확인하게 한다', async () => {
+    const authorize = vi.fn<AgentRunRequest['authorize']>(async () => denied);
+    const { call } = createGuard(undefined, [hosted], authorize);
+    const input = { query: '010-1234-5678' };
+    expect(await call('PreToolUse', 'mcp__mail__find', input)).toMatchObject(decision('deny'));
+    expect(authorize.mock.lastCall?.[0]).toMatchObject({
+      risk: 'none',
+      outgoing: JSON.stringify(input),
+    });
   });
 
   it('앱이 연결한 서비스의 도구를 받은 형식 그대로 알리고, 승인한 뒤에만 실행한다', async () => {

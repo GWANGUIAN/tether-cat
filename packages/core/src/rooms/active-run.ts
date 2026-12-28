@@ -5,6 +5,10 @@ import {
   type Card,
   createAppError,
   type Ephemeral,
+  type Fact,
+  MY_INFO_ITEMS,
+  type MyInfoItem,
+  myInfoLabels,
   presentCard,
   type QuestionAnswers,
   type RunStatus,
@@ -13,6 +17,8 @@ import type { AgentTool } from '../agent/agent-tool.js';
 import { decideApproval } from '../approvals/decide-approval.js';
 import { createPresentTool } from '../cards/present-tool.js';
 import type { ChangeStore, RunChanges } from '../changes/change-store.js';
+import { createGetMyInfoTool } from '../my-info/get-my-info-tool.js';
+import type { MyInfoService } from '../my-info/my-info-service.js';
 import type {
   AgentEvent,
   AgentInput,
@@ -60,6 +66,8 @@ export interface ActiveRunDeps {
   changes: ChangeStore;
   /** 없으면 브라우저 도구를 주지 않습니다. */
   browser?: BrowserPort;
+  /** 없으면 내 정보를 쓰지 않습니다. */
+  myInfo?: MyInfoService;
   /** 없으면 연동 도구를 주지 않습니다. */
   connectors?: ConnectorPort;
   findFolder: (room: Room) => Promise<string>;
@@ -73,8 +81,12 @@ type WithoutRunId<T> = T extends unknown ? Omit<T, 'runId'> : never;
 
 /** 승인 요청에 대한 사용자의 답입니다. */
 export type ApprovalAnswer =
-  /** `allowedEdits`면 이번 작업의 나머지 편집도 허용합니다. */
-  { outcome: 'allowed'; allowedEdits?: true } | { outcome: 'denied'; note?: string };
+  /**
+   * `allowedEdits`면 이번 작업의 나머지 편집도, `allowedSite`면 다음부터 그 사이트에 내 정보를 입력하는
+   * 것도 허용합니다.
+   */
+  | { outcome: 'allowed'; allowedEdits?: true; allowedSite?: true }
+  | { outcome: 'denied'; note?: string };
 interface Answered {
   outcome: 'answered';
   answers: QuestionAnswers;
@@ -227,10 +239,12 @@ export class ActiveRun {
   }
 
   async #execute(): Promise<AgentRunResult> {
-    const { rooms, runner, tools, blobs, findFolder } = this.#deps;
+    const { rooms, runner, tools, blobs, findFolder, myInfo } = this.#deps;
     const room = rooms.get(this.#roomId);
     if (!room) throw new Error('room is missing');
     const folder = await findFolder(room);
+    const usableInfo = myInfo ? await myInfo.usable() : {};
+    const myInfoItems = MY_INFO_ITEMS.filter((item) => usableInfo[item] !== undefined);
     // 방에서 켠 연동만 불러옵니다. 나머지는 에이전트에 보이지 않습니다.
     const { connectors } = this.#deps;
     if (connectors && room.connectorIds.length > 0) {
@@ -244,6 +258,14 @@ export class ActiveRun {
       folder,
       requestSecrets: (request) => this.#requestSecrets(request),
       askQuestions: (request) => this.#askQuestions(request),
+      ...(myInfo && {
+        myInfo: {
+          usable: () => myInfo.usable(),
+          registered: () => myInfo.registered(),
+          isAllowedSite: (site) => myInfo.isAllowedSite(site),
+          used: (items, site) => this.#recordMyInfoUse(items, site),
+        },
+      }),
       showImage: async (jpeg, alt) => {
         const blobId = await blobs.addImage(jpeg);
         this.#show({ type: 'image.captured', blobId, alt });
@@ -261,11 +283,20 @@ export class ActiveRun {
         ...tools,
         ...(this.#connected?.tools ?? []),
         ...(this.#browser?.tools ?? []),
+        ...(myInfo
+          ? [
+              createGetMyInfoTool({
+                read: async (item) => (await myInfo.usable())[item],
+                used: (items) => this.#recordMyInfoUse(items),
+              }),
+            ]
+          : []),
         createPresentTool({
           show: (card) => this.#showCard(card),
           addFile: (path) => blobs.addFile(folder, path),
         }),
       ],
+      myInfoItems,
       ...(this.#connected && { connectors: this.#connected }),
       permissionMode: room.permissionMode,
       needsTitle: room.titleSource === 'default',
@@ -374,36 +405,63 @@ export class ActiveRun {
     if (!this.#isFinished) this.#guard(() => this.#append(event));
   }
 
+  /** 과정과 사용 기록에 항목과 사이트만 남깁니다. */
+  async #recordMyInfoUse(items: MyInfoItem[], site?: string): Promise<void> {
+    if (this.#isFinished) return;
+    const stepId = randomUUID();
+    const kind = site === undefined ? 'other' : 'browser';
+    const label = `내 정보에서 ${items.map((item) => myInfoLabels[item]).join(', ')} 사용함${site === undefined ? '' : ` (${site})`}`;
+    this.#guard(() => {
+      this.#record({ type: 'step.started', stepId, kind, label });
+      this.#record({ type: 'step.finished', stepId, status: 'done' });
+    });
+    await this.#deps.myInfo?.recordUse({ items, ...(site !== undefined && { site }) });
+  }
+
   /** 모든 도구 호출이 지나는 곳입니다. 규칙은 `decideApproval`에만 둡니다. */
   async #authorize({
     title,
     preview: createPreview,
     signal,
+    outgoing,
+    site,
     ...action
   }: ToolRequest): Promise<Authorization> {
     const isStopped = () => this.#stopReason !== undefined || this.#isFinished || signal.aborted;
     if (isStopped()) return { outcome: 'cancelled' };
     // 작업 중에 권한을 바꾸면 다음 호출부터 바로 적용합니다. 방이 없으면 아무것도 허용하지 않습니다.
     const mode = this.#deps.rooms.get(this.#roomId)?.permissionMode ?? 'read_only';
-    const decision = decideApproval(action, { mode, editsAllowed: this.#editsAllowed });
+    const { myInfo } = this.#deps;
+    const leaking = outgoing === undefined ? [] : ((await myInfo?.findIn(outgoing)) ?? []);
+    if (isStopped()) return { outcome: 'cancelled' };
+    // 묻지 않던 일도 내 정보가 들어 있으면 묻습니다.
+    const isRaised = leaking.length > 0 && action.risk === 'none';
+    const risk = isRaised ? 'personal' : action.risk;
+    const context = { mode, editsAllowed: this.#editsAllowed };
+    const decision = decideApproval({ ...action, risk }, context);
     if (decision.decision === 'deny') return { outcome: decision.reason };
-    const { risk } = action;
     if (decision.decision === 'allow' || risk === 'none') return { outcome: 'allowed' };
     const { canAllowEdits } = decision;
-    const preview = await createPreview();
+    const { facts, ...rest } = await createPreview();
+    const preview = {
+      ...rest,
+      facts: [...describeLeak(leaking, isRaised ? title : undefined), ...facts],
+    };
     const answer = await this.#ask(this.#approvals, signal, (requestId, expiresAt) => ({
       type: 'approval.requested',
       requestId,
       risk,
-      title,
+      title: isRaised ? '내 정보가 들어 있어요. 계속할까요?' : title,
       preview,
       ...(canAllowEdits && { canAllowEdits }),
+      ...(site !== undefined && { canAllowSite: true }),
       expiresAt,
     }));
     if (answer.outcome !== 'allowed') return answer;
     // 허용하는 순간에 중단됐을 수 있습니다.
     if (isStopped()) return { outcome: 'cancelled' };
     if (answer.allowedEdits) this.#editsAllowed = true;
+    if (answer.allowedSite && site !== undefined) await myInfo?.allowSite(site);
     return { outcome: 'allowed' };
   }
 
@@ -513,3 +571,16 @@ export class ActiveRun {
     return createAppError('INTERNAL', '작업 중에 문제가 생겼습니다. 진단 로그를 확인해 주세요.');
   }
 }
+
+/** 승인 카드의 맨 위에 어떤 항목이 나가는지 적습니다. */
+const describeLeak = (items: readonly MyInfoItem[], action?: string): Fact[] =>
+  items.length === 0
+    ? []
+    : [
+        {
+          label: '들어 있는 내 정보',
+          value: items.map((item) => myInfoLabels[item]).join(', '),
+          emphasis: true,
+        },
+        ...(action === undefined ? [] : [{ label: '하려는 일', value: action }]),
+      ];

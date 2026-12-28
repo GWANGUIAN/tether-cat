@@ -14,6 +14,7 @@ import {
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
 import type { ChangeStore } from '../changes/change-store.js';
+import type { MyInfoService } from '../my-info/my-info-service.js';
 import type { AgentRunner } from '../ports/agent-runner.js';
 import type { BrowserPort } from '../ports/browser.js';
 import type { ConnectorPort } from '../ports/connectors.js';
@@ -47,6 +48,8 @@ export interface RoomServiceOptions {
   /** 작업이 바꾼 파일의 원래 내용을 보관합니다. */
   changes: ChangeStore;
   browser?: BrowserPort;
+  /** 없으면 내 정보를 쓰지 않습니다. */
+  myInfo?: MyInfoService;
   connectors?: ConnectorPort;
   findFolder: ActiveRunDeps['findFolder'];
   /** 저장한 뒤에 순번대로 부릅니다. */
@@ -293,7 +296,11 @@ export class RoomService {
   respondToApproval(requestId: string, answer: ApprovalAnswer): void {
     const request = this.#pending.get(requestId);
     if (request?.type !== 'approval.requested') throw requestExpired();
-    if (answer.outcome === 'allowed' && answer.allowedEdits && !request.canAllowEdits) {
+    const isTooBroad =
+      answer.outcome === 'allowed' &&
+      ((answer.allowedEdits && !request.canAllowEdits) ||
+        (answer.allowedSite && !request.canAllowSite));
+    if (isTooBroad) {
       throw failure('INVALID_INPUT', '이 요청은 한 번씩만 허용할 수 있습니다.');
     }
     for (const run of this.#active.values()) if (run.respondToApproval(requestId, answer)) return;

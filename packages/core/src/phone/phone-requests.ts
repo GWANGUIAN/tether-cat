@@ -11,6 +11,7 @@ import {
 import type { BlobStore } from '../ports/blob-store.js';
 import type { ConnectorPort } from '../ports/connectors.js';
 import type { Room, Store } from '../ports/store.js';
+import type { MyInfoService } from '../my-info/my-info-service.js';
 import type { ApprovalAnswer } from '../rooms/active-run.js';
 import type { Notifier } from '../notifications/notifier.js';
 import type { RoomService } from '../rooms/room-service.js';
@@ -21,6 +22,7 @@ export interface PhoneRequestsOptions {
   rooms: RoomService;
   notifier: Pick<Notifier, 'setView'>;
   blobs: BlobStore;
+  myInfo: MyInfoService;
   /** 없으면 연동을 쓸 수 없는 PC입니다. */
   connectors?: ConnectorPort;
   isClaudeReady: () => boolean;
@@ -37,6 +39,7 @@ export function createPhoneRequests({
   rooms,
   notifier,
   blobs,
+  myInfo,
   connectors,
   isClaudeReady,
   isBrowserReady,
@@ -153,6 +156,21 @@ export function createPhoneRequests({
           if (roomId === undefined) throw failure('NOT_FOUND', '알림의 작업을 찾지 못했습니다.');
           return { roomId } satisfies NotificationTarget;
         }
+        case 'my_info.read':
+          return myInfo.read();
+        // 아래 요청의 결과는 중복 실행 기록에 남으므로 값을 넣지 않습니다.
+        case 'my_info.save':
+          await myInfo.save(request.values);
+          return null;
+        case 'my_info.delete':
+          await myInfo.delete(request.items);
+          return null;
+        case 'my_info.set_enabled':
+          await myInfo.setEnabled(request.enabled);
+          return null;
+        case 'my_info.forget_site':
+          await myInfo.forgetSite(request.site);
+          return null;
       }
     },
     snapshot: async (): Promise<Snapshot> => ({
@@ -182,9 +200,15 @@ function toApprovalAnswer({
   decision,
   note = '',
   allowEdits = false,
+  allowSite = false,
 }: Extract<PhoneRequest, { type: 'approval.respond' }>): ApprovalAnswer {
-  if (decision === 'allow')
-    return { outcome: 'allowed', ...(allowEdits && { allowedEdits: true }) };
+  if (decision === 'allow') {
+    return {
+      outcome: 'allowed',
+      ...(allowEdits && { allowedEdits: true }),
+      ...(allowSite && { allowedSite: true }),
+    };
+  }
   return { outcome: 'denied', ...(note.trim() !== '' && { note: note.trim() }) };
 }
 

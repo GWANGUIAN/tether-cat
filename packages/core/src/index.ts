@@ -31,6 +31,16 @@ export {
   type ExecutablePhoneRequest,
   type PhoneRequestsOptions,
 } from './phone/phone-requests.js';
+export {
+  findMyInfo,
+  type MyInfoPattern,
+  myInfoPatterns,
+  myInfoToken,
+  redactMyInfo,
+} from './my-info/find-my-info.js';
+export { missingMyInfo } from './my-info/get-my-info-tool.js';
+export { MyInfoService, type MyInfoServiceOptions } from './my-info/my-info-service.js';
+export { splitName } from './my-info/split-name.js';
 export type {
   AgentEvent,
   AgentInput,
@@ -48,6 +58,7 @@ export type {
   BrowserHost,
   BrowserPort,
   BrowserSession,
+  MyInfoAccess,
   SecretOutcome,
   SecretRequest,
 } from './ports/browser.js';

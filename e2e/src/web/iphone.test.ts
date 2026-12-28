@@ -227,6 +227,63 @@ it('아이폰에서는 로그인 값 입력이 꺼져 있고 설정에서 켤 �
   expect(await toggle.getAttribute('aria-checked')).toBe('true');
 });
 
+it('내 정보를 등록하고 고치고 지우며, PC를 다시 켜도 남고 아이폰에는 저장하지 않습니다', async () => {
+  const page = await openPage();
+  await pair(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const open = async () => {
+    await button('설정').click();
+    await button('내 정보').click();
+  };
+  const fill = async (name: string, value: string) => {
+    await button(name).click();
+    await page.getByRole('textbox', { name }).fill(value);
+    await button('저장').click();
+  };
+  await open();
+  await fill('이름', '홍길동');
+  await fill('전화번호', '010-9999-0000');
+  await fill('생년월일', '19900517');
+  await page.getByText('1990년 ••월 ••일').waitFor();
+  await fill('전화번호', '010-1234-5678');
+  await page.getByText('010-••••-5678').waitFor();
+  await shot(page, '8-my-info');
+
+  await pc.stop();
+  pc = await startPc(installation);
+  await page.reload();
+  await open();
+  await page.getByText('010-••••-5678').waitFor({ timeout: 20_000 });
+  await page.getByText('홍길동').waitFor();
+  const saved = await page.evaluate(async () => {
+    const rows: unknown[] = [Object.entries(localStorage), Object.entries(sessionStorage)];
+    for (const { name = '' } of await indexedDB.databases()) {
+      const db = await new Promise<IDBDatabase>((done) => {
+        const request = indexedDB.open(name);
+        request.addEventListener('success', () => done(request.result));
+      });
+      for (const store of db.objectStoreNames) {
+        const request = db.transaction(store).objectStore(store).getAll();
+        rows.push(
+          await new Promise((done) => {
+            request.addEventListener('success', () => done(request.result));
+          }),
+        );
+      }
+      db.close();
+    }
+    return JSON.stringify(rows);
+  });
+  // 저장소를 실제로 읽었는지 함께 봅니다.
+  expect(saved.length).toBeGreaterThan(100);
+  expect(saved).not.toMatch(/홍길동|12345678|1234-5678|1990/);
+
+  await button('내 정보 모두 지우기').click();
+  await button('지우기').click();
+  await page.getByText('등록하지 않음').nth(2).waitFor();
+  expect((await pc.myInfo.read()).values).toEqual({});
+});
+
 it('다른 출처의 스크립트를 실행하지 않습니다', async () => {
   const page = await openPage();
   const outcome = await page.evaluate(

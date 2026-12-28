@@ -1,5 +1,7 @@
-import type { ApprovalPreview } from '@tethercat/protocol';
+import { myInfoToken } from '@tethercat/core';
+import { type ApprovalPreview, MY_INFO_ITEMS, myInfoLabels } from '@tethercat/protocol';
 import type { Page } from 'playwright-core';
+import { markedMyInfo } from '../page/sensitive-fields.js';
 import type { Target } from '../policy/target.js';
 import type { SecretVault } from '../secrets/secret-vault.js';
 
@@ -31,8 +33,19 @@ export async function previewTarget({
   const url = page.url();
   const form = target?.form;
   const fields = (form?.fields ?? []).filter(({ value }) => value !== '');
+  // 폼이 아닌 곳에서 보내는 버튼은 무엇을 보내는지 알 수 없어, 화면에 넣은 항목을 모두 보여 줍니다.
+  const marked = form ? form.fields.map(({ myInfo }) => myInfo) : await markedMyInfo(page);
+  const included = MY_INFO_ITEMS.filter((item) => marked.includes(item));
   const facts = [
     { label: '사이트', value: hostOf(url) },
+    ...(included.length === 0
+      ? []
+      : [
+          {
+            label: form ? '들어 있는 내 정보' : '화면에 넣은 내 정보',
+            value: included.map((item) => myInfoLabels[item]).join(', '),
+          },
+        ]),
     { label: '페이지', value: shorten(title, 200) },
     ...(target
       ? [{ label: '누를 곳', value: shorten(target.name, 300) || '이름이 없는 버튼' }]
@@ -46,7 +59,10 @@ export async function previewTarget({
     ...(note === undefined ? [] : [{ label: '알림', value: note }]),
   ];
   const body = fields
-    .map(({ label, value }) => `${label || '이름 없는 칸'}: ${shorten(value, MAX_FIELD)}`)
+    .map(({ label, value, myInfo }) => {
+      const item = MY_INFO_ITEMS.find((candidate) => candidate === myInfo);
+      return `${label || '이름 없는 칸'}: ${item ? myInfoToken(item) : shorten(value, MAX_FIELD)}`;
+    })
     .join('\n');
   return () => ({
     facts: facts.map(({ label, value }) => ({ label, value: vault.redact(value) })),

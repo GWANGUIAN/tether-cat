@@ -1,6 +1,7 @@
 import type {
   AppError,
   ApprovalPreview,
+  MyInfoItem,
   PermissionMode,
   PlanItem,
   Question,
@@ -37,6 +38,8 @@ export interface AgentRunRequest {
   sessionId?: string;
   model?: string;
   tools: readonly AgentTool[];
+  /** 에이전트가 쓸 수 있는 내 정보의 항목입니다. 안내에만 쓰며 값은 넘기지 않습니다. */
+  myInfoItems?: readonly MyInfoItem[];
   /** 시작할 때의 권한입니다. 안내와 도구 목록에만 쓰고, 실행해도 되는지는 `authorize`에 묻습니다. */
   permissionMode: PermissionMode;
   /** 제목이 필요하면 `title` 이벤트를 보냅니다. */
@@ -60,6 +63,10 @@ export interface ToolRequest extends ToolAction {
   title: string;
   /** 승인을 받아야 할 때만 부릅니다. */
   preview: () => ApprovalPreview | Promise<ApprovalPreview>;
+  /** PC 밖으로 나갈 수 있는 입력입니다. 등록한 내 정보가 들어 있으면 승인받습니다. */
+  outgoing?: string;
+  /** 내 정보를 입력할 사이트입니다. 사용자가 다음부터 묻지 않게 고를 수 있습니다. */
+  site?: string;
   /** 도구가 끊기면 울립니다. 기다리던 승인은 `cancelled`로 닫힙니다. */
   signal: AbortSignal;
 }

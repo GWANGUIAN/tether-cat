@@ -179,7 +179,8 @@ it('PC에서 새 작업을 받지 않는 동안 보낸 메시지는 PC를 껐다
     await until(() => pc.store.rooms.get(roomId)?.status === 'queued');
   }
   await until(() => client.getState().snapshot?.pc.paused === true);
-  expect(client.outbox.getMessages()).toEqual([]);
+  // PC가 받은 뒤에도 받았다는 답이 폰에 닿기까지는 잠깐 남아 있습니다.
+  await until(() => client.outbox.getMessages().length === 0);
 
   await pc.stop();
   pc = await startPc(installation);
@@ -485,6 +486,55 @@ it('로그인 값은 PC의 도구에만 전하고 어디에도 남기지 않습�
     pc.runner.requests.map(({ inputs }) => inputs),
   ]);
   expect(saved).not.toContain(password);
+  pc.runner.script = echoScript;
+});
+
+it('폰에서 등록한 내 정보는 PC를 다시 켜도 남고, 허용한 사이트에만 묻지 않고 넣습니다', async () => {
+  const values = { name: '홍길동', phone: '+821012345678', birthDate: '1990-05-17' };
+  pc.runner.script = async (turn) => {
+    const input = { site: 'shop.example', items: ['name', 'phone'] };
+    await turn.say((await turn.useTool('fill_my_info', input)).text);
+  };
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  await client.saveMyInfo(values);
+  const roomId = await pc.say('예약해 줘');
+  const request = () => client.getState().snapshot?.pendingRequests[0];
+  await until(() => request()?.type === 'approval.requested');
+  expect(pc.browser.filled).toEqual([]);
+  await client.respondToApproval(request()?.requestId ?? '', {
+    decision: 'allow',
+    allowSite: true,
+  });
+  await until(roomIsIdle(roomId));
+  expect(pc.browser.filled.map(({ value }) => value)).toEqual([values.name, values.phone]);
+  const recorded = JSON.stringify(pc.store.rooms.eventsAfter(roomId, 0, 100));
+
+  await pc.stop();
+  pc = await startPc(installation);
+  await until(() => client.getState().synced);
+  expect(await client.readMyInfo()).toMatchObject({ values, sites: ['shop.example'] });
+  await pc.say('한 번 더', roomId);
+  await until(roomIsIdle(roomId));
+  expect(pc.browser.filled).toHaveLength(2);
+
+  // 스위치를 끄면 다음 도구 호출부터 넣지 않습니다.
+  await client.setMyInfoEnabled(false);
+  await pc.say('또 한 번', roomId);
+  await until(roomIsIdle(roomId));
+  expect(pc.browser.filled).toHaveLength(2);
+  await client.stop();
+
+  const saved = JSON.stringify([
+    recorded,
+    await store.readCache(),
+    await store.readEvents(roomId, 1000, 1000),
+    await store.readOutbox(),
+    pc.store.rooms.eventsAfter(roomId, 0, 100),
+    pc.runner.requests,
+    [...installation.ledger.entries],
+  ]);
+  for (const value of ['홍길동', '12345678', '1990-05-17']) expect(saved).not.toContain(value);
   pc.runner.script = echoScript;
 });
 

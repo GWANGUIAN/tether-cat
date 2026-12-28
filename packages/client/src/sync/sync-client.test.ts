@@ -131,6 +131,9 @@ class FakePc {
     if (request.type === 'notification.open') {
       return { roomId: [...this.rooms.keys()][0] };
     }
+    if (request.type === 'my_info.read') {
+      return { enabled: true, values: MY_INFO, sites: [], uses: [] };
+    }
     if (request.type === 'room.history') {
       const { roomId, beforeSeq, limit } = request;
       const end = beforeSeq - 1;
@@ -141,6 +144,9 @@ class FakePc {
 }
 
 const emptySha256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+
+/** 시험용 값입니다. */
+const MY_INFO = { name: '홍길동', phone: '+821012345678', birthDate: '1990-05-17' };
 
 function world() {
   const clock = new FakeClock();
@@ -637,6 +643,31 @@ describe('읽은 위치', () => {
     const session = (await openApp()).openRoom(roomId);
     await session.loaded;
     expect(session.firstSeq).toBeLessThanOrEqual(10);
+  });
+});
+
+it('내 정보는 요청할 때만 받고 폰에 저장하지 않습니다', async () => {
+  const { clock, openApp, setOnline, store, log } = world();
+  const client = await openApp();
+  await clock.advance(1000);
+  const read = client.readMyInfo();
+  const saved = client.saveMyInfo(MY_INFO);
+  await clock.advance(1000);
+  expect((await read).values).toEqual(MY_INFO);
+  await saved;
+  const kept = JSON.stringify([
+    client.getState(),
+    store.data,
+    [...store.data.events],
+    log.mock.calls,
+  ]);
+  for (const value of Object.values(MY_INFO)) expect(kept).not.toContain(value);
+
+  setOnline(false);
+  await clock.advance(60_000);
+  // 연결되지 않으면 미뤄 두지 않고 바로 알립니다.
+  await expect(client.saveMyInfo(MY_INFO)).rejects.toMatchObject({
+    appError: { code: 'PC_OFFLINE' },
   });
 });
 
