@@ -27,6 +27,17 @@ export async function settle(frames = 4): Promise<void> {
   for (let i = 0; i < frames; i++) await frame();
 }
 
+/** 방을 연 뒤에 이어서 그리거나 불러오는 줄이 모두 나올 때까지 기다립니다. */
+export async function settleRows(): Promise<void> {
+  let [count, still] = [0, 0];
+  while (still < 20) {
+    await frame();
+    const next = document.querySelectorAll('[data-row]').length;
+    still = next === count ? still + 1 : 0;
+    count = next;
+  }
+}
+
 export async function scrollTo(distanceFromBottom: number): Promise<void> {
   scroller().scrollTop = -distanceFromBottom;
   await settle();

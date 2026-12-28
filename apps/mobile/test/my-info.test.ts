@@ -155,8 +155,11 @@ it('PC와 연결되지 않으면 바꿀 수 없다고 알립니다', async () =>
 it('PC에서 읽거나 저장하지 못하면 알리고, 적은 값은 남겨 둡니다', async () => {
   const pc = new FakePc();
   await openSyncedApp(pc);
+  await button('설정').click();
+  // 설정을 열면 사용량도 읽습니다. 그 요청이 대신 실패하지 않게 합니다.
+  await expect.poll(() => pc.requests.some(({ type }) => type === 'usage.read')).toBe(true);
   pc.failNext = failure();
-  await openMyInfo();
+  await button('내 정보').click();
   await expect.element(page.getByText('내 정보를 읽지 못했습니다.')).toBeVisible();
   await button('다시 읽기').click();
   await button('이름').click();
