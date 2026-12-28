@@ -2,6 +2,8 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import { hexToBytes, bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { KeyPair } from './bytes.js';
 
+export { bytesToHex, hexToBytes };
+
 /**
  * 중계 서버가 기기를 확인하는 서명입니다. 중계 서버도 이 파일만 import하므로
  * 암호화 코드를 참조하지 않습니다.

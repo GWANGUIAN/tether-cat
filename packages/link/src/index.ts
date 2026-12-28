@@ -19,6 +19,8 @@ export {
   pairWithQr,
   type QrPairingOptions,
 } from './pairing/phone.js';
+export { RelayClient, type RelayClientOptions, RelayRequestError } from './relay/relay-client.js';
+export { findPcByCode, registerPc } from './relay/relay-http.js';
 export {
   type ConnectTransport,
   type Transport,
