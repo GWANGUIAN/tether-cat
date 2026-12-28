@@ -46,7 +46,7 @@
 
 ### S02 (2026-12-28)
 
-- 앱에서 `ui`를 쓰는 순서와 꼭 필요한 Vite 설정은 [ADR 0002](../adr/0002-design-system.md)에 있습니다. `cssTarget`을 빠뜨리면 개발 화면은 멀쩡하고 빌드에서만 테마가 어긋납니다.
+- 앱에서 `ui`를 쓰는 순서와 꼭 필요한 Vite 설정은 [ADR 0003](../adr/0003-design-system.md)에 있습니다. `cssTarget`을 빠뜨리면 개발 화면은 멀쩡하고 빌드에서만 테마가 어긋납니다.
 - 색은 `text-primary-strong`처럼 쓰임에 맞는 짝을 고릅니다. `primary`를 다크의 글자색으로 쓰면 어둡습니다.
 - 새 글자 크기, 모서리, 그림자 토큰은 `lib/cn.ts`에도 등록합니다. 빠뜨리면 클래스가 조용히 사라집니다.
 - 고양이 이미지 12장이 모두 있어 `Mascot`의 `pose`로 씁니다. 원본을 바꾸면 `pnpm --filter @tethercat/ui assets`를 실행합니다.
