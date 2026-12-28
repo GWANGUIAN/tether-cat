@@ -119,6 +119,36 @@ it('PC 앱을 껐다 켜도 다시 페어링하지 않고 이어지며, 그동�
   await client.stop();
 });
 
+it('찾은 답변에서 대화를 나눈 뒤 원래 방을 지워도, 나눈 방은 이어 갈 수 있습니다', async () => {
+  const roomId = await pc.say('첫 회의');
+  await until(roomIsIdle(roomId));
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  await client.outbox.add({ roomId, text: '둘째 회의', delivery: 'next' });
+  await until(() => pc.store.rooms.get(roomId)?.lastMessage?.text === '답변: 둘째 회의');
+
+  const hits = await client.searchMessages('첫 회의');
+  expect(hits.map(({ snippet }) => snippet)).toEqual(['답변: 첫 회의', '첫 회의']);
+  const [answer] = pc.store.rooms
+    .eventsAfter(roomId, 0, 100)
+    .filter(({ seq }) => seq === hits[0]?.seq);
+  const forkId = await client.forkRoom(roomId, answer?.id ?? '');
+  const fork = client.openRoom(forkId);
+  await fork.loaded;
+  expect(texts(fork)).toEqual(['첫 회의', '답변: 첫 회의']);
+  expect(client.reads.getUnread()).not.toHaveProperty(forkId);
+
+  await client.deleteRoom(roomId);
+  await until(() => client.getState().snapshot?.rooms.every(({ id }) => id !== roomId) === true);
+  expect(pc.store.rooms.get(roomId)).toBeUndefined();
+  await client.outbox.add({ roomId: forkId, text: '셋째 회의', delivery: 'next' });
+  await until(() => texts(fork).length === 4);
+  expect(texts(fork).slice(2)).toEqual(['셋째 회의', '답변: 셋째 회의']);
+  expect(await client.searchMessages('둘째')).toEqual([]);
+  expect(await client.readUsage()).toEqual([{ kind: 'five_hour', percent: 40 }]);
+  await client.stop();
+});
+
 it('큰 파일을 보내다 끊기거나 앱이 꺼져도 받은 곳부터 이어 보내고 한 번만 실행됩니다', async () => {
   const roomId = await pc.say('하나');
   await until(roomIsIdle(roomId));

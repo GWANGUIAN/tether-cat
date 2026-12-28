@@ -123,10 +123,10 @@ export function SettingsPage({ client, pcName, lock, connection, onUnpair }: Set
       )}
       {!onShare && (
         <section className="flex flex-col gap-1">
-          <h2 className="text-label font-bold text-text-muted">다른 앱의 글 보내기</h2>
+          <h2 className="text-label font-bold text-text-muted">다른 앱의 글과 파일 보내기</h2>
           <p className="text-label text-text-muted">
-            이 앱은 아이폰의 공유 목록에 나타나지 않습니다. 글이나 링크를 복사한 뒤 채팅의 입력창을
-            길게 눌러 붙여 넣어 주세요.
+            이 앱은 아이폰의 공유 목록에 나타나지 않습니다. 글이나 링크는 복사한 뒤 채팅의 입력창을
+            길게 눌러 붙여 넣고, 사진과 파일은 입력창의 클립 버튼으로 골라 주세요.
           </p>
         </section>
       )}

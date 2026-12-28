@@ -41,7 +41,7 @@ export class Session {
     this.#openLink = openLink;
     this.lock = new AppLock(platform.lock);
     platform.notifications.onOpen((ref) => this.arrival.set({ kind: 'notification', ref }));
-    platform.onShare?.((text) => this.arrival.set({ kind: 'share', text }));
+    platform.onShare?.((shared) => this.arrival.set({ kind: 'share', shared }));
     platform.notifications.clearDelivered();
     platform.onResume(() => {
       platform.notifications.clearDelivered();

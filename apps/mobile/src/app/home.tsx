@@ -43,7 +43,7 @@ export interface HomeProps {
   attachments: AttachmentDrafts;
   lock: AppLock;
   pcName: string;
-  /** 누른 알림이나 공유받은 글입니다. */
+  /** 누른 알림이나 공유받은 글과 파일입니다. */
   arrival: Arrival | undefined;
   onArrivalHandled: () => void;
   /** 잠그기 전에 보던 방입니다. 처음 그릴 때 다시 엽니다. */
@@ -189,12 +189,22 @@ export function Home({
     };
   }, [client, notifiedRef, synced]);
 
-  const sharedText = arrival?.kind === 'share' ? arrival.text : undefined;
+  const shared = arrival?.kind === 'share' ? arrival.shared : undefined;
+  const warn = useCallback((title: string) => toast({ title, tone: 'danger' }), [toast]);
+  useEffect(() => {
+    if (!shared) return;
+    if (shared.failed > 0) warn(`파일 ${shared.failed}개를 읽지 못했습니다.`);
+    if (shared.text === '' && shared.files.length === 0) onArrivalHandled();
+  }, [shared, warn, onArrivalHandled]);
   const putShared = (id: string | undefined) => {
     onArrivalHandled();
-    if (sharedText === undefined) return;
+    if (!shared) return;
     room?.session.close();
-    const options = { addedText: sharedText };
+    // 사진을 줄이는 동안에도 입력창에 자리가 보입니다.
+    void attachments
+      .add(id ?? NEW_CHAT_DRAFT, shared.files)
+      .then((problems) => problems.forEach(warn));
+    const options = shared.text === '' ? {} : { addedText: shared.text };
     if (id === undefined) void open(() => client.openNewRoom(), NEW_CHAT_DRAFT, options);
     else void open(() => client.openRoom(id), undefined, options);
   };
@@ -270,12 +280,7 @@ export function Home({
         />
       )}
       <NotificationAskSheet />
-      <ShareSheet
-        client={client}
-        text={sharedText}
-        onSelect={putShared}
-        onClose={onArrivalHandled}
-      />
+      <ShareSheet client={client} shared={shared} onSelect={putShared} onClose={onArrivalHandled} />
     </NotificationsContext>
   );
 }

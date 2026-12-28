@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ClaudeAccount } from '@tethercat/agent';
@@ -184,6 +192,12 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     state: async () => appStateSchema.parse(await app.handlers.getState(undefined)),
   };
 }
+
+type PhoneRequestInput = ExecutableRequest extends infer R
+  ? R extends ExecutableRequest
+    ? Omit<R, 'id'>
+    : never
+  : never;
 
 async function restart(encryption?: FakeEncryption, devTools?: boolean) {
   await running?.stop();
@@ -705,6 +719,54 @@ describe('작업 실행', () => {
     const snapshot = await app.links[0]?.handler.snapshot();
     expect(snapshot?.rooms).toHaveLength(2);
     expect(JSON.stringify(snapshot)).not.toContain('sessionId');
+  });
+
+  it('폰에서 방을 지우면 그 방의 기록만 지우고 등록한 폴더의 파일은 남깁니다', async () => {
+    const folder = join(root, '문서');
+    mkdirSync(folder);
+    const app = await restart();
+    await app.invoke('registerRelay', register);
+    app.picked.path = folder;
+    await app.invoke('addWorkspace');
+    const [workspace] = (await app.state()).workspaces;
+    if (!workspace) throw new Error('폴더를 등록하지 못했습니다.');
+    app.runner.script = async (turn) => {
+      await turn.editFile('결과.txt', `${turn.inputs.join()} 결과`);
+      await turn.say('끝');
+    };
+    const { handler } = app.links[0] ?? {};
+    if (!handler) throw new Error('연결을 만들지 않았습니다.');
+    const execute = (request: PhoneRequestInput) =>
+      handler.execute({ id: randomUUID(), ...request }, { deviceId: randomUUID() });
+    const chat = async (workspaceId?: string) => {
+      const roomId = randomUUID();
+      await execute({
+        type: 'room.create',
+        roomId,
+        permissionMode: 'auto_edit',
+        connectorIds: [],
+        ...(workspaceId !== undefined && { workspaceId }),
+      });
+      await execute({
+        type: 'message.send',
+        roomId,
+        text: '비밀이야기',
+        attachments: [],
+        delivery: 'next',
+      });
+      await vi.waitFor(() => expect(app.store.rooms.get(roomId)?.status).toBe('done'));
+      return roomId;
+    };
+    const [inWorkspace, inPrivate, kept] = [await chat(workspace.id), await chat(), await chat()];
+    const inData = (...path: string[]) => existsSync(join(app.dataDir, ...path));
+    expect(readdirSync(join(app.dataDir, 'changes'))).toHaveLength(3);
+
+    for (const roomId of [inWorkspace, inPrivate]) await execute({ type: 'room.delete', roomId });
+    expect(app.store.rooms.list().map(({ id }) => id)).toEqual([kept]);
+    expect(app.runner.sessionIds).toHaveLength(1);
+    expect(readdirSync(join(app.dataDir, 'changes'))).toHaveLength(1);
+    expect([inData('rooms', inPrivate), inData('rooms', kept, '결과.txt')]).toEqual([false, true]);
+    expect(readFileSync(join(folder, '결과.txt'), 'utf8')).toBe('비밀이야기 결과');
   });
 
   it('설치한 앱에서는 개발용 요청을 거부합니다', async () => {

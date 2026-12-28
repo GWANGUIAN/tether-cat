@@ -42,11 +42,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- 다른 앱에서 공유한 글과 링크입니다. 이미지와 파일은 S16에서 받습니다. -->
+            <!-- 다른 앱에서 공유한 글, 링크, 사진, 파일입니다. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
+                <data android:mimeType="*/*" />
             </intent-filter>
 
         </activity>

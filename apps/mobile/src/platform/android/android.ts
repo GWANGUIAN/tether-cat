@@ -14,7 +14,7 @@ import { androidDictation } from './android-dictation.js';
 import { saveFile, shareFile } from './android-files.js';
 import { androidLock } from './android-lock.js';
 import { androidNotifications } from './android-notifications.js';
-import { SharedText } from './shared-text.js';
+import { listenForShares } from './shared-content.js';
 import { stopLater } from './stop-later.js';
 import { openIdbLocalStore } from '../storage/idb-local-store.js';
 
@@ -53,7 +53,7 @@ export const androidPlatform: Platform = {
   secretInput: 'always',
   notifications: androidNotifications,
   lock: androidLock,
-  onShare: (listener) => stopLater(SharedText.addListener('shared', ({ text }) => listener(text))),
+  onShare: (listener) => stopLater(listenForShares(listener)),
   dictation: androidDictation,
   // 앱을 새로 설치할 때만 버전이 바뀝니다.
   setBusy: () => {},

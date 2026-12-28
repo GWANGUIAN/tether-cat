@@ -4,7 +4,7 @@ import type { Platform } from './platform.js';
 export type { DeviceLock } from './device-lock.js';
 export type { Dictation, DictationEnd, DictationSession } from './dictation.js';
 export type { NotificationPermission, PhoneNotifications } from './notifications.js';
-export type { LocalFile, Platform, QrScan } from './platform.js';
+export type { LocalFile, Platform, QrScan, SharedContent } from './platform.js';
 
 /** 안드로이드 앱, 아이폰 웹 앱, 개발용 PC 브라우저 중 실행 중인 곳의 구현을 불러옵니다. */
 export async function loadPlatform(): Promise<Platform> {
