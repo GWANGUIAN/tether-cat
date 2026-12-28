@@ -41,6 +41,8 @@ export default defineConfig({
         browser: {
           enabled: true,
           headless: true,
+          // 브라우저 세 개를 다른 테스트와 함께 띄우는 느린 CI에서는 기본값인 1분을 넘깁니다.
+          connectTimeout: 180_000,
           provider: playwright({
             contextOptions: { locale: 'ko-KR', ...(reducedMotion && { reducedMotion }) },
           }),
