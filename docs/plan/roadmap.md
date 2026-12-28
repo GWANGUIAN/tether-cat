@@ -18,8 +18,8 @@
 | [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 완료 | [19](https://github.com/GWANGUIAN/tether-cat/pull/19) |
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 완료 | [22](https://github.com/GWANGUIAN/tether-cat/pull/22) |
 | [S11b](sessions/S11b.md) | PC 앱 마무리·앱 이름 | S11 | 완료 | [23](https://github.com/GWANGUIAN/tether-cat/pull/23) |
-| [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | PR | [25](https://github.com/GWANGUIAN/tether-cat/pull/25) |
-| [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 대기 | |
+| [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 완료 | [25](https://github.com/GWANGUIAN/tether-cat/pull/25) |
+| [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 진행 | |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 대기 | |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 대기 | |
 | [S14](sessions/S14.md) | 연동 확장 | S13 | 대기 | |
@@ -43,6 +43,12 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S12b:** 클라우드 세션에서 이어 작업해 아래는 PC에서 확인해야 합니다.
+  - `pnpm --filter @tethercat/e2e e2e:web`(WebKit)과 `pnpm --filter @tethercat/mobile test`(Chromium, WebKit). 클라우드 세션에서는 브라우저를 받을 수 없어 실행하지 못했습니다.
+  - 비행기 모드 시험을 중계 연결까지 끊도록 고쳤습니다. 전에 실패하던 "끊긴 동안 쓴 글의 답"이 통과하는지 봅니다. 실패하면 `e2e/dist/screenshots/failed-*.log`에 앱의 연결 기록이 남습니다.
+  - staging과 production 배포, `pnpm smoke:web`, 아이폰 크기 스크린샷
+  - PC 앱(`test:app`), 안드로이드 빌드와 실기기 연결, 실제 아이폰의 홈 화면 앱
+
 - **S11b:** 아래는 자동 조작으로 확인할 수 없어 직접 확인이 필요합니다.
   - 트레이 아이콘을 마우스로 왼쪽, 오른쪽 클릭하기. 메뉴 항목은 개발 실행에서 코드로 메뉴를 띄워 눌러 봤습니다.
   - 트레이 메뉴의 "테더캣 열기"와 "Windows 시작 시 실행" 누르기. 시작 시 실행은 설정 화면에서 확인했습니다.
@@ -51,6 +57,13 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S12b (진행 중, 2026-12-29)
+
+- 아이폰 웹 앱은 `apps/mobile`을 `vite.web.config.ts`로 따로 빌드합니다. 폰 기능을 더하면 `platform/web/web.ts`도 함께 만듭니다([ADR 0012](../adr/0012-iphone-web-app.md)).
+- 아이폰 통합 테스트는 `pnpm --filter @tethercat/e2e e2e:web`이며 CI에서 돌지 않습니다. WebKit의 `setOffline`은 WebSocket을 막지 않아 시험이 중계 연결을 직접 끊습니다.
+- 두 앱의 기본 중계 주소는 `wss://relay.tethercat.app`이지만 production은 아직 배포하지 않았습니다. 이미 설정한 PC는 예전 주소를 쓰며, 옮기는 순서는 [relay.md](../relay.md)에 있습니다.
+- 웹 앱과 설치 안내 화면은 `Deploy web`이 배포하고 `pnpm smoke:web`으로 확인합니다.
 
 ### S12 (2026-12-29)
 
