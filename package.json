@@ -11,6 +11,7 @@
     "check:format": "prettier --check .",
     "check:deps": "depcruise --config .dependency-cruiser.mjs . && node scripts/check-deps-rules.mjs",
     "build": "turbo run build",
+    "dev:relay": "turbo run dev --filter=@tethercat/relay",
     "dev:ui": "pnpm --filter @tethercat/storybook dev",
     "format": "prettier --write ."
   },

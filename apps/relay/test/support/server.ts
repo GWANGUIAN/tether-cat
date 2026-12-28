@@ -1,0 +1,49 @@
+import { createTestHarness, unstable_readConfig } from 'wrangler';
+
+export const REGISTRATION_KEY = 'test-registration-key';
+
+/** 배포 설정 그대로 실제 Workers 런타임(workerd)에서 중계 서버를 띄웁니다. */
+export async function startRelay() {
+  const { durable_objects, migrations, ratelimits, version_metadata, compatibility_date } =
+    unstable_readConfig({ config: 'wrangler.jsonc' }, { hideWarnings: true });
+  const harness = createTestHarness({
+    workers: [
+      {
+        config: {
+          name: 'tethercat-relay-test',
+          main: 'test/test-worker.ts',
+          compatibility_date,
+          durable_objects,
+          migrations,
+          // 한 IP에서 모든 테스트를 실행하므로 개수만 늘립니다.
+          ratelimits: ratelimits.map((limit) => ({
+            ...limit,
+            simple: { limit: 10_000, period: 60 as const },
+          })),
+          version_metadata,
+          vars: { REGISTRATION_KEY },
+        },
+      },
+    ],
+  });
+  const { url } = await harness.listen();
+  const httpUrl = url.origin;
+  return {
+    harness,
+    httpUrl,
+    relayUrl: httpUrl.replace(/^http/, 'ws'),
+    /** 서버의 시계를 실제 시간보다 이만큼 앞당깁니다. */
+    setClockOffset: async (ms: number) => {
+      await fetch(`${httpUrl}/test/clock?offset=${ms}`);
+    },
+    /** PC 하나의 `Hub`와 `Pairing`에 저장된 모든 값입니다. */
+    storageText: async (pcDeviceId: string) => {
+      const response = await fetch(`${httpUrl}/test/storage?pc=${pcDeviceId}`);
+      return response.text();
+    },
+    logText: () => JSON.stringify(harness.getLogs()),
+    close: () => harness.close(),
+  };
+}
+
+export type TestRelay = Awaited<ReturnType<typeof startRelay>>;

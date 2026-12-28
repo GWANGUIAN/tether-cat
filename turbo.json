@@ -15,6 +15,21 @@
     },
     "test": {
       "dependsOn": ["^build"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+    "release:staging": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["CLOUDFLARE_API_TOKEN", "WRANGLER_OUTPUT_FILE_PATH"]
+    },
+    "release:production": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["CLOUDFLARE_API_TOKEN", "WRANGLER_OUTPUT_FILE_PATH"]
     }
   }
 }
