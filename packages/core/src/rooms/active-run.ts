@@ -64,6 +64,10 @@ export class ActiveRun {
   /** 기록하지 못한 오류입니다. 있으면 실행은 실패입니다. */
   #internalError: unknown;
   #isFinished = false;
+  /** 쓰고 있는 답변입니다. 완성되면 같은 ID로 저장합니다. */
+  #answer: { id: string; text: string } | undefined;
+  /** 바로 반영할 지시를 보내 하던 일을 끊고 있습니다. */
+  #isCutting = false;
   #cancelTimer = () => {};
   #remainingMs = RUN_TIMEOUT_MS;
   #timerStartedAt = 0;
@@ -89,8 +93,14 @@ export class ActiveRun {
     return !this.#stopReason && !this.#isFinished && (this.#agentRun?.accepting ?? true);
   }
 
+  /** 쓰고 있는 답변 전체입니다. 막 연결한 폰이 중간부터 보지 않게 합니다. */
+  get answer(): Ephemeral | undefined {
+    return this.#answer && this.#toDelta(this.#answer.id, 0, this.#answer.text);
+  }
+
   /** 저장한 뒤에 부릅니다. */
   send(input: AgentInput, delivery: 'next' | 'now'): void {
+    if (delivery === 'now') this.#isCutting = true;
     this.#agentRun?.send(input, delivery);
   }
 
@@ -124,6 +134,7 @@ export class ActiveRun {
     const { status, error } = this.#outcome(result);
     try {
       this.#approvals.cancelAll();
+      this.#saveCutAnswer();
       this.#append(
         {
           type: 'run.finished',
@@ -196,23 +207,32 @@ export class ActiveRun {
         rooms.update(this.#roomId, { sessionId: event.sessionId });
         return;
       case 'input.received': {
+        // 끊긴 답변은 새 지시보다 앞에 남습니다.
+        if (this.#isCutting) this.#saveCutAnswer();
+        this.#isCutting = false;
         const pending = rooms.get(this.#roomId)?.pendingInputs ?? [];
-        rooms.update(this.#roomId, {
-          pendingInputs: pending.filter((input) => input.id !== event.inputId),
-        });
+        this.#append(
+          { type: 'message.received', messageId: event.inputId },
+          { pendingInputs: pending.filter((input) => input.id !== event.inputId) },
+        );
         return;
       }
-      case 'text.delta':
-        this.#deps.onEphemeral({
-          kind: 'text.delta',
-          roomId: this.#roomId,
-          runId: this.id,
-          text: event.text,
-        });
+      case 'text.started':
+        this.#saveCutAnswer();
         return;
-      case 'message':
-        this.#append({ type: 'message.assistant', markdown: event.markdown });
+      case 'text.delta': {
+        this.#answer ??= { id: randomUUID(), text: '' };
+        const { id, text } = this.#answer;
+        this.#answer.text += event.text;
+        this.#deps.onEphemeral(this.#toDelta(id, text.length, event.text));
         return;
+      }
+      case 'message': {
+        const id = this.#answer?.id ?? randomUUID();
+        this.#answer = undefined;
+        this.#append({ type: 'message.assistant', id, markdown: event.markdown });
+        return;
+      }
       case 'step.started':
         this.#stepCount++;
         this.#append(event);
@@ -231,6 +251,18 @@ export class ActiveRun {
           { title: event.title, titleSource: 'auto' },
         );
     }
+  }
+
+  /** 중단하거나 지시를 바로 반영해 끊긴 답변도, 이미 보여 준 글이므로 사라지지 않게 남깁니다. */
+  #saveCutAnswer(): void {
+    const answer = this.#answer;
+    this.#answer = undefined;
+    if (!answer || answer.text.trim() === '') return;
+    this.#append({ type: 'message.assistant', id: answer.id, markdown: answer.text });
+  }
+
+  #toDelta(messageId: string, offset: number, text: string): Ephemeral {
+    return { kind: 'text.delta', roomId: this.#roomId, runId: this.id, messageId, offset, text };
   }
 
   async #requestApproval({

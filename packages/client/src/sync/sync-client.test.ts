@@ -7,10 +7,17 @@ import {
   TransportRejectedError,
 } from '@tethercat/link';
 import { FakeClock, MemoryRelay, MemoryRequestLedger, seededRandom } from '@tethercat/link/testing';
-import { createAppError, type RoomEvent, type Snapshot } from '@tethercat/protocol';
+import {
+  createAppError,
+  type Ephemeral,
+  type RoomEvent,
+  type RoomOptions,
+  type Snapshot,
+} from '@tethercat/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryLocalStore } from '../testing/memory-local-store.js';
 import { MAX_ROOM_EVENTS } from './cache-writer.js';
+import { MESSAGE_EXPIRY_MS } from './outbox.js';
 import type { RoomSession } from './room-session.js';
 import { PREFETCH_EVENTS, PREFETCH_ROOMS, SyncClient } from './sync-client.js';
 
@@ -19,12 +26,15 @@ const phoneIdentity = createDeviceIdentity('내 폰');
 const pcId = pcIdentity.deviceId;
 const phoneId = phoneIdentity.deviceId;
 
-type NewEvent = { type: 'message.user'; id: string; text: string } | { type: 'message.assistant' };
+type NewEvent =
+  { type: 'message.user'; id: string; text: string } | { type: 'message.assistant'; id?: string };
 
 /** 대화를 저장하고 요청에 답하는 PC입니다. */
 class FakePc {
   readonly rooms = new Map<string, RoomEvent[]>();
   readonly executed: ExecutableRequest[] = [];
+  /** 지금 쓰고 있는 답변입니다. */
+  answers: Ephemeral[] = [];
   readonly link: PcLink;
 
   constructor(relay: MemoryRelay, clock: FakeClock) {
@@ -48,6 +58,7 @@ class FakePc {
       handler: {
         execute: async (request) => this.#execute(request),
         snapshot: async () => this.snapshot(),
+        currentAnswers: () => this.answers,
         eventsAfter: async (roomId, after, limit) =>
           (this.rooms.get(roomId) ?? []).slice(after, after + limit),
         readBlob: async () => ({ data: new Uint8Array(), totalSize: 0, sha256: emptySha256 }),
@@ -75,7 +86,7 @@ class FakePc {
             attachments: [],
             clientMessageId: input.id,
           }
-        : { ...base, type: input.type, markdown: `답변 ${base.seq}` },
+        : { ...base, ...input, markdown: `답변 ${base.seq}` },
     );
     this.link.notifyEvents(roomId);
   }
@@ -110,7 +121,11 @@ class FakePc {
       this.add(request.roomId, { type: 'message.user', id: request.id, text: request.text });
       return null;
     }
-    if (request.type === 'room.create') return { roomId: this.addRoom() };
+    if (request.type === 'room.create') {
+      if (!this.rooms.has(request.roomId)) this.rooms.set(request.roomId, []);
+      this.link.sendSnapshot(this.snapshot());
+      return null;
+    }
     if (request.type === 'room.history') {
       const { roomId, beforeSeq, limit } = request;
       const end = beforeSeq - 1;
@@ -129,6 +144,8 @@ function world() {
   const pc = new FakePc(relay, clock);
   const onRevoked = vi.fn<() => void>();
   const behavior = { rejected: false };
+  /** 연결의 시간은 그대로 두고 메시지만 오래된 것으로 만듭니다. */
+  const skew = { ms: 0 };
 
   /** 앱을 켭니다. 두 번 부르면 앱을 강제로 끝내고 다시 켠 것과 같습니다. */
   const openApp = async () => {
@@ -136,7 +153,7 @@ function world() {
       store,
       onRevoked,
       log: () => {},
-      now: () => clock.now(),
+      now: () => clock.now() + skew.ms,
       openLink: (events) =>
         new PhoneLink({
           ...events,
@@ -157,7 +174,7 @@ function world() {
   };
   const setOnline = (online: boolean) => relay.setReachable(phoneId, online);
   const savedSeqs = (roomId: string) => [...(store.data.events.get(roomId)?.keys() ?? [])];
-  return { behavior, clock, onRevoked, openApp, pc, relay, savedSeqs, setOnline, store };
+  return { behavior, clock, onRevoked, openApp, pc, relay, savedSeqs, setOnline, skew, store };
 }
 
 const range = (from: number, to: number) =>
@@ -452,27 +469,144 @@ describe('메시지 보내기', () => {
     expect(client.outbox.getMessages()).toEqual([]);
   });
 
-  it('새 방을 만들어 바로 보냅니다', async () => {
-    const { clock, openApp } = world();
+  const newRoom: RoomOptions = { permissionMode: 'ask', connectorIds: [], model: 'haiku' };
+
+  it('연결되지 않아도 새 방에서 쓸 수 있고, 연결되면 방을 한 번 만들어 순서대로 보냅니다', async () => {
+    const { clock, openApp, pc, setOnline } = world();
+    setOnline(false);
+    const first = await openApp();
+    const { roomId, getView } = first.openNewRoom();
+    expect(getView()).toMatchObject({ status: 'ready', hasOlder: false });
+    for (const text of ['하나', '둘']) {
+      await first.outbox.add({ roomId, text, delivery: 'next', newRoom });
+    }
+    await first.stop();
+
     const client = await openApp();
-    await clock.advance(1000);
-    const creating = client.createRoom({ permissionMode: 'ask', connectorIds: [] });
-    await clock.advance(100);
-    const roomId = await creating;
     const session = client.openRoom(roomId);
-    await client.outbox.add({ roomId, text: '첫 메시지', delivery: 'next' });
-    await clock.advance(1000);
-    expect(shown(session)).toEqual(['첫 메시지']);
-    expect(session.getView()).toMatchObject({ status: 'ready', hasOlder: false });
+    await session.loaded;
+    expect(session.getView().status).toBe('ready');
+    setOnline(true);
+    client.reconnectNow();
+    await clock.advance(5000);
+    expect(pc.requests('room.create')).toMatchObject([{ roomId, model: 'haiku' }]);
+    expect(shown(session)).toEqual(['하나', '둘']);
+    expect(client.outbox.getMessages()).toEqual([]);
   });
 
-  it('연결되지 않으면 방을 만들 수 없습니다', async () => {
-    const { openApp, setOnline } = world();
+  it('오래된 메시지는 확인해야 보내고, 그동안 다른 메시지를 막지 않습니다', async () => {
+    const { clock, openApp, pc, setOnline, skew } = world();
+    const roomId = pc.addRoom();
+    const client = await openApp();
+    const session = client.openRoom(roomId);
+    await clock.advance(1000);
+    setOnline(false);
+    await clock.advance(10);
+    await client.outbox.add({ roomId, text: '오래된 글', delivery: 'next' });
+    skew.ms = MESSAGE_EXPIRY_MS + 1;
+    await client.outbox.add({ roomId, text: '새 글', delivery: 'next' });
+    setOnline(true);
+    client.reconnectNow();
+    await clock.advance(5000);
+    expect(shown(session)).toEqual(['새 글']);
+    const [old] = client.outbox.getMessages();
+    expect(old).toMatchObject({ text: '오래된 글', status: 'expired' });
+
+    // 다시 켜도 확인을 기다립니다.
+    const reopened = await openApp();
+    expect(reopened.outbox.getMessages()).toMatchObject([{ status: 'expired' }]);
+    await reopened.stop();
+    await client.outbox.retry(old?.id ?? '');
+    await clock.advance(1000);
+    expect(shown(session)).toEqual(['새 글', '오래된 글']);
+    expect(pc.requests('message.send').map(({ id }) => id)).toContain(old?.id);
+  });
+
+  it('보내기 전에는 취소할 수 있습니다', async () => {
+    const { openApp, pc, setOnline, store } = world();
+    const roomId = pc.addRoom();
     setOnline(false);
     const client = await openApp();
-    await expect(
-      client.createRoom({ permissionMode: 'ask', connectorIds: [] }),
-    ).rejects.toMatchObject({ appError: { code: 'PC_OFFLINE' } });
+    await client.outbox.add({ roomId, text: '취소할 글', delivery: 'next' });
+    const [message] = client.outbox.getMessages();
+    expect(await client.outbox.discard(message?.id ?? '')).toBe(true);
+    expect(client.outbox.getMessages()).toEqual([]);
+    expect(await store.readOutbox()).toEqual([]);
+  });
+});
+
+describe('쓰고 있는 답변', () => {
+  it('열지 않은 방도 모아 두고, 끊겼다가 연결돼도 이어지며, 완성되면 한 번에 바뀝니다', async () => {
+    const { clock, openApp, pc, setOnline } = world();
+    const roomId = pc.addRoom(1);
+    const client = await openApp();
+    await clock.advance(1000);
+    const [runId, messageId] = [createId(), createId()];
+    const delta = (offset: number, text: string) =>
+      ({ kind: 'text.delta', roomId, runId, messageId, offset, text }) as const;
+    pc.link.sendEphemeral(delta(0, '안녕'));
+    await clock.advance(100);
+    const session = client.openRoom(roomId);
+    const texts = () => session.getView().streaming.map(({ text }) => text);
+    expect(texts()).toEqual(['안녕']);
+
+    setOnline(false);
+    await clock.advance(1000);
+    expect(texts()).toEqual(['안녕']);
+    pc.answers = [delta(0, '안녕하세요')];
+    setOnline(true);
+    client.reconnectNow();
+    await clock.advance(1000);
+    expect(texts()).toEqual(['안녕하세요']);
+
+    const both: number[] = [];
+    session.subscribe(() => both.push(shown(session).length + texts().length));
+    pc.add(roomId, { type: 'message.assistant', id: messageId });
+    await clock.advance(100);
+    expect(texts()).toEqual([]);
+    expect(both).toEqual([2]);
+  });
+});
+
+describe('읽은 위치', () => {
+  it('안 읽은 답변을 세고, 다시 켜도 기억하며, 읽으면 지웁니다', async () => {
+    const { clock, openApp, pc, setOnline } = world();
+    const [roomId, other] = [pc.addRoom(3), pc.addRoom(3)];
+    const first = await openApp();
+    await clock.advance(1000);
+    expect(first.reads.getUnread()).toEqual({});
+    pc.add(roomId);
+    pc.add(roomId, { type: 'message.user', id: createId(), text: '내 글' });
+    pc.add(roomId);
+    await clock.advance(1000);
+    expect(first.reads.getUnread()).toEqual({ [roomId]: 2 });
+    first.savePosition(roomId, { seq: 2, offset: -10 });
+    first.savePosition(other, undefined);
+    await first.stop();
+
+    setOnline(false);
+    const client = await openApp();
+    expect(client.reads.getUnread()).toEqual({ [roomId]: 2 });
+    const session = client.openRoom(roomId);
+    await session.loaded;
+    expect(session.opening).toEqual({ readSeq: 3, position: { seq: 2, offset: -10 } });
+    client.reads.markRead(roomId, 6);
+    expect(client.reads.getUnread()).toEqual({});
+  });
+
+  it('읽던 위치가 멀어도 그 자리까지 한 번에 읽습니다', async () => {
+    const { clock, openApp, pc, setOnline } = world();
+    const roomId = pc.addRoom(10);
+    const first = await openApp();
+    await clock.advance(1000);
+    for (let i = 0; i < 200; i++) pc.add(roomId);
+    await clock.advance(1000);
+    first.savePosition(roomId, { seq: 30, offset: 0 });
+    await first.stop();
+    setOnline(false);
+    const session = (await openApp()).openRoom(roomId);
+    await session.loaded;
+    expect(session.firstSeq).toBeLessThanOrEqual(10);
   });
 });
 

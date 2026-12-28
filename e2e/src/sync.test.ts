@@ -1,6 +1,7 @@
 import { type LocalStore, pairByQr, type PairingRecord } from '@tethercat/client';
 import { createMemoryLocalStore } from '@tethercat/client/testing';
 import { echoScript } from '@tethercat/core/testing';
+import type { RoomOptions } from '@tethercat/protocol';
 import { afterEach, beforeAll, beforeEach, expect, inject, it, vi } from 'vitest';
 import { installPc, type PcInstallation, startPc, type TestPc } from './support/pc.js';
 import { openPhone, texts, until, WAIT } from './support/phone.js';
@@ -26,14 +27,16 @@ afterEach(async () => {
   await pc.stop();
 });
 
+const newRoom: RoomOptions = { permissionMode: 'ask', connectorIds: [] };
+
 const roomIsIdle = (roomId: string) => () => pc.store.rooms.get(roomId)?.status === 'done';
 
 it('폰에서 방을 만들고 지시하면 답이 돌아옵니다', async () => {
   const { client, synced } = await openPhone(record, store);
   await synced();
-  const roomId = await client.createRoom({ permissionMode: 'ask', connectorIds: [] });
-  const room = client.openRoom(roomId);
-  await client.outbox.add({ roomId, text: '안녕', delivery: 'next' });
+  const room = client.openNewRoom();
+  const { roomId } = room;
+  await client.outbox.add({ roomId, text: '안녕', delivery: 'next', newRoom });
   await until(() => texts(room).length === 2);
   expect(texts(room)).toEqual(['안녕', '답변: 안녕']);
   expect(client.outbox.getMessages()).toEqual([]);
@@ -103,13 +106,59 @@ it('PC 앱을 껐다 켜도 다시 페어링하지 않고 이어지며, 그동�
   await client.stop();
 });
 
+it('끊긴 동안 만든 방과 메시지 3개가 연결된 뒤 순서대로 한 번씩 실행됩니다', async () => {
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  await pc.stop();
+  await until(() => client.getState().pcOnline === false || !client.getState().synced);
+  const { roomId } = client.openNewRoom();
+  for (const text of ['하나', '둘', '셋']) {
+    await client.outbox.add({ roomId, text, delivery: 'next', newRoom });
+  }
+  // 보내기 전에 앱이 꺼져도 남습니다.
+  await client.stop();
+  const reopened = await openPhone(record, store);
+  const room = reopened.client.openRoom(roomId);
+  pc = await startPc(installation);
+  await until(() => reopened.client.outbox.getMessages().length === 0);
+  await until(roomIsIdle(roomId));
+  await until(() => texts(room).some((text) => text.startsWith('답변') && text.includes('셋')));
+  expect(texts(room).filter((text) => !text.startsWith('답변'))).toEqual(['하나', '둘', '셋']);
+  expect(pc.store.rooms.list().filter(({ id }) => id === roomId)).toHaveLength(1);
+  await reopened.client.stop();
+});
+
+it('쓰는 중에 끊겼다 이어지면 답변을 처음부터 다시 보여 주고 같은 ID로 완성합니다', async () => {
+  const { promise: finish, resolve } = Promise.withResolvers<void>();
+  pc.runner.script = async (turn) => {
+    turn.write('앞부분은 이미 썼고 ');
+    await finish;
+    await turn.say('다 썼습니다');
+  };
+  const roomId = await pc.say('길게 써 줘');
+  const first = await openPhone(record, store);
+  await first.synced();
+  const before = first.client.openRoom(roomId);
+  await until(() => before.getView().streaming[0]?.text === '앞부분은 이미 썼고 ');
+  await first.client.stop();
+
+  const second = await openPhone(record, store);
+  const room = second.client.openRoom(roomId);
+  await until(() => room.getView().streaming[0]?.text === '앞부분은 이미 썼고 ');
+  resolve();
+  await until(() => texts(room).includes('다 썼습니다'));
+  expect(room.getView().streaming).toEqual([]);
+  pc.runner.script = echoScript;
+  await second.client.stop();
+});
+
 it('폰에서 진행 중인 작업을 중단합니다', async () => {
   pc.runner.script = (turn) => turn.sleep(60_000);
   const { client, synced } = await openPhone(record, store);
   await synced();
-  const roomId = await client.createRoom({ permissionMode: 'ask', connectorIds: [] });
-  const room = client.openRoom(roomId);
-  await client.outbox.add({ roomId, text: '오래 걸리는 일', delivery: 'next' });
+  const room = client.openNewRoom();
+  const { roomId } = room;
+  await client.outbox.add({ roomId, text: '오래 걸리는 일', delivery: 'next', newRoom });
   await until(() => room.getView().room.status === 'running');
   await client.interrupt(roomId);
   await until(() => room.getView().room.status !== 'running');

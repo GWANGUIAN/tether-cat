@@ -70,7 +70,7 @@ export const Messages: Story = {
             delivery={{
               status: 'failed',
               text: '보내지 못했습니다',
-              retry: { label: '다시 보내기', onRetry },
+              actions: [{ label: '다시 보내기', onSelect: onRetry }],
             }}
           >
             실패한 글

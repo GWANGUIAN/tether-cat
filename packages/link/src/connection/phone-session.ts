@@ -130,6 +130,8 @@ export class PhoneSession {
     this.send({ type: 'snapshot', syncId: id, snapshot });
     if (this.#latestSnapshot) this.sendSnapshot(this.#latestSnapshot);
     this.#latestSnapshot = undefined;
+    // 이 뒤의 조각은 `addEphemeral`로 이어집니다.
+    for (const answer of this.#options.handler.currentAnswers()) this.#ephemeral.add(answer);
     const behind = snapshot.rooms.filter((room) => (sent.get(room.id) ?? 0) < room.lastSeq);
     for (const roomId of new Set([...behind.map((room) => room.id), ...this.#dirty])) {
       void this.#sendEvents(roomId, sent, syncNumber);

@@ -109,6 +109,46 @@ describe('reduceRoom의 비정상 입력', () => {
   });
 });
 
+const texts = (list: ReceivedRoomEvent[]) =>
+  reduceRoom(list).items.flatMap((item) =>
+    item.kind === 'user'
+      ? [`${item.text} ${item.delivery}`]
+      : item.kind === 'assistant'
+        ? [item.markdown]
+        : [],
+  );
+
+describe('지시가 전달되는 과정', () => {
+  const received: Content = { type: 'message.received', messageId: uuid(10) };
+  const second: Content = { ...userMessage, text: '둘째' };
+
+  it('작업 중에 온 지시는 에이전트가 읽은 자리로 옮긴다', () => {
+    const list = events(
+      userMessage,
+      started,
+      received,
+      second,
+      { type: 'message.assistant', markdown: '첫 답변' },
+      { type: 'message.received', messageId: uuid(13) },
+      { type: 'message.assistant', markdown: '둘째 답변' },
+      finished,
+    );
+    expect(texts(list.slice(0, 5))).toEqual(['안녕 received', '둘째 pending', '첫 답변']);
+    expect(texts(list)).toEqual(['안녕 received', '첫 답변', '둘째 received', '둘째 답변']);
+  });
+
+  it('취소한 지시는 끝나도 취소로 남는다', () => {
+    const cancelled: Content = { type: 'message.cancelled', messageId: uuid(10) };
+    expect(texts(events(userMessage, cancelled, received, finished))).toEqual(['안녕 cancelled']);
+  });
+
+  it('읽었다는 기록이 없던 예전 대화는 끝날 때 읽은 것으로 본다', () => {
+    expect(texts(events(userMessage, started, finished))).toEqual(['안녕 received']);
+    const stopped = events(userMessage, started, { ...finished, status: 'interrupted' });
+    expect(texts(stopped)).toEqual(['안녕 pending']);
+  });
+});
+
 describe('방 상태', () => {
   it('요청, 실행, 승인, 완료 순서로 바뀐다', () => {
     const list = events(userMessage, started, approval, resolved, finished);

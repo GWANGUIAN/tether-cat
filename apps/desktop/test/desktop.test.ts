@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -374,13 +375,13 @@ describe('폰 연결', () => {
 
   it('폰의 요청을 실행하고 바뀐 방 목록을 폰에 알립니다', async () => {
     const { app, link } = await startConnected();
-    const created = await link.handler.execute(
-      { id: phone.deviceId, type: 'room.create', permissionMode: 'ask', connectorIds: [] },
+    const roomId = randomUUID();
+    await link.handler.execute(
+      { id: randomUUID(), type: 'room.create', roomId, permissionMode: 'ask', connectorIds: [] },
       { deviceId: phone.deviceId },
     );
-    const [room] = app.store.rooms.list();
-    expect(created).toEqual({ roomId: room?.id });
-    await vi.waitFor(() => expect(app.sent.at(-1)?.rooms).toMatchObject([{ id: room?.id }]));
+    expect(app.store.rooms.list()).toMatchObject([{ id: roomId }]);
+    await vi.waitFor(() => expect(app.sent.at(-1)?.rooms).toMatchObject([{ id: roomId }]));
   });
 });
 

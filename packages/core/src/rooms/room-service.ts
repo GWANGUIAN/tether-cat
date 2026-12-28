@@ -35,9 +35,12 @@ export interface RoomServiceOptions {
 }
 
 export interface NewRoomOptions {
+  /** 폰이 정한 ID입니다. 이미 있는 방이면 새로 만들지 않고 그 방을 돌려줍니다. */
+  id?: string;
   workspaceId?: string;
   permissionMode: PermissionMode;
   connectorIds: string[];
+  model?: string;
 }
 
 export interface RoomUpdate {
@@ -91,8 +94,15 @@ export class RoomService {
     }
   }
 
-  create({ workspaceId, permissionMode, connectorIds }: NewRoomOptions): Room {
-    const id = randomUUID();
+  create({
+    id = randomUUID(),
+    workspaceId,
+    permissionMode,
+    connectorIds,
+    model,
+  }: NewRoomOptions): Room {
+    const existing = this.#rooms.get(id);
+    if (existing) return existing;
     this.#rooms.create({
       id,
       title: DEFAULT_TITLE,
@@ -102,6 +112,7 @@ export class RoomService {
       permissionMode,
       connectorIds,
       ...(workspaceId !== undefined && { workspaceId }),
+      ...(model !== undefined && { model }),
     });
     return this.#require(id);
   }
@@ -128,7 +139,10 @@ export class RoomService {
       await active.finished;
       active = this.#active.get(roomId);
     }
-    if (this.#stopped) throw failure('PC_OFFLINE', 'PC 앱을 종료하고 있습니다.');
+    if (this.#stopped) {
+      // 폰은 `PC_OFFLINE`이면 같은 ID로 다시 보내는데, PC는 그 ID의 결과를 이미 기록했습니다.
+      throw failure('RUN_FAILED', 'PC 앱이 꺼지고 있어 받지 못했습니다. 다시 보내 주세요.');
+    }
 
     const input = { id: randomUUID(), text };
     this.#log.append(
@@ -146,6 +160,21 @@ export class RoomService {
     }
   }
 
+  /** 실행이 끝났는데도 에이전트가 읽지 못한 지시를 뺍니다. 다음 메시지와 함께 전달되지 않습니다. */
+  cancelMessage(roomId: string, messageId: string): void {
+    const { pendingInputs } = this.#require(roomId);
+    const isPending = pendingInputs.some(({ id }) => id === messageId);
+    // SDK에는 이미 넘긴 지시를 하나씩 빼는 방법이 없습니다(ADR 0006).
+    if (!isPending || this.#active.has(roomId) || this.#queue.includes(roomId)) {
+      throw failure('REQUEST_EXPIRED', '이미 전달돼 취소할 수 없습니다.');
+    }
+    this.#log.append(
+      roomId,
+      { type: 'message.cancelled', messageId },
+      { pendingInputs: pendingInputs.filter(({ id }) => id !== messageId) },
+    );
+  }
+
   /** `runId`가 지금 실행과 다르면 이미 끝난 실행이므로 아무 일도 하지 않습니다. */
   async interrupt(roomId: string, runId?: string): Promise<void> {
     this.#require(roomId);
@@ -160,6 +189,11 @@ export class RoomService {
     if (position === -1 || runId !== undefined) return;
     this.#queue.splice(position, 1);
     this.#finishWithoutRun(roomId, {});
+  }
+
+  /** 지금 쓰고 있는 답변입니다. 저장된 이벤트에는 아직 없습니다. */
+  currentAnswers(): Ephemeral[] {
+    return [...this.#active.values()].flatMap(({ answer }) => (answer ? [answer] : []));
   }
 
   /** 사용자의 답을 기다리는 요청입니다. 먼저 온 순서입니다. */

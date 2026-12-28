@@ -36,6 +36,13 @@ export async function startRelay() {
     setClockOffset: async (ms: number) => {
       await fetch(`${httpUrl}/test/clock?offset=${ms}`);
     },
+    /** 시계를 멈춥니다. 느린 PC에서도 시간에 따라 달라지는 한도를 똑같이 확인합니다. */
+    stopClock: async () => {
+      await fetch(`${httpUrl}/test/clock/stop`);
+    },
+    startClock: async () => {
+      await fetch(`${httpUrl}/test/clock/start`);
+    },
     /** PC 하나의 `Hub`와 `Pairing`에 저장된 모든 값입니다. */
     storageText: async (pcDeviceId: string) => {
       const response = await fetch(`${httpUrl}/test/storage?pc=${pcDeviceId}`);

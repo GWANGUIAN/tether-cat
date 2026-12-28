@@ -63,4 +63,18 @@ export const migrations: readonly string[] = [
   ALTER TABLE devices ADD COLUMN last_seen_at INTEGER;
   ALTER TABLE devices ADD COLUMN revoked_at INTEGER;
   `,
+  // 4: 방 목록에 보일 마지막 글. 이미 있는 방은 기록에서 찾아 채웁니다.
+  `
+  ALTER TABLE rooms ADD COLUMN last_message TEXT;
+  UPDATE rooms SET last_message = (
+    SELECT json_object(
+      'from', CASE body ->> 'type' WHEN 'message.user' THEN 'user' ELSE 'assistant' END,
+      'text', substr(coalesce(body ->> 'text', body ->> 'markdown'), 1, 200),
+      'ts', body ->> 'ts'
+    )
+    FROM events
+    WHERE room_id = rooms.id AND body ->> 'type' IN ('message.user', 'message.assistant')
+    ORDER BY seq DESC LIMIT 1
+  );
+  `,
 ];

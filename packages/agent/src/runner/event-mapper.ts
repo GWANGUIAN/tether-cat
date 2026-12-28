@@ -36,7 +36,11 @@ export class EventMapper {
   map(message: SDKMessage): AgentEvent[] {
     if (message.type === 'stream_event') {
       const { event, parent_tool_use_id: parentId } = message;
-      if (parentId !== null || event.type !== 'content_block_delta') return [];
+      if (parentId !== null) return [];
+      if (event.type === 'content_block_start') {
+        return event.content_block.type === 'text' ? [{ type: 'text.started' }] : [];
+      }
+      if (event.type !== 'content_block_delta') return [];
       return event.delta.type === 'text_delta'
         ? [{ type: 'text.delta', text: event.delta.text }]
         : [];

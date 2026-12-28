@@ -1,4 +1,5 @@
 import type { Platform } from './platform.js';
+import { copyText } from './copy-text.js';
 import { openIdbLocalStore } from './storage/idb-local-store.js';
 
 const PAIRING_KEY = 'tethercat:dev-pairing';
@@ -18,6 +19,7 @@ export const browserPlatform: Platform = {
   openStore: () => openIdbLocalStore(),
   deviceName: async () => '개발용 브라우저',
   openLink: (url) => void window.open(url, '_blank', 'noopener'),
+  copyText,
   applyTheme: () => {},
   onNetworkChange: (listener) => {
     const notify = () => listener(navigator.onLine);

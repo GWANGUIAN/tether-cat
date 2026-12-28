@@ -24,13 +24,22 @@ interface TestEnv extends Env {
 
 const realNow = Date.now.bind(Date);
 let offset = 0;
-Date.now = () => realNow() + offset;
+let stoppedAt: number | undefined;
+Date.now = () => stoppedAt ?? realNow() + offset;
 
 export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === '/test/clock') {
       offset = Number(searchParams.get('offset'));
+      return new Response(null, { status: 204 });
+    }
+    if (pathname === '/test/clock/stop') {
+      stoppedAt = Date.now();
+      return new Response(null, { status: 204 });
+    }
+    if (pathname === '/test/clock/start') {
+      stoppedAt = undefined;
       return new Response(null, { status: 204 });
     }
     if (pathname === '/test/storage') {

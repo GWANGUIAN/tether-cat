@@ -21,3 +21,15 @@ export const markdownLabels: MarkdownLabels = {
   checked: '완료',
   unchecked: '아직 안 함',
 };
+
+const time = new Intl.DateTimeFormat('ko', { timeStyle: 'short' });
+const day = new Intl.DateTimeFormat('ko', { month: 'long', day: 'numeric', weekday: 'long' });
+const dayWithYear = new Intl.DateTimeFormat('ko', { dateStyle: 'full' });
+
+export const formatTime = (ts: number): string => time.format(ts);
+
+export function formatDay(ts: number, now = new Date()): string {
+  const date = new Date(ts);
+  if (date.toDateString() === now.toDateString()) return '오늘';
+  return date.getFullYear() === now.getFullYear() ? day.format(date) : dayWithYear.format(date);
+}

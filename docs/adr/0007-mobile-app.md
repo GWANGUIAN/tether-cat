@@ -32,6 +32,7 @@
 ## 빌드
 
 - JDK는 Android Studio에 든 것(25)을 쓰고 CI도 같은 버전입니다. QR 플러그인은 JDK 21을 따로 요구하므로 `android/build.gradle`에서 실행 중인 JDK를 쓰게 했습니다.
+- 디버그 빌드의 앱 ID는 `com.tethercat.app.debug`, 이름은 "TetherCat 개발"입니다. 실제로 쓰는 앱과 그 대화를 건드리지 않고 나란히 설치합니다.
 - 버전은 `apps/mobile/package.json`에서 읽습니다. `0.1.0`은 `versionCode` 100이 됩니다.
 - 릴리스 서명 값은 `~/.tethercat/signing/android.properties`나 `TETHERCAT_SIGNING_PROPERTIES`가 가리키는 파일에서 읽습니다. 파일이 없으면 서명하지 않습니다.
 - CI는 디버그 빌드만 하므로 서명 키와 비밀번호가 Gradle 캐시에 들어갈 일이 없습니다. 캐시는 오픈소스 방식(`cache-provider: basic`)을 씁니다. 기본 방식은 비공개 저장소에서 무료 체험으로만 제공됩니다.

@@ -1,13 +1,24 @@
-import { type AppError, AppErrorException, createAppError } from '@tethercat/protocol';
+import {
+  type AppError,
+  AppErrorException,
+  createAppError,
+  roomOptionsSchema,
+} from '@tethercat/protocol';
 import { z } from 'zod';
 import type { LocalStore, StoredMessage } from '../storage/local-store.js';
 import { Observable } from './observable.js';
 
 export interface OutboxMessage extends StoredMessage {
-  /** `sent`는 PC가 받았고 대화에 나타나기 직전입니다. */
-  status: 'queued' | 'sending' | 'sent' | 'failed';
+  /**
+   * `sent`는 PC가 받았고 대화에 나타나기 직전입니다. `expired`는 쓴 지 오래돼 사용자가 확인해야
+   * 보냅니다.
+   */
+  status: 'queued' | 'sending' | 'sent' | 'failed' | 'expired';
   error?: AppError;
 }
+
+/** 이보다 오래된 메시지는 상황이 달라졌을 수 있어 저절로 보내지 않습니다. */
+export const MESSAGE_EXPIRY_MS = 24 * 60 * 60_000;
 
 const storedMessageSchema = z.object({
   id: z.uuid(),
@@ -15,6 +26,7 @@ const storedMessageSchema = z.object({
   text: z.string(),
   delivery: z.enum(['next', 'now']),
   createdAt: z.int(),
+  newRoom: roomOptionsSchema.optional(),
 });
 
 export interface OutboxOptions {
@@ -43,15 +55,18 @@ export class Outbox {
     const saved = await this.#options.store.readOutbox();
     const messages = saved.flatMap((value): OutboxMessage[] => {
       const parsed = storedMessageSchema.safeParse(value);
-      return parsed.success ? [{ ...parsed.data, status: 'queued' }] : [];
+      if (!parsed.success) return [];
+      const { newRoom, ...message } = parsed.data;
+      const status = this.#isExpired(message.createdAt) ? 'expired' : 'queued';
+      return [{ ...message, ...(newRoom && { newRoom }), status }];
     });
     this.#messages.set([...messages, ...this.#messages.get()]);
   }
 
   /** 폰에 저장한 뒤에 끝납니다. */
-  async add(input: Pick<StoredMessage, 'roomId' | 'text' | 'delivery'>): Promise<void> {
+  async add(input: Omit<StoredMessage, 'id' | 'createdAt'>): Promise<void> {
     const { store, createId, now } = this.#options;
-    const message: StoredMessage = { id: createId(), createdAt: now(), ...input };
+    const message: StoredMessage = { ...input, id: createId(), createdAt: now() };
     this.#messages.set([...this.#messages.get(), { ...message, status: 'queued' }]);
     try {
       await store.saveOutbox(message);
@@ -64,18 +79,34 @@ export class Outbox {
     this.#sendRoom(message.roomId);
   }
 
-  /** PC는 같은 ID의 실패를 기억하므로 새 ID로 다시 보냅니다. */
+  /** 실패했거나 오래된 메시지를 방의 맨 뒤에서 다시 보냅니다. */
   async retry(id: string): Promise<void> {
-    const failed = this.#messages.get().find((m) => m.id === id && m.status === 'failed');
-    if (!failed) return;
-    const { roomId, text, delivery } = failed;
-    await this.add({ roomId, text, delivery });
-    await this.discard(id);
+    const message = this.#find(id);
+    if (message?.status === 'expired') {
+      // 이미 실행했는지 모르므로 같은 ID로 보내 PC가 두 번 실행하지 않게 합니다.
+      const { status: _, ...stored } = message;
+      const renewed: StoredMessage = { ...stored, createdAt: this.#options.now() };
+      await this.#options.store.saveOutbox(renewed);
+      this.#messages.set([
+        ...this.#messages.get().filter((other) => other.id !== id),
+        { ...renewed, status: 'queued' },
+      ]);
+      this.#sendRoom(message.roomId);
+    } else if (message?.status === 'failed') {
+      // PC는 같은 ID의 실패를 기억하므로 새 ID로 보냅니다.
+      const { roomId, text, delivery, newRoom } = message;
+      await this.add({ roomId, text, delivery, ...(newRoom && { newRoom }) });
+      await this.discard(id);
+    }
   }
 
-  async discard(id: string): Promise<void> {
-    await this.#options.store.deleteOutbox(id);
+  /** 보내지 않고 지웁니다. PC에 보내는 중이거나 이미 보냈으면 지우지 않고 `false`를 돌려줍니다. */
+  async discard(id: string): Promise<boolean> {
+    const message = this.#find(id);
+    if (!message || message.status === 'sending' || message.status === 'sent') return false;
     this.#remove(id);
+    await this.#options.store.deleteOutbox(id);
+    return true;
   }
 
   setOnline(online: boolean): void {
@@ -88,11 +119,18 @@ export class Outbox {
 
   /** 이 메시지가 대화에 나타났습니다. */
   confirm(id: string): void {
-    const message = this.#messages.get().find((m) => m.id === id);
-    if (!message) return;
+    if (!this.#find(id)) return;
     this.#remove(id);
     // 지우지 못해도 같은 ID로 다시 보낼 뿐이라 PC에서 두 번 실행되지 않습니다.
     this.#options.store.deleteOutbox(id).catch(() => {});
+  }
+
+  #find(id: string): OutboxMessage | undefined {
+    return this.#messages.get().find((message) => message.id === id);
+  }
+
+  #isExpired(createdAt: number): boolean {
+    return this.#options.now() - createdAt > MESSAGE_EXPIRY_MS;
   }
 
   #sendRoom(roomId: string): void {
@@ -115,10 +153,15 @@ export class Outbox {
       if (!this.#online) return true;
       const message = this.#nextOf(roomId);
       if (!message) return false;
-      const { id, text, delivery, createdAt } = message;
+      const { status: _, error: __, ...stored } = message;
+      const { id } = stored;
+      if (this.#isExpired(stored.createdAt)) {
+        this.#update(id, { status: 'expired' });
+        continue;
+      }
       this.#update(id, { status: 'sending' });
       try {
-        await this.#options.send({ id, roomId, text, delivery, createdAt });
+        await this.#options.send(stored);
         this.#update(id, { status: 'sent' });
         await this.#options.store.deleteOutbox(id).catch(() => {});
       } catch (error) {

@@ -9,15 +9,24 @@ export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
 const connectorIdsSchema = z.array(z.string().min(1));
 
+/** 새 채팅을 시작할 때 고르는 것입니다. */
+export const roomOptionsSchema = z.object({
+  workspaceId: uuidSchema.optional(),
+  permissionMode: permissionModeSchema,
+  connectorIds: connectorIdsSchema,
+  model: z.string().min(1).optional(),
+});
+export type RoomOptions = z.infer<typeof roomOptionsSchema>;
+
 const request = <T extends string>(type: T) => z.object({ id: uuidSchema, type: z.literal(type) });
 
 /** 폰이 PC에 보내는 요청입니다. 같은 `id`를 다시 받으면 실행하지 않고 이전 결과를 돌려줍니다. */
 export const phoneRequestSchema = z.discriminatedUnion('type', [
   request('sync.start').extend({ cursors: z.record(uuidSchema, cursorSchema) }),
   request('room.create').extend({
-    workspaceId: uuidSchema.optional(),
-    permissionMode: permissionModeSchema,
-    connectorIds: connectorIdsSchema,
+    /** 폰이 정합니다. 연결되지 않아도 새 채팅을 시작할 수 있고, 이미 있으면 새로 만들지 않습니다. */
+    roomId: uuidSchema,
+    ...roomOptionsSchema.shape,
   }),
   request('room.update').extend({
     roomId: uuidSchema,
@@ -38,6 +47,11 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     text: z.string(),
     attachments: z.array(fileRefSchema),
     delivery: z.enum(['next', 'now']),
+  }),
+  request('message.cancel').extend({
+    roomId: uuidSchema,
+    /** `message.user` 이벤트의 `id`입니다. 에이전트에 전달되지 않고 PC에 남은 지시만 취소할 수 있습니다. */
+    messageId: uuidSchema,
   }),
   request('run.interrupt').extend({
     roomId: uuidSchema,
@@ -84,6 +98,13 @@ export const roomStatusSchema = z.enum([
 ]);
 export type RoomStatus = z.infer<typeof roomStatusSchema>;
 
+export const lastMessageSchema = z.object({
+  from: z.enum(['user', 'assistant']),
+  text: z.string(),
+  ts: timestampSchema,
+});
+export type LastMessage = z.infer<typeof lastMessageSchema>;
+
 export const roomSummarySchema = z.object({
   id: uuidSchema,
   title: z.string(),
@@ -97,6 +118,8 @@ export const roomSummarySchema = z.object({
   connectorIds: connectorIdsSchema,
   workspaceId: uuidSchema.optional(),
   model: z.string().optional(),
+  /** 방 목록에 보일 마지막 글입니다. 길면 앞부분만 있습니다. */
+  lastMessage: lastMessageSchema.optional(),
 });
 export type RoomSummary = z.infer<typeof roomSummarySchema>;
 
@@ -123,7 +146,14 @@ const ephemeralBase = z.object({ roomId: uuidSchema, runId: uuidSchema });
 
 /** 저장하지 않는 임시 상태입니다. 놓쳐도 저장된 이벤트로 최종 상태를 알 수 있어야 합니다. */
 export const ephemeralSchema = z.discriminatedUnion('kind', [
-  ephemeralBase.extend({ kind: z.literal('text.delta'), text: z.string() }),
+  ephemeralBase.extend({
+    kind: z.literal('text.delta'),
+    /** 완성되면 같은 `id`의 `message.assistant` 이벤트로 저장됩니다. */
+    messageId: uuidSchema,
+    /** 이 답변에서 `text`가 시작하는 위치입니다. 0이면 처음부터입니다. */
+    offset: z.int().nonnegative(),
+    text: z.string(),
+  }),
   ephemeralBase.extend({ kind: z.literal('browser.frame'), blobId: uuidSchema }),
   ephemeralBase.extend({ kind: z.literal('activity'), label: z.string() }),
 ]);
@@ -170,10 +200,6 @@ export const pcMessageSchema = z.discriminatedUnion('type', [
   blobChunkSchema,
 ]);
 export type PcMessage = z.infer<typeof pcMessageSchema>;
-
-/** `room.create`의 결과입니다. */
-export const roomCreateResultSchema = z.object({ roomId: uuidSchema });
-export type RoomCreateResult = z.infer<typeof roomCreateResultSchema>;
 
 /** `room.history`의 결과입니다. `beforeSeq` 바로 앞까지의 이벤트를 순번대로 담습니다. */
 export const roomHistoryResultSchema = z.object({ events: z.array(receivedRoomEventSchema) });

@@ -1,12 +1,13 @@
 import {
   applyRoomEvent,
   emptyRoomState,
-  type Ephemeral,
   type ReceivedRoomEvent,
   reduceRoom,
   type RoomState,
 } from '@tethercat/protocol';
+import type { ReadingPosition } from '../storage/local-store.js';
 import { Observable } from './observable.js';
+import { type StreamingAnswer, withoutBlank } from './streaming-answers.js';
 
 export interface RoomView {
   /** `loading`이면 아직 보여 줄 내용이 없습니다. 빈 채팅방이라는 뜻이 아닙니다. */
@@ -14,8 +15,15 @@ export interface RoomView {
   room: RoomState;
   /** 더 이전의 대화가 있습니다. */
   hasOlder: boolean;
-  /** 아직 완성되지 않은 답변입니다. */
-  partialText: string;
+  /** 아직 완성되지 않은 답변입니다. 대화의 맨 끝에 이어집니다. */
+  streaming: readonly StreamingAnswer[];
+}
+
+/** 방을 열 때 어디부터 보여 줄지 정하는 값입니다. */
+export interface RoomOpening {
+  /** 이 순번까지 읽었습니다. */
+  readSeq: number;
+  position?: ReadingPosition;
 }
 
 /** 열어 둔 방 하나의 화면 상태입니다. 이벤트는 항상 빈 번호 없이 이어집니다. */
@@ -24,6 +32,8 @@ export class RoomSession {
   readonly #view = new Observable<RoomView>(loadingView);
   readonly #requestOlder: (session: RoomSession) => Promise<void>;
   readonly #onClose: (session: RoomSession) => void;
+  readonly #loaded = Promise.withResolvers<void>();
+  #opening: RoomOpening = { readSeq: 0 };
   #events: ReceivedRoomEvent[] = [];
   /** 화면에 있는 첫 순번입니다. 이벤트가 없으면 다음에 받을 순번이고, 아직 모르면 `undefined`입니다. */
   #firstSeq: number | undefined;
@@ -42,6 +52,16 @@ export class RoomSession {
   readonly getView = (): RoomView => this.#view.get();
   readonly subscribe = (listener: () => void): (() => void) => this.#view.subscribe(listener);
 
+  /** 폰에 저장된 대화를 읽었습니다. 저장된 것이 없어도 끝나며 던지지 않습니다. */
+  get loaded(): Promise<void> {
+    return this.#loaded.promise;
+  }
+
+  /** `loaded`가 끝난 뒤의 값입니다. */
+  get opening(): RoomOpening {
+    return this.#opening;
+  }
+
   /** 이전 대화를 한 쪽 더 불러옵니다. 연결이 필요한데 끊겨 있으면 `AppErrorException`을 던집니다. */
   loadOlder(): Promise<void> {
     this.#loadingOlder ??= this.#requestOlder(this).finally(() => {
@@ -58,6 +78,14 @@ export class RoomSession {
     return this.#firstSeq;
   }
 
+  open(opening: RoomOpening): void {
+    this.#opening = opening;
+  }
+
+  finishLoading(): void {
+    this.#loaded.resolve();
+  }
+
   /** 저장된 내용이나 PC에서 받은 이전 대화를 앞에 붙입니다. 이어지지 않는 것은 버립니다. */
   prepend(firstSeq: number, events: readonly ReceivedRoomEvent[]): void {
     const nextSeq = firstSeq + events.length;
@@ -69,7 +97,8 @@ export class RoomSession {
     this.#publish(reduceRoom(this.#events));
   }
 
-  append(event: ReceivedRoomEvent): void {
+  /** 답변이 완성되면 쓰고 있던 글을 같은 순간에 바꿔 깜박이지 않게 합니다. */
+  append(event: ReceivedRoomEvent, streaming: readonly StreamingAnswer[]): void {
     const lastSeq = this.#events.at(-1)?.seq ?? (this.#firstSeq ?? event.seq) - 1;
     if (event.seq <= lastSeq) return;
     if (event.seq !== lastSeq + 1) {
@@ -81,19 +110,13 @@ export class RoomSession {
     this.#events.push(event);
     const { room } = this.#view.get();
     const next = this.#events.length === 1 ? reduceRoom(this.#events) : applyRoomEvent(room, event);
-    const isAnswered = event.type === 'message.assistant' || event.type === 'run.finished';
-    this.#publish(next, isAnswered ? '' : undefined);
+    this.#publish(next, streaming);
   }
 
-  addDelta(item: Extract<Ephemeral, { kind: 'text.delta' }>): void {
+  setStreaming(answers: readonly StreamingAnswer[]): void {
+    const streaming = withoutBlank(answers);
     const view = this.#view.get();
-    this.#view.set({ ...view, partialText: view.partialText + item.text });
-  }
-
-  /** 연결이 끊겨 이어지는 조각을 놓쳤습니다. 완성된 답변은 다시 연결하면 이벤트로 옵니다. */
-  clearPartial(): void {
-    const view = this.#view.get();
-    if (view.partialText !== '') this.#view.set({ ...view, partialText: '' });
+    if (view.streaming !== streaming) this.#view.set({ ...view, streaming });
   }
 
   /** `firstSeq`부터 새로 시작합니다. 그 앞의 대화는 다시 받아야 합니다. */
@@ -101,16 +124,16 @@ export class RoomSession {
     this.#events = [];
     this.#firstSeq = firstSeq;
     if (firstSeq === undefined) this.#view.set(loadingView);
-    else this.#publish(emptyRoomState, '');
+    else this.#publish(emptyRoomState, []);
   }
 
-  #publish(room: RoomState, partialText = this.#view.get().partialText): void {
+  #publish(room: RoomState, streaming = this.#view.get().streaming): void {
     const hasOlder = (this.#firstSeq ?? 1) > 1;
     this.#view.set({
       status: this.#events.length > 0 || !hasOlder ? 'ready' : 'loading',
       room,
       hasOlder,
-      partialText,
+      streaming: withoutBlank(streaming),
     });
   }
 }
@@ -119,5 +142,5 @@ const loadingView: RoomView = {
   status: 'loading',
   room: emptyRoomState,
   hasOlder: false,
-  partialText: '',
+  streaming: [],
 };

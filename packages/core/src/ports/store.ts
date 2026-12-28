@@ -1,4 +1,4 @@
-import type { PermissionMode, RoomEvent, RoomStatus } from '@tethercat/protocol';
+import type { LastMessage, PermissionMode, RoomEvent, RoomStatus } from '@tethercat/protocol';
 import type { AppSettings } from '../settings/app-settings.js';
 
 /**
@@ -37,11 +37,13 @@ export interface Room {
   /** 이전 대화를 이어 갈 때 쓰는 에이전트의 세션입니다. */
   sessionId?: string;
   pendingInputs: PendingInput[];
+  /** 방 목록에 보일 마지막 글입니다. */
+  lastMessage?: LastMessage;
 }
 
 export type NewRoom = Omit<
   Room,
-  'lastSeq' | 'status' | 'titleSource' | 'sessionId' | 'pendingInputs'
+  'lastSeq' | 'status' | 'titleSource' | 'sessionId' | 'pendingInputs' | 'lastMessage'
 >;
 
 /** 순번은 이벤트를 더할 때만 바뀝니다. `sessionId`를 `null`로 주면 지웁니다. */

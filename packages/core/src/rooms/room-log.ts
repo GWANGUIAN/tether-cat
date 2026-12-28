@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { RoomEvent } from '@tethercat/protocol';
+import type { LastMessage, RoomEvent } from '@tethercat/protocol';
 import type { Clock } from '../ports/clock.js';
 import type { NewRoomEvent, RoomChanges, RoomStore } from '../ports/store.js';
 
 /** 종류마다 따로 뺍니다. 그냥 `Omit`을 쓰면 공통 필드만 남습니다. */
 type WithoutStamp<T> = T extends unknown ? Omit<T, 'id' | 'ts'> & { id?: string } : never;
 export type EventDraft = WithoutStamp<NewRoomEvent>;
+
+/** 방 목록에는 두 줄까지 보이므로 앞부분만 보냅니다. */
+const PREVIEW_LENGTH = 200;
 
 /** 이벤트를 저장하고 나서 알립니다. 저장하지 못한 이벤트는 알리지 않습니다. */
 export class RoomLog {
@@ -22,8 +25,22 @@ export class RoomLog {
   append(roomId: string, draft: EventDraft, changes: RoomChanges = {}): void {
     const ts = this.#clock.now();
     const event = { ...draft, id: draft.id ?? randomUUID(), ts };
-    for (const saved of this.#rooms.append(roomId, [event], { updatedAt: ts, ...changes })) {
-      this.#onEvent(saved);
-    }
+    const lastMessage = toLastMessage(event);
+    const saved = this.#rooms.append(roomId, [event], {
+      updatedAt: ts,
+      ...(lastMessage && { lastMessage }),
+      ...changes,
+    });
+    for (const added of saved) this.#onEvent(added);
   }
+}
+
+function toLastMessage(event: NewRoomEvent): LastMessage | undefined {
+  if (event.type === 'message.user') {
+    return { from: 'user', text: event.text.slice(0, PREVIEW_LENGTH), ts: event.ts };
+  }
+  if (event.type === 'message.assistant') {
+    return { from: 'assistant', text: event.markdown.slice(0, PREVIEW_LENGTH), ts: event.ts };
+  }
+  return undefined;
 }

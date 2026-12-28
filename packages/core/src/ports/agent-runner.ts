@@ -72,6 +72,8 @@ export type AgentEvent =
   | { type: 'session'; sessionId: string }
   /** 이 지시를 에이전트가 읽었습니다. */
   | { type: 'input.received'; inputId: string }
+  /** 새 답변을 쓰기 시작했습니다. 이전 답변이 도중에 끊겼어도 이어 붙이지 않게 합니다. */
+  | { type: 'text.started' }
   /** 완성되기 전의 글 조각입니다. */
   | { type: 'text.delta'; text: string }
   /** 완성된 답변입니다. */

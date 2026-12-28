@@ -19,6 +19,8 @@ export interface Platform {
   deviceName(): Promise<string>;
   /** 웹 주소를 폰의 브라우저로 엽니다. 앱 안에서는 다른 주소로 이동하지 않습니다. */
   openLink: (url: string) => void;
+  /** 클립보드에 넣었으면 `true`입니다. */
+  copyText: (text: string) => Promise<boolean>;
   /** 상태 표시줄의 글자색을 테마에 맞춥니다. */
   applyTheme(theme: ThemePreference): void;
   /** 지금 상태를 먼저 알리고, 끊기거나 Wi-Fi와 모바일 데이터 사이를 오갈 때 다시 알립니다. */

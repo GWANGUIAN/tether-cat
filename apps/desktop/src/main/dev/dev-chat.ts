@@ -33,7 +33,8 @@ export class DevChat {
 
   onEphemeral(item: Ephemeral): void {
     if (item.kind !== 'text.delta') return;
-    this.#partials.set(item.roomId, (this.#partials.get(item.roomId) ?? '') + item.text);
+    const written = this.#partials.get(item.roomId) ?? '';
+    this.#partials.set(item.roomId, written.slice(0, item.offset) + item.text);
   }
 
   async handle(request: DevChatRequest): Promise<DevChatView> {

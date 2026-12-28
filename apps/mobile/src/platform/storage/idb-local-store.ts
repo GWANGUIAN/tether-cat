@@ -1,4 +1,4 @@
-import type { LocalStore, RoomRange } from '@tethercat/client';
+import type { LocalStore, RoomRange, StoredView } from '@tethercat/client';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 
 /** 저장 내용은 `SyncClient`가 읽을 때 확인하므로 `unknown`으로 둡니다. */
@@ -10,6 +10,7 @@ interface Schema extends DBSchema {
   /** 키는 저장한 순서대로 늘어나는 번호입니다. */
   outbox: { key: number; value: { id: string }; indexes: { id: string } };
   drafts: { key: string; value: string };
+  views: { key: string; value: StoredView };
   blobs: { key: string; value: Uint8Array };
   /** 파일을 읽지 않고도 크기를 더할 수 있게 따로 둡니다. */
   blobInfo: { key: string; value: { size: number; usedAt: number } };
@@ -17,19 +18,22 @@ interface Schema extends DBSchema {
 
 /** 캐시를 비울 때 함께 지우는 것과 남기는 것입니다. */
 const cacheStores = ['meta', 'ranges', 'events', 'blobs', 'blobInfo'] as const;
-const keptStores = ['outbox', 'drafts'] as const;
+const keptStores = ['outbox', 'drafts', 'views'] as const;
 
 /** 저장소의 구조를 바꿀 때 올립니다. 저장한 내용의 형식 버전은 `client`가 따로 관리합니다. */
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 /** WebView의 IndexedDB에 저장합니다. 고른 이유는 docs/adr/0007-mobile-app.md에 있습니다. */
 export async function openIdbLocalStore(name = 'tethercat'): Promise<LocalStore> {
   const db = await openDB<Schema>(name, DB_VERSION, {
-    upgrade: (upgraded) => {
-      for (const store of ['meta', 'ranges', 'events', 'drafts', 'blobs', 'blobInfo'] as const) {
-        upgraded.createObjectStore(store);
+    upgrade: (upgraded, oldVersion) => {
+      if (oldVersion < 1) {
+        for (const store of ['meta', 'ranges', 'events', 'drafts', 'blobs', 'blobInfo'] as const) {
+          upgraded.createObjectStore(store);
+        }
+        upgraded.createObjectStore('outbox', { autoIncrement: true }).createIndex('id', 'id');
       }
-      upgraded.createObjectStore('outbox', { autoIncrement: true }).createIndex('id', 'id');
+      if (oldVersion < 2) upgraded.createObjectStore('views', { keyPath: 'roomId' });
     },
   });
   return createStore(db);
@@ -52,15 +56,20 @@ function createStore(db: IDBPDatabase<Schema>): LocalStore {
       return { version, snapshot, ranges };
     },
     saveCache: async ({ snapshot, rooms, removedRooms }) => {
-      const tx = db.transaction(['meta', 'ranges', 'events'], 'readwrite');
-      const [meta, ranges, events] = [
+      const tx = db.transaction(['meta', 'ranges', 'events', 'views'], 'readwrite');
+      const [meta, ranges, events, views] = [
         tx.objectStore('meta'),
         tx.objectStore('ranges'),
         tx.objectStore('events'),
+        tx.objectStore('views'),
       ];
       await Promise.all([
         snapshot && meta.put(snapshot, 'snapshot'),
-        ...removedRooms.flatMap((roomId) => [ranges.delete(roomId), events.delete(allOf(roomId))]),
+        ...removedRooms.flatMap((roomId) => [
+          ranges.delete(roomId),
+          events.delete(allOf(roomId)),
+          views.delete(roomId),
+        ]),
         ...rooms.flatMap(({ range, events: added }) => {
           const { roomId, firstSeq, lastSeq } = range;
           return [
@@ -90,13 +99,22 @@ function createStore(db: IDBPDatabase<Schema>): LocalStore {
 
     readOutbox: () => db.getAll('outbox'),
     saveOutbox: async (message) => {
-      await db.add('outbox', message);
+      const tx = db.transaction('outbox', 'readwrite');
+      const key = await tx.store.index('id').getKey(message.id);
+      if (key !== undefined) await tx.store.delete(key);
+      await tx.store.add(message);
+      await tx.done;
     },
     deleteOutbox: async (id) => {
       const tx = db.transaction('outbox', 'readwrite');
       const key = await tx.store.index('id').getKey(id);
       if (key !== undefined) await tx.store.delete(key);
       await tx.done;
+    },
+
+    readViews: () => db.getAll('views'),
+    saveView: async (view) => {
+      await db.put('views', view);
     },
 
     readDraft: (roomId) => db.get('drafts', roomId),

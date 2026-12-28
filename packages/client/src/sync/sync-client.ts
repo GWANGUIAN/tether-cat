@@ -1,17 +1,20 @@
-import { createId as createLinkId, type LinkLog, type PhoneLinkState } from '@tethercat/link';
+import {
+  createId as createLinkId,
+  type ExecutableRequest,
+  type LinkLog,
+  type PhoneLinkState,
+} from '@tethercat/link';
 import {
   type AppError,
   AppErrorException,
   createAppError,
   type Ephemeral,
-  type PermissionMode,
   type ReceivedRoomEvent,
-  roomCreateResultSchema,
   roomHistoryResultSchema,
   type Snapshot,
 } from '@tethercat/protocol';
 import { z } from 'zod';
-import type { LocalStore } from '../storage/local-store.js';
+import type { LocalStore, ReadingPosition } from '../storage/local-store.js';
 import { BlobCache } from './blob-cache.js';
 import {
   type Cache,
@@ -21,12 +24,14 @@ import {
   readCache,
   readCachedEvents,
 } from './cache-reader.js';
-import { CacheWriter } from './cache-writer.js';
+import { CacheWriter, MAX_ROOM_EVENTS } from './cache-writer.js';
 import { Observable } from './observable.js';
 import type { ClientLink, LinkEvents } from './open-phone-link.js';
 import { Outbox } from './outbox.js';
+import { ReadTracker } from './read-tracker.js';
 import { RoomSession } from './room-session.js';
 import { shareUnchanged } from './share-unchanged.js';
+import { addDelta, settleAnswers, type StreamingAnswer } from './streaming-answers.js';
 
 /** 연결되면 미리 받아 두는 최근 방과 방마다의 이벤트 수입니다. */
 export const PREFETCH_ROOMS = 20;
@@ -58,6 +63,7 @@ export interface SyncClientOptions {
 export class SyncClient {
   readonly outbox: Outbox;
   readonly blobs: BlobCache;
+  readonly reads: ReadTracker;
   readonly #options: SyncClientOptions;
   readonly #createId: () => string;
   readonly #state = new Observable<ClientState>({
@@ -70,6 +76,8 @@ export class SyncClient {
   readonly #sessions = new Set<RoomSession>();
   /** 방마다 이전 대화를 한 번에 하나씩만 받습니다. */
   readonly #filling = new Map<string, Promise<void>>();
+  /** 방마다 쓰고 있는 답변입니다. 열지 않은 방도 모아야 열었을 때 처음부터 보입니다. */
+  readonly #answers = new Map<string, readonly StreamingAnswer[]>();
   readonly #started = Promise.withResolvers<void>();
   #link: ClientLink | undefined;
   #writer: CacheWriter | undefined;
@@ -84,7 +92,11 @@ export class SyncClient {
       store: options.store,
       createId: this.#createId,
       now: options.now ?? (() => Date.now()),
-      send: async ({ id, roomId, text, delivery }) => {
+      send: async ({ id, roomId, text, delivery, newRoom }) => {
+        if (newRoom && !this.#hasRoom(roomId)) {
+          this.reads.begin(roomId);
+          await this.#request({ type: 'room.create', roomId, ...newRoom });
+        }
         await this.#online().request(
           { id, type: 'message.send', roomId, text, delivery, attachments: [] },
           z.unknown(),
@@ -92,6 +104,7 @@ export class SyncClient {
       },
     });
     this.blobs = new BlobCache(options.store, () => this.#online());
+    this.reads = new ReadTracker(options.store, (error) => this.#log('view.unwritable', error));
   }
 
   readonly getState = (): ClientState => this.#state.get();
@@ -101,6 +114,7 @@ export class SyncClient {
   async start(): Promise<void> {
     await this.#loadOutbox();
     const cache = await this.#loadCache();
+    await this.#loadReads(cache);
     if (this.#stopped) return;
     this.#update({ loaded: true, snapshot: cache.snapshot });
     this.#connect(cache);
@@ -111,7 +125,7 @@ export class SyncClient {
   async stop(): Promise<void> {
     this.#stopped = true;
     this.#link?.stop();
-    await this.#writer?.settled();
+    await Promise.all([this.#writer?.settled(), this.reads.settled()]);
   }
 
   /** 앱이 앞으로 왔거나 네트워크가 바뀌었을 때 부릅니다. */
@@ -121,39 +135,58 @@ export class SyncClient {
 
   /** 다 쓰면 `close()`를 부릅니다. 열어 둔 방의 대화를 가장 먼저 받습니다. */
   openRoom(roomId: string): RoomSession {
+    const session = this.#createSession(roomId);
+    void this.#loadSession(session);
+    return session;
+  }
+
+  /**
+   * 아직 없는 방을 엽니다. 연결되지 않아도 바로 쓸 수 있고, `newRoom`을 넣어 메시지를 보내면 PC가
+   * 이 ID로 방을 만듭니다.
+   */
+  openNewRoom(): RoomSession {
+    const session = this.#createSession(this.#createId());
+    session.restart(1);
+    session.finishLoading();
+    return session;
+  }
+
+  /** 연결돼 있어야 합니다. 바뀐 결과는 방 목록으로 옵니다. */
+  async updateRoom(roomId: string, changes: { title?: string; archived?: boolean }): Promise<void> {
+    await this.#request({ type: 'room.update', roomId, ...changes });
+  }
+
+  /** 실행이 끝났는데도 전달되지 않은 지시를 뺍니다. */
+  async cancelMessage(roomId: string, messageId: string): Promise<void> {
+    await this.#request({ type: 'message.cancel', roomId, messageId });
+  }
+
+  async interrupt(roomId: string, runId?: string): Promise<void> {
+    await this.#request({
+      type: 'run.interrupt',
+      roomId,
+      ...(runId !== undefined && { runId }),
+    });
+  }
+
+  /** 방을 나갈 때 보던 위치입니다. 맨 아래였으면 `undefined`입니다. */
+  savePosition(roomId: string, position: ReadingPosition | undefined): void {
+    this.reads.savePosition(roomId, position);
+  }
+
+  #createSession(roomId: string): RoomSession {
     const session = new RoomSession(
       roomId,
       (target) => this.#loadOlder(target),
       (target) => this.#sessions.delete(target),
     );
+    session.setStreaming(this.#answers.get(roomId) ?? []);
     this.#sessions.add(session);
-    void this.#loadSession(session);
     return session;
   }
 
-  /** 연결돼 있어야 합니다. 새 방의 ID를 돌려줍니다. */
-  async createRoom(options: {
-    permissionMode: PermissionMode;
-    connectorIds: string[];
-    workspaceId?: string;
-  }): Promise<string> {
-    const { roomId } = await this.#online().request(
-      { id: this.#createId(), type: 'room.create', ...options },
-      roomCreateResultSchema,
-    );
-    return roomId;
-  }
-
-  async interrupt(roomId: string, runId?: string): Promise<void> {
-    await this.#online().request(
-      {
-        id: this.#createId(),
-        type: 'run.interrupt',
-        roomId,
-        ...(runId !== undefined && { runId }),
-      },
-      z.unknown(),
-    );
+  async #request(request: NewRequest): Promise<void> {
+    await this.#online().request({ id: this.#createId(), ...request }, z.unknown());
   }
 
   async readDraft(roomId: string): Promise<string> {
@@ -172,6 +205,17 @@ export class SyncClient {
       await this.outbox.load();
     } catch (error) {
       this.#log('outbox.unreadable', error);
+    }
+  }
+
+  async #loadReads({ ranges }: Cache): Promise<void> {
+    try {
+      await this.reads.load(ranges, (range, count) =>
+        readCachedEvents(this.#options.store, range, range.lastSeq + 1, count),
+      );
+    } catch (error) {
+      // 안 읽은 수만 틀릴 수 있습니다. 손상된 대화는 방을 열 때 다시 받습니다.
+      this.#log('view.unreadable', error);
     }
   }
 
@@ -211,6 +255,8 @@ export class SyncClient {
       onEphemeral: whenCurrent((items) => this.#handleEphemeral(items)),
       onRoomStart: whenCurrent((roomId, seq) => {
         writer.startRoom(roomId, seq);
+        this.reads.start(roomId, seq);
+        this.#answers.delete(roomId);
         for (const session of this.#sessionsOf(roomId)) session.restart(seq + 1);
       }),
       onPcPresence: whenCurrent((pcOnline) => this.#update({ pcOnline })),
@@ -228,15 +274,14 @@ export class SyncClient {
       connection: state,
       ...(state.status !== 'online' && { synced: false, pcOnline: undefined }),
     });
-    if (state.status !== 'online') {
-      this.outbox.setOnline(false);
-      for (const session of this.#sessions) session.clearPartial();
-    }
+    // 쓰고 있던 답변은 그대로 둡니다. 다시 연결하면 PC가 처음부터 다시 보냅니다.
+    if (state.status !== 'online') this.outbox.setOnline(false);
   }
 
   #handleSnapshot(snapshot: Snapshot, writer: CacheWriter): void {
     const isFirst = !this.#state.get().synced;
     writer.saveSnapshot(snapshot);
+    this.reads.keepOnly(new Set(snapshot.rooms.map(({ id }) => id)));
     for (const session of this.#sessions) {
       // 방금 만든 방입니다. 받을 이전 대화가 없습니다.
       const isEmpty = snapshot.rooms.some(
@@ -255,15 +300,21 @@ export class SyncClient {
   }
 
   #handleEvent(event: ReceivedRoomEvent, writer: CacheWriter): void {
+    const { roomId } = event;
+    const answers = settleAnswers(this.#answers.get(roomId) ?? [], event);
+    this.#answers.set(roomId, answers);
     writer.append(event);
-    for (const session of this.#sessionsOf(event.roomId)) session.append(event);
+    this.reads.count(roomId, [event]);
+    for (const session of this.#sessionsOf(roomId)) session.append(event, answers);
     if (event.type === 'message.user') this.outbox.confirm(event.clientMessageId);
   }
 
   #handleEphemeral(items: readonly Ephemeral[]): void {
     for (const item of items) {
       if (item.kind !== 'text.delta') continue;
-      for (const session of this.#sessionsOf(item.roomId)) session.addDelta(item);
+      const answers = addDelta(this.#answers.get(item.roomId) ?? [], item);
+      this.#answers.set(item.roomId, answers);
+      for (const session of this.#sessionsOf(item.roomId)) session.setStreaming(answers);
     }
   }
 
@@ -317,6 +368,11 @@ export class SyncClient {
       );
     }
     writer?.prepend(roomId, events);
+    this.reads.count(roomId, events);
+    for (const event of events) {
+      // 답을 받지 못하고 끊긴 메시지가 이미 대화에 들어 있을 수 있습니다.
+      if (event.type === 'message.user') this.outbox.confirm(event.clientMessageId);
+    }
     for (const session of this.#sessionsOf(roomId)) {
       session.prepend(beforeSeq - events.length, events);
     }
@@ -325,9 +381,25 @@ export class SyncClient {
   async #loadSession(session: RoomSession): Promise<void> {
     const { roomId } = session;
     await this.#started.promise;
-    await this.#readOlder(session);
+    const [readSeq, position] = [this.reads.readSeq(roomId), this.reads.position(roomId)];
+    session.open({ readSeq, ...(position && { position }) });
+    // 읽던 위치와 첫 안 읽은 메시지까지 한 번에 읽어야 열자마자 그 자리를 보여 줄 수 있습니다.
+    const from = Math.min(position?.seq ?? Infinity, readSeq + 1);
+    const lastSeq = this.#writer?.range(roomId)?.lastSeq ?? 0;
+    const count = Math.min(
+      Math.max(PAGE_EVENTS, lastSeq - from + 1 + LEAD_EVENTS),
+      MAX_ROOM_EVENTS,
+    );
+    await this.#readOlder(session, count);
+    if (
+      this.#sessions.has(session) &&
+      session.firstSeq === undefined &&
+      this.#isEmptyRoom(roomId)
+    ) {
+      session.restart(1);
+    }
+    session.finishLoading();
     if (!this.#sessions.has(session)) return;
-    if (session.firstSeq === undefined && this.#isEmptyRoom(roomId)) session.restart(1);
     await this.#fillRoom(roomId);
   }
 
@@ -341,7 +413,7 @@ export class SyncClient {
   }
 
   /** 폰에 저장된 이전 대화를 붙입니다. 저장된 것이 없으면 `false`입니다. */
-  async #readOlder(session: RoomSession): Promise<boolean> {
+  async #readOlder(session: RoomSession, limit = PAGE_EVENTS): Promise<boolean> {
     const { roomId } = session;
     const writer = this.#writer;
     // 아직 저장하지 않은 이벤트까지 읽어야 화면에 빈 곳이 생기지 않습니다.
@@ -351,14 +423,14 @@ export class SyncClient {
     if (!writer || writer !== this.#writer || !range) return false;
     const beforeSeq = Math.min(session.firstSeq ?? Infinity, range.lastSeq + 1);
     try {
-      const events = await readCachedEvents(this.#options.store, range, beforeSeq, PAGE_EVENTS);
+      const events = await readCachedEvents(this.#options.store, range, beforeSeq, limit);
       if (writer !== this.#writer) return false;
       session.prepend(beforeSeq - events.length, events);
       return events.length > 0;
     } catch (error) {
       if (writer !== this.#writer) return false;
       // 읽는 동안 오래된 이벤트가 정리됐거나 방이 새로 시작됐습니다.
-      if (writer.range(roomId)?.firstSeq !== range.firstSeq) return this.#readOlder(session);
+      if (writer.range(roomId)?.firstSeq !== range.firstSeq) return this.#readOlder(session, limit);
       this.#recover(error);
       return false;
     }
@@ -366,7 +438,15 @@ export class SyncClient {
 
   #isEmptyRoom(roomId: string): boolean {
     const summary = this.#state.get().snapshot?.rooms.find(({ id }) => id === roomId);
-    return summary?.lastSeq === 0;
+    if (summary) return summary.lastSeq === 0;
+    // 보내지 못한 첫 메시지만 있는 방입니다.
+    return this.outbox
+      .getMessages()
+      .some((message) => message.roomId === roomId && message.newRoom);
+  }
+
+  #hasRoom(roomId: string): boolean {
+    return this.#state.get().snapshot?.rooms.some(({ id }) => id === roomId) ?? false;
   }
 
   /**
@@ -407,6 +487,7 @@ export class SyncClient {
         .catch((error: unknown) => this.#log('cache.unwritable', error));
     }
     const cache = await this.#loadCache();
+    await this.#loadReads(cache);
     if (this.#stopped) return;
     this.#connect(cache);
     for (const session of this.#sessions) {
@@ -457,3 +538,11 @@ export class SyncClient {
 }
 
 const MAX_FAILURES = 3;
+/** 첫 안 읽은 메시지 위에 함께 보여 줄 이전 대화의 이벤트 수입니다. */
+const LEAD_EVENTS = 20;
+
+type NewRequest = ExecutableRequest extends infer R
+  ? R extends ExecutableRequest
+    ? Omit<R, 'id'>
+    : never
+  : never;

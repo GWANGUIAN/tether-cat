@@ -1,0 +1,23 @@
+import type { SyncClient } from '@tethercat/client';
+import type { CopyAction } from '@tethercat/ui';
+import { createContext, useContext } from 'react';
+
+/** 대화의 줄에서 할 수 있는 일입니다. 줄을 다시 그리지 않도록 바뀌지 않는 값만 둡니다. */
+export interface ChatActions {
+  roomId: string;
+  client: SyncClient;
+  openLink: (url: string) => void;
+  copy: CopyAction;
+  /** 실패를 짧은 알림으로 보여 줍니다. */
+  report: (error: unknown) => void;
+  /** 하던 대화에 이어서 다시 시도하게 합니다. */
+  retryRun: () => void;
+}
+
+export const ChatActionsContext = createContext<ChatActions | null>(null);
+
+export function useChatActions(): ChatActions {
+  const actions = useContext(ChatActionsContext);
+  if (!actions) throw new Error('ChatActionsContext 안에서만 쓸 수 있습니다.');
+  return actions;
+}

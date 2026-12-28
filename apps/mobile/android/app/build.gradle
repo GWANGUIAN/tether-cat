@@ -34,6 +34,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // 실제로 쓰는 앱과 그 대화를 건드리지 않고 나란히 설치합니다.
+            applicationIdSuffix = '.debug'
+        }
         release {
             minifyEnabled = true
             shrinkResources = true

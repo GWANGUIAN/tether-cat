@@ -71,6 +71,35 @@ describe('마이그레이션', () => {
     },
   );
 
+  it('이미 있던 방의 마지막 글을 기록에서 찾아 채웁니다', () => {
+    const old = open(migrations.slice(0, 3));
+    const insertRoom = old.prepare(
+      `INSERT INTO rooms (id, title, title_source, status, last_seq, updated_at, pinned, archived,
+        permission_mode, connector_ids, pending_inputs)
+       VALUES (?, '방', 'default', 'done', 3, 1, 0, 0, 'ask', '[]', '[]')`,
+    );
+    const empty = '0b7c2f0e-55a5-4c39-9d5b-3a1f1f0c8a02';
+    for (const id of [room.id, empty]) insertRoom.run(id);
+    const insertEvent = old.prepare('INSERT INTO events (room_id, seq, body) VALUES (?, ?, ?)');
+    const bodies = [
+      { type: 'message.user', text: '질문', ts: 1 },
+      { type: 'message.assistant', markdown: '가'.repeat(300), ts: 2 },
+      { type: 'run.finished', ts: 3 },
+    ];
+    for (const [index, body] of bodies.entries()) {
+      insertEvent.run(room.id, index + 1, JSON.stringify(body));
+    }
+    old.close();
+    const store = createSqliteStore(open());
+    expect(store.rooms.get(room.id)?.lastMessage).toEqual({
+      from: 'assistant',
+      text: '가'.repeat(200),
+      ts: 2,
+    });
+    expect(store.rooms.get(empty)).not.toHaveProperty('lastMessage');
+    store.close();
+  });
+
   it('중간에 실패하면 이전 버전 그대로 남습니다', () => {
     const old = createSqliteStore(open());
     old.rooms.create({ ...room, connectorIds: [] });

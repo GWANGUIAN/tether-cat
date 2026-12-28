@@ -38,6 +38,8 @@ class Store {
   readonly rooms = new Map<string, RoomEvent[]>();
   readonly blobs = new Map<string, Uint8Array>();
   readonly executed: ExecutableRequest[] = [];
+  /** 지금 쓰고 있는 답변입니다. */
+  answers: Ephemeral[] = [];
 
   append(roomId: string, content = ''): RoomEvent {
     const events = this.rooms.get(roomId) ?? [];
@@ -120,6 +122,7 @@ function world({ seed = 1, connect }: { seed?: number; connect?: ConnectTranspor
           await wait();
           return snapshot;
         },
+        currentAnswers: () => store.answers,
         eventsAfter: async (roomId, after, limit) => {
           const events = (store.rooms.get(roomId) ?? []).filter(
             (e) => e.seq > after - behavior.overlap,
@@ -701,26 +704,53 @@ describe('스트리밍', () => {
     w.createPhone();
     await w.clock.advance(1_000);
     const before = w.relay.frames.length;
-    for (const text of ['안', '녕', '하', '세']) {
-      pc.sendEphemeral({ kind: 'text.delta', roomId, runId, text });
+    const messageId = createId();
+    const delta = (offset: number, text: string) =>
+      ({ kind: 'text.delta', roomId, runId, messageId, offset, text }) as const;
+    for (const [offset, text] of ['안', '녕', '하', '세'].entries()) {
+      pc.sendEphemeral(delta(offset, text));
       pc.sendEphemeral({ kind: 'activity', roomId, runId, label: `${text} 쓰는 중` });
       await w.clock.advance(10);
     }
     await w.clock.advance(100);
     expect(w.relay.frames.length - before).toBe(1);
     expect(w.phoneSide.ephemeral).toEqual([
-      { kind: 'text.delta', roomId, runId, text: '안녕하세' },
+      delta(0, '안녕하세'),
       { kind: 'activity', roomId, runId, label: '세 쓰는 중' },
     ]);
 
     const order: string[] = [];
     w.phoneSide.onEvent = () => order.push('event');
     w.phoneSide.ephemeral.push = () => order.push('delta');
-    pc.sendEphemeral({ kind: 'text.delta', roomId, runId, text: '요' });
+    pc.sendEphemeral(delta(4, '요'));
     w.store.append(roomId);
     pc.notifyEvents(roomId);
     await w.clock.advance(200);
     expect(order).toEqual(['delta', 'event']);
+  });
+
+  it('답변이 바뀌면 글을 섞지 않고, 다시 연결하면 쓰고 있던 답변을 처음부터 보낸다', async () => {
+    const w = world();
+    const [roomId, runId] = [createId(), createId()];
+    w.store.append(roomId);
+    const pc = w.createPc();
+    const phone = w.createPhone();
+    await w.clock.advance(1_000);
+    const [first, second] = [createId(), createId()];
+    const delta = (messageId: string, offset: number, text: string) =>
+      ({ kind: 'text.delta', roomId, runId, messageId, offset, text }) as const;
+    pc.sendEphemeral(delta(first, 0, '첫째'));
+    pc.sendEphemeral(delta(second, 0, '둘'));
+    await w.clock.advance(100);
+    expect(w.phoneSide.ephemeral).toEqual([delta(first, 0, '첫째'), delta(second, 0, '둘')]);
+
+    w.phoneSide.ephemeral.length = 0;
+    w.store.answers = [delta(second, 0, '둘째 답')];
+    phone.reconnectNow();
+    await w.clock.advance(1_000);
+    pc.sendEphemeral(delta(second, 4, '변'));
+    await w.clock.advance(100);
+    expect(w.phoneSide.ephemeral).toEqual([delta(second, 0, '둘째 답'), delta(second, 4, '변')]);
   });
 });
 
