@@ -2,8 +2,10 @@ import {
   type ConnectTransport,
   PhoneLink,
   type PhoneLinkOptions,
+  readPushSupport,
   RelayClient,
 } from '@tethercat/link';
+import type { PushSupport, PushTarget } from '@tethercat/protocol/relay';
 import type { PairingRecord } from '../pairing/pairing-record.js';
 
 export type LinkEvents = Omit<
@@ -17,7 +19,12 @@ export type LinkEvents = Omit<
 export type ClientLink = Pick<
   PhoneLink,
   'start' | 'stop' | 'reconnectNow' | 'request' | 'readBlobChunk'
->;
+> & {
+  /** 중계 서버가 보낼 수 있는 푸시입니다. */
+  readPushSupport: () => Promise<PushSupport>;
+  /** 이 폰의 푸시를 받을 주소를 중계 서버에 등록하거나, 없으면 지웁니다. */
+  setPushTarget: (target: PushTarget | undefined) => Promise<void>;
+};
 
 /** 중계 서버를 거쳐 PC에 접속하는 연결을 만듭니다. */
 export function openPhoneLink(
@@ -43,5 +50,13 @@ export function openPhoneLink(
     return relay.connect(handlers);
   };
   const link = new PhoneLink({ ...events, identity, pc, connect });
-  return link;
+  return {
+    start: () => link.start(),
+    stop: () => link.stop(),
+    reconnectNow: () => link.reconnectNow(),
+    request: (request, schema) => link.request(request, schema),
+    readBlobChunk: (blobId, offset) => link.readBlobChunk(blobId, offset),
+    readPushSupport: () => readPushSupport(relayUrl),
+    setPushTarget: (target) => relay.setPushTarget(target),
+  };
 }

@@ -5,7 +5,7 @@ export interface RelayConnection {
   url: string;
   client: Pick<
     RelayClient,
-    'connect' | 'registerPhone' | 'revokeDevice' | 'openPairing' | 'closePairing'
+    'connect' | 'registerPhone' | 'revokeDevice' | 'openPairing' | 'closePairing' | 'requestPush'
   >;
   link: Pick<
     PcLink,

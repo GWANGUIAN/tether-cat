@@ -10,6 +10,7 @@ import {
   AppErrorException,
   createAppError,
   lastMessageSchema,
+  notificationSettingsSchema,
   permissionModeSchema,
   roomEventSchema,
   roomStatusSchema,
@@ -79,6 +80,7 @@ const deviceRow = z
     paired_at: z.int(),
     last_seen_at: z.int().nullable(),
     revoked_at: z.int().nullable(),
+    notifications: json.pipe(notificationSettingsSchema).nullable(),
   })
   .transform((row) => ({
     id: row.id,
@@ -88,9 +90,11 @@ const deviceRow = z
     pairedAt: row.paired_at,
     ...(row.last_seen_at !== null && { lastSeenAt: row.last_seen_at }),
     ...(row.revoked_at !== null && { revokedAt: row.revoked_at }),
+    ...(row.notifications !== null && { notifications: row.notifications }),
   }));
 
 const eventRow = z.object({ body: json.pipe(roomEventSchema) }).transform((row) => row.body);
+const refRow = z.object({ room_id: z.string() }).transform((row) => row.room_id);
 const settingRow = z.object({ key: z.string(), value: json });
 
 /** DB에서 읽은 값도 밖에서 들어온 값이므로 형식을 확인합니다. */
@@ -116,6 +120,11 @@ export function createSqliteStore(db: DatabaseSync): Store {
     eventsAfter: db.prepare(
       'SELECT body FROM events WHERE room_id = ? AND seq > ? ORDER BY seq LIMIT ?',
     ),
+    // 알림을 누르고 바로 찾는 것이라 대부분 마지막에 있습니다. 그래서 최근 것부터 봅니다.
+    eventByRef: db.prepare(
+      `SELECT room_id FROM events WHERE body ->> 'requestId' = ?1 OR body ->> 'runId' = ?1
+       ORDER BY rowid DESC LIMIT 1`,
+    ),
     workspaces: db.prepare('SELECT * FROM workspaces ORDER BY created_at, rowid'),
     // REPLACE는 지웠다가 다시 넣어 방의 폴더 연결까지 풀므로 쓰지 않습니다.
     saveWorkspace: db.prepare(
@@ -128,8 +137,9 @@ export function createSqliteStore(db: DatabaseSync): Store {
     device: db.prepare('SELECT * FROM devices WHERE id = ?'),
     saveDevice: db.prepare(
       `INSERT OR REPLACE INTO devices
-         (id, name, link_public_key, signing_public_key, paired_at, last_seen_at, revoked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         (id, name, link_public_key, signing_public_key, paired_at, last_seen_at, revoked_at,
+          notifications)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     deleteDevice: db.prepare('DELETE FROM devices WHERE id = ?'),
     settings: db.prepare('SELECT key, value FROM settings'),
@@ -203,6 +213,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
         }),
       eventsAfter: (roomId, afterSeq, limit) =>
         all(sql.eventsAfter.all(roomId, afterSeq, limit), eventRow),
+      findByRef: (ref) => all(sql.eventByRef.all(ref), refRow)[0],
     },
     workspaces: {
       list: () => all(sql.workspaces.all(), workspaceRow),
@@ -216,7 +227,8 @@ export function createSqliteStore(db: DatabaseSync): Store {
     devices: {
       list: () => all(sql.devices.all(), deviceRow),
       get: (id) => all(sql.device.all(id), deviceRow)[0],
-      save: ({ id, name, linkPublicKey, signingPublicKey, pairedAt, lastSeenAt, revokedAt }) => {
+      save: ({ id, name, linkPublicKey, signingPublicKey, pairedAt, ...rest }) => {
+        const { lastSeenAt, revokedAt, notifications } = rest;
         sql.saveDevice.run(
           id,
           name,
@@ -225,6 +237,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
           pairedAt,
           lastSeenAt ?? null,
           revokedAt ?? null,
+          notifications ? JSON.stringify(notifications) : null,
         );
       },
       delete: (id) => {

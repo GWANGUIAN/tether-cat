@@ -52,6 +52,14 @@ export function createMemoryStore(): Store {
       },
       eventsAfter: (roomId, afterSeq, limit) =>
         structuredClone((events.get(roomId) ?? []).slice(afterSeq, afterSeq + limit)),
+      findByRef: (ref) =>
+        [...events.values()]
+          .flat()
+          .find(
+            (event) =>
+              ('requestId' in event && event.requestId === ref) ||
+              ('runId' in event && event.runId === ref),
+          )?.roomId,
     },
     workspaces: {
       list: () => structuredClone([...workspaces.values()]),

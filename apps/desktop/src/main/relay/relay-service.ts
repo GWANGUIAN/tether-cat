@@ -1,4 +1,10 @@
-import { type SecretStore, SecretStoreError, type Store } from '@tethercat/core';
+import {
+  type NotifyResult,
+  type PhoneNotification,
+  type SecretStore,
+  SecretStoreError,
+  type Store,
+} from '@tethercat/core';
 import {
   createDeviceIdentity,
   type DeviceIdentity,
@@ -7,6 +13,7 @@ import {
   type PcLinkOptions,
   registerPc,
   RelayClient,
+  RelayRequestError,
   type RelayClientOptions,
   type RequestLedger,
 } from '@tethercat/link';
@@ -22,6 +29,9 @@ import { DeviceService } from './device-service.js';
 import { PairingService } from './pairing-service.js';
 import type { RelayConnection } from './relay-connection.js';
 import { normalizeRelayUrl } from './relay-url.js';
+
+/** 규격이 받는 가장 큰 개수입니다. */
+const MAX_BADGE = 99;
 
 export type RelayStatus =
   'unregistered' | 'locked' | 'connecting' | 'connected' | 'disconnected' | 'rejected';
@@ -133,6 +143,25 @@ export class RelayService {
 
   sendSnapshot(snapshot: Snapshot): void {
     this.#connection?.link.sendSnapshot(snapshot);
+  }
+
+  /** 폰에 푸시를 보냅니다. 중계 서버에는 종류와 임의의 ID, 개수만 넘깁니다. */
+  async notifyPhone(
+    deviceId: string,
+    { kind, ref, badge }: PhoneNotification,
+  ): Promise<NotifyResult> {
+    const { log } = this.#options;
+    try {
+      const client = this.#status === 'connected' ? this.#connection?.client : undefined;
+      if (!client) throw new RelayRequestError('DISCONNECTED');
+      await client.requestPush({ to: deviceId, kind, ref, badge: Math.min(badge, MAX_BADGE) });
+      log('phone.notified', { deviceId, kind });
+      return 'sent';
+    } catch (error) {
+      if (!(error instanceof RelayRequestError)) throw error;
+      log('phone.notify_failed', { deviceId, kind, code: error.code });
+      return error.code === 'DISCONNECTED' ? 'retry' : 'unavailable';
+    }
   }
 
   /** 서버에 등록하기 전에 저장합니다. 순서가 바뀌면 등록만 되고 키를 잃을 수 있습니다. */

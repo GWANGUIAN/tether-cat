@@ -4,6 +4,10 @@ import {
   decodeFrame,
   MAX_FRAME_BYTES,
   PAIRING_WINDOW_MS,
+  type PhoneRelayRequest,
+  phoneRelayRequestSchema,
+  type PushTarget,
+  pushTargetSchema,
   RELAY_PING,
   RELAY_PONG,
   type RelayErrorCode,
@@ -15,6 +19,7 @@ import {
 import type { Env, HubApi } from './env.js';
 import { log } from './log.js';
 import { pairingDirectory } from './pairing-directory.js';
+import { sendPush } from './push/send-push.js';
 import { type Peer, type PeerRole, type PendingPeer, readPeer, writePeer } from './peer.js';
 import { type BucketOptions, TokenBucket } from './token-bucket.js';
 
@@ -23,7 +28,8 @@ const MAX_PENDING = 8;
 /** PC가 동시에 처리하는 연결 과정의 수와 같습니다. */
 const MAX_GUESTS = 4;
 const MAX_PHONES = 10;
-const MAX_TEXT_CHARS = 1024;
+/** 푸시 구독 주소와 토큰이 가장 깁니다. */
+const MAX_TEXT_CHARS = 4096;
 /** 등록되지 않은 폰은 연결 과정에 필요한 작은 봉투만 보낼 수 있습니다. */
 const MAX_GUEST_FRAME_BYTES = 4096;
 /** 제안이 끝나기 직전에 시작한 폰이 확인 숫자를 비교할 시간(2분)을 남깁니다. */
@@ -38,6 +44,7 @@ const LIMITS: Record<PeerRole, BucketOptions> = {
 const PC_KEY = 'pc';
 const PAIRING_KEY = 'pairingUntil';
 const PHONE_PREFIX = 'phone:';
+const PUSH_PREFIX = 'push:';
 
 interface PcRecord {
   deviceId: string;
@@ -113,7 +120,7 @@ export class Hub extends DurableObject<Env> implements HubApi {
       this.#reject(socket, 'RATE_LIMITED');
       return;
     }
-    if (typeof data === 'string') await this.#handleRequest(socket, peer.role, data);
+    if (typeof data === 'string') await this.#handleRequest(socket, peer, data);
     else this.#forward(socket, peer.deviceId, peer.role, data);
   }
 
@@ -202,8 +209,21 @@ export class Hub extends DurableObject<Env> implements HubApi {
     else send(socket, { type: 'error', code: 'PEER_OFFLINE' });
   }
 
-  async #handleRequest(socket: WebSocket, role: PeerRole, data: string): Promise<void> {
-    const request = role === 'pc' ? relayRequestSchema.safeParse(parseText(data)).data : undefined;
+  async #handleRequest(
+    socket: WebSocket,
+    { role, deviceId }: { role: PeerRole; deviceId: string },
+    data: string,
+  ): Promise<void> {
+    const message = parseText(data);
+    if (role === 'phone') {
+      const request = phoneRelayRequestSchema.safeParse(message).data;
+      if (request) {
+        this.#setPushTarget(deviceId, request);
+        send(socket, { type: 'ack', id: request.id });
+        return;
+      }
+    }
+    const request = role === 'pc' ? relayRequestSchema.safeParse(message).data : undefined;
     if (!request) {
       this.#reject(socket, 'INVALID_MESSAGE');
       return;
@@ -228,7 +248,43 @@ export class Hub extends DurableObject<Env> implements HubApi {
         this.#closePairing();
         await this.#forgetCode();
         return undefined;
+      case 'push.request':
+        return this.#push(request);
     }
+  }
+
+  /** 폰은 자신의 주소만 바꿀 수 있습니다. */
+  #setPushTarget(deviceId: string, request: PhoneRelayRequest): void {
+    const { kv } = this.ctx.storage;
+    if (request.type === 'push.register') {
+      kv.put(PUSH_PREFIX + deviceId, request.target);
+      log({ event: 'push.registered', deviceId, reason: request.target.service });
+    } else {
+      kv.delete(PUSH_PREFIX + deviceId);
+      log({ event: 'push.unregistered', deviceId });
+    }
+  }
+
+  async #push({
+    to,
+    kind,
+    ref,
+    badge,
+  }: Extract<RelayRequest, { type: 'push.request' }>): Promise<RelayErrorCode | undefined> {
+    const target = this.#pushTarget(to);
+    if (!target) return 'PUSH_UNAVAILABLE';
+    const result = await sendPush(this.env, target, { kind, ref, badge });
+    log({ event: 'push.sent', deviceId: to, reason: result });
+    if (result === 'sent') return undefined;
+    // 보내는 동안 폰이 새 주소를 등록했으면 지우지 않습니다.
+    if (result === 'expired' && isSameTarget(this.#pushTarget(to), target)) {
+      this.ctx.storage.kv.delete(PUSH_PREFIX + to);
+    }
+    return 'PUSH_UNAVAILABLE';
+  }
+
+  #pushTarget(deviceId: string): PushTarget | undefined {
+    return pushTargetSchema.safeParse(this.ctx.storage.kv.get(PUSH_PREFIX + deviceId)).data;
   }
 
   #registerPhone(deviceId: string, publicKey: string): RelayErrorCode | undefined {
@@ -250,6 +306,7 @@ export class Hub extends DurableObject<Env> implements HubApi {
       await this.ctx.storage.deleteAll();
     } else {
       this.ctx.storage.kv.delete(PHONE_PREFIX + deviceId);
+      this.ctx.storage.kv.delete(PUSH_PREFIX + deviceId);
       const socket = this.#find(deviceId);
       if (socket) this.#reject(socket, 'NOT_REGISTERED');
     }
@@ -357,6 +414,10 @@ export class Hub extends DurableObject<Env> implements HubApi {
       if (role === 'pc' || otherPeer.role === 'pc') send(other, offline);
     }
   }
+}
+
+function isSameTarget(a: PushTarget | undefined, b: PushTarget): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** 형식이 틀리면 `undefined`를 돌려줍니다. */

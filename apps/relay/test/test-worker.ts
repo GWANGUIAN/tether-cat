@@ -1,3 +1,4 @@
+import { setPushAnswers, takePushes } from './fake-push-servers.js';
 import { Hub as RealHub, default as worker, Pairing as RealPairing } from '../src/index.js';
 import type { Env } from '../src/env.js';
 
@@ -40,6 +41,11 @@ export default {
     }
     if (pathname === '/test/clock/start') {
       stoppedAt = undefined;
+      return new Response(null, { status: 204 });
+    }
+    if (pathname === '/test/pushes') {
+      if (request.method === 'GET') return Response.json(takePushes());
+      setPushAnswers(await request.json());
       return new Response(null, { status: 204 });
     }
     if (pathname === '/test/storage') {

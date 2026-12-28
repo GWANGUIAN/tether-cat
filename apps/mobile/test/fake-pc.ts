@@ -1,9 +1,12 @@
+import type { PushSupport, PushTarget } from '@tethercat/protocol/relay';
 import type { ClientLink, LinkEvents } from '@tethercat/client';
 import { createId, type ExecutableRequest } from '@tethercat/link';
 import {
   AppErrorException,
   createAppError,
   type MyInfo,
+  type NotificationSettings,
+  type PendingRequest,
   type ReceivedRoomEvent,
   type PermissionMode,
   type RoomEvent,
@@ -37,6 +40,15 @@ const CHUNK = 192 * 1024;
 export class FakePc {
   readonly rooms = new Map<string, FakeRoom>();
   readonly requests: ExecutableRequest[] = [];
+  /** 폰이 보고 있다고 알린 방입니다. */
+  viewing: string | undefined;
+  /** 폰이 알려 준 알림 설정입니다. */
+  notifications: NotificationSettings | undefined;
+  /** 알림의 `ref`와 그 방입니다. */
+  readonly refs = new Map<string, string>();
+  pendingRequests: PendingRequest[] = [];
+  pushSupport: PushSupport = { fcm: true };
+  pushTarget: PushTarget | undefined;
   /** 다음 되돌리기의 결과입니다. */
   undoResults: UndoResult[] = [];
   /** 폰에서 등록한 내 정보입니다. */
@@ -73,6 +85,10 @@ export class FakePc {
       reconnectNow: () => {},
       request: async (request, schema) => schema.parse(await this.#execute(request)),
       readBlobChunk: (blobId, offset) => this.#readChunk(blobId, offset),
+      readPushSupport: async () => this.pushSupport,
+      setPushTarget: async (target) => {
+        this.pushTarget = target;
+      },
     };
   };
 
@@ -203,7 +219,7 @@ export class FakePc {
       rooms: [...this.rooms].map(([id, room]) => summaryOf(id, room)),
       workspaces: this.workspaces,
       connectors: this.connectors,
-      pendingRequests: [],
+      pendingRequests: this.pendingRequests,
       pc: { name: '내 PC', claude: 'ready', browser: 'ready', paused: this.paused },
     };
   }
@@ -227,6 +243,14 @@ export class FakePc {
   }
 
   async #execute(request: ExecutableRequest): Promise<unknown> {
+    if (request.type === 'room.view') {
+      this.viewing = request.roomId;
+      return null;
+    }
+    if (request.type === 'notification.update') {
+      this.notifications = request.settings;
+      return null;
+    }
     this.requests.push(request);
     if (this.failNext) {
       const error = this.failNext;
@@ -280,6 +304,11 @@ export class FakePc {
         const { roomId, runId, paths } = request;
         if (result.status === 'done') this.add(roomId, { type: 'files.undone', runId, paths });
         return result;
+      }
+      case 'notification.open': {
+        const roomId = this.refs.get(request.ref);
+        if (roomId !== undefined) return { roomId };
+        throw new AppErrorException(createAppError('NOT_FOUND', '이미 지워진 작업입니다.'));
       }
       case 'my_info.read':
         return this.myInfo;

@@ -77,4 +77,8 @@ export const migrations: readonly string[] = [
     ORDER BY seq DESC LIMIT 1
   );
   `,
+  // 5: 폰마다 정하는 알림 설정
+  `
+  ALTER TABLE devices ADD COLUMN notifications TEXT;
+  `,
 ];

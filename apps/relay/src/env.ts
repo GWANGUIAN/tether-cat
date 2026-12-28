@@ -19,4 +19,10 @@ export interface Env {
   VERSION: WorkerVersionMetadata;
   /** PC를 처음 등록할 때만 확인하는 키입니다. */
   REGISTRATION_KEY?: string;
+  /** Firebase 서비스 계정 파일의 내용입니다. 없으면 안드로이드 알림을 보내지 않습니다. */
+  FCM_SERVICE_ACCOUNT?: string;
+  /** 웹 푸시를 서명하는 JWK입니다. 없으면 아이폰 알림을 보내지 않습니다. */
+  VAPID_PRIVATE_KEY?: string;
+  /** 아이폰에서 알림을 누르면 열리는 웹 앱의 주소입니다. */
+  WEB_APP_URL?: string;
 }

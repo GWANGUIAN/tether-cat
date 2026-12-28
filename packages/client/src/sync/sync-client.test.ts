@@ -128,6 +128,9 @@ class FakePc {
       this.link.sendSnapshot(this.snapshot());
       return null;
     }
+    if (request.type === 'notification.open') {
+      return { roomId: [...this.rooms.keys()][0] };
+    }
     if (request.type === 'my_info.read') {
       return { enabled: true, values: MY_INFO, sites: [], uses: [] };
     }
@@ -163,8 +166,8 @@ function world() {
       onRevoked,
       log,
       now: () => clock.now() + skew.ms,
-      openLink: (events) =>
-        new PhoneLink({
+      openLink: (events) => {
+        const link = new PhoneLink({
           ...events,
           identity: phoneIdentity,
           pc: { deviceId: pcId, name: '내 PC', linkPublicKey: pcIdentity.linkKeys.publicKey },
@@ -176,7 +179,18 @@ function world() {
           },
           clock,
           random: seededRandom(3),
-        }),
+        });
+        return {
+          start: () => link.start(),
+          stop: () => link.stop(),
+          reconnectNow: () => link.reconnectNow(),
+          request: (request, schema) => link.request(request, schema),
+          readBlobChunk: (blobId, offset) => link.readBlobChunk(blobId, offset),
+          // 푸시 등록은 중계 서버와 직접 하며 `packages/link`에서 시험합니다.
+          readPushSupport: async () => ({ fcm: false }),
+          setPushTarget: async () => {},
+        };
+      },
     });
     await client.start();
     return client;
@@ -671,4 +685,42 @@ it('PC에서 해제하면 저장한 내용을 모두 지웁니다', async () => 
   expect(store.data).toMatchObject({ version: undefined, snapshot: undefined });
   expect(store.data.events.size).toBe(0);
   expect(await store.readDraft(roomId)).toBeUndefined();
+});
+
+describe('알림', () => {
+  it('보고 있는 방을 알리고, 다시 연결하면 또 알립니다', async () => {
+    const { clock, openApp, pc, setOnline } = world();
+    const roomId = pc.addRoom(1);
+    const client = await openApp();
+    const views = () =>
+      pc.executed.flatMap((request) => (request.type === 'room.view' ? [request.roomId] : []));
+    client.viewRoom(roomId);
+    await clock.advance(1000);
+    expect(views()).toEqual([roomId]);
+    client.viewRoom(roomId);
+    setOnline(false);
+    await clock.advance(1000);
+    setOnline(true);
+    client.reconnectNow();
+    await clock.advance(1000);
+    expect(views()).toEqual([roomId, roomId]);
+    client.viewRoom(undefined);
+    await clock.advance(1000);
+    expect(views()).toEqual([roomId, roomId, undefined]);
+  });
+
+  it('누른 알림의 방을 PC에 물어보고, 끊겨 있으면 던집니다', async () => {
+    const { clock, openApp, pc, setOnline } = world();
+    const roomId = pc.addRoom(1);
+    const client = await openApp();
+    await clock.advance(1000);
+    const found = client.findNotificationRoom(createId());
+    await clock.advance(1000);
+    await expect(found).resolves.toBe(roomId);
+    setOnline(false);
+    await clock.advance(1000);
+    await expect(client.findNotificationRoom(createId())).rejects.toMatchObject({
+      appError: { code: 'PC_OFFLINE' },
+    });
+  });
 });

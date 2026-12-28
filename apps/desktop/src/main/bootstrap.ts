@@ -17,6 +17,7 @@ import {
   createPhoneRequests,
   findRoomFolder,
   MyInfoService,
+  Notifier,
   RoomService,
   systemClock,
   WorkspaceService,
@@ -160,6 +161,7 @@ export function bootstrap({
     onEvent: (event) => {
       devChat?.onEvent(event);
       relay.notifyEvents(event.roomId);
+      notifier.onEvent(event);
       if (changesRoomList(event)) stateChanged();
       if (event.type !== 'run.finished') return;
       const { roomId, runId, status, durationMs, stepCount, error } = event;
@@ -183,10 +185,19 @@ export function bootstrap({
   });
   const devChat = devTools ? new DevChat(rooms, store.rooms) : undefined;
 
+  const notifier = new Notifier({
+    devices: store.devices,
+    clock: systemClock,
+    pendingRequests: () => rooms.pendingRequests(),
+    send: (deviceId, notification) => relay.notifyPhone(deviceId, notification),
+    onError: (error) => log.writeError('notify.failed', error),
+  });
+
   const phone = createPhoneRequests({
     pcName,
     store,
     rooms,
+    notifier,
     blobs,
     myInfo,
     connectors,
@@ -217,7 +228,10 @@ export function bootstrap({
     },
     log: log.write,
     onChange: () => publisher.changed(),
-    onPhoneOffline: (deviceId) => rooms.watch.leave(deviceId),
+    onPhoneOffline: (deviceId) => {
+      rooms.watch.leave(deviceId);
+      notifier.leave(deviceId);
+    },
     ...(overrides.network && { network: overrides.network }),
   });
 
@@ -275,6 +289,7 @@ export function bootstrap({
     stop: async (): Promise<void> => {
       publisher.stop();
       snapshots.stop();
+      notifier.stop();
       await rooms.stop();
       await browser.stop();
       connectors.close();

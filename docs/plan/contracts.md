@@ -39,7 +39,8 @@ type Frame = {
 | `device.register`, `device.revoke` | PC → 서버 | 폰 등록과 해제. 해제하면 바로 끊음. PC 자신의 ID를 해제하면 등록 정보를 모두 지움 |
 | `pairing.open`, `pairing.close` | PC → 서버 | 등록되지 않은 폰이 PC에 닿을 수 있는 5분짜리 창. 코드 연결이면 `code`를 넣음 |
 | `ack`, `error` | 서버 → 기기 | PC 요청의 답에는 같은 `id`가 있음. `id`가 없는 `error`는 `PEER_OFFLINE`을 빼고 모두 연결을 끊음 |
-| `push.request` | PC → 서버 | 종류(`attention`/`done`)와 임의의 식별자만. S15 전까지는 거부 |
+| `push.request` | PC → 서버 | 받을 폰, 종류(`attention`/`done`/`failed`), 요청이나 실행의 ID(`ref`), 답을 기다리는 수(`badge`). 보낼 수 없으면 `error` |
+| `push.register`, `push.unregister` | 폰 → 서버 | 자신의 푸시 주소. FCM 토큰이나 웹 푸시 구독이며, 구독 주소는 `https://*.push.apple.com`만 허용 |
 
 - 앱은 이 규격을 직접 다루지 않고 `link`의 `RelayClient`, `registerPc`, `findPcByCode`를 씁니다.
 - 등록되지 않은 폰(손님)은 창이 열린 동안 PC하고만, 작은 봉투만 주고받습니다. 창을 닫으면 바로 끊깁니다.
@@ -53,6 +54,7 @@ type Frame = {
 | `POST /v1/pcs` | PC 최초 등록. 등록 키는 `Authorization` 헤더에 넣음 |
 | `POST /v1/pairing/lookup` | 8자리 코드로 PC 찾기. 코드마다 5번, IP마다 5분에 10번 |
 | `GET /v1/pcs/<PC ID>/connect` | WebSocket 접속 |
+| `GET /v1/push` | 보낼 수 있는 푸시(`fcm`)와 웹 푸시 공개 키(`vapidPublicKey`). 이전 서버에는 없음 |
 
 ## 2. 폰 → PC 요청
 
@@ -70,6 +72,9 @@ type Frame = {
 | `question.respond` | `requestId`, `answers: { [questionId]: string[] }` |
 | `secret.respond` | `requestId`, `response`(`values` 또는 `cancelled`). **저장과 로그 금지.** 로그에는 `describeRequest`만 사용 |
 | `browser.watch` | `roomId`, `enabled` |
+| `room.view` | `roomId?`. 화면에 보이는 방. 이 방의 알림은 보내지 않음. 연결할 때마다 다시 보냄 |
+| `notification.update` | `settings?`. 종류별 켜기, 방해 금지 시간, 끈 방. 없으면 알림을 모두 끔 |
+| `notification.open` | `ref`. 알림의 식별자로 방을 찾아 `{ roomId }`로 답함. 지워진 작업이면 `NOT_FOUND` |
 | `my_info.read` | 없음. `{ enabled, values, sites, uses }`로 답함. 폰은 화면을 여는 동안만 메모리에 둠 |
 | `my_info.save` | `values: { name?, phone?, birthDate? }`. 보낸 항목만 바뀜. `readMyInfo`로 바꾼 형식(`+821012345678`, `1990-05-17`)만 받음. **로그 금지** |
 | `my_info.delete` | `items` |

@@ -1,5 +1,7 @@
 import type { LocalStore, SecretVault } from '@tethercat/client';
 import type { ThemePreference } from '@tethercat/ui';
+import type { DeviceLock } from './device-lock.js';
+import type { PhoneNotifications } from './notifications.js';
 
 export type QrScan =
   | { status: 'scanned'; text: string }
@@ -41,6 +43,10 @@ export interface Platform {
   keepsScrollPosition: boolean;
   /** 로그인 값을 이 폰에서 입력할 수 있는지입니다. `opt-in`이면 설정에서 켜야 합니다. */
   secretInput: 'always' | 'opt-in';
+  notifications: PhoneNotifications;
+  lock: DeviceLock;
+  /** 다른 앱에서 공유한 글입니다. 공유 목록에 나타날 수 없는 아이폰에는 없습니다. */
+  onShare?: (listener: (text: string) => void) => Unsubscribe;
   /** 채팅을 보거나 작업이 진행 중인지 알립니다. 웹 앱은 그동안 새 버전으로 바꾸지 않습니다. */
   setBusy(busy: boolean): void;
   /** 상태 표시줄의 글자색을 테마에 맞춥니다. */

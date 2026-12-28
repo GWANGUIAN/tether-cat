@@ -3,6 +3,7 @@ import {
   deviceIdSchema,
   PAIRING_LOOKUP_PATH,
   pairingLookupRequestSchema,
+  PUSH_SUPPORT_PATH,
   REGISTER_PC_PATH,
   registerPcRequestSchema,
 } from '@tethercat/protocol/relay';
@@ -11,6 +12,7 @@ import { clientKey } from './client-ip.js';
 import type { Env } from './env.js';
 import { log } from './log.js';
 import { pairingDirectory } from './pairing-directory.js';
+import { pushSupport } from './push/send-push.js';
 import { hasRegistrationKey } from './registration-key.js';
 
 export { Hub } from './hub.js';
@@ -49,6 +51,7 @@ type Handler = (request: Request, env: Env) => Promise<Response>;
 function route(request: Request, pathname: string): Handler | undefined {
   if (request.method === 'POST' && pathname === REGISTER_PC_PATH) return registerPc;
   if (request.method === 'POST' && pathname === PAIRING_LOOKUP_PATH) return lookupCode;
+  if (request.method === 'GET' && pathname === PUSH_SUPPORT_PATH) return readPushSupport;
   const pcDeviceId = deviceIdSchema.safeParse(pathname.split('/')[3]).data;
   if (request.method !== 'GET' || !pcDeviceId || pathname !== connectPath(pcDeviceId)) {
     return undefined;
@@ -83,6 +86,10 @@ async function lookupCode(request: Request, env: Env): Promise<Response> {
   log({ event: 'pairing.lookup', reason });
   if (!('error' in result)) return Response.json(result, { headers: CORS_HEADERS });
   return failure(result.error === 'NOT_FOUND' ? 404 : 429, result.error, CORS_HEADERS);
+}
+
+async function readPushSupport(_: Request, env: Env): Promise<Response> {
+  return Response.json(pushSupport(env), { headers: CORS_HEADERS });
 }
 
 /** 형식이 틀리거나 너무 크면 `undefined`를 돌려줍니다. */
