@@ -48,6 +48,17 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   }),
   /** 방과 그 방의 기록을 모두 지웁니다. 하던 작업은 멈춥니다. 되돌릴 수 없으므로 사용자에게 확인한 뒤에만 씁니다. */
   request('room.delete').extend({ roomId: uuidSchema }),
+  /**
+   * `messageId`의 답변까지의 대화로 새 방을 만듭니다. 결과는 `forkResultSchema`입니다. 파일은 그때로
+   * 되돌아가지 않고 두 방이 같은 폴더를 씁니다.
+   */
+  request('room.fork').extend({
+    roomId: uuidSchema,
+    /** `checkpoint`가 있는 `message.assistant` 이벤트의 `id`입니다. */
+    messageId: uuidSchema,
+    /** 폰이 정합니다. 이미 있으면 새로 만들지 않습니다. */
+    newRoomId: uuidSchema,
+  }),
   request('room.history').extend({
     roomId: uuidSchema,
     beforeSeq: seqSchema,
@@ -327,6 +338,9 @@ export const searchHitSchema = z.object({
 export type SearchHit = z.infer<typeof searchHitSchema>;
 /** `room.search`의 결과입니다. */
 export const searchResultSchema = z.object({ hits: z.array(searchHitSchema) });
+
+/** `room.fork`의 결과입니다. `lastSeq`까지가 복사한 대화입니다. */
+export const forkResultSchema = z.object({ lastSeq: cursorSchema });
 
 export const usageLimitSchema = z.object({
   kind: z.enum(['five_hour', 'seven_day']),

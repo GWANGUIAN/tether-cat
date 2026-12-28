@@ -56,6 +56,7 @@ function setUp({
   const blobs = new MemoryBlobStore();
   const folder = { find: async () => workFolder };
   const deletedFolders: string[] = [];
+  const forked: string[] = [];
   const service = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
@@ -66,6 +67,7 @@ function setUp({
     changes: new ChangeStore(changes),
     findFolder: () => folder.find(),
     deletePrivateFolder: async (roomId) => void deletedFolders.push(roomId),
+    onForked: (roomId) => forked.push(roomId),
     onEvent: (event) => published.push(event),
     onEphemeral: (item) => item.kind === 'text.delta' && deltas.push(item.text),
     onError: (error) => errors.push(error),
@@ -86,6 +88,7 @@ function setUp({
     errors,
     folder,
     deletedFolders,
+    forked,
     blobs,
     room,
     events,
@@ -537,6 +540,135 @@ describe('방 삭제', () => {
     app.runner.deleteSession = deleteSession;
     await app.service.delete(id);
     expect(app.store.rooms.list()).toEqual([]);
+  });
+});
+
+type App = ReturnType<typeof setUp>;
+const remember: FakeScript = async (turn) => turn.say(turn.history.join(', '));
+/** `markdown`의 답변에서 나눕니다. */
+const forkAt = async (app: App, roomId: string, markdown: string) => {
+  const answer = app
+    .events(roomId)
+    .find((event) => event.type === 'message.assistant' && event.markdown === markdown);
+  const newRoomId = randomUUID();
+  await app.service.fork({ roomId, messageId: answer?.id ?? randomUUID(), newRoomId });
+  return newRoomId;
+};
+const talk = async (app: App, id: string, text: string) => {
+  await app.send(id, text);
+  await app.clock.advance(0);
+};
+
+describe('대화 나누기', () => {
+  it('고른 답변까지만 옮기고, 그 뒤로는 서로 영향을 주지 않습니다', async () => {
+    const app = setUp({ script: remember });
+    const id = app.create();
+    app.service.update(id, { title: '여행', pinned: true, permissionMode: 'read_only' });
+    await talk(app, id, '하나');
+    await talk(app, id, '둘');
+    app.published.length = 0;
+    const fork = await forkAt(app, id, '하나');
+    expect(app.room(fork)).toMatchObject({
+      title: '여행 (분기)',
+      titleSource: 'auto',
+      permissionMode: 'read_only',
+      pinned: false,
+      folderId: id,
+      lastMessage: { from: 'assistant', text: '하나' },
+    });
+    expect(app.statusOf(fork)).toBe('done');
+    expect(app.types(fork)).toEqual([
+      'message.user',
+      'run.started',
+      'message.received',
+      'message.assistant',
+      'run.finished',
+    ]);
+    // 이미 있던 대화라 새 일로 알리지 않습니다.
+    expect(app.published).toEqual([]);
+    expect(app.forked).toEqual([fork]);
+    const idsOf = (roomId: string) =>
+      app.events(roomId).flatMap((event) => [event.id, event.runId ?? event.id]);
+    expect(idsOf(fork).filter((value) => idsOf(id).includes(value))).toEqual([]);
+
+    await talk(app, fork, '셋');
+    await talk(app, id, '넷');
+    expect(app.replies(fork)).toEqual(['하나', '하나, 셋']);
+    expect(app.replies(id)).toEqual(['하나', '하나, 둘', '하나, 둘, 넷']);
+
+    // 나눈 방에서도 옮겨 온 답변에서 다시 나눌 수 있습니다.
+    const again = await forkAt(app, fork, '하나');
+    expect(app.room(again)).toMatchObject({ title: '여행 (분기) (분기)', folderId: id });
+    await talk(app, again, '다섯');
+    expect(app.replies(again)).toEqual(['하나', '하나, 다섯']);
+    await app.service.fork({ roomId: id, messageId: randomUUID(), newRoomId: again });
+    expect(app.replies(again)).toHaveLength(2);
+  });
+
+  it('작업 도중의 답변에서 나누면 그 뒤의 지시, 단계, 승인은 옮기지 않습니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        await turn.say('시작합니다');
+        await turn.useTool('send_mail', { to: 'a' });
+        await turn.say('보냈습니다');
+      },
+    });
+    const id = app.create();
+    await app.send(id, '메일 보내 줘');
+    await vi.waitFor(() => expect(app.types(id)).toContain('approval.requested'));
+    await app.send(id, '하나 더');
+    app.service.respondToApproval(requestIdOf(app.events(id)), { outcome: 'allowed' });
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('done');
+    const fork = await forkAt(app, id, '시작합니다');
+    expect(app.types(fork)).toEqual([
+      'message.user',
+      'run.started',
+      'message.received',
+      'message.assistant',
+      'run.finished',
+    ]);
+    expect(app.statusOf(fork)).toBe('done');
+    expect(app.service.pendingRequests()).toEqual([]);
+  });
+
+  it('작업 중이거나 기록이 없는 답변에서는 나누지 않습니다', async () => {
+    const app = setUp({ script: remember });
+    const id = app.create();
+    await talk(app, id, '하나');
+    await expect(forkAt(app, id, '없는 답변')).rejects.toThrow('NOT_FOUND');
+    await app.runner.deleteSession(app.room(id).sessionId ?? '');
+    await expect(forkAt(app, id, '하나')).rejects.toThrow('NOT_FOUND');
+    app.runner.script = hang;
+    const busy = app.create();
+    await app.send(busy, '하나');
+    await expect(forkAt(app, busy, '하나')).rejects.toThrow('INVALID_INPUT');
+    expect(app.store.rooms.list()).toHaveLength(2);
+    expect(app.runner.sessionIds).toHaveLength(1);
+  });
+
+  it('첨부 파일과 전용 폴더는 함께 쓰는 방이 모두 없어질 때 지웁니다', async () => {
+    const workFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-fork-')));
+    const app = setUp({ script: remember, workFolder });
+    const id = app.create();
+    const data = new TextEncoder().encode('%PDF');
+    const file = { blobId: randomUUID(), name: 'a.pdf', mime: 'application/pdf', size: 4 };
+    await app.blobs.writeUpload(file.blobId, { offset: 0, totalSize: 4, data });
+    const message = { roomId: id, text: '하나', delivery: 'next' as const, attachments: [file] };
+    await app.service.send({ ...message, clientMessageId: randomUUID() });
+    await app.clock.advance(0);
+    const fork = await forkAt(app, id, '하나');
+
+    await app.service.delete(id);
+    expect(app.deletedFolders).toEqual([]);
+    expect(await app.blobs.readAll(file.blobId)).toHaveLength(4);
+    await talk(app, fork, '둘');
+    expect(app.replies(fork)).toEqual(['하나', '하나, 둘']);
+    await app.service.delete(fork);
+    expect(app.deletedFolders).toEqual([id]);
+    await expect(app.blobs.readAll(file.blobId)).rejects.toThrow('NOT_FOUND');
+    expect(app.runner.sessionIds).toEqual([]);
+    rmSync(workFolder, { recursive: true });
   });
 });
 

@@ -375,7 +375,13 @@ export class ActiveRun {
       case 'message': {
         const id = this.#answer?.id ?? randomUUID();
         this.#answer = undefined;
-        this.#append({ type: 'message.assistant', id, markdown: event.markdown });
+        const { markdown, checkpoint } = event;
+        this.#append({
+          type: 'message.assistant',
+          id,
+          markdown,
+          ...(checkpoint !== undefined && { checkpoint }),
+        });
         return;
       }
       case 'step.started':

@@ -46,6 +46,8 @@ export interface Room {
   permissionMode: PermissionMode;
   connectorIds: string[];
   workspaceId?: string;
+  /** 다른 방의 전용 폴더를 함께 쓰면 그 방의 ID입니다. 그 방은 이미 지워졌을 수 있습니다. */
+  folderId?: string;
   model?: string;
   /** 이전 대화를 이어 갈 때 쓰는 에이전트의 세션입니다. */
   sessionId?: string;
@@ -69,7 +71,9 @@ export type NewRoom = Omit<
 
 /** 순번은 이벤트를 더할 때만 바뀝니다. `sessionId`를 `null`로 주면 지웁니다. */
 export type RoomChanges = Partial<
-  Omit<Room, 'id' | 'lastSeq' | 'workspaceId' | 'sessionId'> & { sessionId: string | null }
+  Omit<Room, 'id' | 'lastSeq' | 'workspaceId' | 'folderId' | 'sessionId'> & {
+    sessionId: string | null;
+  }
 >;
 
 /** 종류마다 따로 뺍니다. 그냥 `Omit`을 쓰면 공통 필드만 남습니다. */

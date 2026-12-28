@@ -65,6 +65,7 @@ type Frame = {
 | `room.update` | `roomId`, `title?`, `pinned?`, `archived?`, `permissionMode?`, `connectorIds?`, `model?` |
 | `room.history` | `roomId`, `beforeSeq`, `limit` |
 | `room.delete` | `roomId`. 하던 작업을 멈추고 대화, 첨부 파일, 되돌리기용 원본, Claude의 대화 기록, 방의 전용 폴더를 지움. 사용자가 등록한 폴더는 건드리지 않음. 되돌릴 수 없어 폰에서 확인받고 보냄 |
+| `room.fork` | `roomId`, `messageId`(`checkpoint`가 있는 답변), `newRoomId`(폰이 정함). 그 답변까지의 대화로 새 방을 만들고 `{ lastSeq }`로 답함. 파일은 되돌아가지 않고 두 방이 같은 폴더를 씀. 작업 중이면 거부 |
 | `room.search` | `query`, `limit`. 모든 방의 내 메시지와 답변, 첨부한 파일의 이름에서 찾아 `{ hits }`로 답함. 최근 것부터이며 항목마다 `roomId`, `seq`, `ts`, `from`, `snippet`(찾은 말의 앞뒤) |
 | `usage.read` | 없음. Claude 구독의 한도를 `{ limits }`로 답함. 항목마다 `kind`(`five_hour`, `seven_day`), `percent`, `resetsAt?`. 알 수 없는 한도는 빼므로 비어 있을 수 있음 |
 | `message.send` | `roomId`, `text`, `attachments`, `delivery: 'next' \| 'now'` |
@@ -124,7 +125,7 @@ type Frame = {
 | `message.user` | `text`, `attachments`, `clientMessageId` |
 | `message.received` | `messageId`. 에이전트가 지시를 읽음 |
 | `message.cancelled` | `messageId`. 읽기 전에 사용자가 취소함 |
-| `message.assistant` | `markdown` |
+| `message.assistant` | `markdown`, `checkpoint?`(있으면 이 답변부터 대화를 나눌 수 있음) |
 | `run.started` | `trigger: 'user' \| 'schedule'` |
 | `run.finished` | `status: 'done' \| 'failed' \| 'interrupted'`, `durationMs`, `stepCount`, `error?` |
 | `step.started` | `stepId`, `parentId?`, `kind`, `label` |

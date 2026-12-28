@@ -17,6 +17,10 @@ export interface ChatActions {
   sendText: (text: string, attachments?: readonly FileRef[]) => void;
   /** 보내지 않고 입력창에 넣습니다. */
   putInComposer: (text: string, attachments: readonly FileRef[]) => void;
+  /** 이 답변까지의 대화로 새 채팅을 만들고 그 ID를 돌려줍니다. */
+  fork: (messageId: string) => Promise<string>;
+  /** 이 채팅을 닫고 다른 채팅을 엽니다. */
+  openRoom: (roomId: string) => void;
   /** 작업 상세를 엽니다. */
   openRun: (runId: string, tab?: RunTab) => void;
 }

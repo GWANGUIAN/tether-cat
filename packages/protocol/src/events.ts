@@ -170,7 +170,12 @@ const plainEventSchemas = [
   eventBaseSchema.extend({ type: z.literal('message.received'), messageId: uuidSchema }),
   /** 전달되기 전에 사용자가 취소했습니다. */
   eventBaseSchema.extend({ type: z.literal('message.cancelled'), messageId: uuidSchema }),
-  eventBaseSchema.extend({ type: z.literal('message.assistant'), markdown: z.string() }),
+  eventBaseSchema.extend({
+    type: z.literal('message.assistant'),
+    markdown: z.string(),
+    /** 있으면 이 답변까지의 대화로 새 방을 만들 수 있습니다(`room.fork`). 끊긴 답변에는 없습니다. */
+    checkpoint: z.string().min(1).optional(),
+  }),
   eventBaseSchema.extend({
     type: z.literal('run.started'),
     runId: uuidSchema,

@@ -46,7 +46,7 @@ export function describeMessage({
   return text.trim() === '' ? attachments.map(({ name }) => name).join(', ') : text;
 }
 
-function toLastMessage(event: NewRoomEvent): LastMessage | undefined {
+export function toLastMessage(event: NewRoomEvent): LastMessage | undefined {
   if (event.type === 'message.user') {
     return { from: 'user', text: describeMessage(event).slice(0, PREVIEW_LENGTH), ts: event.ts };
   }

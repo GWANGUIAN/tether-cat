@@ -246,7 +246,7 @@ function DeleteForm({
       <p className="text-body">
         대화와 첨부 파일이 PC와 이 폰에서 지워지고 되돌릴 수 없어요.{' '}
         {folder === undefined
-          ? '이 채팅에서 만든 파일도 함께 지워져요.'
+          ? '이 채팅에서만 쓰던 파일도 함께 지워져요.'
           : `작업 폴더 '${folder}'의 파일은 그대로 남아요.`}
       </p>
       {error !== undefined && (

@@ -32,6 +32,8 @@ export interface ChatPageProps {
   focus: RowFocus | undefined;
   connection: ConnectionSummary;
   onBack: () => void;
+  /** 다른 채팅으로 바꿉니다. */
+  onOpenRoom: (roomId: string) => void;
 }
 
 export function ChatPage({
@@ -42,6 +44,7 @@ export function ChatPage({
   focus,
   connection,
   onBack,
+  onOpenRoom,
 }: ChatPageProps) {
   const { roomId } = session;
   const { snapshot, synced } = useSyncExternalStore(client.subscribe, client.getState);
@@ -115,9 +118,14 @@ export function ChatPage({
           })
           .catch(report),
       putInComposer: (text, files) => composer.current?.put(text, files),
+      fork: (messageId) => client.forkRoom(roomId, messageId),
+      openRoom: (id) => {
+        session.close();
+        onOpenRoom(id);
+      },
       openRun: (id, tab = 'process') => setOpenedRun({ id, tab }),
     }),
-    [roomId, client, platform, report, toast],
+    [roomId, client, session, platform, report, toast, onOpenRoom],
   );
 
   const [stopping, stop] = useStop(client, roomId, room, report);

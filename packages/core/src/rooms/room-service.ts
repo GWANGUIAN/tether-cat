@@ -32,7 +32,9 @@ import {
 } from './active-run.js';
 import { hasEveryField, isValidAnswer } from './check-answers.js';
 import { Attachments } from './attachments.js';
-import { describeMessage, RoomLog } from './room-log.js';
+import { copyEvents } from './copy-events.js';
+import { privateFolderId } from './room-folder.js';
+import { describeMessage, RoomLog, toLastMessage } from './room-log.js';
 
 export const MAX_CONCURRENT_RUNS = 2;
 const DEFAULT_TITLE = '새 채팅';
@@ -55,9 +57,11 @@ export interface RoomServiceOptions {
   connectors?: ConnectorPort;
   findFolder: ActiveRunDeps['findFolder'];
   /** 등록한 폴더가 없는 방의 전용 폴더를 지웁니다. 이미 없으면 아무 일도 하지 않습니다. */
-  deletePrivateFolder: (roomId: string) => Promise<void>;
+  deletePrivateFolder: (folderId: string) => Promise<void>;
   /** 저장한 뒤에 순번대로 부릅니다. */
   onEvent: (event: RoomEvent) => void;
+  /** 다른 방의 대화를 복사해 채운 방입니다. 새로 생긴 일이 아니므로 이벤트마다 알리지 않습니다. */
+  onForked: (roomId: string) => void;
   onEphemeral: (item: Ephemeral) => void;
   /** 예상하지 못한 오류입니다. 진단 로그에 남깁니다. */
   onError: (error: unknown) => void;
@@ -79,6 +83,14 @@ export interface RoomUpdate {
   permissionMode?: PermissionMode;
   connectorIds?: string[];
   model?: string;
+}
+
+export interface ForkOptions {
+  roomId: string;
+  /** 새 방의 마지막이 될 답변입니다. */
+  messageId: string;
+  /** 폰이 정한 ID입니다. 이미 있는 방이면 새로 만들지 않습니다. */
+  newRoomId: string;
 }
 
 export interface OutgoingMessage {
@@ -219,6 +231,70 @@ export class RoomService {
   }
 
   /**
+   * 어느 답변까지의 대화로 새 방을 만듭니다. 파일은 그때로 되돌아가지 않으며 두 방이 같은 폴더를 씁니다.
+   * 그 뒤의 대화는 서로 영향을 주지 않습니다.
+   */
+  async fork({ roomId, messageId, newRoomId }: ForkOptions): Promise<Room> {
+    const existing = this.#rooms.get(newRoomId);
+    if (existing) return existing;
+    const { sessionId, ...source } = this.#require(roomId);
+    if (this.#active.has(roomId) || this.#queue.includes(roomId)) {
+      throw failure('INVALID_INPUT', '작업이 끝난 뒤에 나눌 수 있습니다.');
+    }
+    const events = this.#eventsUntil(roomId, messageId);
+    const answer = events.at(-1);
+    if (answer?.type !== 'message.assistant' || !answer.checkpoint || !sessionId) {
+      throw unforkable();
+    }
+    const { runner, findFolder, clock } = this.#options;
+    const folder = await findFolder(source);
+    const { checkpoint } = answer;
+    const fork = await runner.fork({ sessionId, folder, checkpoint });
+    if (!fork) throw unforkable();
+    try {
+      // 나누는 동안 원래 방을 지웠을 수 있습니다.
+      this.#require(roomId);
+      const { title, permissionMode, connectorIds, workspaceId, model } = source;
+      this.#rooms.create({
+        id: newRoomId,
+        title: `${title} (분기)`,
+        updatedAt: clock.now(),
+        pinned: false,
+        archived: false,
+        permissionMode,
+        connectorIds,
+        folderId: privateFolderId(source),
+        ...(workspaceId !== undefined && { workspaceId }),
+        ...(model !== undefined && { model }),
+      });
+      const lastMessage = toLastMessage(answer);
+      this.#rooms.append(newRoomId, copyEvents(events, fork.checkpoints), {
+        status: 'done',
+        titleSource: 'auto',
+        sessionId: fork.sessionId,
+        ...(lastMessage && { lastMessage }),
+      });
+    } catch (error) {
+      this.#rooms.delete(newRoomId);
+      await runner.deleteSession(fork.sessionId).catch(this.#options.onError);
+      throw error;
+    }
+    this.#options.onForked(newRoomId);
+    return this.#require(newRoomId);
+  }
+
+  #eventsUntil(roomId: string, eventId: string): RoomEvent[] {
+    const events: RoomEvent[] = [];
+    for (;;) {
+      const page = this.#rooms.eventsAfter(roomId, events.length, HISTORY_PAGE);
+      const end = page.findIndex(({ id }) => id === eventId);
+      if (end !== -1) return [...events, ...page.slice(0, end + 1)];
+      if (page.length === 0) return [];
+      events.push(...page);
+    }
+  }
+
+  /**
    * 방과 대화, 첨부 파일, 되돌리기용 원본, 에이전트의 기록을 모두 지웁니다. 하던 작업은 멈춥니다.
    * 사용자가 등록한 작업 폴더의 파일은 지우지 않습니다.
    */
@@ -243,7 +319,11 @@ export class RoomService {
     if (sessionId !== undefined) await runner.deleteSession(sessionId);
     for (const runId of Object.keys(this.#replay(roomId).runs)) await changes.delete(runId);
     for (const blobId of this.#rooms.ownBlobs(roomId)) await blobs.delete(blobId);
-    await deletePrivateFolder(roomId);
+    const folderId = privateFolderId(this.#rooms.get(roomId) ?? { id: roomId });
+    const isShared = this.#rooms
+      .list()
+      .some((room) => room.id !== roomId && privateFolderId(room) === folderId);
+    if (!isShared) await deletePrivateFolder(folderId);
     this.#rooms.delete(roomId);
   }
 
@@ -535,6 +615,8 @@ export class RoomService {
     return room;
   }
 }
+
+const unforkable = () => failure('NOT_FOUND', '이 답변의 기록이 남아 있지 않아 나눌 수 없습니다.');
 
 const requestExpired = () => failure('REQUEST_EXPIRED', '이미 처리했거나 시간이 지난 요청입니다.');
 

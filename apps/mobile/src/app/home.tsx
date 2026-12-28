@@ -266,6 +266,7 @@ export function Home({
           focus={room.focus}
           connection={connection}
           onBack={close}
+          onOpenRoom={openRoom}
         />
       )}
       <NotificationAskSheet />

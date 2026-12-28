@@ -128,6 +128,15 @@ class FakePc {
       this.link.sendSnapshot(this.snapshot());
       return null;
     }
+    if (request.type === 'room.fork') {
+      const events = this.rooms.get(request.roomId) ?? [];
+      const copied = events.slice(0, events.findIndex(({ id }) => id === request.messageId) + 1);
+      const { newRoomId } = request;
+      this.rooms.set(newRoomId, []);
+      for (const _ of copied) this.add(newRoomId);
+      this.link.sendSnapshot(this.snapshot());
+      return { lastSeq: copied.length };
+    }
     if (request.type === 'room.delete') {
       this.rooms.delete(request.roomId);
       this.link.sendSnapshot(this.snapshot());
@@ -608,6 +617,27 @@ describe('방 삭제', () => {
     const cache = await store.readCache();
     expect(JSON.stringify(cache)).not.toContain(roomId);
     expect(JSON.stringify(cache)).toContain(other);
+  });
+});
+
+describe('대화 나누기', () => {
+  it('옮긴 대화를 모두 받은 뒤에 끝나고, 안 읽은 것으로 세지 않습니다', async () => {
+    const { clock, openApp, pc } = world();
+    const roomId = pc.addRoom(300);
+    const client = await openApp();
+    await clock.advance(1000);
+    const messageId = pc.rooms.get(roomId)?.[249]?.id ?? '';
+    const forking = client.forkRoom(roomId, messageId);
+    await clock.advance(5000);
+    const newRoomId = await forking;
+    const session = client.openRoom(newRoomId);
+    await session.loaded;
+    expect(session.getView().room.lastSeq).toBe(250);
+    expect(client.reads.getUnread()).toEqual({});
+    // 그 뒤의 답변부터 셉니다.
+    pc.add(newRoomId);
+    await clock.advance(1000);
+    expect(client.reads.getUnread()).toEqual({ [newRoomId]: 1 });
   });
 });
 

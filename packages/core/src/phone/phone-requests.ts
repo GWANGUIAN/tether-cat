@@ -99,6 +99,11 @@ export function createPhoneRequests({
         case 'room.delete':
           await rooms.delete(request.roomId);
           return null;
+        case 'room.fork': {
+          const { roomId, messageId, newRoomId } = request;
+          const { lastSeq } = await rooms.fork({ roomId, messageId, newRoomId });
+          return { lastSeq };
+        }
         case 'room.history':
           return history(request.roomId, request.beforeSeq, request.limit);
         case 'room.search':

@@ -152,7 +152,12 @@ function Conversation({
       row.kind === 'user' && row.messageId !== undefined && outbox.length === 0 && !isActive
         ? findResend(room, row.messageId)
         : undefined;
-    setMenuTarget({ ...target, ...(resend && { resend }) });
+    const canFork = row.kind === 'answer' && row.canFork && isOnline && !isActive;
+    setMenuTarget({
+      ...target,
+      ...(resend && { resend }),
+      ...(canFork && { forkFrom: row.key }),
+    });
   };
 
   return (

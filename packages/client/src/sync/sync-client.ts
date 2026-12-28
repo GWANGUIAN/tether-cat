@@ -11,6 +11,7 @@ import {
   createAppError,
   type FileRef,
   type Ephemeral,
+  forkResultSchema,
   MAX_QUERY_LENGTH,
   type NotificationSettings,
   notificationTargetSchema,
@@ -107,6 +108,8 @@ export class SyncClient {
   readonly #filling = new Map<string, Promise<void>>();
   /** 방마다 쓰고 있는 답변입니다. 열지 않은 방도 모아야 열었을 때 처음부터 보입니다. */
   readonly #answers = new Map<string, readonly StreamingAnswer[]>();
+  /** 이 순번까지 받기를 기다리는 방입니다. */
+  readonly #arrivals = new Set<{ roomId: string; seq: number; resolve: () => void }>();
   readonly #started = Promise.withResolvers<void>();
   #link: ClientLink | undefined;
   #writer: CacheWriter | undefined;
@@ -236,6 +239,29 @@ export class SyncClient {
       ...unsent.map(({ id }) => this.outbox.discard(id)),
       this.saveDraft(roomId, ''),
     ]);
+  }
+
+  /**
+   * 어느 답변까지의 대화로 새 방을 만들고 그 ID를 돌려줍니다. 옮긴 대화를 모두 받은 뒤에 끝나므로 바로
+   * 열 수 있습니다.
+   */
+  async forkRoom(roomId: string, messageId: string): Promise<string> {
+    const newRoomId = this.#createId();
+    const request = {
+      id: this.#createId(),
+      type: 'room.fork',
+      roomId,
+      messageId,
+      newRoomId,
+    } as const;
+    const { lastSeq } = await this.#online().request(request, forkResultSchema);
+    // 이미 본 대화입니다.
+    this.reads.markRead(newRoomId, lastSeq);
+    await new Promise<void>((resolve) => {
+      this.#arrivals.add({ roomId: newRoomId, seq: lastSeq, resolve });
+      this.#settleArrivals();
+    });
+    return newRoomId;
   }
 
   /** PC에 있는 모든 대화에서 찾습니다. 최근 것부터 돌려줍니다. */
@@ -522,6 +548,7 @@ export class SyncClient {
       pcOnline: true,
       snapshot: shareUnchanged(this.#state.get().snapshot, snapshot),
     });
+    this.#settleArrivals();
     if (!isFirst) return;
     this.outbox.setOnline(true);
     this.#watcher.resume();
@@ -537,6 +564,16 @@ export class SyncClient {
     this.reads.count(roomId, [event]);
     for (const session of this.#sessionsOf(roomId)) session.append(event, answers);
     if (event.type === 'message.user') this.outbox.confirm(event.clientMessageId);
+    this.#settleArrivals();
+  }
+
+  #settleArrivals(): void {
+    for (const arrival of this.#arrivals) {
+      const { roomId, seq, resolve } = arrival;
+      if (!this.#hasRoom(roomId) || (this.#writer?.range(roomId)?.lastSeq ?? 0) < seq) continue;
+      this.#arrivals.delete(arrival);
+      resolve();
+    }
   }
 
   #handleEphemeral(items: readonly Ephemeral[]): void {

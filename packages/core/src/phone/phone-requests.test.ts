@@ -44,6 +44,7 @@ function setUp(script: FakeScript = echoScript) {
     changes: new ChangeStore(changesRoot),
     findFolder: async () => 'C:\\work',
     deletePrivateFolder: async () => {},
+    onForked: () => {},
     onEvent: () => {},
     onEphemeral: () => {},
     onError: () => {},

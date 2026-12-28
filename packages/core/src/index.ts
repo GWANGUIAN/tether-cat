@@ -43,6 +43,8 @@ export { MyInfoService, type MyInfoServiceOptions } from './my-info/my-info-serv
 export { splitName } from './my-info/split-name.js';
 export type {
   AgentEvent,
+  AgentFork,
+  AgentForkOptions,
   AgentImage,
   AgentInput,
   AgentRun,

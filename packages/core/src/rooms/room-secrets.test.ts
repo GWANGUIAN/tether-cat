@@ -35,6 +35,7 @@ async function setUp() {
     changes: new ChangeStore(join(tmpdir(), 'tethercat-changes')),
     findFolder: async () => 'C:\\work',
     deletePrivateFolder: async () => {},
+    onForked: () => {},
     onEvent: (event) => events.push(event),
     onEphemeral: () => {},
     onError: (error) => {

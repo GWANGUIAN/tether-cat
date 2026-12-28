@@ -70,6 +70,7 @@ export function describeStore(name: string, open: () => Store): void {
         pinned: true,
         connectorIds: ['gmail'],
         workspaceId: workspace.id,
+        folderId: older.id,
         model: 'sonnet',
       });
       store.rooms.create(older);

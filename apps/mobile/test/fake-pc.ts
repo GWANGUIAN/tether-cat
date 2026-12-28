@@ -157,8 +157,9 @@ export class FakePc {
     this.add(roomId, { type: 'message.received', messageId });
   }
 
-  answer(roomId: string, markdown: string, id = createId()): string {
-    return this.add(roomId, { type: 'message.assistant', markdown, id });
+  answer(roomId: string, markdown: string, id = createId(), checkpoint?: string): string {
+    const answer = { type: 'message.assistant', markdown, id } as const;
+    return this.add(roomId, { ...answer, ...(checkpoint !== undefined && { checkpoint }) });
   }
 
   startRun(roomId: string): string {
@@ -312,6 +313,19 @@ export class FakePc {
         room.connectorIds = request.connectorIds ?? room.connectorIds ?? [];
         this.#link?.onSnapshot(this.#snapshot());
         return null;
+      }
+      case 'room.fork': {
+        const { title, events } = this.#room(request.roomId);
+        const end = events.findIndex(({ id }) => id === request.messageId) + 1;
+        this.rooms.set(request.newRoomId, {
+          title: `${title} (분기)`,
+          events: [],
+          archived: false,
+          permissionMode: 'ask',
+        });
+        for (const { roomId: _, seq: __, id: ___, ...event } of events.slice(0, end))
+          this.add(request.newRoomId, event);
+        return { lastSeq: end };
       }
       case 'room.delete':
         this.#room(request.roomId);

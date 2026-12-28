@@ -176,6 +176,10 @@ export function bootstrap({
         claude.refresh().catch((failure: unknown) => log.writeError('claude.failed', failure));
       }
     },
+    onForked: (roomId) => {
+      relay.notifyEvents(roomId);
+      stateChanged();
+    },
     onEphemeral: (item) => {
       devChat?.onEphemeral(item);
       relay.sendEphemeral(item);

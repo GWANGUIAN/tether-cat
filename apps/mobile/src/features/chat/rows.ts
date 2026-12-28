@@ -45,6 +45,8 @@ export type Row = RowBase &
         text: string;
         /** 쓰는 중이면 없습니다. */
         ts?: number;
+        /** 이 답변까지의 대화로 새 채팅을 만들 수 있습니다. */
+        canFork: boolean;
         isFirst: boolean;
         isLast: boolean;
       }
@@ -102,6 +104,7 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
         seq: item.seq,
         text: item.markdown,
         ts: item.ts,
+        canFork: item.canFork,
         isFirst: true,
         isLast: true,
       });
@@ -202,6 +205,7 @@ const streamingRow = ({ id, text }: StreamingAnswer): Row => ({
   kind: 'answer',
   key: id,
   text,
+  canFork: false,
   isFirst: true,
   isLast: true,
 });

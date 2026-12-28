@@ -22,8 +22,27 @@ export interface AgentRunner {
   start(request: AgentRunRequest): AgentRun;
   /** 에이전트가 제목을 정하지 않았을 때 작은 모델로 만듭니다. 만들지 못하면 `undefined`입니다. */
   createTitle(text: string): Promise<string | undefined>;
+  /**
+   * `checkpoint`의 답변까지 기억하는 새 대화를 만듭니다. 원래 대화는 그대로입니다. 그 답변이 기록에
+   * 남아 있지 않으면 `undefined`입니다.
+   */
+  fork(options: AgentForkOptions): Promise<AgentFork | undefined>;
   /** 에이전트가 보관한 대화 기록을 지웁니다. 이미 없으면 아무 일도 하지 않습니다. */
   deleteSession(sessionId: string): Promise<void>;
+}
+
+export interface AgentForkOptions {
+  sessionId: string;
+  /** 대화를 하던 작업 폴더입니다. 새 대화도 이 폴더에서 이어 가야 합니다. */
+  folder: string;
+  /** `message` 이벤트에 있던 값입니다. */
+  checkpoint: string;
+}
+
+export interface AgentFork {
+  sessionId: string;
+  /** 원래 대화의 `checkpoint`와 새 대화에서의 값입니다. 이어지지 않는 것은 없습니다. */
+  checkpoints: ReadonlyMap<string, string>;
 }
 
 export interface AgentInput {
@@ -133,8 +152,8 @@ export type AgentEvent =
   | { type: 'text.started' }
   /** 완성되기 전의 글 조각입니다. */
   | { type: 'text.delta'; text: string }
-  /** 완성된 답변입니다. */
-  | { type: 'message'; markdown: string }
+  /** 완성된 답변입니다. `checkpoint`가 있으면 여기서부터 대화를 나눌 수 있습니다. */
+  | { type: 'message'; markdown: string; checkpoint?: string }
   | { type: 'step.started'; stepId: string; parentId?: string; kind: StepKind; label: string }
   | { type: 'step.finished'; stepId: string; status: 'done' | 'failed'; detail?: string }
   | { type: 'plan'; items: PlanItem[] }

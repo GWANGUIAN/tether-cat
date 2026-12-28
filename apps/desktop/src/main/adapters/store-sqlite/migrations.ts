@@ -108,4 +108,8 @@ export const migrations: readonly string[] = [
   `
   ALTER TABLE rooms ADD COLUMN context_percent INTEGER;
   `,
+  // 8: 나눈 방이 함께 쓰는 전용 폴더
+  `
+  ALTER TABLE rooms ADD COLUMN folder_id TEXT;
+  `,
 ];

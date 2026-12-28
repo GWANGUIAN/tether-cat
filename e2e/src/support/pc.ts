@@ -118,6 +118,7 @@ export async function startPc({
     findFolder: async ({ workspaceId }) =>
       store.workspaces.list().find(({ id }) => id === workspaceId)?.path ?? root,
     deletePrivateFolder: async () => {},
+    onForked: (roomId) => link.notifyEvents(roomId),
     onEvent: (event) => {
       link.notifyEvents(event.roomId);
       notifier.onEvent(event);

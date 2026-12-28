@@ -62,7 +62,7 @@ it('삭제는 무엇이 지워지는지 알리고 확인을 받으며, 실패하
 
   await openMenu('채팅방', '여행');
   await button('삭제').click();
-  await expect.element(page.getByText(/이 채팅에서 만든 파일도 함께 지워져요/)).toBeVisible();
+  await expect.element(page.getByText(/이 채팅에서만 쓰던 파일도 함께 지워져요/)).toBeVisible();
   await button('취소').click();
   await button('닫기').click();
 

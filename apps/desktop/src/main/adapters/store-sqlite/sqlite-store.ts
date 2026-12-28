@@ -65,6 +65,7 @@ const roomRow = z
     permission_mode: permissionModeSchema,
     connector_ids: json.pipe(z.array(z.string())),
     workspace_id: z.string().nullable(),
+    folder_id: z.string().nullable(),
     model: z.string().nullable(),
     session_id: z.string().nullable(),
     pending_inputs: json.pipe(z.array(pendingInput)),
@@ -83,6 +84,7 @@ const roomRow = z
     permissionMode: row.permission_mode,
     connectorIds: row.connector_ids,
     ...(row.workspace_id !== null && { workspaceId: row.workspace_id }),
+    ...(row.folder_id !== null && { folderId: row.folder_id }),
     ...(row.model !== null && { model: row.model }),
     ...(row.session_id !== null && { sessionId: row.session_id }),
     pendingInputs: row.pending_inputs,
@@ -127,8 +129,8 @@ export function createSqliteStore(db: DatabaseSync): Store {
     rooms: db.prepare('SELECT * FROM rooms ORDER BY updated_at DESC'),
     insertRoom: db.prepare(
       `INSERT INTO rooms (id, title, status, last_seq, updated_at, pinned, archived,
-         permission_mode, connector_ids, workspace_id, model)
-       VALUES (?, ?, 'idle', 0, ?, ?, ?, ?, ?, ?, ?)`,
+         permission_mode, connector_ids, workspace_id, model, folder_id)
+       VALUES (?, ?, 'idle', 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     room: db.prepare('SELECT * FROM rooms WHERE id = ?'),
     updateRoom: db.prepare(
@@ -238,6 +240,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
           JSON.stringify(room.connectorIds),
           room.workspaceId ?? null,
           room.model ?? null,
+          room.folderId ?? null,
         );
       },
       delete: (roomId) => {
