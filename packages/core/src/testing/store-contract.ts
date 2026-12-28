@@ -1,0 +1,145 @@
+import { randomUUID } from 'node:crypto';
+import { AppErrorException } from '@tethercat/protocol';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { NewRoom, NewRoomEvent, Store, Workspace } from '../ports/store.js';
+
+const newRoom = (changes: Partial<NewRoom> = {}): NewRoom => ({
+  id: randomUUID(),
+  title: '새 채팅',
+  updatedAt: 1,
+  pinned: false,
+  archived: false,
+  permissionMode: 'ask',
+  connectorIds: [],
+  ...changes,
+});
+
+const message = (markdown: string): NewRoomEvent => ({
+  type: 'message.assistant',
+  id: randomUUID(),
+  ts: 1,
+  markdown,
+});
+
+const newWorkspace = (changes: Partial<Workspace> = {}): Workspace => ({
+  id: randomUUID(),
+  name: '문서',
+  path: `C:\\work\\${randomUUID()}`,
+  permissionMode: 'ask',
+  createdAt: 1,
+  ...changes,
+});
+
+/** 모든 `Store` 구현이 통과해야 하는 규격입니다. */
+export function describeStore(name: string, open: () => Store): void {
+  describe(`${name}: Store 규격`, () => {
+    let store: Store;
+    beforeEach(() => {
+      store = open();
+    });
+    afterEach(() => store.close());
+
+    it('방을 만들고 최근에 바뀐 순서로 돌려줍니다', () => {
+      const workspace = newWorkspace();
+      store.workspaces.save(workspace);
+      const older = newRoom({ updatedAt: 1 });
+      const newer = newRoom({
+        updatedAt: 2,
+        pinned: true,
+        connectorIds: ['gmail'],
+        workspaceId: workspace.id,
+        model: 'sonnet',
+      });
+      store.rooms.create(older);
+      store.rooms.create(newer);
+      expect(store.rooms.list()).toEqual([
+        { ...newer, status: 'idle', lastSeq: 0 },
+        { ...older, status: 'idle', lastSeq: 0 },
+      ]);
+    });
+
+    it('이벤트에 방마다 1부터 빈 번호 없이 순번을 매기고 방의 상태를 함께 바꿉니다', () => {
+      const [a, b] = [newRoom(), newRoom()];
+      store.rooms.create(a);
+      store.rooms.create(b);
+      const changes = { status: 'running', updatedAt: 5 } as const;
+      store.rooms.append(a.id, [message('1'), message('2')], changes);
+      store.rooms.append(b.id, [message('다른 방')], changes);
+      const [added] = store.rooms.append(a.id, [message('3')], changes);
+      expect(added).toMatchObject({ roomId: a.id, seq: 3, markdown: '3' });
+      expect(store.rooms.eventsAfter(a.id, 1, 10)).toMatchObject([
+        { seq: 2, markdown: '2' },
+        { seq: 3, markdown: '3' },
+      ]);
+      expect(store.rooms.eventsAfter(a.id, 0, 1)).toHaveLength(1);
+      expect(store.rooms.list().find((room) => room.id === a.id)).toMatchObject({
+        lastSeq: 3,
+        ...changes,
+      });
+    });
+
+    it('일부 이벤트를 저장하지 못하면 하나도 저장하지 않습니다', () => {
+      const room = newRoom();
+      store.rooms.create(room);
+      const broken = { ...message('깨짐'), id: 'not-a-uuid' };
+      expect(() =>
+        store.rooms.append(room.id, [message('1'), broken], { status: 'running', updatedAt: 9 }),
+      ).toThrow(/uuid/i);
+      expect(store.rooms.eventsAfter(room.id, 0, 10)).toEqual([]);
+      expect(store.rooms.list()).toMatchObject([{ lastSeq: 0, status: 'idle', updatedAt: 1 }]);
+    });
+
+    it('없는 방에는 이벤트를 저장하지 않습니다', () => {
+      expect(() =>
+        store.rooms.append(randomUUID(), [message('1')], { status: 'idle', updatedAt: 1 }),
+      ).toThrow(AppErrorException);
+    });
+
+    it('폴더를 추가한 순서대로 돌려주고, 바꿔도 순서를 지킵니다', () => {
+      const [a, b] = [newWorkspace({ createdAt: 1 }), newWorkspace({ createdAt: 2 })];
+      store.workspaces.save(a);
+      store.workspaces.save(b);
+      store.workspaces.save({ ...a, name: '바꾼 이름', permissionMode: 'read_only' });
+      expect(store.workspaces.list()).toEqual([
+        { ...a, name: '바꾼 이름', permissionMode: 'read_only' },
+        b,
+      ]);
+    });
+
+    it('폴더를 해제해도 방은 남고 폴더 연결만 풀립니다', () => {
+      const workspace = newWorkspace();
+      store.workspaces.save(workspace);
+      const room = newRoom({ workspaceId: workspace.id });
+      store.rooms.create(room);
+      store.workspaces.delete(workspace.id);
+      expect(store.workspaces.list()).toEqual([]);
+      expect(store.rooms.list()).toHaveLength(1);
+      expect(store.rooms.list()[0]).not.toHaveProperty('workspaceId');
+    });
+
+    it('기기의 공개 키를 그대로 돌려줍니다', () => {
+      const device = {
+        id: randomUUID(),
+        name: '내 폰',
+        linkPublicKey: Uint8Array.of(0, 1, 255),
+        signingPublicKey: Uint8Array.of(9, 8),
+        pairedAt: 3,
+      };
+      store.devices.save(device);
+      expect(store.devices.get(device.id)).toEqual(device);
+      expect(store.devices.list()).toEqual([device]);
+      store.devices.delete(device.id);
+      expect(store.devices.get(device.id)).toBeUndefined();
+    });
+
+    it('설정은 기본값에서 시작하고 바꾼 항목만 저장합니다', () => {
+      expect(store.settings.get()).toMatchObject({ theme: 'system', relayUrl: null });
+      store.settings.update({ theme: 'dark' });
+      expect(store.settings.update({ onboardingDone: true })).toMatchObject({
+        theme: 'dark',
+        onboardingDone: true,
+      });
+      expect(store.settings.get()).toMatchObject({ theme: 'dark', onboardingDone: true });
+    });
+  });
+}

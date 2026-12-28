@@ -1,0 +1,33 @@
+{
+  "name": "@tethercat/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@tethercat/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./bundled-executable": {
+      "@tethercat/source": "./src/bundled-executable.ts",
+      "types": "./dist/bundled-executable.d.ts",
+      "default": "./dist/bundled-executable.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.358",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

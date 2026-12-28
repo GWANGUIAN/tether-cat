@@ -8,6 +8,11 @@
       "@tethercat/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@tethercat/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "scripts": {
@@ -17,9 +22,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tethercat/protocol": "workspace:*"
+    "@tethercat/protocol": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
