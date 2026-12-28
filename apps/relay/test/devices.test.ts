@@ -1,6 +1,6 @@
 import { createDeviceIdentity, createId } from '@tethercat/link';
 import { MAX_FRAME_BYTES, REGISTER_PC_PATH } from '@tethercat/protocol/relay';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { connectPair, connectPc, error } from './support/connect.ts';
 import { RawDevice } from './support/raw-device.ts';
 import { REGISTRATION_KEY, startRelay, type TestRelay } from './support/server.ts';
@@ -9,6 +9,7 @@ let relay: TestRelay;
 beforeAll(async () => {
   relay = await startRelay();
 });
+afterEach(() => relay.startClock());
 afterAll(() => relay.close());
 
 const post = (key: string | undefined, body: unknown) =>
@@ -145,8 +146,12 @@ describe('전달', () => {
   });
 
   it('너무 많이 보내면 끊는다', async () => {
-    const { pcId, phone } = await connectPair(relay);
-    for (let i = 0; i < 3000; i++) phone.sendFrame(pcId);
+    const { pc, pcId, phone } = await connectPair(relay);
+    // 보내는 동안 한도가 다시 차지 않게 합니다.
+    await relay.stopClock();
+    for (let i = 0; i < 1000; i++) phone.sendFrame(pcId);
+    for (let i = 0; i < 1000; i++) await pc.until('frame');
+    phone.sendFrame(pcId);
     expect(await phone.until('error')).toEqual(error('RATE_LIMITED'));
     expect(await phone.next()).toEqual({ type: 'closed' });
   });
