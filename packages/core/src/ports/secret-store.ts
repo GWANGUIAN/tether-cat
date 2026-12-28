@@ -9,7 +9,8 @@ export interface SecretStore {
   delete(name: SecretName): Promise<void>;
 }
 
-export type SecretName = 'device-identity';
+/** 파일 이름으로도 쓰므로 `connector-` 뒤에는 영문 소문자, 숫자, `-`, `_`만 씁니다. */
+export type SecretName = 'device-identity' | `connector-${string}`;
 
 /** `message`에는 비밀 값을 넣지 않습니다. */
 export class SecretStoreError extends Error {

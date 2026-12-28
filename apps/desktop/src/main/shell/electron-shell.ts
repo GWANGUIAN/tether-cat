@@ -34,6 +34,11 @@ export function createElectronShell(appName: string, mainWindow: MainWindow): De
       const error = await shell.openPath(path);
       if (error) throw new Error('openPath failed');
     },
+    openUrl: async (url) => {
+      // 다른 프로그램을 실행하는 주소를 열지 않습니다.
+      if (!/^https?:$/.test(new URL(url).protocol)) throw new Error('unexpected url');
+      await shell.openExternal(url);
+    },
     applyTheme: (theme) => {
       nativeTheme.themeSource = theme;
     },

@@ -8,6 +8,7 @@ import {
   type Snapshot,
 } from '@tethercat/protocol';
 import type { BlobStore } from '../ports/blob-store.js';
+import type { ConnectorPort } from '../ports/connectors.js';
 import type { Room, Store } from '../ports/store.js';
 import type { ApprovalAnswer } from '../rooms/active-run.js';
 import type { RoomService } from '../rooms/room-service.js';
@@ -17,6 +18,8 @@ export interface PhoneRequestsOptions {
   store: Pick<Store, 'rooms' | 'workspaces'>;
   rooms: RoomService;
   blobs: BlobStore;
+  /** 없으면 연동을 쓸 수 없는 PC입니다. */
+  connectors?: ConnectorPort;
   isClaudeReady: () => boolean;
   isBrowserReady: () => boolean;
 }
@@ -30,6 +33,7 @@ export function createPhoneRequests({
   store,
   rooms,
   blobs,
+  connectors,
   isClaudeReady,
   isBrowserReady,
 }: PhoneRequestsOptions) {
@@ -115,6 +119,14 @@ export function createPhoneRequests({
           );
           return null;
         }
+        case 'connector.connect':
+          await requireConnectors(connectors).connect(request.connectorId, request.method);
+          return null;
+        case 'connector.disconnect':
+          await requireConnectors(connectors).disconnect(request.connectorId);
+          return null;
+        case 'connector.test':
+          return requireConnectors(connectors).test(request.connectorId);
         case 'browser.watch':
           requireRoom(store, request.roomId);
           rooms.watch.set(request.roomId, deviceId, request.enabled);
@@ -126,7 +138,7 @@ export function createPhoneRequests({
       workspaces: store.workspaces
         .list()
         .map(({ id, name, permissionMode }) => ({ id, name, permissionMode })),
-      connectors: [],
+      connectors: connectors?.list() ?? [],
       pendingRequests: rooms.pendingRequests(),
       pc: {
         name: pcName,
@@ -175,6 +187,11 @@ function toSummary(room: Room): RoomSummary {
 
 function requireRoom(store: PhoneRequestsOptions['store'], roomId: string): void {
   if (!store.rooms.get(roomId)) throw failure('NOT_FOUND', '채팅방을 찾지 못했습니다.');
+}
+
+function requireConnectors(connectors: ConnectorPort | undefined): ConnectorPort {
+  if (!connectors) throw unsupported();
+  return connectors;
 }
 
 const unsupported = () => failure('INTERNAL', '이 PC 앱에서는 아직 쓸 수 없는 기능입니다.');

@@ -1,4 +1,4 @@
-import { CaretDownIcon, FolderIcon, ShieldCheckIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, FolderIcon, PlugsIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 import type { Snapshot } from '@tethercat/protocol';
 import {
   Button,
@@ -10,6 +10,7 @@ import {
 } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
+import { ConnectorSwitches, type ConnectorSwitchesProps } from '../connectors/index.js';
 import { permissionOptions } from '../rooms/index.js';
 import type { NewChatChoice } from './new-chat-options.js';
 
@@ -25,12 +26,13 @@ const models = [
 
 export interface NewChatChipsProps {
   workspaces: Snapshot['workspaces'];
+  connectors: Snapshot['connectors'];
   choice: NewChatChoice;
   onChange: (choice: NewChatChoice) => void;
 }
 
-/** 첫 메시지를 보내기 전에 폴더, 권한, 모델을 고르는 작은 버튼입니다. */
-export function NewChatChips({ workspaces, choice, onChange }: NewChatChipsProps) {
+/** 첫 메시지를 보내기 전에 폴더, 권한, 모델, 연동을 고르는 작은 버튼입니다. */
+export function NewChatChips({ workspaces, connectors, choice, onChange }: NewChatChipsProps) {
   const folder = workspaces.find(({ id }) => id === choice.workspaceId);
   const model = models.find(({ value }) => value === (choice.model ?? NONE));
   return (
@@ -74,7 +76,30 @@ export function NewChatChips({ workspaces, choice, onChange }: NewChatChipsProps
           onChange(next === undefined || next === NONE ? rest : { ...rest, model: next });
         }}
       />
+      {/* 연동을 모르는 PC에는 보이지 않습니다. */}
+      {connectors.length > 0 && (
+        <ConnectorChip
+          connectors={connectors}
+          selected={choice.connectorIds}
+          onChange={(connectorIds) => onChange({ ...choice, connectorIds })}
+        />
+      )}
     </div>
+  );
+}
+
+function ConnectorChip(props: ConnectorSwitchesProps) {
+  const { connectors, selected } = props;
+  const [first, ...others] = connectors.filter(({ id }) => selected.includes(id));
+  const text = !first
+    ? '연동 없이'
+    : others.length === 0
+      ? first.name
+      : `${first.name} 외 ${others.length}개`;
+  return (
+    <SheetChip title="연동" icon={<PlugsIcon weight="fill" />} text={text}>
+      {() => <ConnectorSwitches {...props} />}
+    </SheetChip>
   );
 }
 
@@ -93,6 +118,36 @@ function ChoiceChip({
   value: string;
   onSelect: (value: string) => void;
 }) {
+  return (
+    <SheetChip title={title} icon={icon} text={text}>
+      {(close) => (
+        <RadioGroup
+          label={title}
+          hideLabel
+          options={options}
+          value={value}
+          onValueChange={(next) => {
+            onSelect(next);
+            close();
+          }}
+        />
+      )}
+    </SheetChip>
+  );
+}
+
+/** 누르면 고르는 판이 열리는 작은 버튼입니다. */
+function SheetChip({
+  title,
+  icon,
+  text,
+  children,
+}: {
+  title: string;
+  icon: ReactNode;
+  text: string;
+  children: (close: () => void) => ReactNode;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   useBack(isOpen, () => setIsOpen(false));
   return (
@@ -110,16 +165,7 @@ function ChoiceChip({
       </Button>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetContent title={title} closeLabel="닫기">
-          <RadioGroup
-            label={title}
-            hideLabel
-            options={options}
-            value={value}
-            onValueChange={(next) => {
-              onSelect(next);
-              setIsOpen(false);
-            }}
-          />
+          {children(() => setIsOpen(false))}
         </SheetContent>
       </Sheet>
     </>
