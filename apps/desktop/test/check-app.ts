@@ -92,6 +92,10 @@ async function checkPhones(page: Page): Promise<void> {
   await shot(page, '4-devices-empty');
 
   await page.getByRole('button', { name: '폰 연결', exact: true }).click();
+  // 설치용 QR과 연결용 QR은 함께 보이지 않습니다.
+  await page.getByRole('img', { name: '앱 설치 QR' }).waitFor();
+  assert.equal(await page.getByRole('img', { name: '폰 연결 QR' }).count(), 0);
+  await page.getByRole('button', { name: '설치했어요' }).click();
   await page.getByRole('img', { name: '폰 연결 QR' }).waitFor();
   await shot(page, '4-pairing-qr');
   await page.getByRole('button', { name: '카메라 대신 코드로 연결' }).click();

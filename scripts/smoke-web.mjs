@@ -1,0 +1,141 @@
+// 배포한 아이폰 웹 앱과 설치 안내 화면이 빌드한 그대로 응답하는지 확인합니다. 실패하면 종료 코드가 1입니다.
+// 사용법: node scripts/smoke-web.mjs --app <주소> --site <주소>
+//   `apps/mobile/dist-web`과 `apps/site/dist`를 빌드한 뒤 실행합니다. 배포 직후에는 이전 버전이 잠시
+//   답할 수 있어, 화면 파일이 빌드한 것과 같아질 때까지 기다립니다.
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+
+const root = resolve(import.meta.dirname, '..');
+const { values } = parseArgs({
+  options: { app: { type: 'string' }, site: { type: 'string' } },
+});
+if (values.app === undefined || values.site === undefined) {
+  console.error('사용법: node scripts/smoke-web.mjs --app <주소> --site <주소>');
+  process.exit(1);
+}
+
+/** 화면 파일에 들어가면 안 되는 값입니다. 화면 파일은 주소를 아는 누구나 받을 수 있습니다. */
+const forbidden = [
+  /REGISTRATION_KEY/,
+  /local-development-key/,
+  /CLOUDFLARE_API_TOKEN/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+];
+
+const targets = [
+  {
+    name: '아이폰 웹 앱',
+    url: new URL(values.app),
+    dir: join(root, 'apps/mobile/dist-web'),
+    permissions: 'camera=(self)',
+    check: checkWebApp,
+  },
+  {
+    name: '설치 안내 화면',
+    url: new URL(values.site),
+    dir: join(root, 'apps/site/dist'),
+    permissions: 'camera=()',
+    check: async () => {},
+  },
+];
+
+for (const target of targets) {
+  const files = builtFiles(target.dir);
+  checkNoSecrets(target, files);
+  await waitForBuild(target);
+  await checkHeaders(target);
+  await checkScripts(target);
+  await checkFiles(target, files);
+  await target.check(target);
+  console.log(`✔ ${target.name}: ${target.url.origin}`);
+}
+
+/** 배포하는 파일입니다. `_headers`는 응답 헤더가 되므로 따로 확인합니다. */
+function builtFiles(dir) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name !== '_headers')
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
+}
+
+function checkNoSecrets({ name, dir }, files) {
+  for (const file of files) {
+    const text = readFileSync(join(dir, file), 'latin1');
+    const found = forbidden.find((pattern) => pattern.test(text));
+    if (found) fail(`${name}의 ${file}에 비밀 값으로 보이는 내용이 있습니다: ${found}`);
+  }
+}
+
+async function waitForBuild({ name, url, dir }) {
+  const expected = readFileSync(join(dir, 'index.html'), 'utf8');
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const response = await fetch(url, { cache: 'no-store' }).catch(() => undefined);
+    if (response?.ok && (await response.text()) === expected) return;
+    await sleep(2000);
+  }
+  fail(`${name}이 빌드한 화면으로 응답하지 않습니다.`);
+}
+
+async function checkHeaders({ name, url, permissions }) {
+  const { headers } = await fetch(url);
+  const policy = headers.get('content-security-policy') ?? '';
+  for (const rule of [`script-src 'self'`, `default-src 'none'`, `frame-ancestors 'none'`]) {
+    if (!policy.split(';').some((part) => part.trim() === rule)) {
+      fail(`${name}의 CSP 헤더에 "${rule}"이 없습니다: ${policy}`);
+    }
+  }
+  if (headers.get('x-content-type-options') !== 'nosniff') {
+    fail(`${name}에 X-Content-Type-Options 헤더가 없습니다.`);
+  }
+  if (!headers.get('permissions-policy')?.includes(permissions)) {
+    fail(`${name}의 Permissions-Policy에 "${permissions}"가 없습니다.`);
+  }
+}
+
+/** 다른 출처의 스크립트를 불러오지 않습니다. 인라인 스크립트는 CSP가 막지만 넣지도 않습니다. */
+async function checkScripts({ name, url }) {
+  const html = await (await fetch(url)).text();
+  for (const [tag] of html.matchAll(/<script\b[^>]*>/g)) {
+    const src = /\ssrc="([^"]*)"/.exec(tag)?.[1];
+    if (src === undefined) fail(`${name}에 인라인 스크립트가 있습니다: ${tag}`);
+    if (new URL(src, url).origin !== url.origin)
+      fail(`${name}이 다른 출처의 스크립트를 불러옵니다: ${src}`);
+  }
+}
+
+/** 배포된 파일이 빌드한 파일과 같습니다. 오래된 파일이 섞이지 않았는지 봅니다. */
+async function checkFiles({ name, url, dir }, files) {
+  for (const file of files) {
+    // Cloudflare는 `/index.html`을 `/`로 돌려보냅니다.
+    const path = file === 'index.html' ? '/' : `/${file}`;
+    const response = await fetch(new URL(path, url));
+    if (!response.ok) fail(`${name}의 ${path}가 ${response.status}로 응답합니다.`);
+    const served = sha256(new Uint8Array(await response.arrayBuffer()));
+    if (served !== sha256(readFileSync(join(dir, file)))) {
+      fail(`${name}의 ${path}가 빌드한 파일과 다릅니다.`);
+    }
+  }
+}
+
+/** 홈 화면에 추가하는 데 필요한 파일과 이름이 있습니다. */
+async function checkWebApp({ name, url }) {
+  const manifest = await (await fetch(new URL('/manifest.webmanifest', url))).json();
+  if (manifest.name !== '테더캣' || manifest.display !== 'standalone') {
+    fail(`${name}의 manifest가 다릅니다: ${JSON.stringify(manifest)}`);
+  }
+  const worker = await fetch(new URL('/sw.js', url));
+  if (!worker.headers.get('content-type')?.includes('javascript')) {
+    fail(`${name}의 서비스 워커가 스크립트로 응답하지 않습니다.`);
+  }
+}
+
+function sha256(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function fail(message) {
+  console.error(`✘ ${message}`);
+  process.exit(1);
+}

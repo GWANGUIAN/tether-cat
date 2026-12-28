@@ -2,8 +2,7 @@ import { Banner, Button, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { desktop, errorMessage, unwrap } from '../../lib/desktop.js';
 
-/** production 중계 서버를 배포하면(S18) 바꿉니다. */
-const DEFAULT_URL = 'wss://tethercat-relay-staging.bbaa3218.workers.dev';
+const DEFAULT_URL = 'wss://relay.tethercat.app';
 
 export interface RelayFormProps {
   url: string | null;

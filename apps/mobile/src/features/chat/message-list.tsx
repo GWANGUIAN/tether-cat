@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { usePlatform } from '../../lib/platform-context.js';
 import { AnswerAnnouncer } from './answer-announcer.js';
 import { isActiveStatus, liveStatusText } from './chat-status.js';
 import { LiveStatus } from './live-status.js';
@@ -80,6 +81,7 @@ function Conversation({
 }: ConversationProps) {
   const { roomId, opening } = session;
   const { room, hasOlder, streaming } = view;
+  const { keepsScrollPosition } = usePlatform();
   const scroller = useRef<HTMLDivElement>(null);
   const [menuTarget, setMenuTarget] = useState<MenuTarget>();
   /** 방을 열 때 안 읽은 답변이 있었을 때만 표시합니다. 보고 있는 동안 온 답변에는 붙이지 않습니다. */
@@ -148,7 +150,9 @@ function Conversation({
       <div
         ref={scroller}
         data-chat-scroller
-        className="group/chat flex h-full flex-col-reverse overflow-y-auto overscroll-contain pb-3 select-none"
+        // 직접 자리를 지킬 때는 브라우저의 보정과 높이 추정을 꺼야 옮길 거리가 정확합니다.
+        data-self-anchored={keepsScrollPosition ? undefined : ''}
+        className="group/chat flex h-full flex-col-reverse overflow-y-auto overscroll-contain pb-3 select-none data-self-anchored:[overflow-anchor:none]"
         onContextMenu={openMenu}
       >
         <section aria-label="대화">

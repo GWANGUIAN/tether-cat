@@ -8,5 +8,6 @@
     "moduleResolution": "bundler",
     "types": ["vite/client"]
   },
-  "include": ["src", "test", "*.config.ts"]
+  "include": ["src", "test", "web", "*.config.ts"],
+  "exclude": ["web/service-worker"]
 }

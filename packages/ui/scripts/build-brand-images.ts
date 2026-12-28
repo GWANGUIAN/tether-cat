@@ -221,7 +221,7 @@ async function savePose(name: string, square: Buffer): Promise<void> {
   await Promise.all(POSE_SIZES.map((size) => save(square, `cat/${name}-${size}.webp`, size)));
 }
 
-for (const folder of ['cat', 'app', 'tray', 'notification', 'android']) {
+for (const folder of ['cat', 'app', 'tray', 'notification', 'android', 'web']) {
   await mkdir(path.join(out, folder), { recursive: true });
 }
 
@@ -306,4 +306,14 @@ await save(cobalt(ADAPTIVE, 0), 'android/ic-launcher-background.png');
 // 안드로이드 12 이상의 스플래시: 288dp 중 가운데 192dp 원 안에 그립니다.
 await save(await onCanvas(faceSquare, 640, 1152), 'android/splash-icon.png');
 
-console.log(`이미지를 만들었습니다: 고양이 ${poses.length + 1}종, 앱, 트레이, 알림, 안드로이드`);
+// 아이폰이 모서리를 직접 자르므로 바탕을 끝까지 채웁니다. 안드로이드의 원형에도 얼굴이 잘리지 않습니다.
+const webIcon = await sharp(cobalt(1024, 0))
+  .composite([{ input: await onCanvas(faceSquare, 760, 1024) }])
+  .png()
+  .toBuffer();
+await save(webIcon, 'web/apple-touch-icon.png', 180);
+await Promise.all([192, 512].map((size) => save(webIcon, `web/icon-${size}.png`, size)));
+
+console.log(
+  `이미지를 만들었습니다: 고양이 ${poses.length + 1}종, 앱, 트레이, 알림, 안드로이드, 웹`,
+);

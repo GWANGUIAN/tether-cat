@@ -16,7 +16,7 @@ import {
   vi,
 } from 'vitest';
 import { installPc, type PcInstallation, startPc, type TestPc } from './support/pc.js';
-import { openPhone, texts, until, WAIT } from './support/phone.js';
+import { killableStore, openPhone, texts, until, WAIT } from './support/phone.js';
 
 const relayUrl = inject('relayUrl');
 let installation: PcInstallation;
@@ -140,6 +140,34 @@ it('끊긴 동안 만든 방과 메시지 3개가 연결된 뒤 순서대로 한
   expect(pc.store.rooms.list().filter(({ id }) => id === roomId)).toHaveLength(1);
   await reopened.client.stop();
 });
+
+it.each([0, 50])(
+  '보낸 지 %ims 만에 앱이 꺼져도 다시 열면 한 번만 실행되고 답이 보입니다',
+  async (delayMs) => {
+    const first = killableStore(store);
+    const before = await openPhone(record, first.store);
+    await before.synced();
+    const { roomId } = before.client.openNewRoom();
+    await before.client.outbox.add({ roomId, text: '하나', delivery: 'next', newRoom });
+    await until(roomIsIdle(roomId));
+    const requests = pc.runner.requests.length;
+    await before.client.outbox.add({ roomId, text: '둘', delivery: 'next' });
+    await new Promise((done) => {
+      setTimeout(done, delayMs);
+    });
+    first.kill();
+    await before.client.stop();
+
+    const after = await openPhone(record, store);
+    const room = after.client.openRoom(roomId);
+    // 네트워크가 돌아오면 앱이 기다리지 않고 다시 연결합니다.
+    after.client.reconnectNow();
+    await until(() => texts(room).includes('답변: 둘'));
+    expect(texts(room)).toEqual(['하나', '답변: 하나', '둘', '답변: 둘']);
+    expect(pc.runner.requests.length - requests).toBe(1);
+    await after.client.stop();
+  },
+);
 
 it('PC에서 새 작업을 받지 않는 동안 보낸 메시지는 PC를 껐다 켜도 남고, 끄면 순서대로 한 번씩 실행됩니다', async () => {
   const { client, synced } = await openPhone(record, store);

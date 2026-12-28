@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 아이폰 웹 앱입니다. 서버 코드 없이 `pnpm build:web`의 결과만 배포합니다.
+  // --env 없이 배포해도 staging과 production을 건드리지 않도록 이름을 다르게 둡니다.
+  "name": "tethercat-app-dev",
+  "compatibility_date": "2026-12-15",
+  // default 프로필의 계정입니다. 고정해 두면 다른 계정의 로그인으로는 배포되지 않습니다.
+  "account_id": "6e1ecb4ee421927fb6f2c0b50c9dba84",
+  "send_metrics": false,
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./dist-web" },
+  "env": {
+    "staging": { "name": "tethercat-app-staging" },
+    "production": {
+      "name": "tethercat-app",
+      "workers_dev": false,
+      "routes": [{ "pattern": "app.tethercat.app", "custom_domain": true }],
+    },
+  },
+}

@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && pnpm run build:web",
+    "build:web": "vite build --config vite.web.config.ts",
+    "release:staging": "pnpm run build:web && wrangler deploy --env staging",
+    "release:production": "pnpm run build:web && wrangler deploy --env production",
     "android:debug": "node scripts/gradle.mjs assembleDebug",
     "android:release": "node scripts/gradle.mjs assembleRelease",
     "signing-key": "node scripts/create-signing-key.mjs",
     "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p web/service-worker",
     "test": "vitest run"
   },
   "dependencies": {
@@ -27,6 +30,7 @@
     "@tethercat/protocol": "workspace:*",
     "@tethercat/ui": "workspace:*",
     "idb": "8.0.4",
+    "jsqr": "1.4.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "zod": "catalog:"
@@ -43,6 +47,7 @@
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "8.4.6",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wrangler": "4.177.0"
   }
 }

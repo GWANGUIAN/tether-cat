@@ -86,6 +86,8 @@ describe('즉시 표시', () => {
     const top = before[1]?.getBoundingClientRect().top ?? 0;
     pc.connect();
     await expect.element(page.getByRole('button', { name: /새 메시지 2개/ })).toBeVisible();
+    // 아이폰 방식은 화면을 그리기 직전에 자리를 되돌립니다.
+    await settle();
     expect(before.every((row) => row.isConnected)).toBe(true);
     expect(Math.abs((before[1]?.getBoundingClientRect().top ?? 0) - top)).toBeLessThan(1.5);
     const rows = [...document.querySelectorAll('[data-row]')].map((r) =>

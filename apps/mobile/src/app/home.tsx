@@ -1,13 +1,14 @@
 import { ChatCircleIcon, GearSixIcon, PlugsIcon } from '@phosphor-icons/react';
 import type { RoomSession, SyncClient } from '@tethercat/client';
 import { cn } from '@tethercat/ui';
-import { useCallback, useRef, useState } from 'react';
-import { ChatPage, NEW_CHAT_DRAFT } from '../features/chat/index.js';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ChatPage, isActiveStatus, NEW_CHAT_DRAFT } from '../features/chat/index.js';
 import { ConnectionBanner, useConnection } from '../features/connection/index.js';
 import { ConnectorsPage } from '../features/connectors/index.js';
 import { RoomsPage } from '../features/rooms/index.js';
 import { SettingsPage } from '../features/settings/index.js';
 import { useBack } from '../lib/back-stack.js';
+import { usePlatform } from '../lib/platform-context.js';
 
 const tabs = [
   { id: 'rooms', name: '채팅', Icon: ChatCircleIcon },
@@ -35,6 +36,14 @@ export function Home({ client, pcName, onUnpair }: HomeProps) {
   const [room, setRoom] = useState<OpenRoom>();
   const isOpening = useRef(false);
   const connection = useConnection(client);
+  const platform = usePlatform();
+  const { snapshot } = useSyncExternalStore(client.subscribe, client.getState);
+  const isBusy =
+    room !== undefined || snapshot?.rooms.some((r) => isActiveStatus(r.status)) === true;
+  useEffect(() => {
+    platform.setBusy(isBusy);
+    return () => platform.setBusy(false);
+  }, [platform, isBusy]);
   useBack(tab !== 'rooms', () => setTab('rooms'));
 
   /** 저장된 대화와 쓰던 글을 읽은 뒤에 화면을 바꿔, 빈 화면이나 스켈레톤이 스치지 않게 합니다. */

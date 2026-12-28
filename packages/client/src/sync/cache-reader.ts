@@ -28,9 +28,13 @@ export interface Cache {
   ranges: RoomRange[];
 }
 
-/** 저장된 내용을 읽습니다. 형식이 다르면 `DamagedCacheError`입니다. */
-export async function readCache(store: LocalStore): Promise<Cache> {
+/**
+ * 저장된 내용을 읽습니다. 처음 연결해 아무것도 저장하지 않았으면 `undefined`이고, 형식이 다르면
+ * `DamagedCacheError`입니다.
+ */
+export async function readCache(store: LocalStore): Promise<Cache | undefined> {
   const { version, snapshot, ranges } = await store.readCache();
+  if (version === undefined && snapshot === undefined && ranges.length === 0) return undefined;
   if (version !== CACHE_VERSION) throw new DamagedCacheError();
   const parsed = z
     .object({ snapshot: snapshotSchema.optional(), ranges: z.array(rangeSchema) })

@@ -4,7 +4,7 @@ import type { AppState } from '../../../shared/app-state.js';
 import { appName } from '../../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { ClaudeLogin } from '../claude/index.js';
-import { PairingPanel } from '../devices/index.js';
+import { PhoneSetup } from '../devices/index.js';
 import { RelayForm } from '../relay/index.js';
 import { AddWorkspaceButton, WorkspaceList } from '../workspaces/index.js';
 
@@ -75,7 +75,7 @@ function StepBody({ state, step }: { state: AppState; step: Step }): ReactNode {
     case 'phone':
       return (
         <div className="flex flex-col gap-6">
-          <PairingPanel pairing={state.pairing} />
+          <PhoneSetup pairing={state.pairing} />
           <FinishStepButton step="phone">
             {state.devices.length > 0 ? '시작하기' : '나중에 연결'}
           </FinishStepButton>

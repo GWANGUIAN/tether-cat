@@ -4,6 +4,8 @@ import { playwright } from '@vitest/browser-playwright';
 import { defaultClientConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 
+const isWebkit = process.env['TETHERCAT_TEST_BROWSER'] === 'webkit';
+
 /** 폰의 WebView와 같은 Chromium에서 실제 IndexedDB와 실제 스크롤로 시험합니다. */
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -17,7 +19,8 @@ export default defineConfig({
       screenshotFailures: false,
       viewport: { width: 360, height: 740 },
       provider: playwright(),
-      instances: [{ browser: 'chromium' }],
+      // `TETHERCAT_TEST_BROWSER=webkit`은 아이폰과 같은 계열의 엔진으로 실행합니다. 실기기를 대신하지는 못합니다.
+      instances: [{ browser: isWebkit ? 'webkit' : 'chromium' }],
     },
   },
 });

@@ -27,16 +27,28 @@ export interface Platform {
   openLink: (url: string) => void;
   /** 클립보드에 넣었으면 `true`입니다. */
   copyText: (text: string) => Promise<boolean>;
-  /** 사용자가 고른 곳에 저장합니다. 고르지 않고 닫으면 `false`입니다. */
-  saveFile: (file: LocalFile) => Promise<boolean>;
+  /**
+   * 사용자가 고른 곳에 저장합니다. 고르지 않고 닫으면 `false`입니다. 저장하는 창이 따로 없는 기기에는
+   * 없습니다.
+   */
+  saveFile?: (file: LocalFile) => Promise<boolean>;
   /** 다른 앱으로 보내는 창을 엽니다. */
   shareFile: (file: LocalFile) => Promise<void>;
+  /**
+   * 대화가 늘거나 화면 높이가 바뀔 때 브라우저가 보던 자리를 지키는지입니다. 아이폰은 지키지 않아
+   * 화면이 직접 되돌립니다.
+   */
+  keepsScrollPosition: boolean;
+  /** 로그인 값을 이 폰에서 입력할 수 있는지입니다. `opt-in`이면 설정에서 켜야 합니다. */
+  secretInput: 'always' | 'opt-in';
+  /** 채팅을 보거나 작업이 진행 중인지 알립니다. 웹 앱은 그동안 새 버전으로 바꾸지 않습니다. */
+  setBusy(busy: boolean): void;
   /** 상태 표시줄의 글자색을 테마에 맞춥니다. */
   applyTheme(theme: ThemePreference): void;
   /** 지금 상태를 먼저 알리고, 끊기거나 Wi-Fi와 모바일 데이터 사이를 오갈 때 다시 알립니다. */
   onNetworkChange(listener: (online: boolean) => void): Unsubscribe;
   /** 앱이 다시 앞으로 왔을 때입니다. */
   onResume(listener: () => void): Unsubscribe;
-  /** 안드로이드의 뒤로 가기입니다. `false`를 돌려주면 앱을 닫지 않고 뒤로 보냅니다. */
+  /** 뒤로 가기입니다. `false`를 돌려주면 안드로이드에서는 앱을 닫지 않고 뒤로 보냅니다. */
   onBack(listener: () => boolean): Unsubscribe;
 }

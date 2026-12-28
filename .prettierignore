@@ -3,6 +3,8 @@
 poc/
 pnpm-lock.yaml
 dist/
+dist-web/
+dist-web-test/
 release/
 .turbo/
 # cap sync가 웹 파일과 설정을 복사해 넣는 곳입니다.

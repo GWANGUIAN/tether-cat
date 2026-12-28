@@ -42,14 +42,14 @@ const watches = (pc: FakePc) =>
 const isWatched = (pc: FakePc) => watches(pc).at(-1);
 
 async function jpeg(color: string): Promise<Uint8Array> {
-  const canvas = new OffscreenCanvas(120, 85);
+  const canvas = Object.assign(document.createElement('canvas'), { width: 120, height: 85 });
   const context = canvas.getContext('2d');
   if (context) {
     context.fillStyle = color;
     context.fillRect(0, 0, 120, 85);
   }
-  const blob = await canvas.convertToBlob({ type: 'image/jpeg' });
-  return new Uint8Array(await blob.arrayBuffer());
+  const response = await fetch(canvas.toDataURL('image/jpeg'));
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 it('사이트를 확인하고 로그인 값을 보내면 화면에 값을 남기지 않는다', async () => {

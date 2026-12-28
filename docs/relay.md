@@ -5,7 +5,9 @@
 | 환경 | Worker | 주소 | 배포 시점 |
 |---|---|---|---|
 | staging | `tethercat-relay-staging` | `wss://tethercat-relay-staging.bbaa3218.workers.dev` | `main`에 병합할 때 자동 |
-| production | `tethercat-relay` | 아직 배포하지 않음 | GitHub Actions의 `Deploy relay`를 직접 실행하거나 `v*` 태그를 올릴 때 |
+| production | `tethercat-relay` | `wss://relay.tethercat.app` (아직 배포하지 않음) | GitHub Actions의 `Deploy relay`를 직접 실행하거나 `v*` 태그를 올릴 때 |
+
+production은 `workers.dev` 주소를 끄고 `relay.tethercat.app`만 씁니다. PC 앱과 폰 앱의 기본 주소도 이 주소입니다. 이미 설정한 PC는 저장된 주소를 그대로 쓰므로, 옮길 때는 아래 "기기를 새 주소로 옮기기"를 따릅니다.
 
 `wrangler.jsonc`에 계정 ID를 고정해 다른 계정의 로그인으로는 배포되지 않습니다. 직접 실행할 때는 `--profile default`를 붙입니다. `wrangler whoami`는 이 옵션을 받지 않고 현재 폴더에 묶인 프로필을 보여 줍니다. 이 저장소에는 묶인 프로필이 없어 `default`가 나옵니다.
 
@@ -28,6 +30,41 @@ pnpm run setup production
 ```powershell
 pnpm smoke https://tethercat-relay-staging.bbaa3218.workers.dev --key-file "$HOME\.tethercat\setup\relay-staging-registration-key.txt"
 ```
+
+## 기기를 새 주소로 옮기기
+
+**PC 앱에서 중계 주소를 바꾸면 연결된 폰을 모두 잊습니다.** 대화는 PC에 남고 폰은 다시 받습니다. 한 번에 최종 주소로 옮깁니다.
+
+1. production 중계 서버를 처음 배포합니다. 위의 "새 환경 만들기"의 `pnpm run setup production`입니다.
+2. `https://relay.tethercat.app`으로 "동작 확인"을 실행합니다. 등록 키 파일은 `relay-production-registration-key.txt`입니다.
+3. 폰에 아직 보내지 못한 메시지가 없는지 확인합니다. 연결을 지우면 함께 지워집니다.
+4. PC 앱의 중계 서버 설정에서 주소를 `wss://relay.tethercat.app`으로 바꾸고 production 등록 키를 입력합니다.
+5. 각 폰의 설정에서 "이 폰에서 연결 지우기"를 누르고, PC 앱의 기기 추가 화면의 QR로 다시 연결합니다.
+6. 폰에서 이전 대화가 보이고 새 지시에 답이 오는지 확인합니다.
+
+staging은 그대로 두고 시험에만 씁니다.
+
+## 아이폰 웹 앱과 설치 안내 화면
+
+| 환경 | 웹 앱 | 설치 안내 | 배포 시점 |
+|---|---|---|---|
+| staging | `https://tethercat-app-staging.bbaa3218.workers.dev` | `https://tethercat-site-staging.bbaa3218.workers.dev` | `main`에 병합할 때 자동 |
+| production | `https://app.tethercat.app` | `https://tethercat.app` | GitHub Actions의 `Deploy web`을 직접 실행하거나 `v*` 태그를 올릴 때 |
+
+서버 코드 없이 빌드한 파일만 올립니다. 비밀 값이 필요 없어 "새 환경 만들기"는 없습니다. 직접 배포할 때는 저장소 루트에서 `pnpm build`를 한 뒤 실행합니다.
+
+```powershell
+pnpm --filter @tethercat/mobile release:staging --profile default
+pnpm --filter @tethercat/site release:staging --profile default
+```
+
+배포한 파일이 빌드한 것과 같은지, 헤더와 manifest가 맞는지 확인합니다. 자동 배포는 이 확인까지 실행합니다.
+
+```powershell
+pnpm smoke:web --app https://tethercat-app-staging.bbaa3218.workers.dev/ --site https://tethercat-site-staging.bbaa3218.workers.dev/
+```
+
+되돌릴 때는 아래와 같은 명령을 각 앱의 폴더(`apps/mobile`, `apps/site`)에서 실행합니다. 아이폰은 새 버전을 받아 두었다가 쉬고 있을 때 바꾸므로, 되돌린 버전도 다음에 앱을 열 때 적용됩니다.
 
 ## 이전 버전으로 되돌리기
 
