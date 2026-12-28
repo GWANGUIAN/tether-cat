@@ -354,6 +354,7 @@ export class ConnectorService implements ConnectorPort {
       connection = await connectServer({
         kind: 'remote',
         url: method.url,
+        ...(method.headers && { headers: method.headers }),
         fetch: isPublic
           ? publicFetch(() => this.#setNeedsLogin(entry.id, true), entry.name)
           : keeper.fetch,

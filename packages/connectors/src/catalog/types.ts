@@ -41,7 +41,13 @@ export type ConnectionMethod =
   /** claude.ai에 이미 연결한 커넥터입니다. `url`의 호스트가 같은 것을 찾습니다. */
   | { kind: 'claude-ai'; url: string }
   /** 공식 원격 MCP입니다. `oauth`가 없으면 서버가 로그인을 요구할 때만 로그인합니다. */
-  | { kind: 'remote-mcp'; url: string; oauth?: OAuthSetup }
+  | {
+      kind: 'remote-mcp';
+      url: string;
+      /** 서버에 늘 함께 보내는 값입니다. 비밀 값은 넣지 않습니다. */
+      headers?: Readonly<Record<string, string>>;
+      oauth?: OAuthSetup;
+    }
   /** 공식 API를 감싼 앱의 도구입니다. 토큰은 `origins`에만 보냅니다. */
   | {
       kind: 'builtin';
