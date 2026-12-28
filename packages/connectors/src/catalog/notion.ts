@@ -118,4 +118,5 @@ export const notion: CatalogEntry = {
     url: 'https://developers.notion.com/guides/mcp/mcp-supported-tools',
     checkedAt: '2026-12-29',
   },
+  verifiedAt: '2026-12-29',
 };

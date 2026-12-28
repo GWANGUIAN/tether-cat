@@ -89,4 +89,5 @@ export const canva: CatalogEntry = {
   bodyFields: ['message', 'brief', 'code'],
   help: [...claudeHelp('Canva'), '자동 채우기, 크기 변경, 브랜드 기능은 Canva Pro부터 됩니다.'],
   source: { url: 'https://www.canva.dev/docs/apps/mcp/tools/', checkedAt: '2026-12-29' },
+  verifiedAt: '2026-12-29',
 };

@@ -76,4 +76,5 @@ export const slack: CatalogEntry = {
   bodyFields: ['message', 'text', 'content', 'sections', 'comment_text', 'initial_comment'],
   help: [...claudeHelp('Slack'), '회사 워크스페이스는 관리자의 승인이 필요할 수 있습니다.'],
   source: { url: 'https://docs.slack.dev/ai/slack-mcp-server', checkedAt: '2026-12-29' },
+  verifiedAt: '2026-12-29',
 };

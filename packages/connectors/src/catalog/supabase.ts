@@ -81,4 +81,5 @@ export const supabase: CatalogEntry = {
     '실제 서비스의 데이터베이스보다 개발용 프로젝트에 쓰는 것을 권합니다.',
   ],
   source: { url: 'https://supabase.com/docs/guides/ai-tools/mcp', checkedAt: '2026-12-29' },
+  verifiedAt: '2026-12-29',
 };

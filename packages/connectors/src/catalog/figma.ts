@@ -101,4 +101,5 @@ export const figma: CatalogEntry = {
     url: 'https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/',
     checkedAt: '2026-12-29',
   },
+  verifiedAt: '2026-12-29',
 };

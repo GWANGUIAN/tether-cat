@@ -237,9 +237,8 @@ class ClaudeRun implements AgentRun {
     const { onEvent } = this.#request;
     if (message.type === 'system' && message.subtype === 'init') {
       this.#checkTools(message.tools);
+      this.#checkCommands(message.slash_commands);
       if (message.permissionMode !== 'default') throw new UnsafeRunError('permission mode');
-      // 슬래시 명령에 적힌 셸 명령은 승인을 거치지 않습니다.
-      if (message.slash_commands.length > 0) throw new UnsafeRunError('slash commands');
       if (this.#sessionId !== message.session_id) {
         this.#sessionId = message.session_id;
         onEvent({ type: 'session', sessionId: message.session_id });
@@ -326,6 +325,16 @@ class ClaudeRun implements AgentRun {
     const hosted = this.#request.connectors?.hosted ?? [];
     if (names.some((name) => !allowed.has(name) && !isHostedTool(hosted, name)))
       throw new UnsafeRunError('unexpected tool');
+  }
+
+  /**
+   * 슬래시 명령에 적힌 셸 명령은 승인을 거치지 않으므로 하나도 없어야 합니다. 고른 연동이 알린 지시문만
+   * 예외이며, 이것도 펼치지 않습니다(`ToolGuard`의 `UserPromptExpansion`).
+   */
+  #checkCommands(names: readonly string[]): void {
+    const hosted = this.#request.connectors?.hosted ?? [];
+    if (names.some((name) => !isHostedTool(hosted, name)))
+      throw new UnsafeRunError('slash commands');
   }
 
   async #lookUpTitle(): Promise<void> {
