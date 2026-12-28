@@ -48,7 +48,7 @@ export interface SettingsPageProps {
 export function SettingsPage({ client, pcName, lock, connection, onUnpair }: SettingsPageProps) {
   const [theme, setTheme] = useTheme();
   const secretInput = useSecretInput();
-  const { onShare } = usePlatform();
+  const { onShare, dictation } = usePlatform();
   const [isAsking, setIsAsking] = useState(false);
   const [isMyInfoOpen, setIsMyInfoOpen] = useState(false);
   const toast = useToast();
@@ -112,6 +112,15 @@ export function SettingsPage({ client, pcName, lock, connection, onUnpair }: Set
         />
       )}
       <UsageLimits client={client} />
+      {!dictation && (
+        <section className="flex flex-col gap-1">
+          <h2 className="text-label font-bold text-text-muted">음성으로 입력하기</h2>
+          <p className="text-label text-text-muted">
+            채팅의 입력창을 누른 뒤 키보드의 마이크를 눌러 말해 주세요. 마이크가 없으면 아이폰의
+            설정에서 일반 &gt; 키보드 &gt; 받아쓰기 활성화를 켜 주세요.
+          </p>
+        </section>
+      )}
       {!onShare && (
         <section className="flex flex-col gap-1">
           <h2 className="text-label font-bold text-text-muted">다른 앱의 글 보내기</h2>

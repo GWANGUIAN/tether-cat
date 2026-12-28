@@ -45,6 +45,7 @@ public class MainActivity extends BridgeActivity {
         if (savedInstanceState != null) setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
         registerPlugin(FilesPlugin.class);
         registerPlugin(SharedTextPlugin.class);
+        registerPlugin(SpeechPlugin.class);
         registerPlugin(SystemPlugin.class);
         super.onCreate(savedInstanceState);
         // WebView를 쓸 수 없으면 Capacitor의 안내 화면이 보여야 합니다.

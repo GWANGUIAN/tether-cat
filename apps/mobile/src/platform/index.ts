@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type { Platform } from './platform.js';
 
 export type { DeviceLock } from './device-lock.js';
+export type { Dictation, DictationEnd, DictationSession } from './dictation.js';
 export type { NotificationPermission, PhoneNotifications } from './notifications.js';
 export type { LocalFile, Platform, QrScan } from './platform.js';
 

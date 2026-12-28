@@ -9,7 +9,12 @@ import { page } from 'vitest/browser';
 import { App } from '../src/app/app.js';
 import { Session } from '../src/app/session.js';
 import { PlatformContext } from '../src/lib/platform-context.js';
-import type { DeviceLock, NotificationPermission, Platform } from '../src/platform/index.js';
+import type {
+  DeviceLock,
+  Dictation,
+  NotificationPermission,
+  Platform,
+} from '../src/platform/index.js';
 import { FakeNotifications } from './fake-notifications.js';
 import { FakePc } from './fake-pc.js';
 import '../src/app/app.css';
@@ -46,6 +51,7 @@ export interface OpenAppOptions {
   secretInput?: Platform['secretInput'];
   permission?: NotificationPermission;
   lock?: DeviceLock;
+  dictation?: Dictation;
 }
 
 const key = new Uint8Array(32);
@@ -73,6 +79,7 @@ export async function openApp({
   secretInput = 'always',
   permission = 'unavailable',
   lock = noLock,
+  dictation,
 }: OpenAppOptions = {}): Promise<TestApp> {
   closeApp();
   const notifications = new FakeNotifications();
@@ -92,6 +99,7 @@ export async function openApp({
     notifications,
     lock,
     onShare: notifications.onShare,
+    ...(dictation && { dictation }),
     setBusy: vi.fn<Platform['setBusy']>(),
     applyTheme: () => {},
     onNetworkChange: () => () => {},

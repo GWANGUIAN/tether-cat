@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { DictationNotice, useDictation } from '../dictation/index.js';
 import { type AttachmentDrafts, AttachSheet, type DraftAttachment } from '../attachments/index.js';
 import { BytesImage } from './files/bytes-image.js';
 import { composerLabels } from './labels.js';
@@ -62,6 +63,10 @@ export function ChatComposer({
     client.saveDraft(draftKey, text).catch(() => {});
   };
 
+  const reportProblem = (problem: string) =>
+    report(new AppErrorException(createAppError('INVALID_INPUT', problem)));
+  const voice = useDictation({ onText: change, onProblem: reportProblem });
+
   useImperativeHandle(ref, () => ({
     put: (text, files) => {
       change([text, draft].filter(Boolean).join('\n'));
@@ -84,8 +89,7 @@ export function ChatComposer({
   };
 
   const attach = async (files: File[]) => {
-    for (const problem of await attachments.add(draftKey, files))
-      report(new AppErrorException(createAppError('INVALID_INPUT', problem)));
+    for (const problem of await attachments.add(draftKey, files)) reportProblem(problem);
   };
 
   return (
@@ -93,7 +97,10 @@ export function ChatComposer({
       <Composer
         className="px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]"
         value={draft}
-        onValueChange={change}
+        onValueChange={(text) => {
+          voice.cancel();
+          change(text);
+        }}
         onSend={() => void send('next')}
         labels={composerLabels}
         above={above}
@@ -116,6 +123,9 @@ export function ChatComposer({
         onAttach={() => setIsAttaching(true)}
         onRemoveAttachment={(id) => attachments.remove(draftKey, id)}
         run={run && { ...run, onSendNow: () => void send('now') }}
+        voice={
+          voice.isAvailable ? { listening: voice.isListening, onToggle: voice.toggle } : undefined
+        }
         hint={
           run && (draft.trim() !== '' || attached.length > 0)
             ? {
@@ -125,6 +135,7 @@ export function ChatComposer({
             : undefined
         }
       />
+      <DictationNotice {...voice.notice} />
       <AttachSheet
         open={isAttaching}
         onClose={() => setIsAttaching(false)}

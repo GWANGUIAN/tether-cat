@@ -10,6 +10,7 @@ import { Device } from '@capacitor/device';
 import { type ConnectionStatus, Network } from '@capacitor/network';
 import type { Platform, QrScan } from '../platform.js';
 import { copyText } from '../copy-text.js';
+import { androidDictation } from './android-dictation.js';
 import { saveFile, shareFile } from './android-files.js';
 import { androidLock } from './android-lock.js';
 import { androidNotifications } from './android-notifications.js';
@@ -53,6 +54,7 @@ export const androidPlatform: Platform = {
   notifications: androidNotifications,
   lock: androidLock,
   onShare: (listener) => stopLater(SharedText.addListener('shared', ({ text }) => listener(text))),
+  dictation: androidDictation,
   // 앱을 새로 설치할 때만 버전이 바뀝니다.
   setBusy: () => {},
   applyTheme: (theme) => {
