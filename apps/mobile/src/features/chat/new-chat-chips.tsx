@@ -1,6 +1,13 @@
-import { CaretDownIcon, FolderIcon, SparkleIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, FolderIcon } from '@phosphor-icons/react';
 import type { Snapshot } from '@tethercat/protocol';
-import { Button, RadioGroup, type RadioOption, Sheet, SheetContent } from '@tethercat/ui';
+import {
+  Button,
+  ClaudeIcon,
+  RadioGroup,
+  type RadioOption,
+  Sheet,
+  SheetContent,
+} from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import type { NewChatChoice } from './new-chat-options.js';
@@ -43,7 +50,7 @@ export function NewChatChips({ workspaces, choice, onChange }: NewChatChipsProps
       />
       <ChoiceChip
         title="모델"
-        icon={<SparkleIcon weight="fill" />}
+        icon={<ClaudeIcon />}
         text={model?.value === NONE ? '기본 모델' : (model?.label ?? '기본 모델')}
         options={models}
         value={model?.value ?? NONE}
