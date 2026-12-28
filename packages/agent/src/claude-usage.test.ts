@@ -1,4 +1,5 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
@@ -6,7 +7,8 @@ import { createClaudeUsageReader, toUsageLimits } from './claude-usage.js';
 import { startFakeClaude } from './testing/fake-claude.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-usage-')));
-afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+// 동기로 지우면 기다리는 동안 SDK가 실행 파일을 끄지 못해, Windows에서는 폴더가 계속 잠겨 있습니다.
+afterAll(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }), 30_000);
 
 it('아는 한도만 뽑고, 형식이 바뀐 것은 그것만 뺍니다', () => {
   const five_hour = { utilization: 41.6, resets_at: '2026-01-02T03:00:00.123+00:00' };

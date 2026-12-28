@@ -269,6 +269,7 @@ export function bootstrap({
 
   return {
     store,
+    blobs,
     rooms,
     myInfo,
     relay,

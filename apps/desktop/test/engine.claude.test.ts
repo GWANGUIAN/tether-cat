@@ -12,11 +12,12 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { findBundledExecutable } from '@tethercat/agent/bundled-executable';
 import { PlaywrightBrowser } from '@tethercat/browser';
 import { startTestSite, TEST } from '@tethercat/browser/testing';
 import { type ApprovalAnswer, systemClock } from '@tethercat/core';
-import { AppErrorException, type RoomEvent } from '@tethercat/protocol';
+import { AppErrorException, type FileRef, type RoomEvent } from '@tethercat/protocol';
 import { afterAll, expect, it, vi } from 'vitest';
 import { bootstrap } from '../src/main/bootstrap.js';
 import { DiagnosticLog } from '../src/main/diagnostic-log.js';
@@ -109,6 +110,7 @@ async function startApp() {
     rooms: app.rooms,
     myInfo: app.myInfo,
     store: app.store,
+    blobs: app.blobs,
     workspaces: () => app.store.workspaces.list(),
     createRoom: async (workspaceId?: string) => {
       const before = new Set(app.store.rooms.list().map(({ id }) => id));
@@ -429,3 +431,113 @@ it('관련 없는 대화에서는 내 정보를 읽지 않습니다', { timeout:
   expect(chats.flatMap(approvalsOf)).toEqual([]);
   expect((await app.myInfo.read()).uses).toEqual(uses);
 });
+
+/** 대화 하나의 Claude 기록입니다. */
+const recordsOf = (sessionId: string) =>
+  filesIn(join(claudeDir, 'projects')).filter((path) => path.includes(sessionId));
+
+/** 글 한 줄이 적힌 PDF입니다. */
+function pdfWith(text: string): Uint8Array {
+  const content = `BT /F1 36 Tf 40 100 Td (${text}) Tj ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let file = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const offset = file.length;
+    file += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const table = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
+  const start = file.length;
+  file += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${table}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
+  return new TextEncoder().encode(file);
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const [length, check] = [Buffer.alloc(4), Buffer.alloc(4)];
+  length.writeUInt32BE(data.length);
+  check.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, check]);
+}
+
+/** 한 가지 색으로 채운 PNG입니다. */
+function solidPng([red, green, blue]: readonly [number, number, number]): Uint8Array {
+  const SIDE = 64;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(SIDE, 0);
+  header.writeUInt32BE(SIDE, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.from([0, ...Array.from({ length: SIDE }, () => [red, green, blue]).flat()]);
+  const rows = Buffer.concat(Array.from({ length: SIDE }, () => row));
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(rows)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+it(
+  '첨부한 사진과 PDF를 읽고, 분기한 방은 원래 방을 지워도 이어지며, 지운 방의 기록은 남지 않습니다',
+  { timeout: 150_000 },
+  async () => {
+    const app = (running ??= await startApp());
+    const { id } = app.rooms.create({ permissionMode: 'ask', connectorIds: [], model: 'haiku' });
+    const ask = async (roomId: string, text: string, attachments: FileRef[] = []) => {
+      const from = app.store.rooms.get(roomId)?.lastSeq ?? 0;
+      await app.rooms.send({
+        roomId,
+        text,
+        attachments,
+        delivery: 'next',
+        clientMessageId: randomUUID(),
+      });
+      await vi.waitUntil(() => app.store.rooms.get(roomId)?.status === 'done', {
+        timeout: 60_000,
+        interval: 100,
+      });
+      const answer = app.store.rooms
+        .eventsAfter(roomId, from, 1000)
+        .findLast((event) => event.type === 'message.assistant');
+      if (answer?.type !== 'message.assistant') throw new Error('답변이 없습니다.');
+      return answer;
+    };
+    const upload = async (name: string, mime: string, data: Uint8Array): Promise<FileRef> => {
+      const blobId = randomUUID();
+      await app.blobs.writeUpload(blobId, { offset: 0, totalSize: data.length, data });
+      return { blobId, name, mime, size: data.length };
+    };
+    const files = await Promise.all([
+      upload('color.png', 'image/png', solidPng([220, 20, 20])),
+      upload('code.pdf', 'application/pdf', pdfWith('CODE 7391')),
+    ]);
+    const first = await ask(id, '사진의 색과 PDF에 적힌 숫자를 한 줄로 알려 줘.', files);
+    expect(first.markdown).toMatch(/빨|붉|적색/);
+    expect(first.markdown).toContain('7391');
+
+    await ask(id, '비밀 단어는 고래야. "네"라고만 답해.');
+    const newRoomId = randomUUID();
+    await app.rooms.fork({ roomId: id, messageId: first.id, newRoomId });
+    const sessionId = app.store.rooms.get(id)?.sessionId ?? '';
+    expect(recordsOf(sessionId)).not.toEqual([]);
+    await app.rooms.delete(id);
+    expect(recordsOf(sessionId)).toEqual([]);
+
+    const later = await ask(
+      newRoomId,
+      '아까 PDF의 숫자는? 그리고 내가 비밀 단어를 말했으면 그 단어, 아니면 "없음"이라고 적어 줘.',
+    );
+    console.log({ first: first.markdown, later: later.markdown });
+    expect(later.markdown).toContain('7391');
+    expect(later.markdown).not.toContain('고래');
+    const forkedSession = app.store.rooms.get(newRoomId)?.sessionId ?? '';
+    await app.rooms.delete(newRoomId);
+    expect(recordsOf(forkedSession)).toEqual([]);
+  },
+);
