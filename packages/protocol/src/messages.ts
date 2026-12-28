@@ -58,6 +58,8 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     query: z.string().min(1).max(MAX_QUERY_LENGTH),
     limit: z.int().min(1).max(100),
   }),
+  /** Claude 구독의 사용 한도입니다. 결과는 `usageSchema`입니다. */
+  request('usage.read'),
   request('message.send').extend({
     roomId: uuidSchema,
     text: z.string(),
@@ -158,6 +160,8 @@ export const roomStatusSchema = z.enum([
 ]);
 export type RoomStatus = z.infer<typeof roomStatusSchema>;
 
+const percentSchema = z.int().min(0).max(100);
+
 export const lastMessageSchema = z.object({
   from: z.enum(['user', 'assistant']),
   text: z.string(),
@@ -178,6 +182,8 @@ export const roomSummarySchema = z.object({
   connectorIds: connectorIdsSchema,
   workspaceId: uuidSchema.optional(),
   model: z.string().optional(),
+  /** Claude가 한 번에 기억할 수 있는 양 중에서 이 대화가 쓰는 비율입니다. 아직 모르면 없습니다. */
+  contextPercent: percentSchema.optional(),
   /** 방 목록에 보일 마지막 글입니다. 길면 앞부분만 있습니다. */
   lastMessage: lastMessageSchema.optional(),
 });
@@ -321,6 +327,16 @@ export const searchHitSchema = z.object({
 export type SearchHit = z.infer<typeof searchHitSchema>;
 /** `room.search`의 결과입니다. */
 export const searchResultSchema = z.object({ hits: z.array(searchHitSchema) });
+
+export const usageLimitSchema = z.object({
+  kind: z.enum(['five_hour', 'seven_day']),
+  percent: percentSchema,
+  /** 다시 0이 되는 시각입니다. 아직 쓰지 않았으면 없습니다. */
+  resetsAt: timestampSchema.optional(),
+});
+export type UsageLimit = z.infer<typeof usageLimitSchema>;
+/** `usage.read`의 결과입니다. 알 수 없는 한도는 뺍니다. */
+export const usageSchema = z.object({ limits: z.array(usageLimitSchema) });
 
 /** `files.undo`의 결과입니다. `conflict`면 아무것도 바꾸지 않았습니다. */
 export const undoResultSchema = z.discriminatedUnion('status', [

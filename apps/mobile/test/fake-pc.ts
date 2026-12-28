@@ -16,6 +16,7 @@ import {
   reduceRoom,
   type Snapshot,
   type UndoResult,
+  type UsageLimit,
 } from '@tethercat/protocol';
 
 type EventInput = RoomEvent extends infer E
@@ -32,6 +33,7 @@ interface FakeRoom {
   archived: boolean;
   permissionMode: PermissionMode;
   connectorIds?: string[];
+  contextPercent?: number;
 }
 
 /** 처음 연결한 방에서 보내는 최근 이벤트의 앞은 이력으로 요청해야 합니다. */
@@ -55,6 +57,7 @@ export class FakePc {
   undoResults: UndoResult[] = [];
   /** 폰에서 등록한 내 정보입니다. */
   myInfo: MyInfo = { enabled: true, values: {}, sites: [], uses: [] };
+  usage: UsageLimit[] = [];
   readonly workspaces: Snapshot['workspaces'] = [];
   readonly connectors: Snapshot['connectors'] = [];
   /** 새 작업을 받지 않습니다. */
@@ -273,6 +276,8 @@ export class FakePc {
         this.#link?.onRoomStart(request.roomId, 0);
         this.#link?.onSnapshot(this.#snapshot());
         return null;
+      case 'usage.read':
+        return { limits: this.usage };
       case 'message.send':
         if (this.autoReceive) {
           this.add(request.roomId, {
@@ -395,6 +400,7 @@ function summaryOf(
     archived,
     permissionMode,
     connectorIds = [],
+    contextPercent,
   }: FakeRoom,
 ): RoomSummary {
   const last = events.findLast(
@@ -411,6 +417,7 @@ function summaryOf(
     permissionMode,
     connectorIds,
     ...(workspaceId !== undefined && { workspaceId }),
+    ...(contextPercent !== undefined && { contextPercent }),
     ...(last?.type === 'message.user' && {
       lastMessage: { from: 'user', text: last.text, ts: last.ts },
     }),

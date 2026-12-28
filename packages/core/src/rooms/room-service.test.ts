@@ -440,6 +440,21 @@ describe('동시 실행', () => {
   });
 });
 
+it('작업이 알려 준 문맥 사용량을 방에 남깁니다', async () => {
+  const app = setUp({
+    script: async (turn) => {
+      turn.emit({ type: 'context', percent: 37 });
+      await echoScript(turn);
+    },
+  });
+  const id = app.create();
+  expect(app.room(id).contextPercent).toBeUndefined();
+  await app.send(id, '하나');
+  await app.clock.advance(0);
+  expect(app.room(id).contextPercent).toBe(37);
+  expect(app.types(id)).not.toContain('context');
+});
+
 it('보관한 방에 새로 시키면 목록으로 꺼냅니다', async () => {
   const app = setUp();
   const id = app.create();

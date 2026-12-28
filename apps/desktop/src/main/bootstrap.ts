@@ -6,6 +6,7 @@ import {
   createClaudeCli,
   createClaudeConnectorDirectory,
   createClaudeRunner,
+  createClaudeUsageReader,
 } from '@tethercat/agent';
 import { PlaywrightBrowser } from '@tethercat/browser';
 import { type CatalogEntry, ConnectorService } from '@tethercat/connectors';
@@ -15,6 +16,7 @@ import {
   ChangeStore,
   type ClaudeConnectorDirectory,
   createPhoneRequests,
+  type PhoneRequestsOptions,
   findRoomFolder,
   MyInfoService,
   Notifier,
@@ -61,6 +63,7 @@ export interface BootstrapOptions {
     agentRunner?: AgentRunner;
     browser?: BrowserPort & { stop: () => Promise<void> };
     claudeConnectors?: ClaudeConnectorDirectory;
+    readUsage?: PhoneRequestsOptions['readUsage'];
     connectorCatalog?: readonly CatalogEntry[];
     network?: RelayServiceOptions['network'];
   };
@@ -81,13 +84,12 @@ export function bootstrap({
 }: BootstrapOptions) {
   for (const folder of [paths.claude, paths.scratch]) mkdirSync(folder, { recursive: true });
   const pcName = hostname();
+  const claudeRuntime = { executable: claudeExecutable, configDir: paths.claude };
   const db = openDatabase({ file: paths.database, backupDir: paths.backups });
   const store = createSqliteStore(db);
 
   const claude = new ClaudeAuth({
-    cli:
-      overrides.claudeCli ??
-      createClaudeCli({ executable: claudeExecutable, configDir: paths.claude }),
+    cli: overrides.claudeCli ?? createClaudeCli(claudeRuntime),
     onChange: ({ account, login }) => {
       // 계정 정보는 남기지 않습니다.
       log.write('claude.state', {
@@ -124,11 +126,7 @@ export function bootstrap({
     settings: store.settings,
     secrets,
     directory:
-      overrides.claudeConnectors ??
-      createClaudeConnectorDirectory(
-        { executable: claudeExecutable, configDir: paths.claude },
-        paths.scratch,
-      ),
+      overrides.claudeConnectors ?? createClaudeConnectorDirectory(claudeRuntime, paths.scratch),
     openBrowser: (url) => shell.openUrl(url),
     onChange: () => stateChanged(),
     onError: (error) => log.writeError('connector.failed', error),
@@ -141,8 +139,7 @@ export function bootstrap({
       overrides.agentRunner ??
       createClaudeRunner({
         assistantName: appName,
-        executable: claudeExecutable,
-        configDir: paths.claude,
+        ...claudeRuntime,
         scratchFolder: paths.scratch,
         onError: (error) => log.writeError('agent.failed', error),
       }),
@@ -203,6 +200,11 @@ export function bootstrap({
     blobs,
     myInfo,
     connectors,
+    readUsage:
+      overrides.readUsage ??
+      createClaudeUsageReader(claudeRuntime, paths.scratch, (error) =>
+        log.writeError('usage.failed', error),
+      ),
     isClaudeReady: () => claude.state.account.status === 'signed_in',
     isBrowserReady: () => browser.isAvailable(),
   });

@@ -66,6 +66,7 @@ it('대화 기록을 지우면 그 대화의 글이 남지 않고, 다른 대화
   const { runner, folder, chat } = setUp(claude.executable);
   const deleted = await chat('지울 이야기');
   const kept = await chat('남길 이야기');
+  expect(kept.events.map(({ type }) => type)).toContain('context');
   const tasks = join(configDir, 'tasks', deleted.sessionId);
   mkdirSync(tasks, { recursive: true });
   writeFileSync(join(tasks, '1.json'), '지울 이야기');

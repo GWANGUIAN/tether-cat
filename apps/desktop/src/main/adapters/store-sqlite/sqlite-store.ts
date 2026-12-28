@@ -69,6 +69,7 @@ const roomRow = z
     session_id: z.string().nullable(),
     pending_inputs: json.pipe(z.array(pendingInput)),
     last_message: json.pipe(lastMessageSchema).nullable(),
+    context_percent: z.int().nullable(),
   })
   .transform((row): Room => ({
     id: row.id,
@@ -86,6 +87,7 @@ const roomRow = z
     ...(row.session_id !== null && { sessionId: row.session_id }),
     pendingInputs: row.pending_inputs,
     ...(row.last_message !== null && { lastMessage: row.last_message }),
+    ...(row.context_percent !== null && { contextPercent: row.context_percent }),
   }));
 
 const deviceRow = z
@@ -132,7 +134,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
     updateRoom: db.prepare(
       `UPDATE rooms SET title = ?, title_source = ?, status = ?, last_seq = ?, updated_at = ?,
          pinned = ?, archived = ?, permission_mode = ?, connector_ids = ?, model = ?,
-         session_id = ?, pending_inputs = ?, last_message = ? WHERE id = ?`,
+         session_id = ?, pending_inputs = ?, last_message = ?, context_percent = ? WHERE id = ?`,
     ),
     deleteRoom: db.prepare('DELETE FROM rooms WHERE id = ?'),
     ownBlobs: db.prepare(
@@ -211,6 +213,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
       next.sessionId ?? null,
       JSON.stringify(next.pendingInputs),
       next.lastMessage ? JSON.stringify(next.lastMessage) : null,
+      next.contextPercent ?? null,
       roomId,
     );
     return room;

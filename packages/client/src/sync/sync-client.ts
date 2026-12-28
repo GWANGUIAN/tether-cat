@@ -27,6 +27,8 @@ import {
   type Snapshot,
   type UndoResult,
   undoResultSchema,
+  type UsageLimit,
+  usageSchema,
   connectorTestResultSchema,
   type ConnectorTestResult,
 } from '@tethercat/protocol';
@@ -248,6 +250,12 @@ export class SyncClient {
       searchResultSchema,
     );
     return hits;
+  }
+
+  /** Claude 구독의 사용 한도입니다. 알 수 없으면 비어 있습니다. */
+  async readUsage(): Promise<UsageLimit[]> {
+    const request = { id: this.#createId(), type: 'usage.read' } as const;
+    return (await this.#online().request(request, usageSchema)).limits;
   }
 
   /** PC의 브라우저에서 로그인을 시작합니다. 결과는 `snapshot`의 연동 상태로 알 수 있습니다. */

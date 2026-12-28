@@ -66,6 +66,7 @@ type Frame = {
 | `room.history` | `roomId`, `beforeSeq`, `limit` |
 | `room.delete` | `roomId`. 하던 작업을 멈추고 대화, 첨부 파일, 되돌리기용 원본, Claude의 대화 기록, 방의 전용 폴더를 지움. 사용자가 등록한 폴더는 건드리지 않음. 되돌릴 수 없어 폰에서 확인받고 보냄 |
 | `room.search` | `query`, `limit`. 모든 방의 내 메시지와 답변, 첨부한 파일의 이름에서 찾아 `{ hits }`로 답함. 최근 것부터이며 항목마다 `roomId`, `seq`, `ts`, `from`, `snippet`(찾은 말의 앞뒤) |
+| `usage.read` | 없음. Claude 구독의 한도를 `{ limits }`로 답함. 항목마다 `kind`(`five_hour`, `seven_day`), `percent`, `resetsAt?`. 알 수 없는 한도는 빼므로 비어 있을 수 있음 |
 | `message.send` | `roomId`, `text`, `attachments`, `delivery: 'next' \| 'now'` |
 | `message.cancel` | `roomId`, `messageId`. 에이전트가 아직 읽지 않은 지시만 취소 |
 | `run.interrupt` | `roomId`, `runId?`. 아직 시작하지 않은 대기 중인 작업은 `runId` 없이 중단 |
@@ -89,7 +90,7 @@ type Frame = {
 | `connector.test` | `connectorId`. 결과는 `ok`, `message` |
 
 - 첨부 파일은 `message.send`보다 먼저 `file.write`로 보냅니다. 한 메시지에 10개, 파일마다 20MB까지입니다. PC는 다 받은 파일만 메시지에 연결합니다. 사진은 Claude에게 바로 보여 주고, 다른 파일은 작업 폴더의 `받은 파일/`에 저장합니다. 끊기면 `received`부터 이어 보내고, 메시지로 이어지지 않은 파일은 7일 뒤 지웁니다.
-- `sync.start`, `room.history`, `room.search`, `file.read`, `file.write`, `my_info.read`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다. 기록에는 결과가 남으므로 값을 돌려주는 요청은 꼭 여기에 넣습니다.
+- `sync.start`, `room.history`, `room.search`, `usage.read`, `file.read`, `file.write`, `my_info.read`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다. 기록에는 결과가 남으므로 값을 돌려주는 요청은 꼭 여기에 넣습니다.
 - PC는 요청을 실행하기 전에 `id`를 기록합니다(`RequestLedger`). 실행 중에 앱이 꺼진 요청은 다시 실행하지 않고 `RUN_FAILED`로 답합니다.
 
 폴더, 기기, 예약 작업의 요청은 해당 세션에서 같은 규칙으로 추가합니다.
@@ -107,6 +108,7 @@ type Frame = {
 **이어받기**
 - `text.delta`의 `messageId`는 완성된 `message.assistant`의 `id`와 같습니다. 답변을 쓰는 중에 다시 연결되면 `offset` 0부터 다시 보냅니다.
 - 방 요약의 `lastMessage`는 목록에 보일 마지막 글의 앞부분입니다.
+- 방 요약의 `contextPercent`는 Claude가 기억할 수 있는 양 중에서 이 대화가 쓰는 비율입니다. 작업이 끝날 때마다 바뀌고, 읽지 못했으면 없습니다.
 - 방 요약에는 `lastSeq`가 있습니다. 폰이 아는 방은 `cursors` 다음부터, 모르는 방은 `lastSeq` 다음부터 이벤트를 보냅니다. 그 이전 기록은 `room.history`로 받습니다.
 - 폰은 모르는 방의 시작 순번(`onRoomStart`)도 저장합니다. 저장하지 않으면 첫 이벤트를 받기 전에 앱이 다시 켜졌을 때 이벤트가 빠집니다.
 - `cursors`가 `lastSeq`보다 크면 PC의 기록이 이전으로 돌아간 것입니다. 폰은 그 방의 저장된 이벤트를 버립니다.

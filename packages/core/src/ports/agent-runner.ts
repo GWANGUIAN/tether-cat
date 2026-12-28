@@ -138,4 +138,6 @@ export type AgentEvent =
   | { type: 'step.started'; stepId: string; parentId?: string; kind: StepKind; label: string }
   | { type: 'step.finished'; stepId: string; status: 'done' | 'failed'; detail?: string }
   | { type: 'plan'; items: PlanItem[] }
-  | { type: 'title'; title: string };
+  | { type: 'title'; title: string }
+  /** 에이전트가 기억할 수 있는 양 중에서 이 대화가 쓰는 비율(0~100)입니다. 알 수 없으면 보내지 않습니다. */
+  | { type: 'context'; percent: number };

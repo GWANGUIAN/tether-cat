@@ -22,6 +22,7 @@ import { type AppLock, LockSettings } from '../app-lock/index.js';
 import type { ConnectionSummary } from '../connection/index.js';
 import { MyInfoSheet } from '../my-info/index.js';
 import { NotificationSettings } from '../notifications/index.js';
+import { UsageLimits } from '../usage/index.js';
 
 const themes = [
   { value: 'system', label: '폰 설정 따르기' },
@@ -110,6 +111,7 @@ export function SettingsPage({ client, pcName, lock, connection, onUnpair }: Set
           onCheckedChange={secretInput.change}
         />
       )}
+      <UsageLimits client={client} />
       {!onShare && (
         <section className="flex flex-col gap-1">
           <h2 className="text-label font-bold text-text-muted">다른 앱의 글 보내기</h2>

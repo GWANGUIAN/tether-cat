@@ -50,13 +50,21 @@ export interface Room {
   /** 이전 대화를 이어 갈 때 쓰는 에이전트의 세션입니다. */
   sessionId?: string;
   pendingInputs: PendingInput[];
+  /** 마지막으로 작업했을 때 에이전트의 기억에서 이 대화가 차지한 비율(0~100)입니다. */
+  contextPercent?: number;
   /** 방 목록에 보일 마지막 글입니다. */
   lastMessage?: LastMessage;
 }
 
 export type NewRoom = Omit<
   Room,
-  'lastSeq' | 'status' | 'titleSource' | 'sessionId' | 'pendingInputs' | 'lastMessage'
+  | 'lastSeq'
+  | 'status'
+  | 'titleSource'
+  | 'sessionId'
+  | 'pendingInputs'
+  | 'contextPercent'
+  | 'lastMessage'
 >;
 
 /** 순번은 이벤트를 더할 때만 바뀝니다. `sessionId`를 `null`로 주면 지웁니다. */

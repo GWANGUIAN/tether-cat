@@ -88,7 +88,9 @@ export function describeStore(name: string, open: () => Store): void {
       const pendingInputs = [{ id: randomUUID(), text: '아직 전달되지 않은 지시' }];
       store.rooms.update(room.id, { title: '여행', titleSource: 'user', sessionId: 's1' });
       const lastMessage = { from: 'user', text: '안녕', ts: 3 } as const;
+      const contextPercent = 40;
       store.rooms.update(room.id, { pinned: true, model: 'haiku', pendingInputs, lastMessage });
+      store.rooms.update(room.id, { contextPercent });
       const changed = {
         ...room,
         ...initial,
@@ -98,6 +100,7 @@ export function describeStore(name: string, open: () => Store): void {
         model: 'haiku',
         pendingInputs,
         lastMessage,
+        contextPercent,
       };
       expect(store.rooms.get(room.id)).toEqual({ ...changed, sessionId: 's1' });
       store.rooms.append(room.id, [], { sessionId: null });

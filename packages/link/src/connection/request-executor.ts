@@ -11,6 +11,7 @@ const repeatableTypes: ReadonlySet<PhoneRequest['type']> = new Set([
   'room.history',
   'room.search',
   'room.view',
+  'usage.read',
   'notification.update',
   'notification.open',
   'my_info.read',

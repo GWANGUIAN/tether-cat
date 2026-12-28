@@ -136,6 +136,7 @@ export async function startPc({
     blobs,
     myInfo,
     connectors,
+    readUsage: async () => [{ kind: 'five_hour', percent: 40 }],
     isClaudeReady: () => true,
     isBrowserReady: () => browser.isAvailable(),
   });

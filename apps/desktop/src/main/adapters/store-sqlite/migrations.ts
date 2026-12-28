@@ -104,4 +104,8 @@ export const migrations: readonly string[] = [
     SELECT id, to_index_text(coalesce(body ->> 'text', body ->> 'markdown'))
     FROM searchable_messages JOIN events USING (room_id, seq);
   `,
+  // 7: 방의 문맥 사용량
+  `
+  ALTER TABLE rooms ADD COLUMN context_percent INTEGER;
+  `,
 ];

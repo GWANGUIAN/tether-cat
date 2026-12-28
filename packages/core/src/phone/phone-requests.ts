@@ -7,6 +7,7 @@ import {
   type RoomHistoryResult,
   type RoomSummary,
   type Snapshot,
+  type UsageLimit,
 } from '@tethercat/protocol';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { ConnectorPort } from '../ports/connectors.js';
@@ -26,6 +27,8 @@ export interface PhoneRequestsOptions {
   myInfo: MyInfoService;
   /** 없으면 연동을 쓸 수 없는 PC입니다. */
   connectors?: ConnectorPort;
+  /** Claude 구독의 사용 한도입니다. 알 수 없으면 비어 있습니다. */
+  readUsage: () => Promise<UsageLimit[]>;
   isClaudeReady: () => boolean;
   isBrowserReady: () => boolean;
 }
@@ -42,6 +45,7 @@ export function createPhoneRequests({
   blobs,
   myInfo,
   connectors,
+  readUsage,
   isClaudeReady,
   isBrowserReady,
 }: PhoneRequestsOptions) {
@@ -103,6 +107,8 @@ export function createPhoneRequests({
               .search(request.query, request.limit)
               .map((event) => toSearchHit(event, request.query)),
           };
+        case 'usage.read':
+          return { limits: isClaudeReady() ? await readUsage() : [] };
         case 'message.send': {
           const { id, roomId, text, delivery, attachments } = request;
           // 폰은 요청의 `id`로 자신이 보낸 메시지를 알아봅니다.
@@ -240,6 +246,7 @@ function toSummary(room: Room): RoomSummary {
     connectorIds: room.connectorIds,
     ...(room.workspaceId !== undefined && { workspaceId: room.workspaceId }),
     ...(room.model !== undefined && { model: room.model }),
+    ...(room.contextPercent !== undefined && { contextPercent: room.contextPercent }),
     ...(room.lastMessage !== undefined && { lastMessage: room.lastMessage }),
   };
 }

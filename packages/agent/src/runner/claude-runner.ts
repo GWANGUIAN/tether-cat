@@ -32,6 +32,8 @@ import { ToolGuard } from './tool-guard.js';
 
 /** 중단 요청을 받은 뒤 마지막 결과를 기다리는 시간입니다. */
 const INTERRUPTED_RESULT_MS = 2_000;
+/** 문맥 사용량을 기다리는 시간입니다. 늦으면 보여 주지 않습니다. */
+const CONTEXT_TIMEOUT_MS = 2_000;
 /** 작업이 끝난 프로세스가 스스로 끝나기를 기다리는 시간입니다. */
 const EXIT_GRACE_MS = 5_000;
 /** 강제로 끝낸 프로세스가 정리되기를 기다리는 시간입니다. */
@@ -178,7 +180,9 @@ class ClaudeRun implements AgentRun {
       for await (const message of this.#query) {
         if (result) continue;
         await this.#handle(message);
-        if (message.type === 'result') result = this.#conclude(message);
+        if (message.type !== 'result') continue;
+        await this.#reportContext(message);
+        result = this.#conclude(message);
       }
     } catch (error) {
       // 실패한 결과를 보낸 뒤에는 같은 내용으로 예외도 던집니다.
@@ -265,6 +269,24 @@ class ClaudeRun implements AgentRun {
     }
     for (const event of this.#mapper.map(message)) onEvent(event);
     if (message.type === 'assistant' || message.type === 'result') await this.#lookUpTitle();
+  }
+
+  /** 다음 작업에 얼마나 남았는지 알려 줍니다. 읽지 못해도 작업의 결과는 그대로입니다. */
+  async #reportContext({ is_error: isError }: SDKResultMessage): Promise<void> {
+    if (isError || this.#isStopping || !this.#query) return;
+    try {
+      const usage = await Promise.race([
+        this.#query.getContextUsage({ detail: 'summary' }),
+        new Promise<undefined>((resolve) => {
+          setTimeout(() => resolve(undefined), CONTEXT_TIMEOUT_MS).unref();
+        }),
+      ]);
+      if (!Number.isFinite(usage?.percentage)) return;
+      const percent = Math.round(Math.min(100, Math.max(0, usage?.percentage ?? 0)));
+      this.#request.onEvent({ type: 'context', percent });
+    } catch (error) {
+      if (!this.#isStopping) this.#options.onError(error);
+    }
   }
 
   /** 모든 지시의 결과가 나왔으면 끝난 것입니다. 아니면 다음 결과를 기다립니다. */

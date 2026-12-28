@@ -388,6 +388,9 @@ export class ActiveRun {
       case 'plan':
         this.#append({ type: 'plan.updated', items: event.items });
         return;
+      case 'context':
+        rooms.update(this.#roomId, { contextPercent: event.percent });
+        return;
       case 'title':
         // 작업하는 동안 사용자가 이름을 바꿨을 수 있습니다.
         if (rooms.get(this.#roomId)?.titleSource !== 'default') return;

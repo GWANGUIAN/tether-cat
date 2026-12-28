@@ -27,6 +27,7 @@ import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
 import { ConnectorSwitches } from '../connectors/index.js';
 import { useNotifications } from '../notifications/index.js';
+import { ContextUsage } from '../usage/index.js';
 import { permissionOptions } from './permission-options.js';
 
 const MAX_TITLE_LENGTH = 60;
@@ -125,6 +126,9 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                 toast({ title: '삭제했어요', description: room.title });
               }}
             />
+          )}
+          {view === 'menu' && room.contextPercent !== undefined && (
+            <ContextUsage percent={room.contextPercent} />
           )}
           {view === 'menu' && (
             <List aria-label="채팅방으로 할 일">
