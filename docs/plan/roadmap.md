@@ -9,7 +9,7 @@
 | [S01](sessions/S01.md) | 기반 | - | 완료 | [1](https://github.com/GWANGUIAN/tether-cat/pull/1) |
 | [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | 완료 | [4](https://github.com/GWANGUIAN/tether-cat/pull/4) |
 | [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | 대기 | |
-| [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | PR | |
+| [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | PR | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
 | [S05](sessions/S05.md) | 중계 서버 | S04 | 대기 | |
 | [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 대기 | |
 | [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 대기 | |
