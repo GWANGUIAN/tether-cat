@@ -1,0 +1,11 @@
+import { honesty } from './honesty.js';
+import { role } from './role.js';
+import { tone } from './tone.js';
+import { trust } from './trust.js';
+
+/** 새 기능의 안내는 파일을 하나 만들어 이 목록에 더합니다. 매 요청의 사용량이 늘어나므로 짧게 씁니다. */
+const sections = [role, tone, trust, honesty];
+
+export function createSystemPrompt(folder: string): string {
+  return [...sections, `작업 폴더: ${folder}`].join('\n\n');
+}
