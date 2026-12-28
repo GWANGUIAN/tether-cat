@@ -55,6 +55,7 @@ export async function startPc({
 
   const rooms: RoomService = new RoomService({
     rooms: store.rooms,
+    settings: store.settings,
     runner,
     clock: systemClock,
     tools: [],

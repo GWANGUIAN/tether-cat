@@ -10,5 +10,9 @@ export const appSettingsSchema = z.object({
   onboardingDone: z.boolean().default(false),
   /** 창을 닫아도 트레이에서 계속 동작한다고 알렸습니다. */
   trayNoticeShown: z.boolean().default(false),
+  /** 창을 닫을 때 할 일입니다. `ask`면 물어보고 고른 것을 저장합니다. */
+  closeAction: z.enum(['ask', 'tray', 'quit']).default('ask'),
+  /** 새 작업을 시작하지 않습니다. 그동안 온 메시지는 보관합니다. */
+  newRunsPaused: z.boolean().default(false),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;

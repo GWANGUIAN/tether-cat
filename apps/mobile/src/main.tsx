@@ -4,10 +4,13 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/app.js';
 import { ErrorBoundary, ErrorScreen } from './app/error-screen.js';
 import { Session } from './app/session.js';
+import { appName } from './lib/app-name.js';
 import { PlatformContext } from './lib/platform-context.js';
 import { savedTheme } from './lib/theme.js';
 import { loadPlatform } from './platform/index.js';
 import './app/app.css';
+
+document.title = appName;
 
 const container = document.querySelector('#root');
 if (!container) throw new Error('#root가 없습니다.');

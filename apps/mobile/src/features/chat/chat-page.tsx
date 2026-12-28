@@ -102,7 +102,13 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
           }
         />
         <ConnectionBanner summary={connection} />
-        <MessageList client={client} session={session} status={status} isOnline={isOnline} />
+        <MessageList
+          client={client}
+          session={session}
+          status={status}
+          isOnline={isOnline}
+          isPaused={snapshot?.pc.paused === true}
+        />
         <ChatComposer
           client={client}
           draftKey={isNew ? NEW_CHAT_DRAFT : roomId}

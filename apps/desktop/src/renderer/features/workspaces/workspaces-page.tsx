@@ -1,5 +1,6 @@
 import { EmptyState, Mascot } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
+import { appName } from '../../lib/app-name.js';
 import { AddWorkspaceButton } from './add-workspace-button.js';
 import { WorkspaceList } from './workspace-list.js';
 
@@ -7,7 +8,7 @@ export function WorkspacesPage({ state: { workspaces } }: { state: AppState }) {
   return (
     <>
       <p className="text-label text-text-muted">
-        TetherCat은 여기에 추가한 폴더에서만 파일을 읽고 고칩니다.
+        {appName}은 여기에 추가한 폴더에서만 파일을 읽고 고칩니다.
       </p>
       {workspaces.length > 0 ? (
         <WorkspaceList workspaces={workspaces} />

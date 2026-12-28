@@ -1,6 +1,7 @@
 import { Button, Mascot, type MascotPose } from '@tethercat/ui';
 import type { ReactNode } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
+import { appName } from '../../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { ClaudeLogin } from '../claude/index.js';
 import { PairingPanel } from '../devices/index.js';
@@ -25,12 +26,12 @@ const intro: Record<Step, { pose: MascotPose; title: string; description: string
   workspace: {
     pose: 'folder',
     title: '작업할 폴더를 골라 주세요',
-    description: 'TetherCat은 추가한 폴더에서만 파일을 읽고 고칩니다. 나중에 추가해도 됩니다.',
+    description: `${appName}은 추가한 폴더에서만 파일을 읽고 고칩니다. 나중에 추가해도 됩니다.`,
   },
   phone: {
     pose: 'connect',
     title: '폰을 연결해 주세요',
-    description: '폰에 TetherCat 앱을 설치한 뒤 연결합니다. 나중에 폰 메뉴에서 해도 됩니다.',
+    description: `폰에 ${appName} 앱을 설치한 뒤 연결합니다. 나중에 폰 메뉴에서 해도 됩니다.`,
   },
 };
 

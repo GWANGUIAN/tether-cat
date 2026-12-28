@@ -25,6 +25,7 @@ async function startApp() {
   const dataDir = join(root, 'data');
   const log = new DiagnosticLog(join(dataDir, 'logs'));
   const app = bootstrap({
+    appName: '테더캣',
     version: '0.0.0',
     devTools: true,
     paths: {
@@ -32,6 +33,7 @@ async function startApp() {
       database: join(dataDir, 'tethercat.db'),
       backups: join(dataDir, 'backups'),
       secrets: join(dataDir, 'secrets'),
+      windowState: join(dataDir, 'window.json'),
       logs: join(dataDir, 'logs'),
       // 이미 로그인한 전용 폴더입니다. 다른 폴더를 쓰려면 변수로 바꿉니다.
       claude: process.env['TETHERCAT_CLAUDE_DIR'] ?? join(homedir(), '.tethercat', 'claude'),
@@ -50,6 +52,12 @@ async function startApp() {
       applyTheme: () => {},
       launchAtLogin: () => false,
       setLaunchAtLogin: () => {},
+      confirm: async () => true,
+      chooseCloseAction: async () => undefined,
+      hideWindow: () => {},
+      notifyHidden: () => {},
+      quit: () => {},
+      restart: () => {},
     },
     onState: () => {},
   });

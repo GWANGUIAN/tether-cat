@@ -3,7 +3,7 @@
  *
  *   pnpm --filter @tethercat/ui assets
  */
-import { mkdir, readdir } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -198,6 +198,25 @@ const save = (input: Input, file: string, size?: number) => {
     : image.png({ compressionLevel: 9 }).toFile(target);
 };
 
+/** PNG를 담은 `.ico`입니다. 크기는 1바이트라 256은 0으로 적습니다. */
+function toIco(images: readonly { size: number; png: Buffer }[]): Buffer {
+  const header = Buffer.alloc(6 + images.length * 16);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(images.length, 4);
+  let offset = header.length;
+  for (const [index, { size, png }] of images.entries()) {
+    const at = 6 + index * 16;
+    header.writeUInt8(size % 256, at);
+    header.writeUInt8(size % 256, at + 1);
+    header.writeUInt16LE(1, at + 4);
+    header.writeUInt16LE(32, at + 6);
+    header.writeUInt32LE(png.length, at + 8);
+    header.writeUInt32LE(offset, at + 12);
+    offset += png.length;
+  }
+  return Buffer.concat([header, ...images.map(({ png }) => png)]);
+}
+
 async function savePose(name: string, square: Buffer): Promise<void> {
   await Promise.all(POSE_SIZES.map((size) => save(square, `cat/${name}-${size}.webp`, size)));
 }
@@ -226,18 +245,47 @@ const appIcon = repairEdge(await readRaw(path.join(docs, 'icon.png')), { rim: 6 
 const appSquare = await squareCrop(appIcon, 0);
 await Promise.all([256, 512, 1024].map((size) => save(appSquare, `app/icon-${size}.png`, size)));
 
-// 트레이는 밝은 작업 표시줄에서도 보이도록 파란 바탕을 유지하고 얼굴을 더 크게 채웁니다.
+/** 작은 아이콘은 밝은 작업 표시줄에서도 보이도록 파란 바탕을 유지하고 얼굴을 더 크게 채웁니다. */
+async function smallIcon(size: number, dot?: string): Promise<Buffer> {
+  const side = size * 8;
+  const layers = [{ input: await onCanvas(faceSquare, Math.round(side * 0.86), side) }];
+  if (dot !== undefined) layers.push({ input: statusDot(side, dot) });
+  const icon = await sharp(cobalt(side, side * 0.26))
+    .composite(layers)
+    .png()
+    .toBuffer();
+  return sharp(icon).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
+}
+
+/** 오른쪽 아래의 점입니다. 고양이와 섞이지 않게 둘레를 투명하지 않은 어두운 색으로 두릅니다. */
+const statusDot = (side: number, color: string) =>
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}">
+      <circle cx="${side * 0.76}" cy="${side * 0.76}" r="${side * 0.24}" fill="#0f172a"/>
+      <circle cx="${side * 0.76}" cy="${side * 0.76}" r="${side * 0.18}" fill="${color}"/>
+    </svg>`,
+  );
+
+/** 트레이에서 구분할 상태입니다. 이름은 PC 앱의 `TrayStatus`와 같습니다. */
+const trayDots = { normal: undefined, offline: '#f87171', approval: '#fbbf24', working: '#4ade80' };
 await Promise.all(
-  [16, 20, 24, 32, 48].map(async (size) => {
-    const scale = 8;
-    const side = size * scale;
-    const icon = await sharp(cobalt(side, side * 0.26))
-      .composite([{ input: await onCanvas(faceSquare, Math.round(side * 0.86), side) }])
-      .png()
-      .toBuffer();
-    await save(icon, `tray/tray-${size}.png`, size);
-  }),
+  Object.entries(trayDots).flatMap(([status, dot]) =>
+    [16, 20, 24, 32, 48].map(async (size) =>
+      writeFile(path.join(out, `tray/${status}-${size}.png`), await smallIcon(size, dot)),
+    ),
+  ),
 );
+
+// Windows는 쓰는 곳마다 다른 크기를 고릅니다. 하나만 넣으면 작업 표시줄에서 줄여 그려 흐려집니다.
+const icoImages = await Promise.all(
+  [16, 20, 24, 32, 40, 48, 64, 128, 256].map(async (size) => ({
+    size,
+    png: await (size <= 32
+      ? smallIcon(size)
+      : sharp(appSquare).resize(size, size).png({ compressionLevel: 9 }).toBuffer()),
+  })),
+);
+await writeFile(path.join(out, 'app/icon.ico'), toIco(icoImages));
 
 const mono = await squareCrop(silhouette(face), 0);
 // 안드로이드 화면 밀도별 24dp 크기입니다.

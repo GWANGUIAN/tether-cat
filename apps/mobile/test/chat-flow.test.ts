@@ -43,6 +43,17 @@ describe('상태', () => {
     await expect.element(page.getByText('생각하고 있어요')).not.toBeInTheDocument();
   });
 
+  it('PC가 새 작업을 받지 않으면 메시지가 기다리는 이유를 알립니다', async () => {
+    const { pc, roomId } = await openChat();
+    pc.paused = true;
+    pc.finishRun(roomId, pc.startRun(roomId));
+    await send('나중에 할 일');
+    await expect.element(page.getByText(/새 작업 받지 않기를 켰어요/)).toBeVisible();
+    pc.paused = false;
+    pc.startRun(roomId);
+    await expect.element(page.getByText(/새 작업 받지 않기를 켰어요/)).not.toBeInTheDocument();
+  });
+
   it('공백뿐인 답변은 빈 말풍선으로 보이지 않습니다', async () => {
     const { pc, roomId } = await openChat();
     const runId = pc.startRun(roomId);

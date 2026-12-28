@@ -6,6 +6,8 @@ export interface DataPaths {
   database: string;
   backups: string;
   secrets: string;
+  /** 창의 크기와 위치 */
+  windowState: string;
   logs: string;
   /** Claude 실행 파일의 전용 `CLAUDE_CONFIG_DIR` */
   claude: string;
@@ -34,6 +36,7 @@ export function resolveDataPaths(isPackaged: boolean): DataPaths {
     database: join(root, 'tethercat.db'),
     backups: join(root, 'backups'),
     secrets: join(root, 'secrets'),
+    windowState: join(root, 'window.json'),
     logs: join(root, 'logs'),
     claude: join(root, 'claude'),
     rooms: join(root, 'rooms'),

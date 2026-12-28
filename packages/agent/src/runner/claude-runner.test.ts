@@ -19,6 +19,7 @@ describe('로그인하지 않은 실행', () => {
     const events: AgentEvent[] = [];
     const errors: unknown[] = [];
     const runner = createClaudeRunner({
+      assistantName: '테더캣',
       executable,
       configDir: join(root, 'claude'),
       scratchFolder: root,

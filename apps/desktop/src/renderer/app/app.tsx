@@ -6,7 +6,7 @@ import {
   WrenchIcon,
 } from '@phosphor-icons/react';
 import { cn, EmptyState, Mascot, Spinner } from '@tethercat/ui';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { AppState } from '../../shared/app-state.js';
 import { DevicesPage } from '../features/devices/index.js';
 import { DevChatPage } from '../features/dev-chat/index.js';
@@ -14,10 +14,22 @@ import { Onboarding } from '../features/onboarding/index.js';
 import { SettingsPage } from '../features/settings/index.js';
 import { StatusPage } from '../features/status/index.js';
 import { WorkspacesPage } from '../features/workspaces/index.js';
-import { useAppState } from '../lib/desktop.js';
+import { openPage, useAppState, useCurrentPage } from '../lib/desktop.js';
+import { TitleBar } from './title-bar.js';
 
 export function App() {
   const { state, error } = useAppState();
+  return (
+    <div className="flex h-full flex-col">
+      <TitleBar state={state} />
+      <div className="min-h-0 flex-1">
+        <Content state={state} error={error} />
+      </div>
+    </div>
+  );
+}
+
+function Content({ state, error }: ReturnType<typeof useAppState>) {
   if (error !== undefined) {
     return (
       <div className="grid h-full place-items-center">
@@ -53,23 +65,19 @@ const pages = [
 ] as const;
 
 function Main({ state }: { state: AppState }) {
-  const [currentId, setCurrentId] = useState<(typeof pages)[number]['id']>('status');
+  const currentId = useCurrentPage();
   const visiblePages = pages.filter(({ id }) => id !== 'dev' || state.app.devTools);
   const current = visiblePages.find((page) => page.id === currentId) ?? pages[0];
   return (
     <div className="flex h-full">
       <nav aria-label="메뉴" className="flex w-48 shrink-0 flex-col gap-1 bg-surface p-3">
-        <div className="flex items-center gap-2 px-2 pt-1 pb-4">
-          <Mascot pose="face" size={32} />
-          <span className="text-body font-bold">TetherCat</span>
-        </div>
         {visiblePages.map(({ id, label, Icon }) => {
           const isCurrent = id === current.id;
           return (
             <button
               key={id}
               type="button"
-              onClick={() => setCurrentId(id)}
+              onClick={() => openPage(id)}
               className={cn(
                 'pressable focus-ring flex min-h-11 items-center gap-3 rounded-md px-3 text-left text-label font-semibold',
                 isCurrent

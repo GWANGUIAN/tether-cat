@@ -38,6 +38,8 @@ export class FakePc {
   /** 다음 되돌리기의 결과입니다. */
   undoResults: UndoResult[] = [];
   readonly workspaces: Snapshot['workspaces'] = [];
+  /** 새 작업을 받지 않습니다. */
+  paused = false;
   /** 받은 메시지를 바로 대화에 넣습니다. */
   autoReceive = true;
   failNext: AppErrorException | undefined;
@@ -181,7 +183,7 @@ export class FakePc {
       workspaces: this.workspaces,
       connectors: [],
       pendingRequests: [],
-      pc: { name: '내 PC', claude: 'ready', browser: 'ready' },
+      pc: { name: '내 PC', claude: 'ready', browser: 'ready', paused: this.paused },
     };
   }
 

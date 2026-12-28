@@ -81,6 +81,7 @@ async function start(
   const events: AgentEvent[] = [];
   const errors: unknown[] = [];
   const runner = createClaudeRunner({
+    assistantName: '테더캣',
     executable: claude.executable,
     configDir: join(base, 'claude'),
     scratchFolder: base,

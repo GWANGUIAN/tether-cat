@@ -62,6 +62,7 @@ export {
   type RoomServiceOptions,
   type RoomUpdate,
   type UndoFilesOptions,
+  type WorkSummary,
 } from './rooms/room-service.js';
 export { type AppSettings, appSettingsSchema } from './settings/app-settings.js';
 export { FileAccess } from './workspaces/file-access.js';

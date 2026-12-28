@@ -7,6 +7,7 @@ import { ipcContract, type IpcMethod } from '../../shared/ipc-contract.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import type { DevChat } from '../dev/dev-chat.js';
 import type { RelayService } from '../relay/relay-service.js';
+import type { AppActions } from '../shell/app-actions.js';
 import type { DesktopShell } from '../shell/desktop-shell.js';
 
 const LOG_LINES = 300;
@@ -18,6 +19,7 @@ export interface IpcServices {
   claude: ClaudeAuth;
   log: DiagnosticLog;
   shell: DesktopShell;
+  actions: AppActions;
   readState: () => Promise<AppState>;
   /** 설치한 앱에는 없습니다. */
   devChat: DevChat | undefined;
@@ -49,6 +51,7 @@ export function createIpcHandlers({
   claude,
   log,
   shell,
+  actions,
   readState,
   devChat,
 }: IpcServices): Record<IpcMethod, IpcHandler> {
@@ -101,12 +104,17 @@ export function createIpcHandlers({
       workspaces.remove(id);
       return undefined;
     }),
-    updateSettings: handle(ipcContract.updateSettings, ({ theme, launchAtLogin }) => {
+    updateSettings: handle(ipcContract.updateSettings, ({ theme, closeAction, launchAtLogin }) => {
       if (theme !== undefined) {
         store.settings.update({ theme });
         shell.applyTheme(theme);
       }
+      if (closeAction !== undefined) store.settings.update({ closeAction });
       if (launchAtLogin !== undefined) shell.setLaunchAtLogin(launchAtLogin);
+      return undefined;
+    }),
+    hideToTray: handle(ipcContract.hideToTray, () => {
+      actions.hideToTray();
       return undefined;
     }),
     finishOnboardingStep: handle(ipcContract.finishOnboardingStep, ({ step }) => {

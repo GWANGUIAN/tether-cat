@@ -32,6 +32,7 @@ function setUp(script: FakeScript = echoScript) {
   const blobs = new MemoryBlobStore();
   const rooms = new RoomService({
     rooms: store.rooms,
+    settings: store.settings,
     runner: new FakeAgentRunner({ script, clock }),
     clock,
     tools: [deleteFile],
@@ -73,7 +74,7 @@ function setUp(script: FakeScript = echoScript) {
     await clock.advance(0);
     return id;
   };
-  return { store, blobs, phone, create, send, clock };
+  return { store, blobs, rooms, phone, create, send, clock };
 }
 
 const codeOf = async (work: Promise<unknown>) => {
@@ -221,4 +222,11 @@ it('질문에 답하고, 결과 파일을 조각으로 줍니다', async () => {
   const chunk = await phone.readBlob(blobId, 1, 3);
   expect(new TextDecoder().decode(chunk.data)).toBe('ell');
   expect(chunk.totalSize).toBe(5);
+});
+
+it('새 작업을 받지 않는 동안에는 폰에 이유를 알립니다', async () => {
+  const { rooms, phone } = setUp();
+  expect(snapshotSchema.parse(await phone.snapshot()).pc.paused).toBeUndefined();
+  rooms.setPaused(true);
+  expect(snapshotSchema.parse(await phone.snapshot()).pc.paused).toBe(true);
 });

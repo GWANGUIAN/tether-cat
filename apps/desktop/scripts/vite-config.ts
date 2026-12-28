@@ -48,10 +48,10 @@ export const rendererConfig: InlineConfig = {
 
 /** 트레이와 창의 아이콘은 `ui`의 그림을 씁니다. */
 export function copyAssets(): void {
-  const icon = createRequire(import.meta.url).resolve('@tethercat/ui/assets/app/icon-256.png');
+  const icon = createRequire(import.meta.url).resolve('@tethercat/ui/assets/app/icon.ico');
   const source = dirname(dirname(icon));
   const target = join(distDir, 'assets');
   mkdirSync(target, { recursive: true });
-  cpSync(icon, join(target, 'icon-256.png'));
+  cpSync(icon, join(target, 'icon.ico'));
   cpSync(join(source, 'tray'), target, { recursive: true });
 }

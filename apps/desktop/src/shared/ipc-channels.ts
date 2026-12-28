@@ -17,6 +17,7 @@ const methods: Record<IpcMethod, true> = {
   updateWorkspace: true,
   removeWorkspace: true,
   updateSettings: true,
+  hideToTray: true,
   finishOnboardingStep: true,
   readLog: true,
   openLogFolder: true,
@@ -26,3 +27,5 @@ const methods: Record<IpcMethod, true> = {
 export const ipcMethods = Object.keys(methods);
 export const channelOf = (method: string) => `tethercat:${method}`;
 export const STATE_CHANNEL = 'tethercat:state';
+/** main이 화면을 옮길 때 보냅니다. */
+export const NAVIGATE_CHANNEL = 'tethercat:navigate';
