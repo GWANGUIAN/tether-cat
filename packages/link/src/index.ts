@@ -1,6 +1,7 @@
 export { createId } from './bytes.js';
 export { type Clock, systemClock } from './clock.js';
 export { type BlobDownloadOptions, downloadBlob } from './connection/blob-download.js';
+export { type BlobUploadOptions, uploadBlob } from './connection/blob-upload.js';
 export { PcLink, type PcLinkOptions } from './connection/pc-link.js';
 export type { ExecutableRequest, PcLinkHandler } from './connection/pc-link-handler.js';
 export { PhoneLink, type PhoneLinkOptions, type PhoneLinkState } from './connection/phone-link.js';

@@ -281,6 +281,9 @@ export function bootstrap({
     stateChanged,
     start: async (): Promise<void> => {
       stateChanged();
+      blobs
+        .removeOldUploads(systemClock.now())
+        .catch((error: unknown) => log.writeError('uploads.failed', error));
       // 폰이 연결되기 전에 지난번에 끝내지 못한 작업부터 정리합니다.
       await connectors.start();
       rooms.recover();

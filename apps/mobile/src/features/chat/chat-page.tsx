@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
+import { type AttachmentDrafts, type DraftAttachment, toOutgoing } from '../attachments/index.js';
 import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js';
 import { useNotifications } from '../notifications/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
@@ -23,6 +24,7 @@ export const NEW_CHAT_DRAFT = 'new';
 
 export interface ChatPageProps {
   client: SyncClient;
+  attachments: AttachmentDrafts;
   session: RoomSession;
   /** 이 방에서 쓰던 글입니다. 늦게 나타나지 않도록 화면을 열기 전에 읽어 둡니다. */
   initialDraft: string;
@@ -34,6 +36,7 @@ export interface ChatPageProps {
 
 export function ChatPage({
   client,
+  attachments,
   session,
   initialDraft,
   focus,
@@ -64,10 +67,24 @@ export function ChatPage({
   const waiting = queued.filter((message) => message.roomId === roomId);
   const isNew = !summary && room.items.length === 0 && waiting.length === 0;
 
-  const send = async (text: string, delivery: 'next' | 'now') => {
+  const send = async (
+    text: string,
+    delivery: 'next' | 'now',
+    drafts: readonly DraftAttachment[],
+  ) => {
     // PC에 방이 생긴 것을 확인할 때까지는 방을 만드는 데 필요한 것도 함께 보관합니다.
     const newRoom = waiting.find((message) => message.newRoom)?.newRoom ?? toRoomOptions(choice);
-    await client.outbox.add({ roomId, text, delivery, ...(!summary && { newRoom }) });
+    const outgoing = toOutgoing(drafts);
+    await client.outbox.add(
+      {
+        roomId,
+        text,
+        delivery,
+        ...(!summary && { newRoom }),
+        ...(outgoing.attachments.length > 0 && { attachments: outgoing.attachments }),
+      },
+      outgoing.files,
+    );
     notifications.askOnce();
   };
 
@@ -128,6 +145,7 @@ export function ChatPage({
         />
         <ChatComposer
           client={client}
+          attachments={attachments}
           draftKey={isNew ? NEW_CHAT_DRAFT : roomId}
           initialDraft={initialDraft}
           onSend={send}

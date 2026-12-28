@@ -32,6 +32,7 @@ export function App({ session }: { session: Session }) {
       <Home
         client={state.client}
         notifications={state.notifications}
+        attachments={state.attachments}
         lock={session.lock}
         pcName={state.pcName}
         arrival={arrival}

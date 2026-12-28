@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fileRefSchema } from './cards.js';
+import { fileRefSchema, MAX_ATTACHMENTS, MAX_FILE_BYTES } from './cards.js';
 import { appErrorSchema } from './errors.js';
 import { pendingRequestSchema, questionAnswersSchema, receivedRoomEventSchema } from './events.js';
 import { bytesSchema, cursorSchema, seqSchema, timestampSchema, uuidSchema } from './ids.js';
@@ -51,7 +51,8 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   request('message.send').extend({
     roomId: uuidSchema,
     text: z.string(),
-    attachments: z.array(fileRefSchema),
+    /** `file.write`로 먼저 보낸 파일이거나, 이 PC가 이미 보관한 파일입니다. */
+    attachments: z.array(fileRefSchema).max(MAX_ATTACHMENTS),
     delivery: z.enum(['next', 'now']),
   }),
   request('message.cancel').extend({
@@ -109,6 +110,16 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   /** 알림을 눌렀습니다. 어느 방의 일인지 묻습니다. */
   request('notification.open').extend({ ref: uuidSchema }),
   request('file.read').extend({ blobId: uuidSchema, offset: z.int().nonnegative() }),
+  /**
+   * 첨부할 파일의 조각입니다. `blobId`는 폰이 정합니다. 결과는 `fileWriteResultSchema`이며, 이미 받은
+   * 곳과 이어지지 않는 조각은 쓰지 않고 받은 크기만 알려 줍니다.
+   */
+  request('file.write').extend({
+    blobId: uuidSchema,
+    offset: z.int().nonnegative(),
+    totalSize: z.int().positive().max(MAX_FILE_BYTES),
+    data: bytesSchema,
+  }),
   /** 결과는 `myInfoSchema`입니다. 값이 들어 있으므로 PC도 폰도 기록하지 않습니다. */
   request('my_info.read'),
   /** 넣은 항목만 바꿉니다. 결과에는 값을 넣지 않습니다. */
@@ -281,6 +292,9 @@ export const pcMessageSchema = z.discriminatedUnion('type', [
   blobChunkSchema,
 ]);
 export type PcMessage = z.infer<typeof pcMessageSchema>;
+
+/** `file.write`의 결과입니다. PC가 지금까지 받은 크기이며, 폰은 여기부터 이어 보냅니다. */
+export const fileWriteResultSchema = z.object({ received: z.int().nonnegative() });
 
 /** `room.history`의 결과입니다. `beforeSeq` 바로 앞까지의 이벤트를 순번대로 담습니다. */
 export const roomHistoryResultSchema = z.object({ events: z.array(receivedRoomEventSchema) });

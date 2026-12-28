@@ -26,11 +26,37 @@ export class MemoryBlobStore implements BlobStore {
     return blobId;
   };
 
+  readonly #uploads = new Map<string, { data: Uint8Array; received: number }>();
+
+  writeUpload: BlobStore['writeUpload'] = async (blobId, { offset, totalSize, data }) => {
+    const kept = this.#blobs.get(blobId);
+    if (kept) return kept.length;
+    const upload = this.#uploads.get(blobId) ?? { data: new Uint8Array(totalSize), received: 0 };
+    if (offset === upload.received) {
+      upload.data.set(data, offset);
+      upload.received += data.length;
+      this.#uploads.set(blobId, upload);
+    }
+    return upload.received;
+  };
+
+  keepUpload: BlobStore['keepUpload'] = async (blobId) => {
+    if (this.#blobs.has(blobId)) return;
+    const upload = this.#uploads.get(blobId);
+    if (!upload || upload.received < upload.data.length) throw missing();
+    this.#blobs.set(blobId, upload.data);
+    this.#uploads.delete(blobId);
+  };
+
+  readAll: BlobStore['readAll'] = async (blobId) => {
+    const data = this.#blobs.get(blobId);
+    if (!data) throw missing();
+    return data;
+  };
+
   read: BlobStore['read'] = async (blobId, offset, maxBytes) => {
     const data = this.#blobs.get(blobId);
-    if (!data) {
-      throw new AppErrorException(createAppError('NOT_FOUND', '파일을 찾지 못했습니다.'));
-    }
+    if (!data) throw missing();
     return {
       data: data.subarray(offset, offset + maxBytes),
       totalSize: data.length,
@@ -38,3 +64,5 @@ export class MemoryBlobStore implements BlobStore {
     };
   };
 }
+
+const missing = () => new AppErrorException(createAppError('NOT_FOUND', '파일을 찾지 못했습니다.'));

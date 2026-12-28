@@ -1,5 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, open, readdir, realpath, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { join, resolve, win32 } from 'node:path';
 import { type BlobStore, FileAccess } from '@tethercat/core';
 import {
@@ -10,9 +20,18 @@ import {
 } from '@tethercat/protocol';
 import { mimeOf } from './mime-types.js';
 
-/** 폰에 보여 줄 파일을 `<root>/<blobId>/<sha256>`에 복사해 둡니다. */
+const UPLOAD_FOLDER = 'uploads';
+/** 메시지로 이어지지 않은 파일을 지우기까지의 시간입니다. 지운 뒤에는 폰이 처음부터 다시 보냅니다. */
+const UPLOAD_LIFETIME_MS = 7 * 24 * 60 * 60_000;
+
+/**
+ * 폰에 보여 줄 파일을 `<root>/<blobId>/<sha256>`에 복사해 둡니다. 폰이 보내는 중인 파일은
+ * `<root>/uploads/<blobId>.<전체 크기>`에 이어 붙입니다.
+ */
 export class FileBlobStore implements BlobStore {
   readonly #root: string;
+  /** 같은 파일의 조각은 한 번에 하나씩 씁니다. */
+  readonly #writing = new Map<string, Promise<unknown>>();
 
   constructor(root: string) {
     this.#root = root;
@@ -38,27 +57,110 @@ export class FileBlobStore implements BlobStore {
     const blobId = randomUUID();
     const target = join(this.#root, blobId);
     await mkdir(target, { recursive: true });
-    await writeFile(join(target, createHash('sha256').update(data).digest('hex')), data);
+    await writeFile(join(target, hashOf(data)), data);
     return blobId;
   }
 
-  async read(blobId: string, offset: number, maxBytes: number) {
-    // `blobId`는 프로토콜이 UUID인지 확인한 값이라 다른 폴더를 가리킬 수 없습니다.
-    const folder = join(this.#root, blobId);
-    const [sha256] = await readdir(folder).catch((error: unknown) => {
-      if (isMissing(error)) return [];
-      throw error;
+  writeUpload(
+    blobId: string,
+    chunk: { offset: number; totalSize: number; data: Uint8Array },
+  ): Promise<number> {
+    return this.#inOrder(blobId, async () => {
+      const kept = await this.#find(blobId);
+      if (kept) return (await stat(kept.path)).size;
+      const { offset, totalSize, data } = chunk;
+      const folder = join(this.#root, UPLOAD_FOLDER);
+      await mkdir(folder, { recursive: true });
+      const file = await open(join(folder, `${blobId}.${String(totalSize)}`), 'a');
+      try {
+        const { size } = await file.stat();
+        if (offset !== size) return size;
+        if (offset + data.length > totalSize) {
+          throw failure('INVALID_INPUT', '파일의 크기가 처음과 다릅니다. 다시 첨부해 주세요.');
+        }
+        await file.appendFile(data);
+        return size + data.length;
+      } finally {
+        await file.close();
+      }
     });
-    if (sha256 === undefined) throw failure('NOT_FOUND', 'PC에서 파일을 찾지 못했습니다.');
-    const file = await open(join(folder, sha256));
+  }
+
+  keepUpload(blobId: string): Promise<void> {
+    return this.#inOrder(blobId, async () => {
+      if (await this.#find(blobId)) return;
+      const folder = join(this.#root, UPLOAD_FOLDER);
+      for (const name of await listFolder(folder)) {
+        if (!name.startsWith(`${blobId}.`)) continue;
+        const data = await readFile(join(folder, name));
+        if (data.length !== Number(name.slice(blobId.length + 1))) continue;
+        const target = join(this.#root, blobId);
+        await mkdir(target, { recursive: true });
+        await rename(join(folder, name), join(target, hashOf(data)));
+        return;
+      }
+      throw notFound();
+    });
+  }
+
+  /** 첨부하다 그만두어 남은 파일을 지웁니다. 앱을 켤 때 부릅니다. */
+  async removeOldUploads(now: number): Promise<void> {
+    const folder = join(this.#root, UPLOAD_FOLDER);
+    for (const name of await listFolder(folder)) {
+      const { mtimeMs } = await stat(join(folder, name));
+      if (now - mtimeMs > UPLOAD_LIFETIME_MS) await rm(join(folder, name), { force: true });
+    }
+  }
+
+  async readAll(blobId: string): Promise<Uint8Array> {
+    const kept = await this.#find(blobId);
+    if (!kept) throw notFound();
+    return readFile(kept.path);
+  }
+
+  /** `blobId`는 프로토콜이 UUID인지 확인한 값이라 다른 폴더를 가리킬 수 없습니다. */
+  async #find(blobId: string): Promise<{ path: string; sha256: string } | undefined> {
+    const folder = join(this.#root, blobId);
+    const [sha256] = await listFolder(folder);
+    return sha256 === undefined ? undefined : { path: join(folder, sha256), sha256 };
+  }
+
+  #inOrder<T>(blobId: string, run: () => Promise<T>): Promise<T> {
+    const work = (this.#writing.get(blobId) ?? Promise.resolve()).then(run, run);
+    this.#writing.set(blobId, work);
+    const forget = () => {
+      if (this.#writing.get(blobId) === work) this.#writing.delete(blobId);
+    };
+    work.then(forget, forget);
+    return work;
+  }
+
+  async read(blobId: string, offset: number, maxBytes: number) {
+    const kept = await this.#find(blobId);
+    if (!kept) throw notFound();
+    const file = await open(kept.path);
     try {
       const { size: totalSize } = await file.stat();
       const length = Math.max(0, Math.min(maxBytes, totalSize - offset));
       const { buffer, bytesRead } = await file.read(new Uint8Array(length), 0, length, offset);
-      return { data: buffer.subarray(0, bytesRead), totalSize, sha256 };
+      return { data: buffer.subarray(0, bytesRead), totalSize, sha256: kept.sha256 };
     } finally {
       await file.close();
     }
+  }
+}
+
+const hashOf = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
+
+const notFound = () => failure('NOT_FOUND', 'PC에서 파일을 찾지 못했습니다.');
+
+/** 없는 폴더는 비어 있는 것으로 봅니다. */
+async function listFolder(folder: string): Promise<string[]> {
+  try {
+    return await readdir(folder);
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
   }
 }
 

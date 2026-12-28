@@ -25,8 +25,12 @@ export class BlobCache {
   /** 받지 못하면 `AppErrorException`을 던지고, 취소하면 `undefined`입니다. */
   async get(blobId: string, caller: Caller = {}): Promise<Uint8Array | undefined> {
     // 캐시를 읽지 못하면 PC에서 다시 받으면 됩니다.
-    const saved = await this.#store.readBlob(blobId).catch(() => undefined);
-    if (saved) return saved;
+    const [saved, unsent] = await Promise.all([
+      this.#store.readBlob(blobId).catch(() => undefined),
+      // 아직 보내지 않은 첨부 파일입니다.
+      this.#store.readUpload(blobId).catch(() => undefined),
+    ]);
+    if (saved ?? unsent) return saved ?? unsent;
     while (!isCancelled(caller)) {
       const running = this.#downloads.get(blobId);
       running?.callers.add(caller);
@@ -35,6 +39,11 @@ export class BlobCache {
       if (bytes) return isCancelled(caller) ? undefined : bytes;
     }
     return undefined;
+  }
+
+  /** 이 폰에서 보낸 파일을 다시 받지 않게 넣어 둡니다. */
+  async put(blobId: string, bytes: Uint8Array): Promise<void> {
+    await this.#store.saveBlob(blobId, bytes, MAX_BLOB_CACHE_BYTES).catch(() => {});
   }
 
   /** 실시간 화면처럼 한 번만 볼 그림을 받습니다. 폰에 저장하지 않습니다. */
@@ -63,7 +72,7 @@ export class BlobCache {
       maxBytes: MAX_FILE_BYTES,
     });
     // 보관하지 못해도 받은 파일은 보여 줄 수 있습니다.
-    if (bytes) await this.#store.saveBlob(blobId, bytes, MAX_BLOB_CACHE_BYTES).catch(() => {});
+    if (bytes) await this.put(blobId, bytes);
     return bytes;
   }
 }

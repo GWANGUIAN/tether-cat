@@ -1,4 +1,4 @@
-import type { LocalStore, RoomRange, StoredView } from '@tethercat/client';
+import type { LocalStore, RoomRange, StoredMessage, StoredView } from '@tethercat/client';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 
 /** 저장 내용은 `SyncClient`가 읽을 때 확인하므로 `unknown`으로 둡니다. */
@@ -8,7 +8,9 @@ interface Schema extends DBSchema {
   ranges: { key: string; value: RoomRange };
   events: { key: [roomId: string, seq: number]; value: unknown };
   /** 키는 저장한 순서대로 늘어나는 번호입니다. */
-  outbox: { key: number; value: { id: string }; indexes: { id: string } };
+  outbox: { key: number; value: StoredMessage; indexes: { id: string } };
+  /** 아직 PC가 받지 않은 첨부 파일입니다. */
+  uploads: { key: string; value: Uint8Array };
   drafts: { key: string; value: string };
   views: { key: string; value: StoredView };
   blobs: { key: string; value: Uint8Array };
@@ -18,10 +20,10 @@ interface Schema extends DBSchema {
 
 /** 캐시를 비울 때 함께 지우는 것과 남기는 것입니다. */
 const cacheStores = ['meta', 'ranges', 'events', 'blobs', 'blobInfo'] as const;
-const keptStores = ['outbox', 'drafts', 'views'] as const;
+const keptStores = ['outbox', 'uploads', 'drafts', 'views'] as const;
 
 /** 저장소의 구조를 바꿀 때 올립니다. 저장한 내용의 형식 버전은 `client`가 따로 관리합니다. */
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 /** WebView의 IndexedDB에 저장합니다. 고른 이유는 docs/adr/0007-mobile-app.md에 있습니다. */
 export async function openIdbLocalStore(name = 'tethercat'): Promise<LocalStore> {
@@ -34,6 +36,7 @@ export async function openIdbLocalStore(name = 'tethercat'): Promise<LocalStore>
         upgraded.createObjectStore('outbox', { autoIncrement: true }).createIndex('id', 'id');
       }
       if (oldVersion < 2) upgraded.createObjectStore('views', { keyPath: 'roomId' });
+      if (oldVersion < 3) upgraded.createObjectStore('uploads');
     },
   });
   return createStore(db);
@@ -98,19 +101,32 @@ function createStore(db: IDBPDatabase<Schema>): LocalStore {
     },
 
     readOutbox: () => db.getAll('outbox'),
-    saveOutbox: async (message) => {
-      const tx = db.transaction('outbox', 'readwrite');
-      const key = await tx.store.index('id').getKey(message.id);
-      if (key !== undefined) await tx.store.delete(key);
-      await tx.store.add(message);
-      await tx.done;
+    saveOutbox: async (message, files = []) => {
+      const tx = db.transaction(['outbox', 'uploads'], 'readwrite');
+      const [outbox, uploads] = [tx.objectStore('outbox'), tx.objectStore('uploads')];
+      const key = await outbox.index('id').getKey(message.id);
+      if (key !== undefined) await outbox.delete(key);
+      await Promise.all([
+        outbox.add(message),
+        ...files.map(({ blobId, bytes }) => uploads.put(bytes, blobId)),
+        tx.done,
+      ]);
     },
     deleteOutbox: async (id) => {
-      const tx = db.transaction('outbox', 'readwrite');
-      const key = await tx.store.index('id').getKey(id);
-      if (key !== undefined) await tx.store.delete(key);
-      await tx.done;
+      const tx = db.transaction(['outbox', 'uploads'], 'readwrite');
+      const [outbox, uploads] = [tx.objectStore('outbox'), tx.objectStore('uploads')];
+      const key = await outbox.index('id').getKey(id);
+      if (key !== undefined) await outbox.delete(key);
+      const [others, saved] = await Promise.all([outbox.getAll(), uploads.getAllKeys()]);
+      const used = new Set(
+        others.flatMap(({ attachments = [] }) => attachments.map(({ blobId }) => blobId)),
+      );
+      await Promise.all([
+        ...saved.filter((blobId) => !used.has(blobId)).map((blobId) => uploads.delete(blobId)),
+        tx.done,
+      ]);
     },
+    readUpload: (blobId) => db.get('uploads', blobId),
 
     readViews: () => db.getAll('views'),
     saveView: async (view) => {

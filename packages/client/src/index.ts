@@ -11,6 +11,7 @@ export type {
   RoomRange,
   StoredMessage,
   StoredView,
+  UploadFile,
 } from './storage/local-store.js';
 export type { SecretVault } from './storage/secret-vault.js';
 export { Observable } from './sync/observable.js';

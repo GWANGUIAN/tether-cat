@@ -95,9 +95,8 @@ export function createPhoneRequests({
           return history(request.roomId, request.beforeSeq, request.limit);
         case 'message.send': {
           const { id, roomId, text, delivery, attachments } = request;
-          if (attachments.length > 0) throw unsupported();
           // 폰은 요청의 `id`로 자신이 보낸 메시지를 알아봅니다.
-          await rooms.send({ roomId, text, delivery, clientMessageId: id });
+          await rooms.send({ roomId, text, attachments, delivery, clientMessageId: id });
           return null;
         }
         case 'message.cancel':
@@ -155,6 +154,10 @@ export function createPhoneRequests({
           const roomId = store.rooms.findByRef(request.ref);
           if (roomId === undefined) throw failure('NOT_FOUND', '알림의 작업을 찾지 못했습니다.');
           return { roomId } satisfies NotificationTarget;
+        }
+        case 'file.write': {
+          const { blobId, offset, totalSize, data } = request;
+          return { received: await blobs.writeUpload(blobId, { offset, totalSize, data }) };
         }
         case 'my_info.read':
           return myInfo.read();

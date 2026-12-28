@@ -8,7 +8,7 @@ import { reportCard } from './cards/report.js';
 import { tableCard } from './cards/table.js';
 
 export { type Fact, factSchema } from './cards/fact.js';
-export { type FileRef, fileRefSchema, MAX_FILE_BYTES } from './cards/file-ref.js';
+export { type FileRef, fileRefSchema, MAX_ATTACHMENTS, MAX_FILE_BYTES } from './cards/file-ref.js';
 
 /**
  * 모든 카드입니다. 종류를 더할 때는 `cards/`에 파일을 만들어 이곳에 더합니다. 그러면 에이전트의

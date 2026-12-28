@@ -35,6 +35,19 @@ const workspaceRow = z
     createdAt,
   }));
 
+const pendingInput = z
+  .object({
+    id: z.string(),
+    text: z.string(),
+    images: z.array(z.string()).optional(),
+    files: z.array(z.string()).optional(),
+  })
+  .transform(({ images, files, ...input }) => ({
+    ...input,
+    ...(images && { images }),
+    ...(files && { files }),
+  }));
+
 const roomRow = z
   .object({
     id: z.string(),
@@ -50,7 +63,7 @@ const roomRow = z
     workspace_id: z.string().nullable(),
     model: z.string().nullable(),
     session_id: z.string().nullable(),
-    pending_inputs: json.pipe(z.array(z.object({ id: z.string(), text: z.string() }))),
+    pending_inputs: json.pipe(z.array(pendingInput)),
     last_message: json.pipe(lastMessageSchema).nullable(),
   })
   .transform((row): Room => ({

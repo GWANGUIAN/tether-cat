@@ -2,12 +2,14 @@ import {
   createId as createLinkId,
   type ExecutableRequest,
   type LinkLog,
+  uploadBlob,
   type PhoneLinkState,
 } from '@tethercat/link';
 import {
   type AppError,
   AppErrorException,
   createAppError,
+  type FileRef,
   type Ephemeral,
   type NotificationSettings,
   notificationTargetSchema,
@@ -41,7 +43,7 @@ import {
 import { CacheWriter, MAX_ROOM_EVENTS } from './cache-writer.js';
 import { Observable } from './observable.js';
 import type { ClientLink, LinkEvents } from './open-phone-link.js';
-import { Outbox } from './outbox.js';
+import { Outbox, type OutboxOptions } from './outbox.js';
 import { ReadTracker } from './read-tracker.js';
 import { RoomSession } from './room-session.js';
 import { shareUnchanged } from './share-unchanged.js';
@@ -114,13 +116,14 @@ export class SyncClient {
       store: options.store,
       createId: this.#createId,
       now: options.now ?? (() => Date.now()),
-      send: async ({ id, roomId, text, delivery, newRoom }) => {
+      upload: (attachments, progress) => this.#upload(attachments, progress),
+      send: async ({ id, roomId, text, delivery, newRoom, attachments = [] }) => {
         if (newRoom && !this.#hasRoom(roomId)) {
           this.reads.begin(roomId);
           await this.#request({ type: 'room.create', roomId, ...newRoom });
         }
         await this.#online().request(
-          { id, type: 'message.send', roomId, text, delivery, attachments: [] },
+          { id, type: 'message.send', roomId, text, delivery, attachments },
           z.unknown(),
         );
       },
@@ -131,6 +134,30 @@ export class SyncClient {
       download: (blobId, isCancelled) => this.blobs.peek(blobId, { isCancelled }),
     });
     this.reads = new ReadTracker(options.store, (error) => this.#log('view.unwritable', error));
+  }
+
+  async #upload(
+    attachments: readonly FileRef[],
+    { onProgress, isCancelled }: Parameters<OutboxOptions['upload']>[1],
+  ): Promise<boolean> {
+    const total = attachments.reduce((sum, { size }) => sum + size, 0);
+    let done = 0;
+    for (const { blobId, size } of attachments) {
+      const bytes = await this.#options.store.readUpload(blobId);
+      // 없으면 PC가 이미 보관한 파일입니다. 예전에 보낸 메시지를 다시 보낼 때 그렇습니다.
+      if (bytes) {
+        const isDone = await uploadBlob(this.#online(), {
+          blobId,
+          bytes,
+          isCancelled,
+          onProgress: (sent) => onProgress((done + sent) / total),
+        });
+        if (!isDone) return false;
+        await this.blobs.put(blobId, bytes);
+      }
+      done += size;
+    }
+    return true;
   }
 
   readonly getState = (): ClientState => this.#state.get();

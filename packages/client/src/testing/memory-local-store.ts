@@ -29,6 +29,7 @@ export function createMemoryLocalStore(): MemoryLocalStore {
   const drafts = new Map<string, string>();
   const views = new Map<string, StoredView>();
   const blobs = new Map<string, Uint8Array>();
+  const uploads = new Map<string, Uint8Array>();
 
   const store: MemoryLocalStore = {
     data,
@@ -70,11 +71,19 @@ export function createMemoryLocalStore(): MemoryLocalStore {
       blobs.clear();
     },
     readOutbox: async () => structuredClone([...outbox.values()]),
-    saveOutbox: async (message) => {
+    saveOutbox: async (message, files = []) => {
       outbox.delete(message.id);
       outbox.set(message.id, structuredClone(message));
+      for (const { blobId, bytes } of files) uploads.set(blobId, bytes.slice());
     },
-    deleteOutbox: async (id) => void outbox.delete(id),
+    deleteOutbox: async (id) => {
+      outbox.delete(id);
+      const used = new Set(
+        [...outbox.values()].flatMap(({ attachments = [] }) => attachments.map((f) => f.blobId)),
+      );
+      for (const blobId of uploads.keys()) if (!used.has(blobId)) uploads.delete(blobId);
+    },
+    readUpload: async (blobId) => uploads.get(blobId)?.slice(),
     readViews: async () => structuredClone([...views.values()]),
     saveView: async (view) => void views.set(view.roomId, structuredClone(view)),
     readDraft: async (roomId) => drafts.get(roomId),
@@ -103,6 +112,7 @@ export function createMemoryLocalStore(): MemoryLocalStore {
     deleteAll: async () => {
       Object.assign(data, emptyData());
       outbox.clear();
+      uploads.clear();
       drafts.clear();
       views.clear();
       blobs.clear();

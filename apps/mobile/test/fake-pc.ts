@@ -276,11 +276,23 @@ export class FakePc {
           this.add(request.roomId, {
             type: 'message.user',
             text: request.text,
-            attachments: [],
+            attachments: request.attachments,
             clientMessageId: request.id,
           });
         }
         return null;
+      case 'file.write': {
+        await this.beforeChunk();
+        const { blobId, offset, totalSize, data } = request;
+        const received = this.files.get(blobId) ?? new Uint8Array();
+        if (offset === received.length && received.length < totalSize) {
+          const next = new Uint8Array(offset + data.length);
+          next.set(received);
+          next.set(data, offset);
+          this.files.set(blobId, next);
+        }
+        return { received: this.files.get(blobId)?.length ?? 0 };
+      }
       case 'message.cancel':
         this.add(request.roomId, { type: 'message.cancelled', messageId: request.messageId });
         return null;

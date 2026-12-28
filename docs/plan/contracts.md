@@ -81,11 +81,13 @@ type Frame = {
 | `my_info.set_enabled` | `enabled` |
 | `my_info.forget_site` | `site`. 다음에 입력할 때 다시 물음 |
 | `file.read` | `blobId`, `offset`. 조각 하나를 `blob.chunk`로 답함 |
+| `file.write` | `blobId`(폰이 정함), `offset`, `totalSize`, `data`(이진 값). 첨부 파일의 조각 하나. PC가 이어서 받을 위치를 `{ received }`로 답함 |
 | `connector.connect` | `connectorId`, `method?`. 연결을 시작하면 답함. 로그인은 PC의 브라우저에서 하고 결과는 `snapshot`으로 옴 |
 | `connector.disconnect` | `connectorId`. 보관한 토큰도 지움 |
 | `connector.test` | `connectorId`. 결과는 `ok`, `message` |
 
-- `sync.start`, `room.history`, `file.read`, `my_info.read`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다. 기록에는 결과가 남으므로 값을 돌려주는 요청은 꼭 여기에 넣습니다.
+- 첨부 파일은 `message.send`보다 먼저 `file.write`로 보냅니다. 한 메시지에 10개, 파일마다 20MB까지입니다. PC는 다 받은 파일만 메시지에 연결합니다. 사진은 Claude에게 바로 보여 주고, 다른 파일은 작업 폴더의 `받은 파일/`에 저장합니다. 끊기면 `received`부터 이어 보내고, 메시지로 이어지지 않은 파일은 7일 뒤 지웁니다.
+- `sync.start`, `room.history`, `file.read`, `file.write`, `my_info.read`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다. 기록에는 결과가 남으므로 값을 돌려주는 요청은 꼭 여기에 넣습니다.
 - PC는 요청을 실행하기 전에 `id`를 기록합니다(`RequestLedger`). 실행 중에 앱이 꺼진 요청은 다시 실행하지 않고 `RUN_FAILED`로 답합니다.
 
 폴더, 기기, 예약 작업의 요청은 해당 세션에서 같은 규칙으로 추가합니다.

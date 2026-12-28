@@ -130,6 +130,28 @@ describe('실행', () => {
     expect(app.room(id).pendingInputs).toEqual([]);
   });
 
+  it('첨부한 파일을 작업 폴더에 두고 에이전트와 폰에 알립니다', async () => {
+    const workFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-room-')));
+    const app = setUp({ workFolder });
+    const id = app.create();
+    const data = new TextEncoder().encode('%PDF');
+    const file = { blobId: randomUUID(), name: '계약서.pdf', mime: 'application/pdf', size: 4 };
+    const message = { roomId: id, text: '', delivery: 'next' as const, attachments: [file] };
+    await expect(app.service.send({ ...message, clientMessageId: randomUUID() })).rejects.toThrow(
+      'NOT_FOUND',
+    );
+    expect(app.events(id)).toEqual([]);
+    await app.blobs.writeUpload(file.blobId, { offset: 0, totalSize: 4, data });
+    await app.service.send({ ...message, clientMessageId: randomUUID() });
+    await app.clock.advance(0);
+    expect(app.events(id)[0]).toMatchObject({ type: 'message.user', attachments: [file] });
+    expect(app.runner.requests[0]?.inputs).toMatchObject([
+      { text: '', files: ['받은 파일/계약서.pdf'] },
+    ]);
+    expect(readFileSync(join(workFolder, '받은 파일', '계약서.pdf'), 'utf8')).toBe('%PDF');
+    rmSync(workFolder, { recursive: true });
+  });
+
   it('실패하면 이유를 남기고, 전달되지 않은 지시는 다음 메시지와 함께 보냅니다', async () => {
     const app = setUp();
     const id = app.create();
@@ -834,6 +856,7 @@ describe('제목', () => {
     await app.clock.advance(0);
     expect(app.room(id)).toMatchObject({ title: '제주 여행', titleSource: 'auto' });
     await app.send(id, '둘');
+    await app.clock.advance(0);
     expect(app.runner.requests.map((request) => request.needsTitle)).toEqual([true, false]);
     expect(app.errors).toEqual([]);
   });

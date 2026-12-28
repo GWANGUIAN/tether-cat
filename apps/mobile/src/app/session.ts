@@ -8,6 +8,7 @@ import {
   SyncClient,
 } from '@tethercat/client';
 import type { LinkLogEntry } from '@tethercat/link';
+import { AttachmentDrafts } from '../features/attachments/index.js';
 import { AppLock } from '../features/app-lock/index.js';
 import { clearPreferences, NotificationCenter } from '../features/notifications/index.js';
 import type { Platform } from '../platform/index.js';
@@ -16,7 +17,13 @@ import type { Arrival } from './arrival.js';
 export type SessionState =
   /** `notice`는 연결돼 있다가 끊긴 이유입니다. */
   | { status: 'unpaired'; notice?: 'revoked' | 'unreadable' }
-  | { status: 'paired'; client: SyncClient; notifications: NotificationCenter; pcName: string };
+  | {
+      status: 'paired';
+      client: SyncClient;
+      notifications: NotificationCenter;
+      attachments: AttachmentDrafts;
+      pcName: string;
+    };
 
 /** 저장된 연결 정보로 PC와의 연결을 켜고 끕니다. 화면이 다시 그려져도 하나만 있습니다. */
 export class Session {
@@ -85,7 +92,13 @@ export class Session {
     await client.start();
     const notifications = new NotificationCenter(client, this.#platform.notifications);
     this.#stopNotifications = notifications.start();
-    this.state.set({ status: 'paired', client, notifications, pcName: record.pc.name });
+    this.state.set({
+      status: 'paired',
+      client,
+      notifications,
+      attachments: new AttachmentDrafts(),
+      pcName: record.pc.name,
+    });
   }
 
   async #readRecord(): Promise<PairingRecord | 'unreadable' | undefined> {

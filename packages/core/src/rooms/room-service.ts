@@ -4,6 +4,7 @@ import {
   createAppError,
   emptyRoomState,
   type Ephemeral,
+  type FileRef,
   type PendingRequest,
   type PermissionMode,
   type QuestionAnswers,
@@ -30,7 +31,8 @@ import {
   shutdownError,
 } from './active-run.js';
 import { hasEveryField, isValidAnswer } from './check-answers.js';
-import { RoomLog } from './room-log.js';
+import { Attachments } from './attachments.js';
+import { describeMessage, RoomLog } from './room-log.js';
 
 export const MAX_CONCURRENT_RUNS = 2;
 const DEFAULT_TITLE = '새 채팅';
@@ -80,6 +82,7 @@ export interface RoomUpdate {
 export interface OutgoingMessage {
   roomId: string;
   text: string;
+  attachments?: readonly FileRef[];
   clientMessageId: string;
   delivery: 'next' | 'now';
 }
@@ -107,6 +110,7 @@ export class RoomService {
   readonly #options: RoomServiceOptions;
   readonly #rooms: RoomStore;
   readonly #log: RoomLog;
+  readonly #attachments: Attachments;
   /** 폰이 보고 있는 브라우저 화면입니다. */
   readonly watch: BrowserWatch;
   readonly #active = new Map<string, ActiveRun>();
@@ -123,6 +127,7 @@ export class RoomService {
       this.#trackPending(event);
       options.onEvent(event);
     });
+    this.#attachments = new Attachments(options.blobs);
     this.watch = new BrowserWatch({
       clock: options.clock,
       capture: async (roomId) => {
@@ -210,9 +215,22 @@ export class RoomService {
   }
 
   /** 작업 중이면 그 작업에 반영하고, 아니면 새로 실행합니다. 저장한 뒤에 끝납니다. */
-  async send({ roomId, text, clientMessageId, delivery }: OutgoingMessage): Promise<void> {
-    if (text.trim() === '') throw failure('INVALID_INPUT', '보낼 내용을 입력해 주세요.');
-    this.#require(roomId);
+  async send({
+    roomId,
+    text,
+    attachments = [],
+    clientMessageId,
+    delivery,
+  }: OutgoingMessage): Promise<void> {
+    if (text.trim() === '' && attachments.length === 0)
+      throw failure('INVALID_INPUT', '보낼 내용을 입력해 주세요.');
+    const room = this.#require(roomId);
+    const received =
+      attachments.length === 0
+        ? {}
+        : await this.#attachments.receive(await this.#options.findFolder(room), attachments);
+    const input = { id: randomUUID(), text, ...received };
+    const loaded = await this.#attachments.load(input);
     let active = this.#active.get(roomId);
     while (active && !active.accepting) {
       // 마무리하는 짧은 순간입니다. 실행이 끝난 뒤의 메시지로 기록해야 순서가 맞습니다.
@@ -224,16 +242,15 @@ export class RoomService {
       throw failure('RUN_FAILED', 'PC 앱이 꺼지고 있어 받지 못했습니다. 다시 보내 주세요.');
     }
 
-    const input = { id: randomUUID(), text };
     this.#log.append(
       roomId,
-      { type: 'message.user', id: input.id, text, attachments: [], clientMessageId },
+      { type: 'message.user', id: input.id, text, attachments: [...attachments], clientMessageId },
       {
         pendingInputs: [...this.#require(roomId).pendingInputs, input],
         ...(!active && { status: 'queued' }),
       },
     );
-    if (active) active.send(input, delivery);
+    if (active) active.send(loaded, delivery);
     else {
       if (!this.#queue.includes(roomId)) this.#queue.push(roomId);
       this.#startNext();
@@ -400,7 +417,11 @@ export class RoomService {
     while (!this.#stopped && !this.#isPaused && this.#active.size < MAX_CONCURRENT_RUNS) {
       const roomId = this.#queue.shift();
       if (roomId === undefined) return;
-      const run = new ActiveRun(roomId, { ...this.#options, log: this.#log });
+      const run = new ActiveRun(roomId, {
+        ...this.#options,
+        log: this.#log,
+        attachments: this.#attachments,
+      });
       this.#active.set(roomId, run);
       this.#finish(roomId, run).catch(this.#options.onError);
     }
@@ -418,7 +439,7 @@ export class RoomService {
     if (this.#stopped || this.#rooms.get(roomId)?.titleSource !== 'default') return;
     const first = this.#replay(roomId).items.find((item) => item.kind === 'user');
     if (!first) return;
-    const title = await this.#options.runner.createTitle(first.text);
+    const title = await this.#options.runner.createTitle(describeMessage(first));
     // 만드는 동안 사용자가 이름을 바꿨을 수 있습니다.
     if (!title || this.#stopped || this.#rooms.get(roomId)?.titleSource !== 'default') return;
     this.#log.append(

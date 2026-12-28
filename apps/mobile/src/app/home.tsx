@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import type { AttachmentDrafts } from '../features/attachments/index.js';
 import type { AppLock } from '../features/app-lock/index.js';
 import { ChatPage, isActiveStatus, NEW_CHAT_DRAFT, type RowFocus } from '../features/chat/index.js';
 import { ConnectionBanner, useConnection } from '../features/connection/index.js';
@@ -38,6 +39,7 @@ type TabId = (typeof tabs)[number]['id'];
 export interface HomeProps {
   client: SyncClient;
   notifications: NotificationCenter;
+  attachments: AttachmentDrafts;
   lock: AppLock;
   pcName: string;
   /** 누른 알림이나 공유받은 글입니다. */
@@ -69,6 +71,7 @@ interface OpenOptions {
 export function Home({
   client,
   notifications,
+  attachments,
   lock,
   pcName,
   arrival,
@@ -220,6 +223,7 @@ export function Home({
         <ChatPage
           key={room.key}
           client={client}
+          attachments={attachments}
           session={room.session}
           initialDraft={room.initialDraft}
           focus={room.focus}

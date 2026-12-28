@@ -53,7 +53,7 @@ export function killableStore(store: LocalStore): { store: LocalStore; kill: () 
       ...store,
       saveCache: unlessKilled((changes) => store.saveCache(changes)),
       resetCache: unlessKilled((version) => store.resetCache(version)),
-      saveOutbox: unlessKilled((message) => store.saveOutbox(message)),
+      saveOutbox: unlessKilled((message, files) => store.saveOutbox(message, files)),
       deleteOutbox: unlessKilled((id) => store.deleteOutbox(id)),
       saveView: unlessKilled((view) => store.saveView(view)),
       saveDraft: unlessKilled((roomId, text) => store.saveDraft(roomId, text)),

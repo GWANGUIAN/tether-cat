@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { LastMessage, RoomEvent } from '@tethercat/protocol';
+import type { FileRef, LastMessage, RoomEvent } from '@tethercat/protocol';
 import type { Clock } from '../ports/clock.js';
 import type { NewRoomEvent, RoomChanges, RoomStore } from '../ports/store.js';
 
@@ -35,9 +35,20 @@ export class RoomLog {
   }
 }
 
+/** 글 없이 첨부만 보낸 메시지는 파일 이름으로 나타냅니다. */
+export function describeMessage({
+  text,
+  attachments,
+}: {
+  text: string;
+  attachments: readonly FileRef[];
+}): string {
+  return text.trim() === '' ? attachments.map(({ name }) => name).join(', ') : text;
+}
+
 function toLastMessage(event: NewRoomEvent): LastMessage | undefined {
   if (event.type === 'message.user') {
-    return { from: 'user', text: event.text.slice(0, PREVIEW_LENGTH), ts: event.ts };
+    return { from: 'user', text: describeMessage(event).slice(0, PREVIEW_LENGTH), ts: event.ts };
   }
   if (event.type === 'message.assistant') {
     return { from: 'assistant', text: event.markdown.slice(0, PREVIEW_LENGTH), ts: event.ts };

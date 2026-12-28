@@ -23,6 +23,10 @@ export interface Store {
 export interface PendingInput {
   id: string;
   text: string;
+  /** Claude에게 바로 보여 줄 사진의 `blobId`입니다. */
+  images?: string[];
+  /** 작업 폴더에 저장한 첨부 파일의 위치입니다. */
+  files?: string[];
 }
 
 export interface Room {

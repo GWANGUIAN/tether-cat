@@ -19,7 +19,9 @@ import { Spinner } from '../spinner.js';
 export interface ComposerAttachment {
   id: string;
   name: string;
-  /** 올리는 중입니다. */
+  /** 사진의 작은 미리보기입니다. 없으면 파일 아이콘을 보여 줍니다. */
+  preview?: ReactNode;
+  /** 보낼 준비를 하는 중입니다. */
   loading?: boolean;
 }
 
@@ -74,9 +76,9 @@ export function Composer({
   sendOnEnter = false,
   className,
 }: ComposerProps) {
-  const isUploading = attachments.some((attachment) => attachment.loading);
+  const isPreparing = attachments.some((attachment) => attachment.loading);
   const hasContent = value.trim() !== '' || attachments.length > 0;
-  const canSend = hasContent && !isUploading;
+  const canSend = hasContent && !isPreparing;
 
   const input = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -264,6 +266,10 @@ function AttachmentChip({
     <li className="flex min-h-9 max-w-full items-center gap-2 rounded-md bg-raised pl-2.5 text-caption font-medium">
       {attachment.loading ? (
         <Spinner size="sm" />
+      ) : attachment.preview !== undefined ? (
+        <span className="my-1 -ml-1.5 size-9 shrink-0 overflow-hidden rounded-sm">
+          {attachment.preview}
+        </span>
       ) : (
         <FileIcon weight="fill" aria-hidden className="size-4.5 shrink-0 text-text-muted" />
       )}

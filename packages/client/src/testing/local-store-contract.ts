@@ -31,6 +31,8 @@ const messageOf = (text: string, createdAt: number): StoredMessage => ({
   createdAt,
 });
 
+const fileOf = (blobId: string) => ({ blobId, name: 'a', mime: 'text/plain', size: 2 });
+
 /**
  * 모든 `LocalStore` 구현이 통과해야 하는 규격입니다. `open`은 비어 있는 저장소를 만들고, 돌려준
  * `reopen`은 앱을 다시 켠 것처럼 같은 저장소를 엽니다.
@@ -166,6 +168,28 @@ export function describeLocalStore(
       };
       await store.saveOutbox(again);
       expect(await store.readOutbox()).toEqual([messages[2], again]);
+    });
+
+    it('첨부 파일은 메시지를 지울 때까지 보관합니다', async () => {
+      const [shared, own] = [createId(), createId()];
+      const first = { ...messageOf('하나', 1), attachments: [fileOf(shared), fileOf(own)] };
+      const second = { ...messageOf('둘', 2), attachments: [fileOf(shared)] };
+      const bytes = new Uint8Array([1, 2]);
+      await store.saveOutbox(first, [
+        { blobId: shared, bytes },
+        { blobId: own, bytes },
+      ]);
+      await store.saveOutbox(second);
+      await store.resetCache('v2');
+      const reopened = await reopen();
+      expect(await reopened.readOutbox()).toEqual([first, second]);
+      expect(await reopened.readUpload(own)).toEqual(bytes);
+      await reopened.deleteOutbox(first.id);
+      expect(await reopened.readUpload(own)).toBeUndefined();
+      // 다시 보내려고 같은 파일을 쓰는 메시지가 남아 있습니다.
+      expect(await reopened.readUpload(shared)).toEqual(bytes);
+      await reopened.deleteOutbox(second.id);
+      expect(await reopened.readUpload(shared)).toBeUndefined();
     });
 
     it('빈 글을 저장하면 작성 중인 글을 지웁니다', async () => {

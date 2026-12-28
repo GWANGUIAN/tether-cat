@@ -24,6 +24,7 @@ import { ASK_USER_QUESTION, builtinToolNames } from './builtin-tools.js';
 import { HostedConnections, isHostedTool } from './hosted-connectors.js';
 import { EventMapper } from './event-mapper.js';
 import { InputStream } from './input-stream.js';
+import { toPrompt } from './to-prompt.js';
 import { toRunError } from './run-error.js';
 import { generateTitle, readSessionTitle } from './title.js';
 import { ToolGuard } from './tool-guard.js';
@@ -352,10 +353,4 @@ class ClaudeRun implements AgentRun {
 async function* afterReady<T>(ready: Promise<void>, input: AsyncIterable<T>): AsyncGenerator<T> {
   await ready;
   yield* input;
-}
-
-/** SDK는 `/`로 시작하는 글을 명령으로 보고 Claude에게 전달하지 않습니다. 앞에 줄을 바꾸면 글로 봅니다. */
-function toPrompt(inputs: readonly AgentInput[]): string {
-  const text = inputs.map((input) => input.text).join('\n\n');
-  return text.startsWith('/') ? `\n${text}` : text;
 }

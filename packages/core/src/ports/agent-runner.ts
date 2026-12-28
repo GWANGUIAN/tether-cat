@@ -26,7 +26,16 @@ export interface AgentRunner {
 
 export interface AgentInput {
   id: string;
+  /** 사진만 보냈으면 비어 있을 수 있습니다. */
   text: string;
+  images?: readonly AgentImage[];
+  /** 작업 폴더에 저장한 첨부 파일의 위치입니다. */
+  files?: readonly string[];
+}
+
+export interface AgentImage {
+  mime: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
+  data: Uint8Array;
 }
 
 export interface AgentRunRequest {
