@@ -16,7 +16,7 @@ import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { appName } from '../../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
-import { PairingPanel } from './pairing-panel.js';
+import { PhoneSetup } from './phone-setup.js';
 
 type Device = AppState['devices'][number];
 
@@ -34,7 +34,7 @@ export function DevicesPage({ state: { devices, pairing } }: { state: AppState }
         <EmptyState
           image={<Mascot pose="connect" size={140} />}
           title="연결한 폰이 없어요"
-          description={`폰에 ${appName} 앱을 설치한 뒤 연결해 주세요.`}
+          description={`‘폰 연결’을 누르면 폰에 ${appName}을 설치하는 방법부터 알려 드립니다.`}
         />
       )}
       <PairButton pairing={pairing} />
@@ -52,7 +52,7 @@ function PairButton({ pairing }: Pick<AppState, 'pairing'>) {
         </Button>
       </DialogTrigger>
       <DialogContent title="폰 연결" closeLabel="닫기">
-        <PairingPanel pairing={pairing} />
+        <PhoneSetup pairing={pairing} />
       </DialogContent>
     </Dialog>
   );
