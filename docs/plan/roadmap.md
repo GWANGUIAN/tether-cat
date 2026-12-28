@@ -21,7 +21,7 @@
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 완료 | [25](https://github.com/GWANGUIAN/tether-cat/pull/25) |
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | PR | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 대기 | |
-| [S13](sessions/S13.md) | 연동 기반·구글 | S11 | PR | |
+| [S13](sessions/S13.md) | 연동 기반·구글 | S11 | PR | [29](https://github.com/GWANGUIAN/tether-cat/pull/29) |
 | [S14](sessions/S14.md) | 연동 확장 | S13 | 대기 | |
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 대기 | |
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 대기 | |
