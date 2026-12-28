@@ -14,7 +14,7 @@
 | [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 완료 | [13](https://github.com/GWANGUIAN/tether-cat/pull/13) |
 | [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 완료 | [14](https://github.com/GWANGUIAN/tether-cat/pull/14) |
 | [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 완료 | [15](https://github.com/GWANGUIAN/tether-cat/pull/15) |
-| [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | PR | |
+| [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 완료 | [16](https://github.com/GWANGUIAN/tether-cat/pull/16) |
 | [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 대기 | |
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 대기 | |
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 대기 | |
@@ -36,13 +36,7 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
-| 세션 | 항목 | 확인에 필요한 것 |
-|---|---|---|
-| S03 | 실제 폰에서 TalkBack의 스트리밍 답변 읽기 | 폰에서 TalkBack을 켜고 직접 듣기 |
-| S08 | 시스템 설정에서 글자 크기를 가장 크게 했을 때. 대신 임시 빌드로 WebView 글자를 200%로 키워 확인함 | 폰의 글자 크기 변경 |
-| S09 | LTE/5G에서 폴더를 골라 파일에 관해 대화 | PC와 폰에 새 버전 설치, 외부망 |
-| S09 | 실제 비행기 모드에서 메시지 3개 보내기 | 폰의 비행기 모드 |
-| S09 | 대화 중 폰을 접었다 펴기, TalkBack으로 보내고 답변 듣기 | 폰을 직접 조작 |
+지금은 없습니다.
 
 ## 인수인계 메모
 

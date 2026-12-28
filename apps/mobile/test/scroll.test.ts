@@ -114,13 +114,31 @@ describe('스크롤', () => {
     expect(Math.abs(offset() - before)).toBeLessThan(3);
   });
 
-  it('위를 읽는 중에 메시지를 보내면 맨 아래로 내려가 보여 줍니다', async () => {
-    await openLongRoom();
-    await scrollTo(900);
-    await send('새 부탁입니다');
-    await expect.poll(isAtBottom).toBe(true);
-    await expect.element(page.getByText('새 부탁입니다')).toBeVisible();
-  });
+  it.each([
+    { where: '가까운 곳', distance: 900, height: 740 },
+    { where: '먼 곳', distance: 3000, height: 740 },
+    { where: '키보드가 열린 짧은 화면', distance: 900, height: 420 },
+  ])(
+    '위를 읽는 중에 메시지를 보내면 맨 아래로 부드럽게 내려가 보여 줍니다 ($where)',
+    async (from) => {
+      await page.viewport(360, from.height);
+      await openLongRoom();
+      await scrollTo(from.distance);
+      const element = scroller();
+      const near = element.clientHeight * 2;
+      const passed = new Set<number>();
+      element.addEventListener('scroll', () => {
+        const distance = Math.round(-element.scrollTop);
+        if (distance > 0 && distance < near - 1) passed.add(distance);
+      });
+      await send('새 부탁입니다');
+      await expect.poll(isAtBottom).toBe(true);
+      // 단번에 옮기면 중간을 지나지 않습니다.
+      expect(passed.size).toBeGreaterThan(2);
+      await expect.element(page.getByText('새 부탁입니다')).toBeVisible();
+      await page.viewport(360, 740);
+    },
+  );
 
   it('메시지 1,000개를 위아래로 넘겨도 줄이 튀지 않습니다', async () => {
     const { pc, roomId } = await openLongRoom(20);

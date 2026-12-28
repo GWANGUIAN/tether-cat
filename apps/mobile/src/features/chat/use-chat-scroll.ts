@@ -37,8 +37,8 @@ export interface ChatScrollOptions {
 export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrollOptions) {
   const [place, setPlace] = useState({ atBottom: false, isAway: false });
   const position = useRef<ReadingPosition | undefined>(undefined);
-  /** 버튼을 눌러 맨 아래로 내려가는 중입니다. */
-  const isReturning = useRef(false);
+  /** 맨 아래로 내려가는 중입니다. 멀면 가까이 옮기고(`jumping`) 나서 부드럽게 내려갑니다(`gliding`). */
+  const returning = useRef<'jumping' | 'gliding' | undefined>(undefined);
   const leave = useEffectEvent(onLeave);
   const { position: savedPosition } = opening;
 
@@ -72,17 +72,22 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
     else if (unread) move(() => placeAt(element, unread, UNREAD_LEAD_PX));
     else remember();
 
-    const snap = () => {
+    const onScrollEnd = () => {
+      if (returning.current === 'jumping') {
+        returning.current = 'gliding';
+        element.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
       // 1~2px 어긋나 새 글을 따라가지 못하는 일이 없게 끝에 붙입니다. 끝을 1px 지나쳐 멈추기도 합니다.
       const distance = distanceFromBottom(element);
-      if (distance !== 0 && (distance <= NEAR_BOTTOM_PX || isReturning.current)) {
+      if (distance !== 0 && (distance <= NEAR_BOTTOM_PX || returning.current)) {
         element.scrollTop = 0;
       }
-      isReturning.current = false;
+      returning.current = undefined;
     };
     /** 내려가는 중에 손을 대면 멈춘 자리에 둡니다. */
     const stopReturning = () => {
-      isReturning.current = false;
+      returning.current = undefined;
     };
     let { clientWidth: width } = element;
     const resized = new ResizeObserver(() => {
@@ -97,7 +102,7 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
       if (document.hidden) leave(position.current);
     };
     element.addEventListener('scroll', remember, { passive: true });
-    element.addEventListener('scrollend', snap);
+    element.addEventListener('scrollend', onScrollEnd);
     element.addEventListener('pointerdown', stopReturning, { passive: true });
     document.addEventListener('visibilitychange', onHide);
     return () => {
@@ -105,7 +110,7 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
       element.removeAttribute('data-measuring');
       resized.disconnect();
       element.removeEventListener('scroll', remember);
-      element.removeEventListener('scrollend', snap);
+      element.removeEventListener('scrollend', onScrollEnd);
       element.removeEventListener('pointerdown', stopReturning);
       document.removeEventListener('visibilitychange', onHide);
       leave(isAtBottom(element) ? undefined : readPosition(element));
@@ -116,8 +121,14 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
     const element = scroller.current;
     if (!element) return;
     const near = element.clientHeight * SMOOTH_SCREENS;
-    if (distanceFromBottom(element) > near) element.scrollTo({ top: -near, behavior: 'instant' });
-    isReturning.current = distanceFromBottom(element) > 0;
+    if (distanceFromBottom(element) > near) {
+      // 옮기기가 끝났다는 `scrollend`를 받은 뒤에 내려갑니다. 바로 이어서 부르면 그 신호를 다 내려온
+      // 것으로 보고 단번에 끝에 붙입니다.
+      returning.current = 'jumping';
+      element.scrollTo({ top: -near, behavior: 'instant' });
+      return;
+    }
+    returning.current = distanceFromBottom(element) > 0 ? 'gliding' : undefined;
     element.scrollTo({ top: 0, behavior: 'smooth' });
   }, [scroller]);
 

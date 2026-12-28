@@ -31,6 +31,7 @@
 
 ## 빌드
 
+- 새 PC에서는 `ANDROID_HOME`을 정하거나 `android/local.properties`에 `sdk.dir`로 SDK 위치를 적습니다. 이 파일은 커밋하지 않습니다.
 - JDK는 Android Studio에 든 것(25)을 쓰고 CI도 같은 버전입니다. QR 플러그인은 JDK 21을 따로 요구하므로 `android/build.gradle`에서 실행 중인 JDK를 쓰게 했습니다.
 - 디버그 빌드의 앱 ID는 `com.tethercat.app.debug`, 이름은 "TetherCat 개발"입니다. 실제로 쓰는 앱과 그 대화를 건드리지 않고 나란히 설치합니다.
 - 버전은 `apps/mobile/package.json`에서 읽습니다. `0.1.0`은 `versionCode` 100이 됩니다.
