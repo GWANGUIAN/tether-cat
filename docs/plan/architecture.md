@@ -23,7 +23,7 @@ PC 앱 (Electron main)
 apps/
   desktop/src/
     main/          시작과 조립만 담당 (bootstrap.ts)
-      adapters/    agent-claude/ browser-playwright/ store-sqlite/ secrets-windows/ link-client/
+      adapters/    store-sqlite/ secrets-windows/ link-transport/. Electron이나 이 앱에만 필요한 구현
       ipc/         renderer와 주고받는 API. 채널마다 zod 스키마
     preload/       필요한 함수만 노출
     renderer/      features/{onboarding,status,devices,workspaces,connectors,settings}
@@ -34,7 +34,15 @@ apps/
   relay/src/       worker, hub(Durable Object), pairing(Durable Object), updates(R2)
   storybook/
 packages/
-  protocol/  link/  core/  connectors/  ui/
+  protocol/        메시지·이벤트·카드 스키마, reduceRoom. 중계 서버는 ./relay 진입점만 사용
+  link/            페어링, 암호화, 재연결
+  core/            채팅방·실행·승인 규칙, 포트, 도구 정의(AgentTool), 폰 요청 처리
+  client/          폰의 동기화, 캐시, 미전송함. React와 Capacitor를 모름
+  agent/           Agent SDK 실행기, Claude 로그인, 환경 격리
+  browser/         Playwright 조작과 브라우저 도구
+  connectors/      연동 목록, 인증, 내장 연동 도구
+  ui/              디자인 시스템
+e2e/               실제 중계 서버를 띄우고 폰과 PC 역할을 연결하는 통합 테스트
 docs/adr/          기술 결정 기록
 ```
 
@@ -43,11 +51,16 @@ docs/adr/          기술 결정 기록
 ## 의존 규칙
 
 - `protocol`과 `ui`는 다른 내부 패키지에 의존하지 않습니다.
-- `link`, `core`, `connectors`는 `protocol`에만 의존합니다.
+- `link`, `core`는 `protocol`에만 의존합니다.
+- `client`는 `protocol`, `link`에 의존합니다.
+- `agent`, `browser`, `connectors`는 `protocol`, `core`에 의존하며 서로는 참조하지 않습니다.
+- 배포되는 코드에서 `@anthropic-ai/*`는 `agent`만, Playwright는 `browser`만 import합니다. 테스트 코드는 예외입니다.
+- `relay`는 `protocol/relay`와 `link`의 기기 인증 진입점만 씁니다. 채팅 내용의 형식을 몰라야 합니다.
+- `*/testing` 진입점은 테스트와 `e2e`에서만 import합니다.
 - 앱은 패키지를 사용할 수 있지만 다른 앱을 참조할 수 없습니다.
 - 순환 의존과 패키지 내부 경로 import를 금지합니다. 공개 API는 `package.json`의 `exports`로 정합니다.
 
-규칙은 `.dependency-cruiser.mjs`에 있으며 어기면 `pnpm check`와 CI가 실패합니다. 도구 선택과 주의점은 [ADR 0001](../adr/0001-monorepo-and-boundaries.md)에 있습니다.
+규칙은 `.dependency-cruiser.mjs`에 있으며 어기면 `pnpm check`와 CI가 실패합니다. 도구 선택과 주의점은 [ADR 0001](../adr/0001-monorepo-and-boundaries.md), 패키지를 나눈 이유와 기준은 [ADR 0002](../adr/0002-package-split.md)에 있습니다. ADR 0002에서 더해진 규칙은 S04에서 검사에 넣습니다.
 
 ## 포트와 어댑터
 
@@ -62,7 +75,19 @@ docs/adr/          기술 결정 기록
 | `Notifier` | 폰 푸시 요청 | 중계 서버 → FCM | 호출 기록 |
 | `Clock` | 시간, 제한 시간 | 시스템 시계 | 가짜 시계 |
 
-포트는 이를 사용하는 기능을 만들 때 추가합니다. 예를 들어 `BrowserPort`는 S12에서 만듭니다.
+포트는 이를 사용하는 기능을 만들 때 추가합니다. 예를 들어 `BrowserPort`는 S12에서 만듭니다. 테스트 구현과 규격 테스트는 `@tethercat/core/testing`으로 공개합니다.
+
+### 에이전트 도구
+
+앱이 에이전트에 주는 도구는 `core`의 `AgentTool` 형식으로 정의합니다. 이름, 설명, 입력 스키마(zod), 위험도, 진행 문구, 실행 함수를 담습니다.
+
+```
+core(present) · browser · connectors(내장 도구)  → AgentTool 목록
+        ↓ bootstrap.ts에서 모음
+      agent  → 승인 확인을 거쳐 SDK 도구로 변환
+```
+
+이렇게 하면 브라우저와 연동 코드는 Agent SDK를 모르고, 승인도 한곳에서 처리됩니다. 원격 MCP는 `connectors`가 만든 연결 설정과 위험도 분류를 `agent`에 전달합니다.
 
 ## 상태와 이벤트
 
@@ -83,8 +108,9 @@ docs/adr/          기술 결정 기록
 | 도구의 진행 문구 변경 | `core`의 도구 라벨 등록표 |
 | 승인 규칙 변경 | `core`의 `decideApproval` 순수 함수 |
 | 이벤트 종류 추가 | `protocol` 스키마와 `reduceRoom` |
-| API 키 방식으로 전환 | `adapters/agent-claude`의 인증 설정 |
-| 저장소 교체 | `adapters/store-sqlite` |
+| 에이전트 도구 추가 | `AgentTool` 하나를 정의하고 `bootstrap.ts`에 등록 |
+| API 키 방식으로 전환 | `packages/agent`의 인증 설정 |
+| 저장소 교체 | `apps/desktop/src/main/adapters/store-sqlite` |
 
 등록표에 없는 카드나 이벤트를 받으면 오류를 내지 않고 텍스트로 표시합니다. PC와 폰의 버전이 달라도 앱이 멈추지 않게 하기 위해서입니다.
 
@@ -152,9 +178,10 @@ docs/adr/          기술 결정 기록
 
 | 종류 | 대상 | 실행 시점 |
 |---|---|---|
-| 단위 | `protocol`, `link`, `core`, `connectors` | PR마다 |
+| 단위 | `protocol`, `link`, `core`, `client`, `connectors` | PR마다 |
+| 브라우저 | `browser`를 로컬 테스트 사이트에서 실행 | 관련 파일 변경 시 |
 | 규격 | 모든 `AgentRunner`·`Store` 구현이 같은 테스트를 통과 | PR마다 |
-| 통합 | 가짜 실행기 + 로컬 중계 서버 + 폰 클라이언트 | PR마다 |
+| 통합 | `e2e`에서 가짜 실행기를 쓰는 `core` + 로컬 중계 서버 + `client` | PR마다 |
 | 화면 | Storybook 상호작용, 접근성, 라이트·다크 | PR마다 |
 | 설치본 | Electron 실행, Android 빌드 | 관련 파일 변경 시 |
 | 실제 Claude | 핵심 시나리오 몇 개 | 직접 실행 |
