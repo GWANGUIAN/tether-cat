@@ -1,0 +1,67 @@
+# 직접 할 일
+
+계정 생성, 로그인, 결제 수단, 비밀 값은 직접 처리해야 합니다. **토큰, 비밀번호, 키 파일의 내용을 채팅에 붙여 넣지 마세요.** 화면 이름은 바뀔 수 있으므로 해당 세션에서 최신 문서로 다시 안내합니다.
+
+| 시점 | 할 일 | 필수 |
+|---|---|---|
+| 언제든 | [추가 이미지](../images/image-prompts.md) 만들기. S02 전이면 가장 좋음 | 선택 |
+| S05 전 | [Cloudflare 확인과 API 토큰](#cloudflare-s05-전) | 필수 |
+| S06 | PC 앱에서 Claude 로그인, 등록 키 입력 | 필수 |
+| S08 전 | [폰 USB 디버깅](#폰-s08-전) | 필수 |
+| S08 후 | [서명 키 백업](#서명-키-s08-후) | 필수 |
+| S13 | claude.ai 커넥터 연결 또는 [Google Cloud 설정](#google-cloud-s13) | 필수 |
+| S14 | 시험할 서비스에 로그인 | 5개 이상 |
+| S15 전 | [Firebase 프로젝트](#firebase-s15-전) | 필수 |
+| S18 전 | [R2 활성화와 서명 키 등록](#배포-s18-전) | 필수 |
+
+## Cloudflare (S05 전)
+
+1. Cloudflare 대시보드에서 `default` 프로필에 해당하는 계정에 로그인합니다.
+2. Workers 화면을 한 번 열어 `workers.dev` 주소가 만들어져 있는지 확인합니다.
+3. GitHub Actions용 API 토큰을 만듭니다. "Edit Cloudflare Workers" 템플릿에서 시작하고 **이 계정만** 선택합니다. 사용하지 않는 권한은 뺍니다.
+4. S01에서 저장소를 만든 뒤 아래 명령을 실행합니다. 입력 창이 나오면 값을 붙여 넣습니다.
+
+```powershell
+gh secret set CLOUDFLARE_API_TOKEN --repo GWANGUIAN/tether-cat
+```
+
+```powershell
+gh secret set CLOUDFLARE_ACCOUNT_ID --repo GWANGUIAN/tether-cat
+```
+
+S05에서 만든 등록 키의 저장 위치는 이곳에 추가됩니다. S06의 최초 설정에서 한 번 입력합니다.
+
+## 폰 (S08 전)
+
+1. 설정 → 휴대전화 정보 → 소프트웨어 정보에서 **빌드번호**를 7번 누릅니다.
+2. 설정 → 개발자 옵션에서 **USB 디버깅**을 켭니다.
+3. PC에 연결하고 폰에 뜨는 허용 창을 승인합니다.
+4. 외부망 확인을 위해 모바일 데이터를 사용할 수 있어야 합니다.
+
+## 서명 키 (S08 후)
+
+S08에서 만든 키 파일과 비밀번호를 비밀번호 관리자나 별도 저장 장치에 백업합니다. **키를 잃어버리면 기존 앱을 업데이트할 수 없어** 지우고 다시 설치해야 합니다. 정확한 위치는 S08에서 추가합니다.
+
+## Google Cloud (S13)
+
+S13에서 claude.ai 커넥터만으로 충분하다고 확인되면 건너뜁니다.
+
+1. claude.ai의 커넥터 설정에서 Gmail, Calendar, Drive가 연결되어 있는지 확인합니다.
+2. 직접 연결이 필요하면 Google Cloud 프로젝트를 만들고 [공식 안내](https://developers.google.com/workspace/guides/configure-mcp-servers)에 따라 API와 MCP 서비스, OAuth 동의 화면, 클라이언트를 설정합니다.
+3. 클라이언트 값은 TetherCat의 PC 앱에 입력합니다.
+
+동의 화면을 "테스트" 상태로 두면 7일마다 다시 로그인해야 할 수 있습니다. 게시 상태는 S13의 안내를 보고 정합니다.
+
+## Firebase (S15 전)
+
+1. Firebase에서 새 프로젝트를 만듭니다. Google Analytics는 필요 없습니다.
+2. Android 앱을 추가하고 패키지 이름에 `com.tethercat.app`을 입력합니다.
+3. `google-services.json`을 받아 `apps/mobile/android/app/`에 둡니다.
+4. 프로젝트 설정 → 서비스 계정에서 새 비공개 키를 만들고 `%USERPROFILE%\.tethercat\setup\firebase-service-account.json`에 둡니다. **저장소 안에 두지 마세요.**
+5. S15에서 Worker에 등록하고 푸시를 확인하면 이 파일을 지웁니다.
+
+## 배포 (S18 전)
+
+1. Cloudflare 대시보드에서 R2를 활성화합니다. 결제 수단 등록이 필요할 수 있습니다. 활성화 전에 [가격과 무료 범위](https://developers.cloudflare.com/r2/pricing/)를 확인합니다.
+2. Cloudflare API 토큰에 R2 편집 권한을 추가합니다.
+3. S18에서 안내하는 이름으로 안드로이드 서명 키와 업데이트 서명 키를 GitHub Secrets에 등록합니다.

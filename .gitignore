@@ -1,0 +1,49 @@
+# 의존성과 빌드 결과물
+node_modules/
+dist/
+release/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Flutter·Android (poc, 이후 Capacitor)
+.dart_tool/
+.gradle/
+.kotlin/
+.cxx/
+.idea/
+*.iml
+local.properties
+.flutter-plugins-dependencies
+*.apk
+*.aab
+
+# 설치 파일
+*.exe
+*.msi
+*.blockmap
+
+# 비밀 값
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+google-services.json
+.npmrc.local
+.credentials.json
+
+# 로컬 상태
+.wrangler/
+.claude/settings.local.json
+*.log
+.DS_Store
+Thumbs.db
