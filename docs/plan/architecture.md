@@ -34,7 +34,7 @@ apps/
   relay/src/       worker, hub(Durable Object), pairing(Durable Object), updates(R2)
   storybook/
 packages/
-  protocol/  link/  core/  connectors/  ui/  tooling/
+  protocol/  link/  core/  connectors/  ui/
 docs/adr/          기술 결정 기록
 ```
 
@@ -47,7 +47,7 @@ docs/adr/          기술 결정 기록
 - 앱은 패키지를 사용할 수 있지만 다른 앱을 참조할 수 없습니다.
 - 순환 의존과 패키지 내부 경로 import를 금지합니다. 공개 API는 `package.json`의 `exports`로 정합니다.
 
-S01에서 이 규칙을 lint로 만들고, 어기면 CI가 실패하게 합니다.
+규칙은 `.dependency-cruiser.mjs`에 있으며 어기면 `pnpm check`와 CI가 실패합니다. 도구 선택과 주의점은 [ADR 0001](../adr/0001-monorepo-and-boundaries.md)에 있습니다.
 
 ## 포트와 어댑터
 

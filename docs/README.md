@@ -11,5 +11,6 @@
 | [plan/contracts.md](plan/contracts.md) | 메시지, 이벤트, 응답 카드, 오류 코드 |
 | [plan/design.md](plan/design.md) | 화면, 컴포넌트, 디자인 토큰 |
 | `plan/sessions/` | 세션별 작업과 완료 기준 |
+| `adr/` | 되돌리기 어려운 기술 결정과 이유 |
 
 참고 자료: [브랜드 콘셉트](concept.md), [PoC 결과](../poc/docs/result.md), [PoC에서 발견한 문제](../poc/docs/findings.md)
