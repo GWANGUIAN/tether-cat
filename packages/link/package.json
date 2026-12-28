@@ -1,0 +1,43 @@
+{
+  "name": "@tethercat/link",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@tethercat/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./device-auth": {
+      "@tethercat/source": "./src/device-auth.ts",
+      "types": "./dist/device-auth.d.ts",
+      "default": "./dist/device-auth.js"
+    },
+    "./testing": {
+      "@tethercat/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
+    "@tethercat/protocol": "workspace:*",
+    "salty-crypto": "1.0.0-rc.4",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "1.66.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

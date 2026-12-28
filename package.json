@@ -9,7 +9,7 @@
   "scripts": {
     "check": "pnpm check:format && pnpm check:deps && turbo run lint typecheck test",
     "check:format": "prettier --check .",
-    "check:deps": "depcruise --config .dependency-cruiser.mjs .",
+    "check:deps": "depcruise --config .dependency-cruiser.mjs . && node scripts/check-deps-rules.mjs",
     "build": "turbo run build",
     "dev:ui": "pnpm --filter @tethercat/storybook dev",
     "format": "prettier --write ."

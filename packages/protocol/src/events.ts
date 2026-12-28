@@ -1,0 +1,223 @@
+import { z } from 'zod';
+import { factSchema, fileRefSchema, presentedCardSchema, receivedCardSchema } from './cards.js';
+import { appErrorSchema } from './errors.js';
+import { seqSchema, timestampSchema, uuidSchema } from './ids.js';
+
+/** 모든 이벤트에 있는 필드입니다. 모르는 이벤트도 이 필드만 맞으면 순번을 이어 갈 수 있습니다. */
+const eventBaseSchema = z.object({
+  roomId: uuidSchema,
+  seq: seqSchema,
+  id: uuidSchema,
+  runId: uuidSchema.optional(),
+  ts: timestampSchema,
+  fallbackText: z.string().optional(),
+});
+
+export const stepKindSchema = z.enum([
+  'think',
+  'browser',
+  'file',
+  'command',
+  'connector',
+  'web',
+  'agent',
+  'other',
+]);
+export type StepKind = z.infer<typeof stepKindSchema>;
+
+export const riskSchema = z.enum([
+  'edit',
+  'command',
+  'send',
+  'payment',
+  'delete',
+  'publish',
+  'unknown',
+]);
+export type Risk = z.infer<typeof riskSchema>;
+
+export const runStatusSchema = z.enum(['done', 'failed', 'interrupted']);
+export type RunStatus = z.infer<typeof runStatusSchema>;
+
+export const requestOutcomeSchema = z.enum([
+  'allowed',
+  'denied',
+  'answered',
+  'submitted',
+  'cancelled',
+  'expired',
+]);
+export type RequestOutcome = z.infer<typeof requestOutcomeSchema>;
+
+export const planItemSchema = z.object({
+  text: z.string(),
+  status: z.enum(['pending', 'in_progress', 'completed']),
+});
+export type PlanItem = z.infer<typeof planItemSchema>;
+
+/** 승인할 내용입니다. 명령이나 메일 본문은 줄이지 않고 `body`에 모두 넣습니다. */
+export const approvalPreviewSchema = z.object({
+  facts: z.array(factSchema),
+  body: z.string().optional(),
+});
+export type ApprovalPreview = z.infer<typeof approvalPreviewSchema>;
+
+export const questionSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().min(1),
+  options: z.array(z.object({ label: z.string().min(1), description: z.string().optional() })),
+  multiSelect: z.boolean(),
+  allowText: z.boolean(),
+});
+export type Question = z.infer<typeof questionSchema>;
+
+export const secretFieldSchema = z.object({
+  name: z.string().min(1),
+  label: z.string().min(1),
+  kind: z.enum(['text', 'password', 'otp']),
+});
+export type SecretField = z.infer<typeof secretFieldSchema>;
+
+export const fileChangeSchema = z.object({
+  path: z.string().min(1),
+  change: z.enum(['added', 'modified', 'deleted', 'renamed']),
+  additions: z.int().nonnegative(),
+  deletions: z.int().nonnegative(),
+});
+export type FileChange = z.infer<typeof fileChangeSchema>;
+
+const requestId = uuidSchema;
+
+const approvalRequestedSchema = eventBaseSchema.extend({
+  type: z.literal('approval.requested'),
+  requestId,
+  // 더 새 버전이 보낸 모르는 위험도는 가장 조심스럽게 다룹니다.
+  risk: riskSchema.catch('unknown'),
+  title: z.string(),
+  preview: approvalPreviewSchema,
+  expiresAt: timestampSchema,
+});
+
+const questionRequestedSchema = eventBaseSchema.extend({
+  type: z.literal('question.requested'),
+  requestId,
+  questions: z.array(questionSchema).min(1),
+});
+
+const secretRequestedSchema = eventBaseSchema.extend({
+  type: z.literal('secret.requested'),
+  requestId,
+  host: z.string().min(1),
+  reason: z.string(),
+  fields: z.array(secretFieldSchema).min(1),
+  expiresAt: timestampSchema,
+});
+
+/** 사용자의 응답을 기다리는 이벤트입니다. */
+export const pendingRequestSchema = z.discriminatedUnion('type', [
+  approvalRequestedSchema,
+  questionRequestedSchema,
+  secretRequestedSchema,
+]);
+export type PendingRequest = z.infer<typeof pendingRequestSchema>;
+
+const plainEventSchemas = [
+  eventBaseSchema.extend({
+    type: z.literal('message.user'),
+    text: z.string(),
+    attachments: z.array(fileRefSchema),
+    clientMessageId: uuidSchema,
+  }),
+  eventBaseSchema.extend({ type: z.literal('message.assistant'), markdown: z.string() }),
+  eventBaseSchema.extend({
+    type: z.literal('run.started'),
+    runId: uuidSchema,
+    trigger: z.enum(['user', 'schedule']),
+  }),
+  eventBaseSchema.extend({
+    type: z.literal('run.finished'),
+    runId: uuidSchema,
+    status: runStatusSchema,
+    durationMs: z.int().nonnegative(),
+    stepCount: z.int().nonnegative(),
+    error: appErrorSchema.optional(),
+  }),
+  eventBaseSchema.extend({
+    type: z.literal('step.started'),
+    runId: uuidSchema,
+    stepId: z.string().min(1),
+    parentId: z.string().min(1).optional(),
+    kind: stepKindSchema.catch('other'),
+    label: z.string(),
+  }),
+  eventBaseSchema.extend({
+    type: z.literal('step.finished'),
+    runId: uuidSchema,
+    stepId: z.string().min(1),
+    status: z.enum(['done', 'failed']),
+    detail: z.string().optional(),
+  }),
+  eventBaseSchema.extend({
+    type: z.literal('plan.updated'),
+    runId: uuidSchema,
+    items: z.array(planItemSchema),
+  }),
+  approvalRequestedSchema,
+  questionRequestedSchema,
+  secretRequestedSchema,
+  eventBaseSchema.extend({
+    type: z.literal('request.resolved'),
+    requestId,
+    outcome: requestOutcomeSchema,
+  }),
+  eventBaseSchema.extend({
+    type: z.literal('files.changed'),
+    files: z.array(fileChangeSchema),
+  }),
+  eventBaseSchema.extend({
+    type: z.literal('image.captured'),
+    blobId: uuidSchema,
+    alt: z.string(),
+  }),
+  eventBaseSchema.extend({
+    type: z.literal('room.renamed'),
+    title: z.string(),
+    source: z.enum(['auto', 'user']),
+  }),
+] as const;
+
+const cardPresentedSchema = eventBaseSchema.extend({ type: z.literal('card.presented') });
+
+/** PC가 만들어 저장하는 이벤트입니다. */
+export const roomEventSchema = z.discriminatedUnion('type', [
+  ...plainEventSchemas,
+  cardPresentedSchema.extend({ card: presentedCardSchema }),
+]);
+export type RoomEvent = z.infer<typeof roomEventSchema>;
+
+/** 이 버전이 모르거나 형식이 달라진 이벤트입니다. */
+export type UnknownRoomEvent = z.infer<typeof eventBaseSchema> & {
+  type: 'unknown';
+  originalType: string;
+};
+
+const unknownEventSchema = eventBaseSchema
+  .extend({ type: z.string() })
+  .transform(({ type, ...base }): UnknownRoomEvent => ({
+    ...base,
+    type: 'unknown',
+    originalType: type,
+  }));
+
+/**
+ * 상대에게서 받은 이벤트를 읽습니다. 모르는 이벤트와 카드는 `unknown`으로 바뀝니다.
+ * 원래 내용은 남지 않으므로, 다시 읽을 수 있게 보관하려면 바꾸기 전 값을 저장합니다.
+ */
+export const receivedRoomEventSchema = z.union([
+  z.discriminatedUnion('type', [
+    ...plainEventSchemas,
+    cardPresentedSchema.extend({ card: receivedCardSchema }),
+  ]),
+  unknownEventSchema,
+]);
+export type ReceivedRoomEvent = z.infer<typeof receivedRoomEventSchema>;

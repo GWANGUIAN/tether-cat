@@ -8,6 +8,11 @@
       "@tethercat/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./relay": {
+      "@tethercat/source": "./src/relay.ts",
+      "types": "./dist/relay.d.ts",
+      "default": "./dist/relay.js"
     }
   },
   "scripts": {

@@ -7,9 +7,9 @@
 | 세션 | 제목 | 선행 | 상태 | PR |
 |---|---|---|---|---|
 | [S01](sessions/S01.md) | 기반 | - | 완료 | [1](https://github.com/GWANGUIAN/tether-cat/pull/1) |
-| [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | PR | [4](https://github.com/GWANGUIAN/tether-cat/pull/4) |
+| [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | 완료 | [4](https://github.com/GWANGUIAN/tether-cat/pull/4) |
 | [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | 대기 | |
-| [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 대기 | |
+| [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | PR | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
 | [S05](sessions/S05.md) | 중계 서버 | S04 | 대기 | |
 | [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 대기 | |
 | [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 대기 | |
@@ -39,10 +39,19 @@
 | 세션 | 항목 | 확인에 필요한 것 |
 |---|---|---|
 | S02 | 실제 폰의 WebView에서 시트 끌기, 부드러운 모서리, 탭 표시, 시스템 글자 크기 200% | 안드로이드 폰(S08) |
+| S04 | 실제 안드로이드 WebView에서 `link` 동작. 대신 `crypto.subtle`을 없앤 Chromium에서 전체 테스트를 통과함 | 안드로이드 폰이나 에뮬레이터(S08) |
 
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S04 (2026-12-28)
+
+- 중계 서버(S05)는 봉투의 `from`이 인증한 기기와 같은지 꼭 확인합니다. PC가 이 값으로 폰을 찾습니다. 코드 연결 때는 아직 등록되지 않은 폰도 PC에 닿아야 합니다.
+- PC가 다시 접속했다는 `presence`를 받으면 `PhoneLink.reconnectNow()`를 부릅니다. 부르지 않으면 폰이 알아채는 데 최대 35초가 걸립니다.
+- `RequestLedger`의 실제 구현은 없습니다. S06에서 SQLite로 만들고, 확인과 기록을 한 트랜잭션으로 묶습니다. `link/testing`의 메모리 구현을 배포 코드에 쓰면 PC 앱을 다시 켤 때 요청이 두 번 실행될 수 있습니다.
+- `PcLinkHandler.execute`의 결과는 기록에 저장됩니다. `secret.respond`의 결과나 `AppError` 문구에 입력값을 넣지 않습니다.
+- S08의 `client`는 `onRoomStart`의 순번을 이벤트처럼 저장합니다. 빠뜨리면 앱을 다시 켤 때 가끔 이벤트가 빠집니다. 확인 숫자는 폰에서도 꼭 확인받습니다.
 
 ### S02 (2026-12-28)
 
