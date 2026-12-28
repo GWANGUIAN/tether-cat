@@ -12,6 +12,9 @@ const marks = { context: ' ', added: '+', removed: '-' };
 const show = ({ hunks }: ReturnType<typeof diffFile>) =>
   hunks.map(({ lines }) => lines.map((line) => `${line.number}${marks[line.kind]}${line.text}`));
 
+const lines = (prefix: string) =>
+  Array.from({ length: 6000 }, (_, index) => `${prefix}${index}`).join('\n');
+
 describe('파일 비교', () => {
   it('바뀐 줄과 앞뒤 세 줄만, 떨어진 곳은 나눠서 보여 줍니다', () => {
     const old = Array.from({ length: 30 }, (_, index) => `줄 ${index + 1}`);
@@ -41,8 +44,6 @@ describe('파일 비교', () => {
   });
 
   it('아주 긴 변경은 앞부분만 담고 그 사실을 알립니다', () => {
-    const lines = (prefix: string) =>
-      Array.from({ length: 6000 }, (_, index) => `${prefix}${index}`).join('\n');
     const result = diff(lines('a'), lines('b'));
     expect(result).toMatchObject({ omitted: 'too_large', additions: 6000, deletions: 6000 });
     expect(result.hunks.flatMap((hunk) => hunk.lines)).toHaveLength(MAX_DIFF_LINES);

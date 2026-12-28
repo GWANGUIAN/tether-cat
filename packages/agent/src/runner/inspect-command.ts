@@ -1,6 +1,6 @@
 import { visibleText } from '@tethercat/core';
 import { z } from 'zod';
-import type { CallContext, InspectedCall } from './builtin-tools.js';
+import type { CallContext, InspectedCall } from './inspected-call.js';
 
 /**
  * 화면에 보여 주지 않는 선택 사항이 있으면 받지 않습니다. 백그라운드 명령은 작업을 멈추거나 끝낸

@@ -15,8 +15,8 @@
 | [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 완료 | [14](https://github.com/GWANGUIAN/tether-cat/pull/14) |
 | [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 완료 | [15](https://github.com/GWANGUIAN/tether-cat/pull/15) |
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 완료 | [16](https://github.com/GWANGUIAN/tether-cat/pull/16) |
-| [S10](sessions/S10.md) | 진행·결과 화면 | S09 | PR | [19](https://github.com/GWANGUIAN/tether-cat/pull/19) |
-| [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 대기 | |
+| [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 완료 | [19](https://github.com/GWANGUIAN/tether-cat/pull/19) |
+| [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | PR | |
 | [S11b](sessions/S11b.md) | PC 앱 마무리·앱 이름 | S11 | 대기 | |
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 대기 | |
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 대기 | |
@@ -44,6 +44,14 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S11 (2026-12-28)
+
+- 프로토콜이 `3.0`입니다. PC 앱과 폰 앱을 **둘 다** 새로 설치해야 연결됩니다.
+- 새 도구(S12, S13)는 `AgentTool`의 `risk`에 값이나 함수를, `preview`에 승인 화면의 내용을 넣습니다. 실행은 꼭 `runAgentTool`을 거칩니다. SDK 도구를 더 켜면 `builtin-tools.ts`에 분류를 추가합니다.
+- SDK를 올리거나 실행 설정을 바꾸기 전에 [ADR 0009](../adr/0009-approvals.md)의 우회 경로를 봅니다. `src/testing/fake-claude.ts`로 한도를 쓰지 않고 실제 실행 파일을 시험합니다.
+- 되돌리기용 원본이 `~/.tethercat/changes`에 쌓이고 아직 지우지 않습니다. `blobs`와 함께 정리합니다.
+- 승인한 명령은 폴더 밖에도 영향을 줄 수 있고, 명령이 바꾼 파일은 되돌릴 수 없습니다. 남은 위험은 ADR 0009에 있습니다.
 
 ### S10 (2026-12-28)
 

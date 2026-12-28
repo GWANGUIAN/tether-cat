@@ -80,40 +80,40 @@ describe.concurrent('Agent SDK의 파일 읽기와 제목', { timeout: 60_000 },
   });
 });
 
-describe.concurrent('Agent SDK의 편집과 명령 승인', { timeout: 90_000 }, () => {
-  /** `core`의 규칙으로 판단하고, 물어봐야 할 때의 파일 상태를 함께 남깁니다. */
-  async function work(text: string, answer: Authorization, files: Record<string, string>) {
-    const place = join(root, randomUUID());
-    mkdirSync(place);
-    for (const [name, content] of Object.entries(files)) writeFileSync(join(place, name), content);
-    const snapshot = () =>
-      Object.fromEntries(
-        readdirSync(place).map((name) => [name, readFileSync(join(place, name), 'utf8')]),
-      );
-    const asked: { risk: string; before: Record<string, string> }[] = [];
-    const run = runner.start({
-      inputs: [{ id: '1', text }],
-      folder: place,
-      model: 'haiku',
-      tools: [],
-      needsTitle: false,
-      permissionMode: 'ask',
-      onEvent: () => {},
-      changes: openChanges(place),
-      askQuestions: async () => ({ outcome: 'cancelled' }),
-      authorize: async ({ title, preview, signal: _, ...action }) => {
-        const decision = decideApproval(action, { mode: 'ask', editsAllowed: false });
-        if (decision.decision === 'deny') return { outcome: decision.reason };
-        if (decision.decision === 'allow') return { outcome: 'allowed' };
-        asked.push({ risk: action.risk, before: snapshot() });
-        console.log(title, JSON.stringify(await preview()));
-        return answer;
-      },
-    });
-    expect(await run.finished).toEqual({ status: 'done' });
-    return { asked, snapshot };
-  }
+/** `core`의 규칙으로 판단하고, 물어봐야 할 때의 파일 상태를 함께 남깁니다. */
+async function work(text: string, answer: Authorization, files: Record<string, string>) {
+  const place = join(root, randomUUID());
+  mkdirSync(place);
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(place, name), content);
+  const snapshot = () =>
+    Object.fromEntries(
+      readdirSync(place).map((name) => [name, readFileSync(join(place, name), 'utf8')]),
+    );
+  const asked: { risk: string; before: Record<string, string> }[] = [];
+  const run = runner.start({
+    inputs: [{ id: '1', text }],
+    folder: place,
+    model: 'haiku',
+    tools: [],
+    needsTitle: false,
+    permissionMode: 'ask',
+    onEvent: () => {},
+    changes: openChanges(place),
+    askQuestions: async () => ({ outcome: 'cancelled' }),
+    authorize: async ({ title, preview, ...action }) => {
+      const decision = decideApproval(action, { mode: 'ask', editsAllowed: false });
+      if (decision.decision === 'deny') return { outcome: decision.reason };
+      if (decision.decision === 'allow') return { outcome: 'allowed' };
+      asked.push({ risk: action.risk, before: snapshot() });
+      console.log(title, JSON.stringify(await preview()));
+      return answer;
+    },
+  });
+  expect(await run.finished).toEqual({ status: 'done' });
+  return { asked, snapshot };
+}
 
+describe.concurrent('Agent SDK의 편집과 명령 승인', { timeout: 90_000 }, () => {
   const task =
     'a.txt의 "사과"를 "포도"로 고친 다음, `echo done > b.txt` 명령을 실행해 줘. 다른 일은 하지 마.';
 

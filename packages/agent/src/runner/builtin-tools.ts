@@ -1,8 +1,8 @@
 import { win32 } from 'node:path';
-import type { FileAccess, ToolRequest } from '@tethercat/core';
 import type { StepKind } from '@tethercat/protocol';
 import { z } from 'zod';
 import { inspectCommand } from './inspect-command.js';
+import type { CallContext, InspectedCall } from './inspected-call.js';
 import { inspectEdit, inspectWrite } from './inspect-edit.js';
 
 /** SDK의 할 일 도구입니다. 단계가 아니라 할 일 목록으로 보여 줍니다. */
@@ -10,22 +10,6 @@ export const TASK_CREATE = 'TaskCreate';
 export const TASK_UPDATE = 'TaskUpdate';
 /** 사용자에게 묻는 도구입니다. 단계가 아니라 질문 카드로 보여 줍니다. */
 export const ASK_USER_QUESTION = 'AskUserQuestion';
-
-export interface CallContext {
-  files: FileAccess;
-  /** 명령이 실행될 위치입니다. */
-  cwd: string;
-}
-
-/** 권한을 판단하고 실행하는 데 필요한 것을 정리한 호출입니다. */
-export interface InspectedCall extends Omit<ToolRequest, 'signal'> {
-  /** 이 입력으로만 실행합니다. 경로는 확인을 마친 실제 위치로 바꿉니다. */
-  input: Record<string, unknown>;
-  /** 바꿀 파일의 실제 위치입니다. */
-  editedFile?: string;
-  /** 승인을 기다리는 동안 보여 준 내용이 달라지지 않았으면 `true`입니다. */
-  isStillValid?: () => Promise<boolean>;
-}
 
 interface BuiltinTool {
   kind: StepKind;

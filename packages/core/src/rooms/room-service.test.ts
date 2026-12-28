@@ -502,6 +502,12 @@ describe('승인', () => {
   });
 });
 
+const editTwice: FakeScript = async (turn) => {
+  await turn.editFile('a.txt', '하나');
+  await turn.editFile('b.txt', '둘');
+  await turn.editFile('CLAUDE.md', '셋');
+};
+
 describe('폴더 작업', () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-rooms-')));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -528,11 +534,6 @@ describe('폴더 작업', () => {
         vi.waitFor(() => expect(finishedRun(app.events(id))).toBeDefined()),
     };
   }
-  const editTwice: FakeScript = async (turn) => {
-    await turn.editFile('a.txt', '하나');
-    await turn.editFile('b.txt', '둘');
-    await turn.editFile('CLAUDE.md', '셋');
-  };
 
   it('이번 작업 동안 편집을 허용해도, 조심할 파일과 다음 작업은 다시 묻습니다', async () => {
     const app = setUpFolder(editTwice);
@@ -564,7 +565,9 @@ describe('폴더 작업', () => {
     ]);
     expect(app.changed(id)?.files.map(({ path }) => path)).toEqual(['a.txt', 'b.txt']);
 
-    app.runner.script = async (turn) => void (await turn.editFile('a.txt', '넷'));
+    app.runner.script = async (turn) => {
+      await turn.editFile('a.txt', '넷');
+    };
     await app.send(id, '또 고쳐 줘');
     await app.waitForAsk(id, 3);
     expect(app.read('a.txt')).toBe('하나');
@@ -617,7 +620,9 @@ describe('폴더 작업', () => {
   });
 
   it('작업 중인 방의 파일은 되돌리지 않습니다', async () => {
-    const app = setUpFolder((turn) => turn.editFile('a.txt', '하나').then(() => undefined));
+    const app = setUpFolder(async (turn) => {
+      await turn.editFile('a.txt', '하나');
+    });
     const { id } = app.service.create({ permissionMode: 'auto_edit', connectorIds: [] });
     await app.send(id, '고쳐 줘');
     await app.waitForEnd(id);
@@ -629,7 +634,9 @@ describe('폴더 작업', () => {
   });
 
   it('승인을 기다리다 앱이 꺼지면 실행하지 않고, 다시 켜면 닫힌 요청입니다', async () => {
-    const app = setUpFolder(async (turn) => void (await turn.editFile('a.txt', '하나')));
+    const app = setUpFolder(async (turn) => {
+      await turn.editFile('a.txt', '하나');
+    });
     const id = app.create();
     await app.send(id, '고쳐 줘');
     await app.waitForAsk(id, 1);

@@ -18,7 +18,8 @@ import {
 } from '@tethercat/core';
 import { z } from 'zod';
 import { findAppTool } from './app-tools.js';
-import { ASK_USER_QUESTION, findBuiltinTool, type InspectedCall } from './builtin-tools.js';
+import { ASK_USER_QUESTION, findBuiltinTool } from './builtin-tools.js';
+import type { InspectedCall } from './inspected-call.js';
 
 /** 승인을 기다리는 시간보다 깁니다. 이 시간이 지나면 SDK가 실행하지 않고 끝냅니다. */
 const HOOK_TIMEOUT_S = 60 * 60;

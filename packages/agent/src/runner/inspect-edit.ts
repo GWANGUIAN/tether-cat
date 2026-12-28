@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { diffFile, needsCare } from '@tethercat/core';
 import type { Fact } from '@tethercat/protocol';
 import { z } from 'zod';
-import type { CallContext, InspectedCall } from './builtin-tools.js';
+import type { CallContext, InspectedCall } from './inspected-call.js';
 
 const editInput = z.strictObject({
   file_path: z.string(),

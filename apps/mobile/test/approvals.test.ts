@@ -59,6 +59,8 @@ async function openChat(count = 2) {
   return { ...app, roomId, runId, ask, answers };
 }
 
+const card = (name: string) => page.getByRole('article', { name });
+
 describe('승인', () => {
   it('명령을 모두 보여 주고, 허용하면 결과가 올 때까지 다시 누를 수 없습니다', async () => {
     const { pc, roomId, runId, ask, answers } = await openChat();
@@ -81,7 +83,6 @@ describe('승인', () => {
     const { pc, roomId, runId, ask, answers } = await openChat();
     const first = ask('첫 번째 명령', { facts: [], body: 'echo 1' });
     const second = ask('두 번째 명령', { facts: [], body: 'echo 2' });
-    const card = (name: string) => page.getByRole('article', { name });
     const allow = (name: string) => card(name).getByRole('button', { name: '실행하기' });
     await expect.element(card('두 번째 명령').getByText(/앞의 요청에 먼저/)).toBeVisible();
     await expect.element(allow('두 번째 명령')).toBeDisabled();
@@ -153,21 +154,22 @@ describe('승인', () => {
   });
 });
 
-describe('바뀐 파일', () => {
-  async function openChanges(files: FileChange[]) {
-    const chat = await openChat();
-    const { pc, roomId, runId } = chat;
-    const step = { runId, stepId: 'c' };
-    pc.add(roomId, { type: 'step.started', ...step, kind: 'command', label: '명령 실행' });
-    pc.add(roomId, { type: 'step.finished', ...step, status: 'done' });
-    pc.add(roomId, { type: 'files.changed', runId, files });
-    pc.finishRun(roomId, runId);
-    await page.getByRole('list', { name: '바뀐 파일' }).getByRole('button').first().click();
-    const undos = () => pc.requests.filter(({ type }) => type === 'files.undo');
-    return { ...chat, undos, sheet: page.getByRole('dialog', { name: '작업 상세' }) };
-  }
-  const confirm = (name: string) => page.getByRole('alertdialog').getByRole('button', { name });
+async function openChanges(files: FileChange[]) {
+  const chat = await openChat();
+  const { pc, roomId, runId } = chat;
+  const step = { runId, stepId: 'c' };
+  pc.add(roomId, { type: 'step.started', ...step, kind: 'command', label: '명령 실행' });
+  pc.add(roomId, { type: 'step.finished', ...step, status: 'done' });
+  pc.add(roomId, { type: 'files.changed', runId, files });
+  pc.finishRun(roomId, runId);
+  await page.getByRole('list', { name: '바뀐 파일' }).getByRole('button').first().click();
+  const undos = () => pc.requests.filter(({ type }) => type === 'files.undo');
+  return { ...chat, undos, sheet: page.getByRole('dialog', { name: '작업 상세' }) };
+}
 
+const confirm = (name: string) => page.getByRole('alertdialog').getByRole('button', { name });
+
+describe('바뀐 파일', () => {
   it('비교하고 되돌리며, 되돌릴 수 없는 것을 알립니다', async () => {
     const env = file('.env', { hunks: [], omitted: 'secret', canUndo: false });
     const { sheet, undos, runId } = await openChanges([file('a.txt'), file('b.txt'), env]);

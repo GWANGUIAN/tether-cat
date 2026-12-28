@@ -38,9 +38,10 @@ it('도구마다 경로를 확인하고, 모르는 도구는 없습니다', asyn
   }
 });
 
+const inspect = async (name: string, input: unknown) =>
+  (await findBuiltinTool(name)?.inspect(input, context))?.input;
+
 it('확인한 실제 위치로 입력을 바꿔 실행합니다', async () => {
-  const inspect = async (name: string, input: unknown) =>
-    (await findBuiltinTool(name)?.inspect(input, context))?.input;
   expect(await inspect('Read', { file_path: './sub/../a.txt', limit: 3 })).toEqual({
     file_path: join(inside, 'a.txt'),
     limit: 3,

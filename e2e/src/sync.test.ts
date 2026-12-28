@@ -257,55 +257,57 @@ it('질문에 답하면 앱을 다시 켠 뒤여도 같은 작업이 이어집�
   await client.stop();
 });
 
+const pendingApproval = (room: RoomSession) =>
+  room
+    .getView()
+    .room.items.flatMap((item) =>
+      item.kind === 'request' && item.outcome === undefined ? [item.request.requestId] : [],
+    )[0];
+const changedFiles = (room: RoomSession) =>
+  room.getView().room.items.find((item) => item.kind === 'files');
+
+/** 폰에서 폴더를 골라 새 채팅으로 지시합니다. */
+async function startWork() {
+  const id = crypto.randomUUID();
+  const folder = join(installation.root, id);
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'a.txt'), '사과');
+  pc.store.workspaces.save({
+    id,
+    name: '문서',
+    path: folder,
+    permissionMode: 'ask',
+    createdAt: Date.now(),
+  });
+  pc.runner.script = async (turn) => {
+    const { outcome } = await turn.editFile('a.txt', '포도');
+    await turn.say(`결과: ${outcome}`);
+  };
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const workspace = client.getState().snapshot?.workspaces.find((item) => item.id === id);
+  const room = client.openNewRoom();
+  await client.outbox.add({
+    roomId: room.roomId,
+    text: '고쳐 줘',
+    delivery: 'next',
+    newRoom: {
+      ...newRoom,
+      workspaceId: id,
+      permissionMode: workspace?.permissionMode ?? 'read_only',
+    },
+  });
+  await until(() => pendingApproval(room) !== undefined);
+  return {
+    client,
+    room,
+    requestId: pendingApproval(room) ?? '',
+    read: () => readFileSync(join(folder, 'a.txt'), 'utf8'),
+    write: (text: string) => writeFileSync(join(folder, 'a.txt'), text),
+  };
+}
+
 describe('폴더 작업과 승인', () => {
-  /** 폰에서 폴더를 골라 새 채팅으로 지시합니다. */
-  async function startWork() {
-    const id = crypto.randomUUID();
-    const folder = join(installation.root, id);
-    mkdirSync(folder);
-    writeFileSync(join(folder, 'a.txt'), '사과');
-    pc.store.workspaces.save({
-      id,
-      name: '문서',
-      path: folder,
-      permissionMode: 'ask',
-      createdAt: Date.now(),
-    });
-    pc.runner.script = async (turn) => {
-      const { outcome } = await turn.editFile('a.txt', '포도');
-      await turn.say(`결과: ${outcome}`);
-    };
-    const { client, synced } = await openPhone(record, store);
-    await synced();
-    const workspace = client.getState().snapshot?.workspaces.find((item) => item.id === id);
-    const room = client.openNewRoom();
-    await client.outbox.add({
-      roomId: room.roomId,
-      text: '고쳐 줘',
-      delivery: 'next',
-      newRoom: {
-        ...newRoom,
-        workspaceId: id,
-        permissionMode: workspace?.permissionMode ?? 'read_only',
-      },
-    });
-    await until(() => pendingApproval(room) !== undefined);
-    return {
-      client,
-      room,
-      requestId: pendingApproval(room) ?? '',
-      read: () => readFileSync(join(folder, 'a.txt'), 'utf8'),
-      write: (text: string) => writeFileSync(join(folder, 'a.txt'), text),
-    };
-  }
-  const pendingApproval = (room: RoomSession) =>
-    room
-      .getView()
-      .room.items.flatMap((item) =>
-        item.kind === 'request' && item.outcome === undefined ? [item.request.requestId] : [],
-      )[0];
-  const changedFiles = (room: RoomSession) =>
-    room.getView().room.items.find((item) => item.kind === 'files');
   afterEach(() => {
     pc.runner.script = echoScript;
   });
@@ -374,11 +376,9 @@ describe('폴더 작업과 승인', () => {
     await pc.stop();
     await until(() => !client.getState().synced || client.getState().pcOnline === false);
     // 꺼진 동안 누른 허용이 다시 연결된 뒤에 도착해도 실행하지 않습니다.
-    const late = expect(client.respondToApproval(requestId, { decision: 'allow' })).rejects.toThrow(
-      /REQUEST_EXPIRED|PC_OFFLINE/,
-    );
+    const late = client.respondToApproval(requestId, { decision: 'allow' }).catch(String);
     pc = await startPc(installation);
-    await late;
+    expect(await late).toMatch(/REQUEST_EXPIRED|PC_OFFLINE/);
     await until(() => client.getState().synced && pendingApproval(room) === undefined);
     await expect(client.respondToApproval(requestId, { decision: 'allow' })).rejects.toThrow(
       'REQUEST_EXPIRED',

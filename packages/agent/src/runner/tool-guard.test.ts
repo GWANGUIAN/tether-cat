@@ -310,10 +310,7 @@ describe.concurrent('실제 실행 파일의 도구 호출', { timeout: 90_000 }
   });
 
   it('승인을 기다리다 중단하면 늦게 허용해도 실행하지 않습니다', async () => {
-    let release = (_: Authorization) => {};
-    const waiting = new Promise<Authorization>((resolve) => {
-      release = resolve;
-    });
+    const { promise: waiting, resolve: release } = Promise.withResolvers<Authorization>();
     const { run, finished, folder, asked } = await start([[bash('echo hi > made.txt')]], {
       answer: () => waiting,
     });
@@ -346,51 +343,52 @@ describe.concurrent('실제 실행 파일의 도구 호출', { timeout: 90_000 }
   });
 });
 
-describe('관문', () => {
-  function createGuard(answer: Answer = () => denied) {
-    const { folder, base } = createFolder();
-    const { asked, authorize } = createAuthorize('auto_edit', answer);
-    const refused: string[] = [];
-    const breaches: string[] = [];
-    const guard = new ToolGuard({
-      request: {
-        folder,
-        tools: [],
-        authorize,
-        changes: new ChangeStore(join(base, 'changes')).open(randomUUID(), folder),
+function createGuard(answer: Answer = () => denied) {
+  const { folder, base } = createFolder();
+  const { asked, authorize } = createAuthorize('auto_edit', answer);
+  const refused: string[] = [];
+  const breaches: string[] = [];
+  const guard = new ToolGuard({
+    request: {
+      folder,
+      tools: [],
+      authorize,
+      changes: new ChangeStore(join(base, 'changes')).open(randomUUID(), folder),
+    },
+    runSignal: new AbortController().signal,
+    lastText: () => undefined,
+    onRefused: (callId) => refused.push(callId),
+    onBreach: () => breaches.push('breach'),
+    onError: () => {},
+  });
+  const call = async (
+    event: 'PreToolUse' | 'PostToolUse',
+    name: string,
+    input: unknown,
+    more: object = {},
+  ) => {
+    const hook = guard.hooks[event]?.[0]?.hooks[0];
+    if (!hook) throw new Error('no hook');
+    const common = { session_id: 's', transcript_path: '', cwd: folder, tool_response: null };
+    return hook(
+      {
+        ...common,
+        hook_event_name: event,
+        tool_name: name,
+        tool_input: input,
+        tool_use_id: 'call',
+        ...more,
       },
-      runSignal: new AbortController().signal,
-      lastText: () => undefined,
-      onRefused: (callId) => refused.push(callId),
-      onBreach: () => breaches.push('breach'),
-      onError: () => {},
-    });
-    const call = async (
-      event: 'PreToolUse' | 'PostToolUse',
-      name: string,
-      input: unknown,
-      more: object = {},
-    ) => {
-      const hook = guard.hooks[event]?.[0]?.hooks[0];
-      if (!hook) throw new Error('no hook');
-      const common = { session_id: 's', transcript_path: '', cwd: folder, tool_response: null };
-      return hook(
-        {
-          ...common,
-          hook_event_name: event,
-          tool_name: name,
-          tool_input: input,
-          tool_use_id: 'call',
-          ...more,
-        },
-        'call',
-        { signal: new AbortController().signal },
-      );
-    };
-    return { guard, asked, refused, breaches, call };
-  }
-  const decision = (permissionDecision: string) => ({ hookSpecificOutput: { permissionDecision } });
+      'call',
+      { signal: new AbortController().signal },
+    );
+  };
+  return { guard, asked, refused, breaches, call };
+}
 
+const decision = (permissionDecision: string) => ({ hookSpecificOutput: { permissionDecision } });
+
+describe('관문', () => {
   it('모르는 도구는 이름이 그럴듯해도, 하위 에이전트가 불러도 매번 묻습니다', async () => {
     const { asked, call, refused } = createGuard();
     const names = ['Agent', 'WebFetch', 'mcp__other__read', 'constructor', '__proto__', 'read'];
