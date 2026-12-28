@@ -1,4 +1,4 @@
-import { basename } from 'node:path';
+import { win32 } from 'node:path';
 import type { StepKind } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { FileAccess } from './file-access.js';
@@ -25,7 +25,7 @@ const builtinTools: Readonly<Record<string, BuiltinTool>> = {
     label: (input) => {
       const parsed = readInput.safeParse(input);
       return parsed.success
-        ? `${basename(parsed.data.file_path)} 파일을 읽는 중`
+        ? `${win32.basename(parsed.data.file_path)} 파일을 읽는 중`
         : '파일을 읽는 중';
     },
     allows: async (input, files) => files.allowsPath(readInput.parse(input).file_path),

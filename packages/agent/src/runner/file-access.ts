@@ -1,5 +1,5 @@
 import { realpath } from 'node:fs/promises';
-import { dirname, isAbsolute, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve, win32 } from 'node:path';
 import { isInsideFolder } from '@tethercat/core';
 
 /** `**`나 `*` 앞의 고정된 부분입니다. 링크를 거쳐 밖으로 나가는지 확인할 때 씁니다. */
@@ -17,10 +17,10 @@ export class FileAccess {
   async allowsPath(path: string): Promise<boolean> {
     // `~`는 사용자 폴더로 바뀔 수 있습니다.
     if (path.startsWith('~')) return false;
-    const target = resolve(this.#folder, path);
     // 글자로 먼저 걸러 네트워크 경로(\\서버\공유)에는 접속조차 하지 않습니다.
-    if (!isInsideFolder(this.#folder, target)) return false;
-    return isInsideFolder(this.#folder, await realPathOfExisting(target));
+    // CI의 Linux에서도 같은 결과가 나오도록 Windows 규칙으로 해석합니다.
+    if (!isInsideFolder(this.#folder, win32.resolve(this.#folder, path))) return false;
+    return isInsideFolder(this.#folder, await realPathOfExisting(resolve(this.#folder, path)));
   }
 
   /** `base` 아래에서 찾는 패턴입니다. 위로 올라가거나 다른 위치에서 시작하는 패턴은 막습니다. */
