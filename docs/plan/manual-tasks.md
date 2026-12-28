@@ -16,6 +16,9 @@
 | S18 전 | [R2 활성화와 서명 키 등록](#배포-s18-전) | 필수 |
 | S19 전 | [랜딩 이미지](../images/landing-image-prompts.md) 6장 만들기 | 권장 |
 | S19 | 폰을 USB로 연결하고, 시안과 녹화 장면에 개인정보가 없는지 확인 | 필수 |
+| S20 | [이메일 공개 여부 결정과 저장소 공개](#저장소-공개-s20) | 필수 |
+| S21 전 | [맥북 준비](#맥북과-apple-s21-s22) | 필수 |
+| S22 전 | [Apple Developer Program 가입 여부 결정](#맥북과-apple-s21-s22) | 결정 필수, 가입 선택 |
 
 ## Cloudflare (S05 전)
 
@@ -92,3 +95,17 @@ S13에서 claude.ai 커넥터만으로 충분하다고 확인되면 건너뜁니
 1. Cloudflare 대시보드에서 R2를 활성화합니다. 결제 수단 등록이 필요할 수 있습니다. 활성화 전에 [가격과 무료 범위](https://developers.cloudflare.com/r2/pricing/)를 확인합니다.
 2. Cloudflare API 토큰에 R2 편집 권한을 추가합니다.
 3. S18에서 안내하는 이름으로 안드로이드 서명 키와 업데이트 서명 키를 GitHub Secrets에 등록합니다.
+
+## 저장소 공개 (S20)
+
+1. 커밋에 들어 있는 개인 이메일을 공개해도 되는지 정합니다. 선택지는 [S20](sessions/S20.md)에 있습니다.
+2. GitHub 설정의 **Emails**에서 이메일 비공개와 이메일이 드러나는 푸시 차단을 켭니다. 미리 해 두어도 됩니다. 차단을 켜면 git의 이메일을 `noreply` 주소로 바꿔야 푸시할 수 있습니다.
+3. S20의 조사 결과를 확인한 뒤 저장소를 직접 공개로 바꿉니다. 공개한 내용은 되돌릴 수 없습니다.
+
+## 맥북과 Apple (S21, S22)
+
+1. 맥북에 Xcode 명령줄 도구, Git, Node.js, pnpm, GitHub CLI, Chrome, Claude Code를 설치하고 로그인합니다. 필요한 버전은 저장소의 `.node-version`과 `package.json`에 있습니다.
+2. 저장소를 새로 받습니다. Windows PC의 `.tethercat` 폴더와 서명 키는 복사하지 않습니다.
+3. PC 등록 키는 비밀번호 관리자처럼 안전한 방법으로 옮겨 맥북 앱에 직접 입력합니다.
+4. [Apple Developer Program](https://developer.apple.com/programs/) 가입 여부를 정합니다. 가입하지 않아도 쓸 수 있지만 첫 실행 때 직접 허용해야 하고 자동 업데이트가 되지 않습니다. S21까지는 필요 없습니다.
+5. 가입했다면 S22의 안내에 따라 인증서를 만들고 GitHub Secrets에 직접 등록합니다. 인증서도 안전한 곳에 백업합니다.
