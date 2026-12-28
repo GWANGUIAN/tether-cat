@@ -26,6 +26,8 @@
   ],
   "version_metadata": { "binding": "VERSION" },
   "secrets": { "required": ["REGISTRATION_KEY"] },
+  // 아이폰에서 알림을 누르면 여는 웹 앱입니다.
+  "vars": { "WEB_APP_URL": "http://localhost:5174/" },
 
   "env": {
     "staging": {
@@ -40,7 +42,8 @@
         { "name": "IP_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
       ],
       "version_metadata": { "binding": "VERSION" },
-      "secrets": { "required": ["REGISTRATION_KEY"] },
+      "secrets": { "required": ["REGISTRATION_KEY", "FCM_SERVICE_ACCOUNT", "VAPID_PRIVATE_KEY"] },
+      "vars": { "WEB_APP_URL": "https://tethercat-app-staging.bbaa3218.workers.dev/" },
     },
     "production": {
       "name": "tethercat-relay",
@@ -56,7 +59,8 @@
         { "name": "IP_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
       ],
       "version_metadata": { "binding": "VERSION" },
-      "secrets": { "required": ["REGISTRATION_KEY"] },
+      "secrets": { "required": ["REGISTRATION_KEY", "FCM_SERVICE_ACCOUNT", "VAPID_PRIVATE_KEY"] },
+      "vars": { "WEB_APP_URL": "https://app.tethercat.app/" },
     },
   },
 }

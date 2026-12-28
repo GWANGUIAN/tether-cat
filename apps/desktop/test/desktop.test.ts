@@ -55,6 +55,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
   const sent: Snapshot[] = [];
   /** 중계 서버에 보낸 요청입니다. */
   const relayCalls: string[] = [];
+  const pushes: unknown[] = [];
   const network: { online: boolean; codeTaken: number } = { online: true, codeTaken: 0 };
   const call = async (name: string) => {
     relayCalls.push(name);
@@ -122,6 +123,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
             }
           },
           closePairing: () => call('close'),
+          requestPush: async (...push) => void pushes.push(push),
         }),
         createLink: (options) => {
           links.push(options);
@@ -154,6 +156,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     links,
     sent,
     relayCalls,
+    pushes,
     network,
     picked,
     claude,
@@ -399,6 +402,55 @@ describe('폰 연결', () => {
     );
     expect(app.store.rooms.list()).toMatchObject([{ id: roomId }]);
     await vi.waitFor(() => expect(app.sent.at(-1)?.rooms).toMatchObject([{ id: roomId }]));
+  });
+
+  it('승인을 기다리면 종류와 식별자만 푸시로 보내고, 폰의 설정은 다시 켜도 남습니다', async () => {
+    const { app, link, pair } = await startConnected();
+    await pair();
+    const execute = (request: Parameters<typeof link.handler.execute>[0]) =>
+      link.handler.execute(request, { deviceId: phone.deviceId });
+    const settings = { attention: true, done: false, failed: true, mutedRoomIds: [] };
+    await execute({ id: randomUUID(), type: 'notification.update', settings });
+    await app.invoke('loginClaude', { mode: 'browser' });
+    await vi.waitFor(async () =>
+      expect((await app.state()).claude.account.status).toBe('signed_in'),
+    );
+    app.runner.script = async (turn) => {
+      await turn.ask([
+        { id: '0', text: '비밀 질문', options: [], multiSelect: false, allowText: true },
+      ]);
+    };
+    const roomId = randomUUID();
+    await execute({
+      id: randomUUID(),
+      type: 'room.create',
+      roomId,
+      permissionMode: 'ask',
+      connectorIds: [],
+    });
+    await execute({
+      id: randomUUID(),
+      type: 'message.send',
+      roomId,
+      text: '비밀 대화',
+      attachments: [],
+      delivery: 'next',
+    });
+    await vi.waitFor(() => expect(app.pushes).toHaveLength(1));
+    const [pending] = app.rooms.pendingRequests();
+    expect(app.pushes).toEqual([
+      [{ to: phone.deviceId, kind: 'attention', ref: pending?.requestId, badge: 1 }],
+    ]);
+    const opened = execute({
+      id: randomUUID(),
+      type: 'notification.open',
+      ref: pending?.requestId ?? '',
+    });
+    await expect(opened).resolves.toEqual({ roomId });
+
+    const next = await restart();
+    expect(next.store.devices.get(phone.deviceId)?.notifications).toEqual(settings);
+    expect(next.store.rooms.findByRef(pending?.requestId ?? '')).toBe(roomId);
   });
 
   it('폰이 보낸 로그인 값은 브라우저에만 전하고 파일에 남기지 않습니다', async () => {

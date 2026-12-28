@@ -1,11 +1,22 @@
 import { createTestHarness, unstable_readConfig } from 'wrangler';
+import { z } from 'zod';
+import { createPushSecrets } from './push-keys.ts';
 
 export const REGISTRATION_KEY = 'test-registration-key';
+
+const pushesSchema = z.array(
+  z.object({
+    url: z.string(),
+    headers: z.record(z.string(), z.string()),
+    body: z.string().transform((base64) => Buffer.from(base64, 'base64')),
+  }),
+);
 
 /** 배포 설정 그대로 실제 Workers 런타임(workerd)에서 중계 서버를 띄웁니다. */
 export async function startRelay() {
   const { durable_objects, migrations, ratelimits, version_metadata, compatibility_date } =
     unstable_readConfig({ config: 'wrangler.jsonc' }, { hideWarnings: true });
+  const { vapidPublicKey, vars } = createPushSecrets();
   const harness = createTestHarness({
     workers: [
       {
@@ -21,7 +32,7 @@ export async function startRelay() {
             simple: { limit: 10_000, period: 60 as const },
           })),
           version_metadata,
-          vars: { REGISTRATION_KEY },
+          vars: { REGISTRATION_KEY, ...vars },
         },
       },
     ],
@@ -42,6 +53,16 @@ export async function startRelay() {
     },
     startClock: async () => {
       await fetch(`${httpUrl}/test/clock/start`);
+    },
+    vapidPublicKey,
+    /** 가짜 푸시 서버가 받은 요청을 꺼내고 비웁니다. */
+    takePushes: async () => {
+      const response = await fetch(`${httpUrl}/test/pushes`);
+      return pushesSchema.parse(await response.json());
+    },
+    /** 가짜 푸시 서버가 다음 요청부터 차례로 할 답입니다. */
+    answerPushes: async (answers: { status: number; body: string }[]) => {
+      await fetch(`${httpUrl}/test/pushes`, { method: 'POST', body: JSON.stringify(answers) });
     },
     /** PC 하나의 `Hub`와 `Pairing`에 저장된 모든 값입니다. */
     storageText: async (pcDeviceId: string) => {

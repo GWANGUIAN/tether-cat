@@ -1,14 +1,32 @@
 import { ChatCircleIcon, GearSixIcon, PlugsIcon } from '@phosphor-icons/react';
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import { cn } from '@tethercat/ui';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ChatPage, isActiveStatus, NEW_CHAT_DRAFT } from '../features/chat/index.js';
+import { cn, useToast } from '@tethercat/ui';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import type { AppLock } from '../features/app-lock/index.js';
+import { ChatPage, isActiveStatus, NEW_CHAT_DRAFT, type RowFocus } from '../features/chat/index.js';
 import { ConnectionBanner, useConnection } from '../features/connection/index.js';
 import { ConnectorsPage } from '../features/connectors/index.js';
+import {
+  NotificationAskSheet,
+  type NotificationCenter,
+  NotificationsContext,
+} from '../features/notifications/index.js';
 import { RoomsPage } from '../features/rooms/index.js';
 import { SettingsPage } from '../features/settings/index.js';
+import { ShareSheet } from '../features/share/index.js';
 import { useBack } from '../lib/back-stack.js';
+import { errorMessage } from '../lib/errors.js';
+import { usePageVisible } from '../lib/page-visible.js';
 import { usePlatform } from '../lib/platform-context.js';
+import type { Arrival } from './arrival.js';
 
 const tabs = [
   { id: 'rooms', name: '채팅', Icon: ChatCircleIcon },
@@ -19,7 +37,15 @@ type TabId = (typeof tabs)[number]['id'];
 
 export interface HomeProps {
   client: SyncClient;
+  notifications: NotificationCenter;
+  lock: AppLock;
   pcName: string;
+  /** 누른 알림이나 공유받은 글입니다. */
+  arrival: Arrival | undefined;
+  onArrivalHandled: () => void;
+  /** 잠그기 전에 보던 방입니다. 처음 그릴 때 다시 엽니다. */
+  openedRoomId: RefObject<string | undefined>;
+  onRoomChange: (roomId: string | undefined) => void;
   onUnpair: () => void;
 }
 
@@ -27,17 +53,38 @@ export interface HomeProps {
 const OPEN_WAIT_MS = 150;
 
 interface OpenRoom {
+  /** 같은 방도 새로 열면 바뀝니다. */
+  key: number;
   session: RoomSession;
   initialDraft: string;
+  focus: RowFocus | undefined;
 }
 
-export function Home({ client, pcName, onUnpair }: HomeProps) {
+interface OpenOptions {
+  focus?: RowFocus;
+  /** 쓰던 글 뒤에 붙입니다. */
+  addedText?: string;
+}
+
+export function Home({
+  client,
+  notifications,
+  lock,
+  pcName,
+  arrival,
+  onArrivalHandled,
+  openedRoomId,
+  onRoomChange,
+  onUnpair,
+}: HomeProps) {
   const [tab, setTab] = useState<TabId>('rooms');
   const [room, setRoom] = useState<OpenRoom>();
   const isOpening = useRef(false);
+  const openCount = useRef(0);
+  const toast = useToast();
   const connection = useConnection(client);
   const platform = usePlatform();
-  const { snapshot } = useSyncExternalStore(client.subscribe, client.getState);
+  const { snapshot, synced } = useSyncExternalStore(client.subscribe, client.getState);
   const isBusy =
     room !== undefined || snapshot?.rooms.some((r) => isActiveStatus(r.status)) === true;
   useEffect(() => {
@@ -46,36 +93,99 @@ export function Home({ client, pcName, onUnpair }: HomeProps) {
   }, [platform, isBusy]);
   useBack(tab !== 'rooms', () => setTab('rooms'));
 
+  const isVisible = usePageVisible();
+  const roomId = room?.session.roomId;
+  const viewedRoomId = isVisible ? roomId : undefined;
+  useEffect(() => client.viewRoom(viewedRoomId), [client, viewedRoomId]);
+  useEffect(() => () => client.viewRoom(undefined), [client]);
+
   /** 저장된 대화와 쓰던 글을 읽은 뒤에 화면을 바꿔, 빈 화면이나 스켈레톤이 스치지 않게 합니다. */
   const open = useCallback(
-    async (start: () => RoomSession, draftKey?: string) => {
+    async (start: () => RoomSession, draftKey?: string, { focus, addedText }: OpenOptions = {}) => {
       if (isOpening.current) return;
       isOpening.current = true;
       const session = start();
-      const [initialDraft] = await Promise.all([
-        client.readDraft(draftKey ?? session.roomId).catch(() => ''),
+      const key = draftKey ?? session.roomId;
+      const [draft] = await Promise.all([
+        client.readDraft(key).catch(() => ''),
         Promise.race([session.loaded, wait(OPEN_WAIT_MS)]),
       ]);
+      const initialDraft = [draft, addedText].filter(Boolean).join('\n');
+      // 보관하지 못해도 입력창에는 보입니다.
+      if (addedText !== undefined) client.saveDraft(key, initialDraft).catch(() => {});
       isOpening.current = false;
-      setRoom({ session, initialDraft });
+      openCount.current += 1;
+      setRoom({ key: openCount.current, session, initialDraft, focus });
+      onRoomChange(draftKey === undefined ? session.roomId : undefined);
     },
-    [client],
+    [client, onRoomChange],
   );
   const openRoom = useCallback(
-    (roomId: string) => void open(() => client.openRoom(roomId)),
-    [client, open],
+    (id: string) => {
+      // 알림의 방을 찾는 동안 직접 다른 방을 열었으면 그 방에 있게 둡니다.
+      onArrivalHandled();
+      void open(() => client.openRoom(id));
+    },
+    [client, open, onArrivalHandled],
   );
-  const openNewChat = useCallback(
-    () => void open(() => client.openNewRoom(), NEW_CHAT_DRAFT),
-    [client, open],
-  );
+  const openNewChat = useCallback(() => {
+    onArrivalHandled();
+    void open(() => client.openNewRoom(), NEW_CHAT_DRAFT);
+  }, [client, open, onArrivalHandled]);
   const close = () => {
     room?.session.close();
     setRoom(undefined);
+    onRoomChange(undefined);
+  };
+
+  const reopen = useEffectEvent(() => {
+    const id = openedRoomId.current;
+    if (id !== undefined && !arrival) void open(() => client.openRoom(id));
+  });
+  useEffect(() => reopen(), []);
+
+  const showNotified = useEffectEvent((id: string, ref: string) => {
+    onArrivalHandled();
+    if (room && roomId === id) {
+      setRoom({ ...room, focus: { ref } });
+      return;
+    }
+    room?.session.close();
+    void open(() => client.openRoom(id), undefined, { focus: { ref } });
+  });
+  const failNotified = useEffectEvent((error: unknown) => {
+    onArrivalHandled();
+    toast({ title: errorMessage(error), tone: 'danger' });
+  });
+  const notifiedRef = arrival?.kind === 'notification' ? arrival.ref : undefined;
+  useEffect(() => {
+    // 끊겨 있으면 다시 이어진 뒤에 찾습니다.
+    if (notifiedRef === undefined || !synced) return undefined;
+    let isCurrent = true;
+    client.findNotificationRoom(notifiedRef).then(
+      (id) => isCurrent && showNotified(id, notifiedRef),
+      (error: unknown) => {
+        // 찾는 중에 끊긴 것이면 다시 이어졌을 때 새로 찾습니다.
+        if (isCurrent && client.getState().synced) failNotified(error);
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [client, notifiedRef, synced]);
+
+  const sharedText = arrival?.kind === 'share' ? arrival.text : undefined;
+  const putShared = (id: string | undefined) => {
+    onArrivalHandled();
+    if (sharedText === undefined) return;
+    room?.session.close();
+    const options = { addedText: sharedText };
+    if (id === undefined) void open(() => client.openNewRoom(), NEW_CHAT_DRAFT, options);
+    else void open(() => client.openRoom(id), undefined, options);
   };
 
   return (
-    <>
+    <NotificationsContext value={notifications}>
       {/* 채팅을 닫았을 때 보던 자리가 그대로이도록 뒤에 남겨 둡니다. */}
       <div
         inert={room !== undefined}
@@ -95,22 +205,30 @@ export function Home({ client, pcName, onUnpair }: HomeProps) {
           )}
           {tab === 'connectors' && <ConnectorsPage />}
           {tab === 'settings' && (
-            <SettingsPage pcName={pcName} connection={connection} onUnpair={onUnpair} />
+            <SettingsPage pcName={pcName} lock={lock} connection={connection} onUnpair={onUnpair} />
           )}
         </main>
         <TabBar current={tab} onSelect={setTab} />
       </div>
       {room && (
         <ChatPage
-          key={room.session.roomId}
+          key={room.key}
           client={client}
           session={room.session}
           initialDraft={room.initialDraft}
+          focus={room.focus}
           connection={connection}
           onBack={close}
         />
       )}
-    </>
+      <NotificationAskSheet />
+      <ShareSheet
+        client={client}
+        text={sharedText}
+        onSelect={putShared}
+        onClose={onArrivalHandled}
+      />
+    </NotificationsContext>
   );
 }
 

@@ -63,7 +63,7 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-// 푸시(S15)에서 씁니다. 파일이 없으면 적용하지 않습니다.
+// 푸시에 씁니다. 파일이 없으면 적용하지 않고, `scripts/gradle.mjs`가 화면에서도 알림을 끕니다.
 if (file('google-services.json').exists()) {
     apply plugin: 'com.google.gms.google-services'
 }

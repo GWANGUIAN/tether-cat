@@ -28,6 +28,24 @@ export const browserPlatform: Platform = {
   shareFile: async (file) => download(file),
   keepsScrollPosition: true,
   secretInput: 'always',
+  // PC 브라우저에서는 쓰지 않습니다. 실기기나 테스트에서 확인합니다.
+  notifications: {
+    getPermission: async () => 'unavailable',
+    requestPermission: async () => 'unavailable',
+    getTarget: async () => undefined,
+    clearTarget: async () => {},
+    onOpen: () => () => {},
+    clearDelivered: () => {},
+    setBadge: () => {},
+  },
+  lock: {
+    kind: 'device',
+    isAvailable: async () => false,
+    prepare: async () => false,
+    verify: async () => false,
+    reset: () => {},
+    canAskWithoutTap: false,
+  },
   // 앱을 새로 설치할 때만 버전이 바뀝니다.
   setBusy: () => {},
   applyTheme: () => {},

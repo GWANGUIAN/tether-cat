@@ -155,11 +155,42 @@ export function describeStore(name: string, open: () => Store): void {
       store.devices.save(device);
       expect(store.devices.get(device.id)).toEqual(device);
       expect(store.devices.list()).toEqual([device]);
-      const changed = { ...device, lastSeenAt: 5, revokedAt: 6 };
+      const changed = {
+        ...device,
+        lastSeenAt: 5,
+        revokedAt: 6,
+        notifications: {
+          attention: true,
+          done: false,
+          failed: true,
+          quietHours: { start: 1320, end: 420, timeZone: 'Asia/Seoul' },
+          mutedRoomIds: [randomUUID()],
+        },
+      };
       store.devices.save(changed);
       expect(store.devices.list()).toEqual([changed]);
       store.devices.delete(device.id);
       expect(store.devices.get(device.id)).toBeUndefined();
+    });
+
+    it('요청이나 실행의 ID로 방을 찾습니다', () => {
+      const rooms = [newRoom(), newRoom()];
+      for (const room of rooms) store.rooms.create(room);
+      const [requestId, runId] = [randomUUID(), randomUUID()];
+      const [first, second] = rooms;
+      if (!first || !second) throw new Error('방이 없습니다.');
+      const step = { type: 'request.resolved', outcome: 'expired', requestId } as const;
+      store.rooms.append(first.id, [{ ...step, id: randomUUID(), ts: 1 }], {});
+      const finished = {
+        type: 'run.finished',
+        status: 'done',
+        durationMs: 1,
+        stepCount: 0,
+      } as const;
+      store.rooms.append(second.id, [{ ...finished, runId, id: randomUUID(), ts: 1 }], {});
+      expect(store.rooms.findByRef(requestId)).toBe(first.id);
+      expect(store.rooms.findByRef(runId)).toBe(second.id);
+      expect(store.rooms.findByRef(randomUUID())).toBeUndefined();
     });
 
     it('설정은 기본값에서 시작하고 바꾼 항목만 저장합니다', () => {

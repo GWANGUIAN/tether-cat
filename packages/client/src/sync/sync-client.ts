@@ -9,6 +9,8 @@ import {
   AppErrorException,
   createAppError,
   type Ephemeral,
+  type NotificationSettings,
+  notificationTargetSchema,
   type PermissionMode,
   type QuestionAnswers,
   type ReceivedRoomEvent,
@@ -17,6 +19,7 @@ import {
   type UndoResult,
   undoResultSchema,
 } from '@tethercat/protocol';
+import type { PushSupport, PushTarget } from '@tethercat/protocol/relay';
 import { z } from 'zod';
 import type { LocalStore, ReadingPosition } from '../storage/local-store.js';
 import { BlobCache } from './blob-cache.js';
@@ -93,6 +96,8 @@ export class SyncClient {
   #writer: CacheWriter | undefined;
   /** 성공한 동기화 없이 연달아 저장에 실패한 횟수입니다. */
   #failures = 0;
+  /** 지금 화면에 보이는 방입니다. PC가 이 방의 일을 알림으로 보내지 않게 합니다. */
+  #viewing: string | undefined;
   #stopped = false;
 
   constructor(options: SyncClientOptions) {
@@ -231,6 +236,44 @@ export class SyncClient {
     });
   }
 
+  /** 화면에 보이는 방이 바뀔 때 부릅니다. 앱을 내렸거나 방이 아니면 `undefined`입니다. */
+  viewRoom(roomId: string | undefined): void {
+    if (this.#viewing === roomId) return;
+    this.#viewing = roomId;
+    if (this.#state.get().synced) this.#sendView();
+  }
+
+  /** 이 폰의 알림 설정입니다. 없으면 PC가 알림을 보내지 않습니다. */
+  async setNotificationSettings(settings: NotificationSettings | undefined): Promise<void> {
+    await this.#request({ type: 'notification.update', ...(settings && { settings }) });
+  }
+
+  /** 누른 알림이 어느 방의 일인지 찾습니다. PC에 없으면 `NOT_FOUND`를 던집니다. */
+  async findNotificationRoom(ref: string): Promise<string> {
+    const { snapshot } = this.#state.get();
+    const pending = snapshot?.pendingRequests.find(({ requestId }) => requestId === ref);
+    if (pending) return pending.roomId;
+    const { roomId } = await this.#online().request(
+      { id: this.#createId(), type: 'notification.open', ref },
+      notificationTargetSchema,
+    );
+    return roomId;
+  }
+
+  readPushSupport(): Promise<PushSupport> {
+    return this.#online().readPushSupport();
+  }
+
+  setPushTarget(target: PushTarget | undefined): Promise<void> {
+    return this.#online().setPushTarget(target);
+  }
+
+  #sendView(): void {
+    const roomId = this.#viewing;
+    // 전하지 못했으면 연결이 끊긴 것이고, 다시 이어지면 새로 보냅니다.
+    this.#request({ type: 'room.view', ...(roomId !== undefined && { roomId }) }).catch(() => {});
+  }
+
   /** 방을 나갈 때 보던 위치입니다. 맨 아래였으면 `undefined`입니다. */
   savePosition(roomId: string, position: ReadingPosition | undefined): void {
     this.reads.savePosition(roomId, position);
@@ -361,6 +404,7 @@ export class SyncClient {
     if (!isFirst) return;
     this.outbox.setOnline(true);
     this.#watcher.resume();
+    this.#sendView();
     void this.#prefetch(snapshot, writer);
   }
 

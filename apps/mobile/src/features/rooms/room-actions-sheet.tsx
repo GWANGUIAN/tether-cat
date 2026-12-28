@@ -1,4 +1,10 @@
-import { ArchiveIcon, PencilSimpleIcon, ShieldCheckIcon } from '@phosphor-icons/react';
+import {
+  ArchiveIcon,
+  BellIcon,
+  BellSlashIcon,
+  PencilSimpleIcon,
+  ShieldCheckIcon,
+} from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
 import {
@@ -14,6 +20,7 @@ import {
 import { type SubmitEvent, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
+import { useNotifications } from '../notifications/index.js';
 import { permissionOptions } from './permission-options.js';
 
 const MAX_TITLE_LENGTH = 60;
@@ -31,6 +38,9 @@ type View = 'menu' | 'rename' | 'permission';
 /** 채팅방의 이름과 권한을 바꾸거나 보관합니다. */
 export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActionsSheetProps) {
   const [view, setView] = useState<View>('menu');
+  const [{ preferences, permission }, notifications] = useNotifications();
+  const canMute = preferences.isEnabled && permission === 'granted';
+  const isMuted = room !== undefined && preferences.mutedRoomIds.includes(room.id);
   const toast = useToast();
   const report = (error: unknown) => toast({ title: errorMessage(error), tone: 'danger' });
   const close = () => {
@@ -99,6 +109,22 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                 leading={<ShieldCheckIcon aria-hidden className="size-6" />}
                 onSelect={() => setView('permission')}
               />
+              {canMute && (
+                <ListItem
+                  title={isMuted ? '이 채팅의 알림 켜기' : '이 채팅의 알림 끄기'}
+                  leading={
+                    isMuted ? (
+                      <BellIcon aria-hidden className="size-6" />
+                    ) : (
+                      <BellSlashIcon aria-hidden className="size-6" />
+                    )
+                  }
+                  onSelect={() => {
+                    close();
+                    notifications.setRoomMuted(room.id, !isMuted);
+                  }}
+                />
+              )}
               <ListItem
                 title="보관"
                 description="목록에서 숨기고 대화는 PC에 남겨 둬요"

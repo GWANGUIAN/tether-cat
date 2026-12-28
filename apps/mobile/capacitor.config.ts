@@ -14,6 +14,8 @@ const config: CapacitorConfig = {
     minWebViewVersion: 140,
   },
   plugins: {
+    // 앱을 보고 있어도 알림을 띄웁니다. 보고 있는 방의 알림은 PC가 보내지 않습니다.
+    PushNotifications: { presentationOptions: ['alert', 'sound'] },
     // 화면을 상태 표시줄 아래까지 그리고, 여백은 CSS의 env(safe-area-inset-*)로 둡니다.
     SystemBars: { insetsHandling: 'native', initialViewportFitValueHint: 'cover' },
   },

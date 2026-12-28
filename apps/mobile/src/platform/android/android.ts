@@ -5,13 +5,17 @@ import {
   CapacitorBarcodeScannerAndroidScanningLibrary,
   CapacitorBarcodeScannerTypeHint,
 } from '@capacitor/barcode-scanner';
-import { type PluginListenerHandle, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import { type ConnectionStatus, Network } from '@capacitor/network';
-import type { Platform, QrScan, Unsubscribe } from './platform.js';
-import { copyText } from './copy-text.js';
+import type { Platform, QrScan } from '../platform.js';
+import { copyText } from '../copy-text.js';
 import { saveFile, shareFile } from './android-files.js';
-import { openIdbLocalStore } from './storage/idb-local-store.js';
+import { androidLock } from './android-lock.js';
+import { androidNotifications } from './android-notifications.js';
+import { SharedText } from './shared-text.js';
+import { stopLater } from './stop-later.js';
+import { openIdbLocalStore } from '../storage/idb-local-store.js';
 
 const PAIRING_KEY = 'pairing';
 
@@ -46,6 +50,9 @@ export const androidPlatform: Platform = {
   shareFile,
   keepsScrollPosition: true,
   secretInput: 'always',
+  notifications: androidNotifications,
+  lock: androidLock,
+  onShare: (listener) => stopLater(SharedText.addListener('shared', ({ text }) => listener(text))),
   // 앱을 새로 설치할 때만 버전이 바뀝니다.
   setBusy: () => {},
   applyTheme: (theme) => {
@@ -81,8 +88,4 @@ const SCAN_CANCELLED = 'OS-PLUG-BARC-0006';
 
 function errorCode(error: unknown): unknown {
   return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-}
-
-function stopLater(listening: Promise<PluginListenerHandle>): Unsubscribe {
-  return () => void listening.then((handle) => handle.remove());
 }

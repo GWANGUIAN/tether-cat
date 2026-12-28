@@ -1,4 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">테더캣</string>
+
+    <!-- 푸시에는 이름만 오고 문구는 여기서 고릅니다(apps/relay/src/push/fcm.ts). -->
+    <string name="push_attention_title">확인이 필요한 작업이 있어요</string>
+    <string name="push_attention_body">눌러서 확인해 주세요.</string>
+    <string name="push_done_title">작업이 끝났어요</string>
+    <string name="push_done_body">눌러서 결과를 확인해 주세요.</string>
+    <string name="push_failed_title">작업을 끝내지 못했어요</string>
+    <string name="push_failed_body">눌러서 이유를 확인해 주세요.</string>
 </resources>

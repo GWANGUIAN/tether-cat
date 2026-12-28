@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import {
   ChangeStore,
   createPhoneRequests,
+  Notifier,
+  type PhoneNotification,
   type Device,
   RoomService,
   systemClock,
@@ -59,6 +61,22 @@ export async function startPc({
   const clock = { ...systemClock, skewMs: 0, now: () => Date.now() + clock.skewMs };
 
   const browser = new FakeBrowser();
+  /** 폰에 보내 달라고 중계 서버에 부탁한 알림입니다. */
+  const pushes: (PhoneNotification & { to: string })[] = [];
+  const notifier: Notifier = new Notifier({
+    devices: store.devices,
+    clock: systemClock,
+    pendingRequests: () => rooms.pendingRequests(),
+    send: async (to, notification) => {
+      pushes.push({ to, ...notification });
+      // 시험용 중계 서버에는 Firebase 설정이 없어 실제로 보내지는 않습니다.
+      await relay.requestPush({ to, ...notification }).catch(() => {});
+      return 'unavailable';
+    },
+    onError: (error) => {
+      throw error;
+    },
+  });
   const rooms: RoomService = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
@@ -70,8 +88,9 @@ export async function startPc({
     changes: new ChangeStore(join(root, 'changes')),
     findFolder: async ({ workspaceId }) =>
       store.workspaces.list().find(({ id }) => id === workspaceId)?.path ?? root,
-    onEvent: ({ roomId }) => {
-      link.notifyEvents(roomId);
+    onEvent: (event) => {
+      link.notifyEvents(event.roomId);
+      notifier.onEvent(event);
       void publish();
     },
     onEphemeral: (item) => link.sendEphemeral(item),
@@ -83,6 +102,7 @@ export async function startPc({
     pcName: identity.name,
     store,
     rooms,
+    notifier,
     blobs,
     isClaudeReady: () => true,
     isBrowserReady: () => browser.isAvailable(),
@@ -113,7 +133,9 @@ export async function startPc({
       store.devices.save({ id, name, linkPublicKey, signingPublicKey, pairedAt: Date.now() });
     },
     onPhoneChange: (deviceId, online) => {
-      if (!online) rooms.watch.leave(deviceId);
+      if (online) return;
+      rooms.watch.leave(deviceId);
+      notifier.leave(deviceId);
     },
     onRelayChange: ({ connected: isConnected, error }) => {
       if (isConnected) connected.resolve();
@@ -134,6 +156,7 @@ export async function startPc({
     runner,
     browser,
     screen,
+    pushes,
     clock,
     /** 새 방을 만들어 메시지를 보내고, 작업이 끝날 때까지 기다리지 않습니다. */
     say: async (text: string, roomId?: string) => {
@@ -165,6 +188,7 @@ export async function startPc({
     },
     stop: async () => {
       stopped = true;
+      notifier.stop();
       await rooms.stop();
       link.stop();
     },

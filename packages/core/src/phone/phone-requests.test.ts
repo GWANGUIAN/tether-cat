@@ -43,10 +43,12 @@ function setUp(script: FakeScript = echoScript) {
     onEphemeral: () => {},
     onError: () => {},
   });
+  const views: unknown[] = [];
   const requests = createPhoneRequests({
     pcName: 'PC',
     store,
     rooms,
+    notifier: { setView: (...args) => void views.push(args) },
     blobs,
     isClaudeReady: () => true,
     isBrowserReady: () => false,
@@ -79,7 +81,7 @@ function setUp(script: FakeScript = echoScript) {
     await clock.advance(0);
     return id;
   };
-  return { store, blobs, rooms, phone, create, send, clock };
+  return { store, blobs, rooms, phone, views, create, send, clock };
 }
 
 const codeOf = async (work: Promise<unknown>) => {
@@ -232,4 +234,42 @@ it('새 작업을 받지 않는 동안에는 폰에 이유를 알립니다', asy
   expect(snapshotSchema.parse(await phone.snapshot()).pc.paused).toBeUndefined();
   rooms.setPaused(true);
   expect(snapshotSchema.parse(await phone.snapshot()).pc.paused).toBe(true);
+});
+
+it('폰이 보는 방과 알림 설정을 받고, 알림의 식별자로 방을 찾아 줍니다', async () => {
+  const { store, phone, views, create, send } = setUp();
+  const id = randomUUID();
+  const settings = { attention: true, done: false, failed: true, mutedRoomIds: [] };
+  expect(await codeOf(phone.execute({ id, type: 'notification.update', settings }))).toBe(
+    'NOT_FOUND',
+  );
+  store.devices.save({
+    id: 'phone',
+    name: '폰',
+    linkPublicKey: new Uint8Array(32),
+    signingPublicKey: new Uint8Array(32),
+    pairedAt: 0,
+  });
+  await phone.execute({ id, type: 'notification.update', settings });
+  expect(store.devices.get('phone')?.notifications).toEqual(settings);
+  await phone.execute({ id, type: 'notification.update' });
+  expect(store.devices.get('phone')).not.toHaveProperty('notifications');
+
+  const roomId = await create();
+  await phone.execute({ id, type: 'room.view', roomId });
+  await phone.execute({ id, type: 'room.view' });
+  expect(views).toEqual([
+    ['phone', roomId],
+    ['phone', undefined],
+  ]);
+  await send(roomId, '안녕');
+  const ref = store.rooms
+    .eventsAfter(roomId, 0, 100)
+    .flatMap((event) => (event.type === 'run.finished' ? [event.runId] : []))[0];
+  expect(await phone.execute({ id, type: 'notification.open', ref: ref ?? '' })).toEqual({
+    roomId,
+  });
+  expect(await codeOf(phone.execute({ id, type: 'notification.open', ref: randomUUID() }))).toBe(
+    'NOT_FOUND',
+  );
 });

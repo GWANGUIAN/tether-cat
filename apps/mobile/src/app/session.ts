@@ -8,23 +8,38 @@ import {
   SyncClient,
 } from '@tethercat/client';
 import type { LinkLogEntry } from '@tethercat/link';
+import { AppLock } from '../features/app-lock/index.js';
+import { clearPreferences, NotificationCenter } from '../features/notifications/index.js';
 import type { Platform } from '../platform/index.js';
+import type { Arrival } from './arrival.js';
 
 export type SessionState =
   /** `notice`는 연결돼 있다가 끊긴 이유입니다. */
   | { status: 'unpaired'; notice?: 'revoked' | 'unreadable' }
-  | { status: 'paired'; client: SyncClient; pcName: string };
+  | { status: 'paired'; client: SyncClient; notifications: NotificationCenter; pcName: string };
 
 /** 저장된 연결 정보로 PC와의 연결을 켜고 끕니다. 화면이 다시 그려져도 하나만 있습니다. */
 export class Session {
   readonly state = new Observable<SessionState>({ status: 'unpaired' });
+  readonly lock: AppLock;
+  readonly arrival = new Observable<Arrival | undefined>(undefined);
   readonly #platform: Platform;
   readonly #store: LocalStore;
+  readonly #openLink: typeof openPhoneLink;
+  #stopNotifications = () => {};
 
-  private constructor(platform: Platform, store: LocalStore) {
+  private constructor(platform: Platform, store: LocalStore, openLink: typeof openPhoneLink) {
     this.#platform = platform;
     this.#store = store;
-    platform.onResume(() => this.#reconnect());
+    this.#openLink = openLink;
+    this.lock = new AppLock(platform.lock);
+    platform.notifications.onOpen((ref) => this.arrival.set({ kind: 'notification', ref }));
+    platform.onShare?.((text) => this.arrival.set({ kind: 'share', text }));
+    platform.notifications.clearDelivered();
+    platform.onResume(() => {
+      platform.notifications.clearDelivered();
+      this.#reconnect();
+    });
     let isFirst = true;
     platform.onNetworkChange((online) => {
       // 처음 알림은 지금 상태일 뿐이라 막 시작한 연결을 끊지 않습니다.
@@ -34,8 +49,8 @@ export class Session {
   }
 
   /** 저장된 방 목록까지 읽은 뒤에 끝납니다. 저장소를 열 수 없으면 던집니다. */
-  static async open(platform: Platform): Promise<Session> {
-    const session = new Session(platform, await platform.openStore());
+  static async open(platform: Platform, openLink = openPhoneLink): Promise<Session> {
+    const session = new Session(platform, await platform.openStore(), openLink);
     const saved = await session.#readRecord();
     if (saved === 'unreadable') {
       await session.#forget();
@@ -62,13 +77,15 @@ export class Session {
   async #start(record: PairingRecord): Promise<void> {
     const client = new SyncClient({
       store: this.#store,
-      openLink: (events) => openPhoneLink(record, events),
+      openLink: (events) => this.#openLink(record, events),
       onRevoked: () => void this.#handleRevoked(),
       log: logForDevelopment,
     });
     // 저장된 방 목록까지 읽은 뒤에 화면을 바꿔, 빈 목록이 잠깐 보이지 않게 합니다.
     await client.start();
-    this.state.set({ status: 'paired', client, pcName: record.pc.name });
+    const notifications = new NotificationCenter(client, this.#platform.notifications);
+    this.#stopNotifications = notifications.start();
+    this.state.set({ status: 'paired', client, notifications, pcName: record.pc.name });
   }
 
   async #readRecord(): Promise<PairingRecord | 'unreadable' | undefined> {
@@ -83,12 +100,26 @@ export class Session {
 
   async #handleRevoked(): Promise<void> {
     await this.#platform.vault.delete();
+    await this.#forgetDevice();
     this.state.set({ status: 'unpaired', notice: 'revoked' });
   }
 
   async #forget(): Promise<void> {
     await this.#store.deleteAll();
     await this.#platform.vault.delete();
+    await this.#forgetDevice();
+  }
+
+  /** 이전 PC의 알림이 더 오지 않게 하고, 지킬 대화가 없으므로 잠금도 풉니다. */
+  async #forgetDevice(): Promise<void> {
+    const { notifications } = this.#platform;
+    this.#stopNotifications();
+    clearPreferences();
+    notifications.setBadge(0);
+    notifications.clearDelivered();
+    // 지우지 못해도 연결은 지워야 합니다. 폰이 끊기면 중계 서버도 푸시 주소를 지웁니다.
+    await notifications.clearTarget().catch(() => {});
+    this.lock.reset();
   }
 
   #reconnect(): void {

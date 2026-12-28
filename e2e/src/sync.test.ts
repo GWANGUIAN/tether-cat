@@ -509,3 +509,29 @@ it('폰이 화면을 보는 동안만 브라우저 화면을 보냅니다', asyn
   await pc.rooms.interrupt(roomId);
   pc.runner.script = echoScript;
 });
+
+it('보고 있지 않은 방의 일만 내용 없이 알리고, 알림의 식별자로 그 방을 찾습니다', async () => {
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  await client.setNotificationSettings({
+    attention: true,
+    done: true,
+    failed: true,
+    mutedRoomIds: [],
+  });
+  const viewed = await pc.say('보는 방');
+  await until(roomIsIdle(viewed));
+  await until(() => pc.pushes.length === 1);
+  const [push] = pc.pushes;
+  expect(push).toEqual({ to: record.identity.deviceId, kind: 'done', ref: push?.ref, badge: 0 });
+  await expect(client.findNotificationRoom(push?.ref ?? '')).resolves.toBe(viewed);
+
+  client.viewRoom(viewed);
+  // 요청은 차례대로 처리하므로 이 답이 오면 보고 있는 방도 전해졌습니다.
+  await client.findNotificationRoom(push?.ref ?? '');
+  const before = pc.store.rooms.get(viewed)?.lastSeq ?? 0;
+  await pc.say('이어서', viewed);
+  await until(() => (pc.store.rooms.get(viewed)?.lastSeq ?? 0) > before && roomIsIdle(viewed)());
+  expect(pc.pushes).toHaveLength(1);
+  await client.stop();
+});

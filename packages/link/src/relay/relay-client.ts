@@ -3,6 +3,8 @@ import {
   connectPath,
   decodeFrame,
   encodeFrame,
+  type PhoneRelayRequest,
+  type PushTarget,
   RELAY_PING,
   RELAY_PONG,
   type RelayErrorCode,
@@ -23,6 +25,8 @@ import {
 
 /** 접속과 인증, 요청의 답을 기다리는 시간 */
 const RESPONSE_TIMEOUT_MS = 10_000;
+/** 중계 서버가 푸시 서버에 두 번까지 보내는 시간을 기다립니다. */
+const PUSH_TIMEOUT_MS = 20_000;
 /** 이 시간 동안 받은 것이 없으면 중계 서버까지의 연결이 살아 있는지 확인합니다. */
 const PING_AFTER_MS = 30_000;
 
@@ -94,7 +98,19 @@ export class RelayClient {
     return this.#request({ type: 'pairing.close' });
   }
 
-  async #request(body: WithoutId<RelayRequest>): Promise<void> {
+  /** PC 전용. 폰에 알림을 보냅니다. 폰이 알림을 켜지 않았으면 `PUSH_UNAVAILABLE`입니다. */
+  requestPush(
+    push: Omit<Extract<RelayRequest, { type: 'push.request' }>, 'type' | 'id'>,
+  ): Promise<void> {
+    return this.#request({ type: 'push.request', ...push });
+  }
+
+  /** 폰 전용. 이 폰의 알림을 받을 주소를 등록하거나, 없으면 지웁니다. */
+  setPushTarget(target: PushTarget | undefined): Promise<void> {
+    return this.#request(target ? { type: 'push.register', target } : { type: 'push.unregister' });
+  }
+
+  async #request(body: WithoutId<RelayRequest | PhoneRelayRequest>): Promise<void> {
     if (!this.#connection) throw new RelayRequestError('DISCONNECTED');
     await this.#connection.request({ ...body, id: createId() });
   }
@@ -137,8 +153,9 @@ class RelayConnection implements Transport {
     this.#end({ notify: false });
   }
 
-  request(request: RelayRequest): Promise<void> {
+  request(request: RelayRequest | PhoneRelayRequest): Promise<void> {
     if (this.#state !== 'open') return Promise.reject(new RelayRequestError('DISCONNECTED'));
+    const timeoutMs = request.type === 'push.request' ? PUSH_TIMEOUT_MS : RESPONSE_TIMEOUT_MS;
     return new Promise((resolve, reject) => {
       const settle = (error?: RelayRequestError) => {
         cancelTimeout();
@@ -146,7 +163,7 @@ class RelayConnection implements Transport {
         if (error) reject(error);
         else resolve();
       };
-      const cancelTimeout = this.#clock.schedule(RESPONSE_TIMEOUT_MS, () =>
+      const cancelTimeout = this.#clock.schedule(timeoutMs, () =>
         settle(new RelayRequestError('DISCONNECTED')),
       );
       this.#requests.set(request.id, settle);
@@ -189,6 +206,8 @@ class RelayConnection implements Transport {
         return;
       case 'auth.proof':
       case 'push.request':
+      case 'push.register':
+      case 'push.unregister':
       case 'device.register':
       case 'device.revoke':
       case 'pairing.open':
