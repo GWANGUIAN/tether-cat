@@ -1,6 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {
@@ -36,6 +42,8 @@ export class FakeService {
   readonly authorizeRequests: URLSearchParams[] = [];
   readonly tokenRequests: URLSearchParams[] = [];
   readonly revoked: string[] = [];
+  /** 로그인한 MCP 요청의 헤더입니다. */
+  readonly mcpHeaders: IncomingHttpHeaders[] = [];
   /** 지금 통하는 토큰입니다. */
   readonly accessTokens = new Set<string>();
   readonly refreshTokens = new Set<string>();
@@ -191,6 +199,7 @@ export class FakeService {
       response.writeHead(401, { 'www-authenticate': 'Bearer' }).end();
       return;
     }
+    this.mcpHeaders.push(request.headers);
     const sessionId = request.headers['mcp-session-id'];
     let transport = typeof sessionId === 'string' ? this.#sessions.get(sessionId) : undefined;
     if (!transport) {

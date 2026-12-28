@@ -3,8 +3,13 @@ import type { CatalogEntry, ToolInput } from './types.js';
 
 const { read, change, remove, special } = rulesFor('Supabase');
 
+/** JSON으로 바꾸면 줄바꿈이 `\n`이 되어 다음 낱말에 붙으므로 글자를 그대로 봅니다. */
 const sqlRisk = (input: ToolInput) =>
-  /\b(drop|delete|truncate)\b/i.test(JSON.stringify(input)) ? 'delete' : 'change';
+  Object.values(input).some(
+    (value) => typeof value === 'string' && /\b(drop|delete|truncate)\b/i.test(value),
+  )
+    ? 'delete'
+    : 'change';
 
 export const supabase: CatalogEntry = {
   id: 'supabase',

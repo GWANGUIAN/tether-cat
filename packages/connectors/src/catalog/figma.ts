@@ -56,9 +56,13 @@ export const figma: CatalogEntry = {
     ...change('파일 고치기', 'use_figma'),
     ...change('다이어그램 만들기', 'generate_diagram'),
     ...change('화면을 디자인으로 가져오기', 'generate_figma_design', 'html_to_figma'),
-    ...change('코드를 Figma로 보내기', 'send_code_to_figma'),
+    ...change('코드를 Figma로 보내기 (AI 크레딧을 쓸 수 있음)', 'send_code_to_figma'),
     ...change('이미지 올리기', 'upload_assets'),
-    ...change('이미지 만들어 넣기', 'generate_image', 'generate_vector_illustration'),
+    ...change(
+      '이미지 만들어 넣기 (AI 크레딧 사용)',
+      'generate_image',
+      'generate_vector_illustration',
+    ),
     ...change('브랜치 만들기', 'create_branch'),
     ...change('버전 저장하기', 'save_file_version'),
     ...change('댓글 해결 표시 바꾸기', 'set_comment_resolved_state'),
@@ -71,7 +75,7 @@ export const figma: CatalogEntry = {
     // 다음 작업의 지시를 바꿉니다.
     'create_custom_skill',
     'edit_custom_skill',
-    // 크레딧을 씁니다.
+    // Weave 크레딧을 씁니다.
     'weave_build_workflow',
     'weave_get_workflow',
     'weave_search_workspace',

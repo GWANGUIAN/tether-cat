@@ -256,6 +256,22 @@ describe('권한', () => {
   });
 });
 
+it('항목에 정한 헤더를 로그인 정보와 함께 모든 요청에 보낸다', async () => {
+  const headers = { 'X-MCP-Toolsets': 'repos,actions' };
+  const { connect, open } = await setUp([
+    entryFor(remote.url, {
+      methods: [{ kind: 'remote-mcp', url: remote.url, headers, oauth: { scopes: ['notes'] } }],
+    }),
+  ]);
+  await connect();
+  await open('sample');
+  expect(remote.mcpHeaders.length).toBeGreaterThan(0);
+  for (const sent of remote.mcpHeaders) {
+    expect(sent['x-mcp-toolsets']).toBe('repos,actions');
+    expect(sent.authorization).toMatch(/^Bearer access-/);
+  }
+});
+
 describe('꺼 둔 도구', () => {
   it('직접 연결하면 에이전트에게 보이지 않는다', async () => {
     const { connect, open } = await setUp([entryFor(remote.url, { off: ['post'] })]);

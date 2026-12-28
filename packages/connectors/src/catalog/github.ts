@@ -13,6 +13,10 @@ export const github: CatalogEntry = {
     {
       kind: 'remote-mcp',
       url: 'https://api.githubcopilot.com/mcp/',
+      // 알림과 Actions는 기본 묶음에 없습니다. 이 값을 보내면 기본 묶음도 직접 적어야 합니다.
+      headers: {
+        'X-MCP-Toolsets': 'context,repos,issues,pull_requests,users,actions,notifications',
+      },
       oauth: {
         issuer: 'https://github.com/login/oauth',
         // `offline_access`가 있어야 만료되는 토큰과 갱신 토큰을 받습니다.

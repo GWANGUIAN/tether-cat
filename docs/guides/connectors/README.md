@@ -18,12 +18,12 @@
 | Asana | 원격 MCP | `https://mcp.asana.com/v2/mcp` | claude.ai | 가능 | 직접 방식은 앱 등록과 고정 포트가 필요해 넣지 않음 | [문서](https://developers.asana.com/docs/mcp-tools-reference) |
 | Todoist | 원격 MCP | `https://ai.todoist.net/mcp` | 직접, claude.ai | 가능 | 문서에 따로 적힌 요금 없음 | [문서](https://github.com/todoist/todoist-mcp) |
 | Airtable | 원격 MCP | `https://mcp.airtable.com/mcp` | 직접, claude.ai | 가능 | 무료를 포함한 모든 요금제 | [문서](https://airtable.com/developers/agents/mcp/tools) |
-| GitHub | 원격 MCP | `https://api.githubcopilot.com/mcp/` | 직접(**앱 등록 필요**) | 가능 | Copilot 도구는 유료 사용량을 써서 끔 | [문서](https://github.com/github/github-mcp-server) |
+| GitHub | 원격 MCP | `https://api.githubcopilot.com/mcp/` | 직접(**앱 등록 필요**) | 가능 | Copilot 도구는 유료 사용량을 써서 끔. 알림과 Actions는 헤더로 켬 | [문서](https://github.com/github/github-mcp-server) |
 | Sentry | 원격 MCP | `https://mcp.sentry.dev/mcp` | 직접, claude.ai | 가능 | Seer 분석은 유료 사용량을 쓸 수 있어 끔 | [문서](https://docs.sentry.io/product/mcp-servers/) |
 | Vercel | 원격 MCP | `https://mcp.vercel.com` | claude.ai | 가능 | 모든 요금제. Vercel이 검토한 클라이언트만 직접 연결 가능 | [문서](https://vercel.com/docs/agent-resources/vercel-mcp/tools) |
 | Cloudflare | 원격 MCP | `https://mcp.cloudflare.com/mcp` | 직접 | 가능 | API 사용은 무료, 만든 자원의 요금은 별도 | [문서](https://github.com/cloudflare/mcp) |
 | Supabase | 원격 MCP | `https://mcp.supabase.com/mcp` | 직접, claude.ai | 가능 | 프로젝트와 브랜치를 만들면 요금이 생길 수 있어 끔 | [문서](https://supabase.com/docs/guides/ai-tools/mcp) |
-| Figma | 원격 MCP | `https://mcp.figma.com/mcp` | claude.ai | 가능 | Figma 목록에 있는 클라이언트만 직접 연결 가능. Weave는 크레딧을 써서 끔 | [문서](https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/) |
+| Figma | 원격 MCP | `https://mcp.figma.com/mcp` | claude.ai | 가능 | Figma 목록에 있는 클라이언트만 직접 연결 가능. Weave는 크레딧을 써서 끔. 이미지 만들기는 AI 크레딧을 쓴다고 알리고 승인받음 | [문서](https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/) |
 | Canva | 원격 MCP | `https://mcp.canva.com/mcp` | claude.ai | 가능 | 자동 채우기, 크기 변경, 브랜드 기능은 Pro 이상 | [문서](https://www.canva.dev/docs/apps/mcp/tools/) |
 | Stripe (조회만) | 원격 MCP | `https://mcp.stripe.com` | 직접, claude.ai | 가능 | 14일마다 다시 로그인 | [문서](https://docs.stripe.com/mcp) |
 | 카카오톡 나에게 보내기 | 원격 MCP(PlayMCP) | `https://playmcp.kakao.com/mcp` | 직접, claude.ai | 가능 | PlayMCP 도구함에 "카카오톡 나챗방"을 먼저 담아야 함 | [문서](https://playmcp.kakao.com/llms.txt) |
@@ -42,7 +42,7 @@
 | Supabase | 의견 보내기, 프로젝트 만들기·멈추기·되살리기, 비용 확인, 브랜치 변경, API 키 보기, 비밀 값 만들기 |
 | GitHub | 저장소 삭제, 저장소 규칙과 속성 변경, Copilot에 맡기기 |
 | Sentry | 팀과 프로젝트 권한 변경, DSN(키) 보기와 변경, Seer 분석 |
-| Atlassian | 권한·공개 링크·프로젝트 설정·크레딧을 쓰는 작업 |
+| Atlassian | 권한·공개 범위·프로젝트 설정·크레딧을 쓰는 작업 |
 | Notion | 에이전트 세션 시작과 조작, 스킬 설정 변경 |
 | Figma | Weave(크레딧 사용), 작업 세션과 의견 보내기, 스킬 만들기 |
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inspectCall } from '../policy/inspect-call.js';
 import { atlassian } from './atlassian.js';
 import { cloudflare } from './cloudflare.js';
+import { figma } from './figma.js';
 import { github } from './github.js';
 import { catalog } from './index.js';
 import { stripe } from './stripe.js';
@@ -100,13 +101,40 @@ describe('계정과 결제에 영향을 주는 도구', () => {
     expect(
       refused(atlassian, 'executeWrite', { toolName: 'addConfluenceContentPermissions' }),
     ).toBe(true);
+    for (const toolName of [
+      'setConfluenceContentRestrictionState',
+      'enableConfluencePublicLink',
+      'manageGoalAccess',
+      'manageProjectAccess',
+      'updateLoomObjectVisibility',
+      'updateJiraProject',
+      'updateJiraScreen',
+      'createConfluenceInfographicForPage',
+    ]) {
+      expect(refused(atlassian, 'executeWrite', { request: JSON.stringify({ toolName }) })).toBe(
+        true,
+      );
+    }
     expect(refused(atlassian, 'executeWrite', { toolName: 'createJiraIssueLink' })).toBe(false);
+  });
+
+  it('Atlassian의 본문에 권한이나 화면 이야기가 있어도 막지 않는다', () => {
+    const body = 'Jira workflow와 login screen의 permission 오류, project_access 값 확인';
+    expect(refused(atlassian, 'executeWrite', { toolName: 'createConfluenceComment', body })).toBe(
+      false,
+    );
+  });
+
+  it('크레딧을 쓰는 Figma 도구는 승인 화면에 알린다', () => {
+    expect(inspectCall(figma, 'generate_image', {}).title).toContain('크레딧');
   });
 });
 
 it('입력에 따라 위험도가 달라지는 도구를 가려낸다', () => {
   expect(riskOf(supabase, 'execute_sql', { query: 'select 1' })).toBe('change');
   expect(riskOf(supabase, 'execute_sql', { query: 'DROP TABLE a' })).toBe('delete');
+  expect(riskOf(supabase, 'execute_sql', { query: 'select 1;\nDELETE FROM a' })).toBe('delete');
+  expect(riskOf(supabase, 'apply_migration', { query: 'begin;\n\tdrop table a;' })).toBe('delete');
   expect(riskOf(github, 'label_write', { method: 'delete' })).toBe('delete');
   expect(riskOf(github, 'create_repository', { name: 'a' })).toBe('publish');
   expect(riskOf(github, 'create_repository', { name: 'a', private: true })).toBe('change');

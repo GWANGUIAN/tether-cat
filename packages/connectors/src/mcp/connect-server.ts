@@ -19,7 +19,12 @@ const CALL_TIMEOUT_MS = 5 * 60_000;
 const MAX_PAGES = 10;
 
 export type ServerTarget =
-  | { kind: 'remote'; url: string; fetch: typeof globalThis.fetch }
+  | {
+      kind: 'remote';
+      url: string;
+      headers?: Readonly<Record<string, string>>;
+      fetch: typeof globalThis.fetch;
+    }
   | { kind: 'local'; command: string; args: readonly string[] };
 
 export interface CallOptions {
@@ -96,7 +101,7 @@ function createTransport(target: ServerTarget): Transport {
       ? new StreamableHTTPClientTransport(new URL(target.url), {
           fetch: target.fetch,
           redirectPolicy: 'follow',
-          requestInit: { redirect: 'error' },
+          requestInit: { redirect: 'error', ...(target.headers && { headers: target.headers }) },
         })
       : // 환경 변수를 따로 넘기지 않으면 SDK가 꼭 필요한 것만 넘깁니다.
         new StdioClientTransport({
