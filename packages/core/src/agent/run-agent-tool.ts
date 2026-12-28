@@ -20,11 +20,13 @@ export async function runAgentTool(
   const input: unknown = structuredClone(rawInput);
   try {
     const call = await tool.inspect(input, { signal });
-    const { risk, title } = call;
+    const { risk, title, site } = call;
     const authorization = await authorize({
       risk,
       title,
       preview: () => call.preview(),
+      ...(site !== undefined && { site }),
+      ...(!tool.staysLocal && { outgoing: JSON.stringify(input) }),
       signal,
     });
     if (authorization.outcome !== 'allowed') {

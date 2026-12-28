@@ -7,6 +7,7 @@ import { FakeAgentRunner, FakeBrowser } from '@tethercat/core/testing';
 import {
   createDeviceIdentity,
   type DeviceIdentity,
+  type ExecutableRequest,
   type PcLinkOptions,
   RelayRequestError,
 } from '@tethercat/link';
@@ -467,6 +468,89 @@ describe('폰 연결', () => {
       const content = readFileSync(join(file.parentPath, file.name)).toString('latin1');
       expect(Object.values(values).filter((value) => content.includes(value))).toEqual([]);
     }
+  });
+});
+
+/** 폰의 요청을 바로 넣을 수 있는 PC 앱입니다. */
+const startWithPhone = async () => {
+  const app = await restart();
+  await app.invoke('registerRelay', register);
+  const link = app.links.at(-1);
+  if (!link) throw new Error('연결을 만들지 않았습니다.');
+  const execute = (request: ExecutableRequest) =>
+    link.handler.execute(request, { deviceId: 'phone' });
+  return { app, execute };
+};
+
+describe('내 정보', () => {
+  it('폰에서 저장한 값은 다시 켜도 남고, 파일에는 암호화한 것만 있습니다', async () => {
+    const values = { name: '홍길동', phone: '+821012345678', birthDate: '1990-05-17' };
+    let { app, execute } = await startWithPhone();
+    await execute({ id: randomUUID(), type: 'my_info.save', values });
+    app.runner.script = async (turn) => {
+      await turn.useTool('get_my_info', { item: 'phone' });
+      await turn.useTool('fill_my_info', { site: 'shop.example', items: ['name', 'birthDate'] });
+      await turn.say('끝');
+    };
+    const roomId = randomUUID();
+    await execute({
+      id: randomUUID(),
+      type: 'room.create',
+      roomId,
+      permissionMode: 'ask',
+      connectorIds: [],
+    });
+    await execute({
+      id: randomUUID(),
+      type: 'message.send',
+      roomId,
+      text: '예약해 줘',
+      attachments: [],
+      delivery: 'next',
+    });
+    const request = await vi.waitFor(() => {
+      const pending = app.sent.at(-1)?.pendingRequests[0];
+      if (pending?.type !== 'approval.requested') throw new Error('아직 묻지 않았습니다.');
+      return pending;
+    });
+    const { requestId } = request;
+    await execute({
+      id: randomUUID(),
+      type: 'approval.respond',
+      requestId,
+      decision: 'allow',
+      allowSite: true,
+    });
+    await vi.waitFor(() => expect(app.store.rooms.get(roomId)?.status).toBe('done'));
+    // 시스템 프롬프트를 만드는 쪽에는 항목의 이름만 갑니다.
+    expect(app.runner.requests[0]?.myInfoItems).toEqual(['name', 'phone', 'birthDate']);
+
+    ({ app, execute } = await startWithPhone());
+    expect(await execute({ id: randomUUID(), type: 'my_info.read' })).toMatchObject({
+      enabled: true,
+      values,
+      sites: ['shop.example'],
+      uses: [{ items: ['name', 'birthDate'], site: 'shop.example' }, { items: ['phone'] }],
+    });
+    const plain = ['홍길동', '12345678', '1234-5678', '1990-05-17', '19900517'].flatMap((text) => [
+      text,
+      Buffer.from(text).toString('latin1'),
+    ]);
+    const files = readdirSync(app.dataDir, { recursive: true, withFileTypes: true });
+    expect(files.map(({ name }) => name)).toContain('my-info.bin');
+    for (const file of files) {
+      if (!file.isFile()) continue;
+      const content = readFileSync(join(file.parentPath, file.name)).toString('latin1');
+      expect(plain.filter((text) => content.includes(text))).toEqual([]);
+    }
+
+    await execute({
+      id: randomUUID(),
+      type: 'my_info.delete',
+      items: ['name', 'phone', 'birthDate'],
+    });
+    ({ execute } = await startWithPhone());
+    expect(await execute({ id: randomUUID(), type: 'my_info.read' })).toMatchObject({ values: {} });
   });
 });
 

@@ -5,11 +5,13 @@ import { AppErrorException, roomHistoryResultSchema, snapshotSchema } from '@tet
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { defineAgentTool } from '../agent/agent-tool.js';
+import { MyInfoService } from '../my-info/my-info-service.js';
 import { RoomService } from '../rooms/room-service.js';
 import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
 import { ChangeStore } from '../changes/change-store.js';
 import { FakeClock } from '../testing/fake-clock.js';
 import { MemoryBlobStore } from '../testing/memory-blob-store.js';
+import { MemorySecretStore } from '../testing/memory-secret-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { createPhoneRequests, type ExecutablePhoneRequest } from './phone-requests.js';
 
@@ -48,6 +50,7 @@ function setUp(script: FakeScript = echoScript) {
     store,
     rooms,
     blobs,
+    myInfo: new MyInfoService({ secrets: new MemorySecretStore(), clock, onError: () => {} }),
     isClaudeReady: () => true,
     isBrowserReady: () => false,
   });
@@ -232,4 +235,24 @@ it('새 작업을 받지 않는 동안에는 폰에 이유를 알립니다', asy
   expect(snapshotSchema.parse(await phone.snapshot()).pc.paused).toBeUndefined();
   rooms.setPaused(true);
   expect(snapshotSchema.parse(await phone.snapshot()).pc.paused).toBe(true);
+});
+
+it('내 정보는 조회할 때만 돌려주고, 바꾸는 요청의 결과와 폰의 상태에는 넣지 않는다', async () => {
+  const { phone } = setUp();
+  const id = randomUUID();
+  const values = { name: '홍길동', phone: '+821012345678' };
+  const results = [
+    await phone.execute({ id, type: 'my_info.save', values }),
+    await phone.execute({ id, type: 'my_info.set_enabled', enabled: false }),
+    await phone.execute({ id, type: 'my_info.delete', items: ['phone'] }),
+    await phone.execute({ id, type: 'my_info.forget_site', site: 'a.test' }),
+  ];
+  expect(results).toEqual([null, null, null, null]);
+  expect(await phone.execute({ id, type: 'my_info.read' })).toEqual({
+    enabled: false,
+    values: { name: '홍길동' },
+    sites: [],
+    uses: [],
+  });
+  expect(JSON.stringify(await phone.snapshot())).not.toContain('홍길동');
 });

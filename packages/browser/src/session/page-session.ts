@@ -54,6 +54,7 @@ export class PageSession {
         previous.catch(() => {}),
         signal,
       );
+      await this.refreshMyInfo();
       return await untilAborted(work(), signal);
     } catch (error) {
       if (error instanceof AppErrorException) throw error;
@@ -68,6 +69,12 @@ export class PageSession {
     }
   }
 
+  /** 등록한 값이 바뀌면 다음 도구부터 바뀐 값을 가립니다. */
+  async refreshMyInfo(): Promise<void> {
+    const values = await this.host.myInfo?.registered();
+    if (values && !this.#isClosed) this.vault.setRegistered(values);
+  }
+
   /** 브라우저를 켜고 이 작업의 탭을 준비합니다. */
   async openTabs(signal: AbortSignal): Promise<Tabs> {
     this.#release ??= await this.#options.lock.acquire(signal);
@@ -78,7 +85,12 @@ export class PageSession {
     }
     if (this.#tabs && this.#context === context) return this.#tabs;
     // 처음이거나, Chrome이 꺼져 새로 켰습니다.
-    const tabs = new Tabs(context, this.#options.policy, this.downloadDir);
+    const tabs = new Tabs({
+      context,
+      policy: this.#options.policy,
+      downloadDir: this.downloadDir,
+      carriesMyInfo: (url) => this.vault.hasFilled(url),
+    });
     await tabs.start();
     this.#context = context;
     this.#tabs = tabs;
@@ -116,6 +128,8 @@ export class PageSession {
     const stopped = await this.tabs.act(page, action, run);
     const notes: string[] = [];
     if (key !== undefined) this.escalations.delete(key);
+    if (stopped && key === undefined)
+      notes.push(`${stopped.note} 승인받지 않은 일이라 막았습니다.`);
     if (stopped && key !== undefined) {
       this.escalations.set(key, stopped);
       notes.push(
@@ -159,6 +173,7 @@ export class PageSession {
   /** 민감한 칸을 가린 화면입니다. 가리지 못하면 찍지 않습니다. */
   async screenshot(page: Page): Promise<Uint8Array> {
     await this.tabs.verify(page);
+    await this.refreshMyInfo();
     await markSensitiveFields(page, this.vault);
     const image = await page.screenshot({
       type: 'jpeg',

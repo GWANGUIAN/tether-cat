@@ -42,6 +42,7 @@ export function createPresentTool({ show, addFile }: PresentToolOptions): AgentT
     kind: 'other',
     risk: 'none',
     silent: true,
+    staysLocal: true,
     label: '결과를 정리하는 중',
     execute: async ({ card: input }) => {
       if (failures >= MAX_FAILURES) return fail('이미 여러 번 틀렸습니다.');

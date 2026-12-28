@@ -8,6 +8,7 @@ const SKIP = '건너뛸게요';
 export const createAskUserTool = (session: PageSession): AgentTool =>
   defineAgentTool({
     name: 'browser_ask_user',
+    staysLocal: true,
     description:
       '캡차, 본인 인증, 카드 정보 입력처럼 사용자가 PC의 Chrome 창에서 직접 해야 하는 일을 부탁하고 기다립니다. 대신 풀거나 피해 가려 하지 말고 이 도구를 쓰세요.',
     inputSchema: z.object({

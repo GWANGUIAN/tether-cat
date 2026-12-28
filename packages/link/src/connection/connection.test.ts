@@ -570,6 +570,28 @@ describe('비밀 입력', () => {
     const traffic = w.relay.frames.map((frame) => bytesToHex(frame.ct)).join('|');
     expect(traffic).not.toContain(bytesToHex(utf8ToBytes('hunter2')));
   });
+
+  it('내 정보를 저장하고 조회해도 기록, 로그, 중계 서버에 값이 없다', async () => {
+    const w = world();
+    const values = { name: '홍길동', phone: '+821012345678' };
+    w.behavior.execute = async ({ type }) => (type === 'my_info.read' ? { values } : null);
+    w.createPc();
+    const phone = w.createPhone();
+    await w.clock.advance(100);
+    const saved = phone.request({ id: createId(), type: 'my_info.save', values }, z.null());
+    const read = phone.request({ id: createId(), type: 'my_info.read' }, z.unknown());
+    await w.clock.advance(1_000);
+    expect(await saved).toBeNull();
+    expect(await read).toEqual({ values });
+
+    expect(w.ledger.entries.size).toBe(1);
+    const visible = JSON.stringify([w.logs, [...w.ledger.entries]]);
+    const traffic = w.relay.frames.map((frame) => bytesToHex(frame.ct)).join('|');
+    for (const value of Object.values(values)) {
+      expect(visible).not.toContain(value);
+      expect(traffic).not.toContain(bytesToHex(utf8ToBytes(value)));
+    }
+  });
 });
 
 describe('재연결', () => {

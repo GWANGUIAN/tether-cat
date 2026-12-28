@@ -37,6 +37,8 @@ export interface Action {
   approved: Risk | 'none';
   /** 로그인처럼 승인 없이도 폼을 보낼 수 있는 동작입니다. */
   canSubmit: boolean;
+  /** 사용자가 허용한 주소를 여는 동작이라, 주소에 내 정보가 있어도 막지 않습니다. */
+  mayCarryMyInfo?: boolean;
   /** 지난번에 닫은 확인 창의 글입니다. 사용자가 이 글까지 보고 승인했습니다. */
   dialogText?: string;
 }
@@ -53,11 +55,20 @@ export interface DownloadedFile {
   path: string;
 }
 
+export interface TabsOptions {
+  context: BrowserContext;
+  policy: () => AddressPolicy;
+  downloadDir: string;
+  /** 이번 작업에서 입력한 내 정보가 주소에 들어 있습니다. */
+  carriesMyInfo: (url: string) => boolean;
+}
+
 /** 작업 하나가 연 탭입니다. 화면이 어디로 옮겨 가는지, 무엇을 띄우는지 지켜봅니다. */
 export class Tabs {
   readonly #context: BrowserContext;
   readonly #policy: () => AddressPolicy;
   readonly #downloadDir: string;
+  readonly #carriesMyInfo: (url: string) => boolean;
   readonly #pages = new Set<Page>();
   readonly #problems = new Map<Page, AddressProblem>();
   /** 아직 끝나지 않은 확인입니다. 화면을 읽기 전에 모두 기다립니다. */
@@ -71,10 +82,11 @@ export class Tabs {
   #isHandedOver = false;
   readonly downloads: DownloadedFile[] = [];
 
-  constructor(context: BrowserContext, policy: () => AddressPolicy, downloadDir: string) {
+  constructor({ context, policy, downloadDir, carriesMyInfo }: TabsOptions) {
     this.#context = context;
     this.#policy = policy;
     this.#downloadDir = downloadDir;
+    this.#carriesMyInfo = carriesMyInfo;
   }
 
   async start(): Promise<void> {
@@ -288,7 +300,15 @@ export class Tabs {
   #isUnapprovedSubmit(request: Request, isMain: boolean, page: Page | undefined): boolean {
     const action = this.#action;
     if (!action || action.canSubmit || action.approved !== 'none') return false;
-    if (request.method() === 'GET') return false;
+    if (request.method() === 'GET') {
+      const carries = action.mayCarryMyInfo !== true && this.#carriesMyInfo(request.url());
+      if (!isMain || !carries) return false;
+      this.#escalation = {
+        risk: 'personal',
+        note: '페이지가 입력한 내 정보를 주소에 담아 보내려고 합니다.',
+      };
+      return true;
+    }
     const origin = request.headers()['origin'];
     // 광고처럼 다른 사이트의 프레임이 스스로 보내는 것은 이 동작과 관계가 없습니다.
     if (!isMain && page && origin !== originOf(page.url())) return false;

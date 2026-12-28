@@ -1,8 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { refOf } from '../testing/driver.js';
-import { allow, settled, useBrowser } from '../testing/use-browser.js';
+import { allow, useBrowser } from '../testing/use-browser.js';
 
 const browser = useBrowser();
 const { call, click, open } = browser;
@@ -26,8 +26,15 @@ describe('화면과 파일', () => {
     browser.get().answers.approve = allow;
     await open('/links');
     await click('link "File"');
-    await settled();
-    const name = await call('browser_downloads');
+    // 다른 테스트와 함께 돌면 내려받기가 늦게 끝납니다.
+    const name = await vi.waitFor(
+      async () => {
+        const list = await call('browser_downloads');
+        expect(list).not.toBe('내려받은 파일이 없습니다.');
+        return list;
+      },
+      { timeout: 4_000 },
+    );
     expect(name).not.toMatch(/[\\/\u202e]/);
     await call('browser_show_download', { name });
     expect(browser.get().state.files).toHaveLength(1);

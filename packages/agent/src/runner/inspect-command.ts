@@ -30,6 +30,7 @@ export async function inspectCommand(raw: unknown, { cwd }: CallContext): Promis
       ],
       body: visibleText(command),
     }),
+    outgoing: command,
     input,
   };
 }

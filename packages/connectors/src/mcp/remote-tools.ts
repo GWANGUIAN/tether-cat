@@ -49,6 +49,8 @@ function toAgentTool(
     jsonSchema: inputSchema,
     kind: 'connector',
     silent: false,
+    // 검색어도 외부 서비스로 나갑니다. 내 정보가 있으면 승인을 받습니다.
+    staysLocal: false,
     label: (input) => inspectCall(rules, name, input).label,
     inspect: async (raw, { signal }) => {
       const input = anyInput.parse(raw);

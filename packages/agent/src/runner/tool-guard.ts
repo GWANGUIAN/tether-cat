@@ -150,7 +150,8 @@ export class ToolGuard {
   /** 켜 둔 도구인데 모르는 형식이면 `undefined`입니다. */
   async #inspect(name: string, input: unknown, cwd: string): Promise<InspectedCall | undefined> {
     const hosted = findHostedTool(this.#options.request.connectors?.hosted ?? [], name);
-    if (hosted) return hosted.inspect(input);
+    // 검색처럼 묻지 않는 호출도 입력이 밖으로 나가므로 내 정보가 있는지 확인하게 합니다.
+    if (hosted) return { ...hosted.inspect(input), outgoing: JSON.stringify(input) };
     const tool = findBuiltinTool(name);
     if (!tool) return inspectUnknown(name, input);
     let call: InspectedCall;
@@ -223,6 +224,8 @@ const inspectUnknown = (name: string, input: unknown): InspectedCall => ({
     const { facts, ...rest } = rawPreview(input);
     return { ...rest, facts: [{ label: '도구', value: visibleText(name) }, ...facts] };
   },
+  // 웹 검색처럼 밖으로 보내는 입력에 내 정보가 있으면 승인 카드에 알립니다.
+  outgoing: JSON.stringify(input),
   input: z.record(z.string(), z.unknown()).parse(input),
 });
 

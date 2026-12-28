@@ -1,5 +1,6 @@
 import {
   CreditCardIcon,
+  IdentificationCardIcon,
   MegaphoneIcon,
   PaperPlaneTiltIcon,
   PencilSimpleIcon,
@@ -16,7 +17,15 @@ import { FactList, type FactItem } from './fact-list.js';
 import { RequestCard } from './request-card.js';
 
 export type ApprovalRisk =
-  'edit' | 'command' | 'send' | 'payment' | 'delete' | 'publish' | 'change' | 'unknown';
+  | 'edit'
+  | 'command'
+  | 'send'
+  | 'payment'
+  | 'delete'
+  | 'publish'
+  | 'personal'
+  | 'change'
+  | 'unknown';
 
 /** `checking`은 저장된 요청이 아직 유효한지 PC에 확인하는 중입니다. */
 export type ApprovalState =
@@ -52,6 +61,7 @@ const riskStyle = {
   payment: { Icon: CreditCardIcon, tone: 'danger' },
   delete: { Icon: TrashIcon, tone: 'danger' },
   publish: { Icon: MegaphoneIcon, tone: 'accent' },
+  personal: { Icon: IdentificationCardIcon, tone: 'accent' },
   change: { Icon: PlugsIcon, tone: 'primary' },
   unknown: { Icon: WarningIcon, tone: 'danger' },
 } satisfies Record<ApprovalRisk, { Icon: unknown; tone: Tone }>;

@@ -2,11 +2,12 @@ import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type CatalogEntry, ConnectorService } from '@tethercat/connectors';
-import { FakeService, memorySecrets } from '@tethercat/connectors/testing';
+import { FakeService } from '@tethercat/connectors/testing';
 import {
   ChangeStore,
   createPhoneRequests,
   type Device,
+  MyInfoService,
   RoomService,
   systemClock,
 } from '@tethercat/core';
@@ -15,6 +16,7 @@ import {
   FakeAgentRunner,
   FakeBrowser,
   MemoryBlobStore,
+  MemorySecretStore,
 } from '@tethercat/core/testing';
 import { createDeviceIdentity, PcLink, registerPc, RelayClient } from '@tethercat/link';
 import { MemoryRequestLedger } from '@tethercat/link/testing';
@@ -36,6 +38,7 @@ export async function installPc(relayUrl: string) {
     store: createMemoryStore(),
     blobs: new MemoryBlobStore(),
     ledger: new MemoryRequestLedger(),
+    secrets: new MemorySecretStore(),
     // Claude의 대화 기록도 디스크에 남아 다시 켠 뒤에 이어집니다.
     runner: new FakeAgentRunner(),
   };
@@ -51,6 +54,7 @@ export async function startPc({
   store,
   blobs,
   ledger,
+  secrets,
   runner,
 }: PcInstallation) {
   const relay = new RelayClient({ relayUrl, pcDeviceId: identity.deviceId, identity });
@@ -61,10 +65,16 @@ export async function startPc({
   const clock = { ...systemClock, skewMs: 0, now: () => Date.now() + clock.skewMs };
 
   const browser = new FakeBrowser();
+  const myInfo = new MyInfoService({
+    secrets,
+    clock: systemClock,
+    onError: (error) => {
+      throw error;
+    },
+  });
   const service = await FakeService.start({
     tools: [{ name: 'find', result: '회의록' }, { name: 'post' }],
   });
-  const secrets = memorySecrets();
   const connectors = new ConnectorService({
     settings: store.settings,
     secrets,
@@ -83,6 +93,7 @@ export async function startPc({
     clock: systemClock,
     tools: [],
     browser,
+    myInfo,
     connectors,
     blobs,
     changes: new ChangeStore(join(root, 'changes')),
@@ -102,6 +113,7 @@ export async function startPc({
     store,
     rooms,
     blobs,
+    myInfo,
     connectors,
     isClaudeReady: () => true,
     isBrowserReady: () => browser.isAvailable(),
@@ -152,6 +164,7 @@ export async function startPc({
     rooms,
     runner,
     browser,
+    myInfo,
     /** 목록에 항목 하나로 더한 가짜 서비스와 그 토큰입니다. */
     service,
     secrets,

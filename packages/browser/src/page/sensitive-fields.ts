@@ -1,3 +1,4 @@
+import type { MyInfoItem } from '@tethercat/protocol';
 import type { ElementHandle, Frame, Page } from 'playwright-core';
 import type { SecretVault } from '../secrets/secret-vault.js';
 
@@ -5,6 +6,8 @@ import type { SecretVault } from '../secrets/secret-vault.js';
 const MARK = 'data-tethercat-private';
 /** 사용자가 폰에서 값을 넣은 칸입니다. */
 const FROM_USER = 'data-tethercat-from-user';
+/** 등록한 내 정보가 든 칸이며, 값은 항목입니다. 승인 카드에 값 대신 항목 이름을 보여 줍니다. */
+const MY_INFO = 'data-tethercat-my-info';
 
 /** 페이지 안에서 실행하므로 바깥의 값을 쓰지 않습니다. */
 function markFields(root: Document | Element, marks: { mark: string }): number {
@@ -44,7 +47,7 @@ export async function markSensitiveFields(page: Page, vault: SecretVault): Promi
       try {
         const document = await frame.evaluateHandle(() => globalThis.document);
         await document.evaluate(markFields, { mark: MARK });
-        if (vault.values.length > 0) await markCopies(frame, vault);
+        if (!vault.isEmpty) await markCopies(frame, vault);
       } catch (error) {
         // 그사이 사라진 프레임은 화면에도 없습니다.
         if (!frame.isDetached()) throw error;
@@ -53,19 +56,25 @@ export async function markSensitiveFields(page: Page, vault: SecretVault): Promi
   );
 }
 
-/** 폰에서 받은 값이 옮겨 적힌 다른 칸입니다. 받은 값을 페이지에 넘기지 않고 여기서 비교합니다. */
+/** 폰에서 받은 값이나 내 정보가 옮겨 적힌 다른 칸입니다. 받은 값을 페이지에 넘기지 않고 여기서 비교합니다. */
 async function markCopies(frame: Frame, vault: SecretVault): Promise<void> {
   const inputs = frame.locator('input, textarea');
   const values = await inputs.evaluateAll((elements) =>
     elements.map((element) => ('value' in element ? String(element.value) : '')),
   );
-  const copies = values.flatMap((value, index) => (vault.redact(value) === value ? [] : [index]));
+  const copies = values.flatMap((value, index) => {
+    const item = value === '' ? undefined : vault.myInfoIn(value);
+    return item !== undefined || vault.redact(value) !== value ? [{ index, item }] : [];
+  });
   if (copies.length === 0) return;
   await inputs.evaluateAll(
-    (elements, { indexes, mark }) => {
-      for (const index of indexes) elements[index]?.setAttribute(mark, '');
+    (elements, { found, mark, myInfo }) => {
+      for (const { index, item } of found) {
+        elements[index]?.setAttribute(mark, '');
+        if (item !== undefined) elements[index]?.setAttribute(myInfo, item);
+      }
     },
-    { indexes: copies, mark: MARK },
+    { found: copies, mark: MARK, myInfo: MY_INFO },
   );
 }
 
@@ -86,13 +95,51 @@ export const markFromUser = (element: ElementHandle): Promise<void> =>
     [MARK, FROM_USER],
   );
 
+/** 값을 넣기 전에 표시해, 넣는 순간부터 가려지게 합니다. */
+export const markMyInfo = (element: ElementHandle, item: MyInfoItem): Promise<void> =>
+  element.evaluate(
+    (node, marks) => {
+      if (!(node instanceof Element)) return;
+      node.setAttribute(marks.mark, '');
+      node.setAttribute(marks.myInfo, marks.item);
+    },
+    { mark: MARK, myInfo: MY_INFO, item },
+  );
+
+/** 에이전트가 다른 글로 바꾸는 칸입니다. 더는 내 정보가 아니므로 가리지 않습니다. */
+export const unmarkMyInfo = (element: ElementHandle): Promise<void> =>
+  element.evaluate(
+    (node, marks) => {
+      if (!(node instanceof Element) || !node.hasAttribute(marks.myInfo)) return;
+      node.removeAttribute(marks.mark);
+      node.removeAttribute(marks.myInfo);
+    },
+    { mark: MARK, myInfo: MY_INFO },
+  );
+
+/** 화면 전체에서 내 정보가 든 칸의 항목입니다. 페이지가 바꿀 수 있는 값이라 그대로 믿지 않습니다. */
+export async function markedMyInfo(page: Page): Promise<string[]> {
+  const found = await Promise.all(
+    page.frames().map((frame) =>
+      frame
+        .locator(`[${MY_INFO}]`)
+        .evaluateAll(
+          (elements, name) => elements.map((element) => element.getAttribute(name) ?? ''),
+          MY_INFO,
+        )
+        .catch(() => []),
+    ),
+  );
+  return found.flat();
+}
+
 /** 캡처에서 덮을 칸입니다. */
 export const sensitiveLocators = (page: Page, vault: SecretVault) =>
   page
     .frames()
     .flatMap((frame) => [
       frame.locator(`input[type=password], [${MARK}]`),
-      ...vault.values.map((value) => frame.getByText(value)),
+      ...vault.shownTexts.map((text) => frame.getByText(text)),
     ]);
 
-export const MARKS = { private: MARK, fromUser: FROM_USER };
+export const MARKS = { private: MARK, fromUser: FROM_USER, myInfo: MY_INFO };

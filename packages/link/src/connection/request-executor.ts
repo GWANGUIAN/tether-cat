@@ -3,8 +3,8 @@ import { createId } from '../bytes.js';
 import type { LinkLog } from '../log.js';
 import type { RequestLedger, RequestOutcome } from './request-ledger.js';
 
-/** 여러 번 실행해도 결과가 같고 상태를 바꾸지 않아 기록하지 않습니다. */
-const readOnlyTypes: ReadonlySet<PhoneRequest['type']> = new Set(['room.history']);
+/** 상태를 바꾸지 않아 기록하지 않습니다. `my_info.read`의 결과는 값이 들어 있어 남기면 안 됩니다. */
+const readOnlyTypes: ReadonlySet<PhoneRequest['type']> = new Set(['room.history', 'my_info.read']);
 
 /** 같은 요청을 여러 번 받아도 한 번만 실행하고 같은 결과를 돌려줍니다. */
 export class RequestExecutor {

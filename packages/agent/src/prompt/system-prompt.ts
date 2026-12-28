@@ -1,8 +1,9 @@
-import type { PermissionMode } from '@tethercat/protocol';
+import type { MyInfoItem, PermissionMode } from '@tethercat/protocol';
 import { browsing } from './browsing.js';
 import { cards } from './cards.js';
 import { connectorGuide, type ConnectorGuideOptions } from './connectors.js';
 import { honesty } from './honesty.js';
+import { myInfo } from './my-info.js';
 import { role } from './role.js';
 import { tone } from './tone.js';
 import { trust } from './trust.js';
@@ -16,6 +17,8 @@ export interface SystemPromptOptions {
   folder: string;
   mode: PermissionMode;
   canBrowse: boolean;
+  /** 사용자가 등록해 두고 쓰게 한 항목입니다. 값은 넣지 않습니다. */
+  myInfoItems?: readonly MyInfoItem[] | undefined;
   connectors: ConnectorGuideOptions;
 }
 
@@ -24,12 +27,14 @@ export function createSystemPrompt({
   folder,
   mode,
   canBrowse,
+  myInfoItems = [],
   connectors,
 }: SystemPromptOptions): string {
   return [
     role(assistantName, mode),
     ...sections,
     ...(canBrowse ? [browsing] : []),
+    ...(myInfoItems.length > 0 ? [myInfo(myInfoItems, canBrowse)] : []),
     ...connectorGuide(connectors),
     `작업 폴더: ${folder}`,
   ].join('\n\n');

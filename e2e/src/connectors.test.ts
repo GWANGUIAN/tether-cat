@@ -80,3 +80,38 @@ it('폰에서 연결하고 켠 연동만 쓰며, 발송은 폰에서 승인해�
   expect(pc.service.revoked).toHaveLength(1);
   await client.stop();
 });
+
+it('묻지 않던 연동 검색도 등록한 전화번호가 들어 있으면 승인받아야 나갑니다', async () => {
+  const { client, synced } = await openPhone(
+    await pairByQr(await pc.createQr(), '내 폰'),
+    createMemoryLocalStore(),
+  );
+  await synced();
+  await client.saveMyInfo({ phone: '+821012345678' });
+  await client.connectConnector('notes');
+  await until(
+    () =>
+      client.getState().snapshot?.connectors.find(({ id }) => id === 'notes')?.status ===
+      'connected',
+  );
+  pc.runner.script = async (turn) => {
+    const found = await turn.useTool('notes_find', { text: '010-1234-5678' });
+    await turn.say(found.isError ? '찾지 못함' : found.text);
+  };
+  const room = client.openNewRoom();
+  await client.outbox.add({
+    roomId: room.roomId,
+    text: '찾아 줘',
+    delivery: 'next',
+    newRoom: { permissionMode: 'ask', connectorIds: ['notes'] },
+  });
+  const request = () => client.getState().snapshot?.pendingRequests[0];
+  await until(() => request() !== undefined);
+  expect(request()).toMatchObject({ type: 'approval.requested', risk: 'personal' });
+  expect(pc.service.calls.filter(({ name }) => name === 'find')).toEqual([]);
+  await client.respondToApproval(request()?.requestId ?? '', { decision: 'deny' });
+  await until(() => texts(room).length === 2);
+  expect(texts(room)[1]).toBe('찾지 못함');
+  expect(pc.service.calls.filter(({ name }) => name === 'find')).toEqual([]);
+  await client.stop();
+});

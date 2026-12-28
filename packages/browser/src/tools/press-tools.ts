@@ -4,6 +4,7 @@ import type { ElementHandle, Page } from 'playwright-core';
 import { z } from 'zod';
 import { browserError } from '../browser-error.js';
 import { describeTarget, fingerprint, type FoundTarget } from '../page/describe-target.js';
+import { markSensitiveFields } from '../page/sensitive-fields.js';
 import { isCaptchaUrl } from '../policy/captcha.js';
 import { classifyClick, classifyKey } from '../policy/classify-risk.js';
 import type { Target } from '../policy/target.js';
@@ -89,6 +90,16 @@ const canSubmit = (target: Target | undefined): boolean =>
 const hasUserValue = ({ form }: Target) =>
   form?.fields.some(({ isFromUser }) => isFromUser) ?? false;
 
+/** 검색처럼 묻지 않던 폼도 내 정보가 들어 있으면 보낼 때마다 묻습니다. */
+const withMyInfo = (
+  risk: Risk | 'none',
+  target: Target | undefined,
+  isSending: boolean,
+): Risk | 'none' => {
+  const hasMyInfo = target?.form?.fields.some(({ myInfo }) => myInfo !== undefined) ?? false;
+  return risk === 'none' && isSending && hasMyInfo ? 'personal' : risk;
+};
+
 const isSameElement = async (a?: FoundTarget, b?: FoundTarget): Promise<boolean> =>
   a && b ? a.element.evaluate((node, other) => node === other, b.element) : a === b;
 
@@ -146,6 +157,7 @@ export const createPressTools = (session: PageSession): AgentTool[] => [
     inspect: ({ ref }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
+        await markSensitiveFields(page, session.vault);
         const element = await session.find(page, ref);
         await rejectCaptcha(element);
         const found = await describeTarget(element, 'click');
@@ -156,7 +168,7 @@ export const createPressTools = (session: PageSession): AgentTool[] => [
           session,
           page,
           found,
-          risk: classifyClick(target),
+          risk: withMyInfo(classifyClick(target), target, target.isSubmit),
           findAgain: () => describeTarget(element, 'click'),
           press: () => element.click(),
           signal,
@@ -174,6 +186,7 @@ export const createPressTools = (session: PageSession): AgentTool[] => [
     inspect: ({ key }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
+        await markSensitiveFields(page, session.vault);
         const find = async () => {
           const element = await focusedElement(page);
           if (!element) return undefined;
@@ -187,7 +200,9 @@ export const createPressTools = (session: PageSession): AgentTool[] => [
           session,
           page,
           found,
-          risk: isPress ? classifyKey(key, found?.target) : 'none',
+          risk: isPress
+            ? withMyInfo(classifyKey(key, found?.target), found?.target, key === 'Enter')
+            : 'none',
           findAgain: find,
           press: () => page.keyboard.press(key),
           signal,
