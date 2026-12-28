@@ -14,6 +14,7 @@ import type { Room, Store } from '../ports/store.js';
 import type { MyInfoService } from '../my-info/my-info-service.js';
 import type { ApprovalAnswer } from '../rooms/active-run.js';
 import type { Notifier } from '../notifications/notifier.js';
+import { toSearchHit } from '../rooms/message-search.js';
 import type { RoomService } from '../rooms/room-service.js';
 
 export interface PhoneRequestsOptions {
@@ -93,6 +94,12 @@ export function createPhoneRequests({
         }
         case 'room.history':
           return history(request.roomId, request.beforeSeq, request.limit);
+        case 'room.search':
+          return {
+            hits: store.rooms
+              .search(request.query, request.limit)
+              .map((event) => toSearchHit(event, request.query)),
+          };
         case 'message.send': {
           const { id, roomId, text, delivery, attachments } = request;
           // 폰은 요청의 `id`로 자신이 보낸 메시지를 알아봅니다.

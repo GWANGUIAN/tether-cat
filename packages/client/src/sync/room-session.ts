@@ -30,7 +30,7 @@ export interface RoomOpening {
 export class RoomSession {
   readonly roomId: string;
   readonly #view = new Observable<RoomView>(loadingView);
-  readonly #requestOlder: (session: RoomSession) => Promise<void>;
+  readonly #requestOlder: (session: RoomSession, count?: number) => Promise<void>;
   readonly #onClose: (session: RoomSession) => void;
   readonly #loaded = Promise.withResolvers<void>();
   #opening: RoomOpening = { readSeq: 0 };
@@ -41,7 +41,7 @@ export class RoomSession {
 
   constructor(
     roomId: string,
-    requestOlder: (session: RoomSession) => Promise<void>,
+    requestOlder: (session: RoomSession, count?: number) => Promise<void>,
     onClose: (session: RoomSession) => void,
   ) {
     this.roomId = roomId;
@@ -62,9 +62,9 @@ export class RoomSession {
     return this.#opening;
   }
 
-  /** 이전 대화를 한 쪽 더 불러옵니다. 연결이 필요한데 끊겨 있으면 `AppErrorException`을 던집니다. */
-  loadOlder(): Promise<void> {
-    this.#loadingOlder ??= this.#requestOlder(this).finally(() => {
+  /** 이전 대화를 한 쪽이나 `count`개 더 불러옵니다. 연결이 필요한데 끊겨 있으면 `AppErrorException`을 던집니다. */
+  loadOlder(count?: number): Promise<void> {
+    this.#loadingOlder ??= this.#requestOlder(this, count).finally(() => {
       this.#loadingOlder = undefined;
     });
     return this.#loadingOlder;

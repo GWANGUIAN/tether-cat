@@ -7,6 +7,9 @@ import type {
 } from '@tethercat/protocol';
 import type { AppSettings } from '../settings/app-settings.js';
 
+/** 검색에서 찾는 글입니다. */
+export type MessageEvent = Extract<RoomEvent, { type: 'message.user' | 'message.assistant' }>;
+
 /**
  * 방, 이벤트, 폴더, 기기, 설정을 저장합니다. 로그인 값, 토큰, 키는 `SecretStore`에만 둡니다.
  * 앱 하나만 쓰는 로컬 저장소라 동기 방식입니다. 덕분에 여러 저장을 나누는 틈이 없습니다.
@@ -80,6 +83,11 @@ export interface RoomStore {
   append(roomId: string, events: readonly NewRoomEvent[], changes: RoomChanges): RoomEvent[];
   /** `afterSeq`보다 큰 이벤트를 순번대로 `limit`개까지 돌려줍니다. */
   eventsAfter(roomId: string, afterSeq: number, limit: number): RoomEvent[];
+  /**
+   * `query`의 낱말이 모두 들어 있는 메시지를 최근 것부터 돌려줍니다. 낱말은 `toSearchWords`로 나누며,
+   * 한 글자나 낱말의 중간이어도 찾습니다.
+   */
+  search(query: string, limit: number): MessageEvent[];
   /** 이 요청(`requestId`)이나 실행(`runId`)이 있는 방입니다. */
   findByRef(ref: string): string | undefined;
 }

@@ -9,6 +9,7 @@ import type { RequestLedger, RequestOutcome } from './request-ledger.js';
  */
 const repeatableTypes: ReadonlySet<PhoneRequest['type']> = new Set([
   'room.history',
+  'room.search',
   'room.view',
   'notification.update',
   'notification.open',

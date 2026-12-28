@@ -1,5 +1,6 @@
 import { AppErrorException, createAppError, roomEventSchema } from '@tethercat/protocol';
 import type { Device, Room, RoomChanges, Store, Workspace } from '../ports/store.js';
+import { isMessage, searchableText, toSearchWords } from '../rooms/message-search.js';
 import { appSettingsSchema } from '../settings/app-settings.js';
 
 /** 메모리에 저장합니다. 돌려준 값을 바꿔도 저장된 값은 바뀌지 않습니다. */
@@ -52,6 +53,18 @@ export function createMemoryStore(): Store {
       },
       eventsAfter: (roomId, afterSeq, limit) =>
         structuredClone((events.get(roomId) ?? []).slice(afterSeq, afterSeq + limit)),
+      search: (query, limit) => {
+        const words = toSearchWords(query);
+        if (words.length === 0) return [];
+        const found = [...events.values()]
+          .flat()
+          .filter(isMessage)
+          .filter((event) => {
+            const text = toSearchWords(searchableText(event)).join(' ');
+            return words.every((word) => text.includes(word));
+          });
+        return structuredClone(found.toSorted((a, b) => b.ts - a.ts).slice(0, limit));
+      },
       findByRef: (ref) =>
         [...events.values()]
           .flat()

@@ -2,8 +2,10 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   type AppSettings,
   appSettingsSchema,
+  isMessage,
   type Room,
   type RoomChanges,
+  searchableText,
   type Store,
 } from '@tethercat/core';
 import {
@@ -17,6 +19,7 @@ import {
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { transaction } from './database.js';
+import { toIndexText, toMatchQuery } from './search-index.js';
 
 const flag = z.int().transform((value) => value !== 0);
 const json = z.string().transform((value): unknown => JSON.parse(value));
@@ -133,6 +136,16 @@ export function createSqliteStore(db: DatabaseSync): Store {
     eventsAfter: db.prepare(
       'SELECT body FROM events WHERE room_id = ? AND seq > ? ORDER BY seq LIMIT ?',
     ),
+    insertMessage: db.prepare(
+      'INSERT INTO searchable_messages (room_id, seq, ts) VALUES (?, ?, ?)',
+    ),
+    indexMessage: db.prepare('INSERT INTO message_index (rowid, text) VALUES (?, ?)'),
+    search: db.prepare(
+      `SELECT body FROM message_index
+         JOIN searchable_messages AS message ON message.id = message_index.rowid
+         JOIN events USING (room_id, seq)
+       WHERE message_index MATCH ? ORDER BY message.ts DESC, message.id DESC LIMIT ?`,
+    ),
     // 알림을 누르고 바로 찾는 것이라 대부분 마지막에 있습니다. 그래서 최근 것부터 봅니다.
     eventByRef: db.prepare(
       `SELECT room_id FROM events WHERE body ->> 'requestId' = ?1 OR body ->> 'runId' = ?1
@@ -221,11 +234,19 @@ export function createSqliteStore(db: DatabaseSync): Store {
           );
           for (const event of events) {
             sql.insertEvent.run(roomId, event.seq, JSON.stringify(event));
+            if (!isMessage(event)) continue;
+            const { lastInsertRowid } = sql.insertMessage.run(roomId, event.seq, event.ts);
+            sql.indexMessage.run(lastInsertRowid, toIndexText(searchableText(event)));
           }
           return events;
         }),
       eventsAfter: (roomId, afterSeq, limit) =>
         all(sql.eventsAfter.all(roomId, afterSeq, limit), eventRow),
+      search: (query, limit) => {
+        const match = toMatchQuery(query);
+        if (match === undefined) return [];
+        return all(sql.search.all(match, limit), eventRow).filter(isMessage);
+      },
       findByRef: (ref) => all(sql.eventByRef.all(ref), refRow)[0],
     },
     workspaces: {

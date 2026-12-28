@@ -1,0 +1,109 @@
+import { ArrowLeftIcon, ChatCircleIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
+import type { SyncClient } from '@tethercat/client';
+import type { SearchHit } from '@tethercat/protocol';
+import { IconButton, List, ListItem, Spinner, TextField } from '@tethercat/ui';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useBack } from '../../lib/back-stack.js';
+import { errorMessage } from '../../lib/errors.js';
+import { toPlainText } from '../../lib/plain-text.js';
+import { formatRoomTime } from '../rooms/index.js';
+import { Highlighted } from './highlighted.js';
+import { useMessageSearch } from './use-message-search.js';
+
+export interface SearchPageProps {
+  client: SyncClient;
+  isOnline: boolean;
+  /** `seq`가 있으면 그 메시지부터 보여 줍니다. */
+  onOpen: (roomId: string, seq?: number) => void;
+  onClose: () => void;
+}
+
+/** 방 제목과 대화 내용을 찾습니다. 보관한 채팅도 찾습니다. */
+export function SearchPage({ client, isOnline, onOpen, onClose }: SearchPageProps) {
+  const [text, setText] = useState('');
+  const query = text.trim();
+  const { snapshot } = useSyncExternalStore(client.subscribe, client.getState);
+  const search = useMessageSearch(client, query, isOnline);
+  useBack(true, onClose);
+  // 검색을 열자마자 바로 칠 수 있게 합니다.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+
+  const rooms = snapshot?.rooms ?? [];
+  const titled = query === '' ? [] : rooms.filter(({ title }) => includes(title, query));
+  const titleOf = ({ roomId }: SearchHit) => rooms.find(({ id }) => id === roomId)?.title ?? '채팅';
+  const hits = search.status === 'searching' || search.status === 'done' ? search.hits : [];
+
+  return (
+    <div className="fixed inset-0 z-10 flex flex-col bg-bg pt-[env(safe-area-inset-top)]">
+      <div className="flex items-center gap-1 py-2 pr-4 pl-2">
+        <IconButton label="검색 닫기" icon={<ArrowLeftIcon weight="bold" />} onClick={onClose} />
+        <TextField
+          ref={input}
+          label="채팅 검색"
+          hideLabel
+          type="search"
+          enterKeyHint="search"
+          placeholder="제목이나 대화 내용"
+          className="min-w-0 flex-1"
+          icon={<MagnifyingGlassIcon weight="bold" />}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+        {titled.length > 0 && (
+          <Results name="채팅방">
+            {titled.map(({ id, title, archived }) => (
+              <ListItem
+                key={id}
+                title={<Highlighted text={title} query={query} />}
+                leading={<ChatCircleIcon aria-hidden className="size-6" />}
+                {...(archived && { meta: '보관함' })}
+                onSelect={() => onOpen(id)}
+              />
+            ))}
+          </Results>
+        )}
+        {hits.length > 0 && (
+          <Results name="대화 내용">
+            {hits.map((hit) => (
+              <ListItem
+                key={`${hit.roomId}:${hit.seq}`}
+                title={titleOf(hit)}
+                meta={formatRoomTime(hit.ts)}
+                description={
+                  <span className="line-clamp-3" data-allow-clamp>
+                    {hit.from === 'user' && '나: '}
+                    <Highlighted text={toPlainText(hit.snippet)} query={query} />
+                  </span>
+                }
+                onSelect={() => onOpen(hit.roomId, hit.seq)}
+              />
+            ))}
+          </Results>
+        )}
+        <output className="flex justify-center px-3 text-center text-label text-text-muted">
+          {search.status === 'searching' && hits.length === 0 && <Spinner label="찾는 중" />}
+          {search.status === 'done' &&
+            hits.length + titled.length === 0 &&
+            '찾은 대화가 없어요. 다른 말로 찾아 보세요.'}
+          {search.status === 'failed' && errorMessage(search.error)}
+          {query !== '' && !isOnline && 'PC와 연결되면 대화 내용도 찾아요.'}
+        </output>
+      </div>
+    </div>
+  );
+}
+
+function Results({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="px-3 pb-1 text-label font-bold text-text-muted">{name}</h2>
+      <List aria-label={`찾은 ${name}`}>{children}</List>
+    </section>
+  );
+}
+
+const includes = (title: string, query: string) =>
+  title.normalize('NFC').toLowerCase().includes(query.normalize('NFC').toLowerCase());

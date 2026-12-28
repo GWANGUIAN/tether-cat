@@ -12,6 +12,7 @@ import {
   type RoomEvent,
   type RoomStatus,
   type RoomSummary,
+  type SearchHit,
   reduceRoom,
   type Snapshot,
   type UndoResult,
@@ -310,6 +311,22 @@ export class FakePc {
         const end = request.beforeSeq - 1;
         const limit = Math.min(request.limit, PAGE);
         return { events: this.#room(request.roomId).events.slice(Math.max(0, end - limit), end) };
+      }
+      case 'room.search': {
+        const hits = [...this.rooms].flatMap(([roomId, { events }]) =>
+          events.flatMap((event): SearchHit[] => {
+            const text =
+              event.type === 'message.user'
+                ? event.text
+                : event.type === 'message.assistant'
+                  ? event.markdown
+                  : '';
+            if (!text.includes(request.query)) return [];
+            const from = event.type === 'message.user' ? 'user' : 'assistant';
+            return [{ roomId, seq: event.seq, ts: event.ts, from, snippet: text }];
+          }),
+        );
+        return { hits: hits.toReversed().slice(0, request.limit) };
       }
       case 'files.undo': {
         const result = this.undoResults.shift() ?? { status: 'done', failed: [] };

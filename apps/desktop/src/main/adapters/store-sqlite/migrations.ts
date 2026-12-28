@@ -81,4 +81,27 @@ export const migrations: readonly string[] = [
   `
   ALTER TABLE devices ADD COLUMN notifications TEXT;
   `,
+  // 6: 대화 검색. 글은 `events`에만 두고 여기에는 찾는 데 쓰는 조각만 넣습니다(`search-index.ts`).
+  `
+  CREATE TABLE searchable_messages (
+    id INTEGER PRIMARY KEY,
+    room_id TEXT NOT NULL REFERENCES rooms (id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    ts INTEGER NOT NULL,
+    UNIQUE (room_id, seq)
+  ) STRICT;
+  CREATE VIRTUAL TABLE message_index USING fts5(
+    text, content = '', contentless_delete = 1, tokenize = 'ascii'
+  );
+  CREATE TRIGGER searchable_messages_deleted AFTER DELETE ON searchable_messages BEGIN
+    DELETE FROM message_index WHERE rowid = old.id;
+  END;
+
+  INSERT INTO searchable_messages (room_id, seq, ts)
+    SELECT room_id, seq, body ->> 'ts' FROM events
+    WHERE body ->> 'type' IN ('message.user', 'message.assistant');
+  INSERT INTO message_index (rowid, text)
+    SELECT id, to_index_text(coalesce(body ->> 'text', body ->> 'markdown'))
+    FROM searchable_messages JOIN events USING (room_id, seq);
+  `,
 ];

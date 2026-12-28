@@ -193,6 +193,55 @@ export function describeStore(name: string, open: () => Store): void {
       expect(store.rooms.findByRef(randomUUID())).toBeUndefined();
     });
 
+    describe('검색', () => {
+      const user = (text: string, ts: number, file?: string): NewRoomEvent => ({
+        type: 'message.user',
+        id: randomUUID(),
+        clientMessageId: randomUUID(),
+        ts,
+        text,
+        attachments: file ? [{ name: file, blobId: randomUUID(), size: 1, mime: 'a/b' }] : [],
+      });
+      const search = (query: string, limit = 10) =>
+        store.rooms.search(query, limit).map(({ ts }) => ts);
+
+      beforeEach(() => {
+        const [a, b] = [newRoom(), newRoom()];
+        store.rooms.create(a);
+        store.rooms.create(b);
+        store.rooms.append(
+          a.id,
+          [
+            user('내일 회의록을 정리해 줘', 1),
+            { ...message('**회의**는 3시, 장소는 Seoul입니다.'), ts: 2 },
+            { type: 'message.received', messageId: randomUUID(), id: randomUUID(), ts: 3 },
+          ],
+          {},
+        );
+        store.rooms.append(b.id, [user('이거 봐 줘', 4, '여행 계획.pdf')], {});
+      });
+
+      it.each([
+        ['두 글자', '회의', [2, 1]],
+        ['한 글자', '록', [1]],
+        ['낱말의 중간', '의록', [1]],
+        ['조사가 붙은 말', '장소', [2]],
+        ['떨어진 두 낱말', '정리 내일', [1]],
+        ['대소문자', 'sEOUL', [2]],
+        ['첨부한 파일의 이름', '계획', [4]],
+        ['이어지지 않은 글자', '회록', []],
+        ['없는 말', '저녁', []],
+        ['기호', '"* OR -', []],
+      ])('%s로 찾아 최근 것부터 돌려줍니다', (_, query, expected) => {
+        expect(search(query)).toEqual(expected);
+      });
+
+      it('자모가 분리된 글로도 찾고, 개수를 지킵니다', () => {
+        expect(search('회의'.normalize('NFD'))).toEqual([2, 1]);
+        expect(search('회의', 1)).toEqual([2]);
+      });
+    });
+
     it('설정은 기본값에서 시작하고 바꾼 항목만 저장합니다', () => {
       expect(store.settings.get()).toMatchObject({ theme: 'system', relayUrl: null });
       store.settings.update({ theme: 'dark' });

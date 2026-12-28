@@ -11,6 +11,7 @@ import {
   createAppError,
   type FileRef,
   type Ephemeral,
+  MAX_QUERY_LENGTH,
   type NotificationSettings,
   notificationTargetSchema,
   type MyInfo,
@@ -21,6 +22,8 @@ import {
   type QuestionAnswers,
   type ReceivedRoomEvent,
   roomHistoryResultSchema,
+  type SearchHit,
+  searchResultSchema,
   type Snapshot,
   type UndoResult,
   undoResultSchema,
@@ -53,6 +56,8 @@ import { addDelta, settleAnswers, type StreamingAnswer } from './streaming-answe
 export const PREFETCH_ROOMS = 20;
 export const PREFETCH_EVENTS = 50;
 const PAGE_EVENTS = 50;
+/** 검색 결과로 한 번에 보여 줄 메시지의 수입니다. */
+const SEARCH_LIMIT = 50;
 
 export interface ClientState {
   /** 저장된 내용을 읽었습니다. 이 전에는 빈 목록을 "방이 없음"으로 보여 주지 않습니다. */
@@ -217,6 +222,20 @@ export class SyncClient {
     await this.#request({ type: 'room.update', roomId, ...changes });
   }
 
+  /** PC에 있는 모든 대화에서 찾습니다. 최근 것부터 돌려줍니다. */
+  async searchMessages(query: string): Promise<SearchHit[]> {
+    const { hits } = await this.#online().request(
+      {
+        id: this.#createId(),
+        type: 'room.search',
+        query: query.slice(0, MAX_QUERY_LENGTH),
+        limit: SEARCH_LIMIT,
+      },
+      searchResultSchema,
+    );
+    return hits;
+  }
+
   /** PC의 브라우저에서 로그인을 시작합니다. 결과는 `snapshot`의 연동 상태로 알 수 있습니다. */
   async connectConnector(connectorId: string, method?: string): Promise<void> {
     await this.#request({
@@ -362,7 +381,7 @@ export class SyncClient {
   #createSession(roomId: string): RoomSession {
     const session = new RoomSession(
       roomId,
-      (target) => this.#loadOlder(target),
+      (target, count) => this.#loadOlder(target, count),
       (target) => this.#sessions.delete(target),
     );
     session.setStreaming(this.#answers.get(roomId) ?? []);
@@ -593,13 +612,13 @@ export class SyncClient {
     await this.#fillRoom(roomId);
   }
 
-  async #loadOlder(session: RoomSession): Promise<void> {
-    if (await this.#readOlder(session)) return;
+  async #loadOlder(session: RoomSession, count = PAGE_EVENTS): Promise<void> {
+    if (await this.#readOlder(session, count)) return;
     // 미리 받는 중이면 같은 내용을 두 번 요청하지 않습니다.
     const { firstSeq } = session;
     await this.#filling.get(session.roomId);
     if (session.firstSeq !== firstSeq || firstSeq === undefined || firstSeq <= 1) return;
-    await this.#fetchHistory(session.roomId, firstSeq, PAGE_EVENTS);
+    await this.#fetchHistory(session.roomId, firstSeq, count);
   }
 
   /** 폰에 저장된 이전 대화를 붙입니다. 저장된 것이 없으면 `false`입니다. */

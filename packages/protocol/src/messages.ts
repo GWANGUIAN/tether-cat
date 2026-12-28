@@ -12,6 +12,9 @@ export type PermissionMode = z.infer<typeof permissionModeSchema>;
 /** 거절하며 남기는 지시의 최대 길이입니다. */
 export const MAX_NOTE_LENGTH = 2_000;
 
+/** 한 번에 찾을 수 있는 말의 길이입니다. */
+export const MAX_QUERY_LENGTH = 100;
+
 const connectorIdSchema = z.string().min(1).max(100);
 const connectorIdsSchema = z.array(connectorIdSchema);
 
@@ -47,6 +50,11 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     roomId: uuidSchema,
     beforeSeq: seqSchema,
     limit: z.int().min(1).max(500),
+  }),
+  /** 내 메시지와 답변에서 찾습니다. 결과는 `searchResultSchema`이며 최근 것부터 담습니다. */
+  request('room.search').extend({
+    query: z.string().min(1).max(MAX_QUERY_LENGTH),
+    limit: z.int().min(1).max(100),
   }),
   request('message.send').extend({
     roomId: uuidSchema,
@@ -299,6 +307,18 @@ export const fileWriteResultSchema = z.object({ received: z.int().nonnegative() 
 /** `room.history`의 결과입니다. `beforeSeq` 바로 앞까지의 이벤트를 순번대로 담습니다. */
 export const roomHistoryResultSchema = z.object({ events: z.array(receivedRoomEventSchema) });
 export type RoomHistoryResult = z.infer<typeof roomHistoryResultSchema>;
+
+export const searchHitSchema = z.object({
+  roomId: uuidSchema,
+  seq: seqSchema,
+  ts: timestampSchema,
+  from: z.enum(['user', 'assistant']),
+  /** 찾은 말의 앞뒤입니다. 답변이면 마크다운의 일부입니다. */
+  snippet: z.string(),
+});
+export type SearchHit = z.infer<typeof searchHitSchema>;
+/** `room.search`의 결과입니다. */
+export const searchResultSchema = z.object({ hits: z.array(searchHitSchema) });
 
 /** `files.undo`의 결과입니다. `conflict`면 아무것도 바꾸지 않았습니다. */
 export const undoResultSchema = z.discriminatedUnion('status', [

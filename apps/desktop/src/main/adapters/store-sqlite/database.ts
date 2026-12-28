@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { migrations as allMigrations } from './migrations.js';
+import { defineSearchFunctions } from './search-index.js';
 
 const KEPT_BACKUPS = 5;
 
@@ -28,6 +29,7 @@ export function openDatabase({
   const db = new DatabaseSync(file);
   try {
     db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    defineSearchFunctions(db);
     const version = readVersion(db);
     if (version > migrations.length) {
       throw new NewerDatabaseError(

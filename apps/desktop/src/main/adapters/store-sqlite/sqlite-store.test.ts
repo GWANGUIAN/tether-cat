@@ -100,6 +100,25 @@ describe('마이그레이션', () => {
     store.close();
   });
 
+  it('이미 있던 대화도 검색에서 찾습니다', () => {
+    const old = open(migrations.slice(0, 5));
+    old
+      .prepare(
+        `INSERT INTO rooms (id, title, title_source, status, last_seq, updated_at, pinned, archived,
+          permission_mode, connector_ids, pending_inputs)
+         VALUES (?, '방', 'default', 'done', 1, 1, 0, 0, 'ask', '[]', '[]')`,
+      )
+      .run(room.id);
+    const event = { type: 'message.assistant', markdown: '회의는 3시입니다.', ts: 7 };
+    old
+      .prepare('INSERT INTO events (room_id, seq, body) VALUES (?, 1, ?)')
+      .run(room.id, JSON.stringify({ ...event, roomId: room.id, seq: 1, id: room.id }));
+    old.close();
+    const store = createSqliteStore(open());
+    expect(store.rooms.search('회의', 10)).toMatchObject([{ roomId: room.id, seq: 1, ts: 7 }]);
+    store.close();
+  });
+
   it('중간에 실패하면 이전 버전 그대로 남습니다', () => {
     const old = createSqliteStore(open());
     old.rooms.create({ ...room, connectorIds: [] });

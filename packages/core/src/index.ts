@@ -76,6 +76,7 @@ export { type SecretName, type SecretStore, SecretStoreError } from './ports/sec
 export type {
   Device,
   DeviceStore,
+  MessageEvent,
   NewRoom,
   NewRoomEvent,
   PendingInput,
@@ -88,6 +89,7 @@ export type {
   WorkspaceStore,
 } from './ports/store.js';
 export type { ApprovalAnswer, SecretAnswer } from './rooms/active-run.js';
+export { isMessage, searchableText, toSearchWords } from './rooms/message-search.js';
 export { findRoomFolder, type RoomFolderOptions } from './rooms/room-folder.js';
 export {
   type NewRoomOptions,
