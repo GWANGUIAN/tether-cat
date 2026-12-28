@@ -3,8 +3,10 @@ import { inspectCall } from '../policy/inspect-call.js';
 import { catalog } from './index.js';
 import { gmail } from './gmail.js';
 import { googleCalendar } from './google-calendar.js';
+import { googleDrive } from './google-drive.js';
 
 const risk = (tool: string, input: object = {}) => inspectCall(gmail, tool, input).risk;
+const inspectDrive = (tool: string, input: object) => inspectCall(googleDrive, tool, input);
 const refusal = (tool: string, input: object) => inspectCall(gmail, tool, input).refusal;
 const eventRisk = (input: object) => inspectCall(googleCalendar, 'create_event', input).risk;
 
@@ -75,4 +77,24 @@ describe('Gmail', () => {
 it('참석자가 있는 일정은 발송으로 본다', () => {
   expect(eventRisk({ summary: '점심' })).toBe('change');
   expect(eventRisk({ summary: '점심', attendees: [{ email: 'a@b.c' }] })).toBe('send');
+});
+
+it('드라이브의 공유 설정을 바꾸는 것은 게시로 보고, 공개 링크는 알아볼 수 있게 보여 준다', () => {
+  expect(inspectDrive('update_file', { fileId: 'f', title: '새 이름' }).risk).toBe('change');
+  expect(inspectDrive('update_file', { fileId: 'f', writersCanShare: true }).risk).toBe('publish');
+  const input = { fileId: 'f', role: 'reader', permissionId: 'anyoneWithLink' };
+  expect(inspectDrive('share_file', input).preview().facts).toContainEqual({
+    label: '공유 대상',
+    value: '링크가 있는 모든 사람',
+  });
+});
+
+it('드라이브에 올리는 파일은 크기로, 댓글의 글은 그대로 보여 준다', () => {
+  const base64Content = Buffer.alloc(2048).toString('base64');
+  expect(inspectDrive('create_file', { base64Content }).preview().facts).toEqual([
+    { label: '올릴 파일의 크기', value: '2KB' },
+  ]);
+  expect(inspectDrive('add_comment_reply', { content: '확인했습니다' }).preview().facts).toEqual([
+    { label: '내용', value: '확인했습니다' },
+  ]);
 });

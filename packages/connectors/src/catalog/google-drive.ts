@@ -1,3 +1,4 @@
+import { contentSize, formatValue } from '../policy/format-value.js';
 import { GOOGLE_CHECKED_AT, googleHelp, googleMethods } from './google.js';
 import type { CatalogEntry, ToolRule } from './types.js';
 
@@ -32,7 +33,14 @@ export const googleDrive: CatalogEntry = {
     download_file_content: read('Drive에서 파일을 받는 중'),
     create_file: change('파일 만들기'),
     copy_file: change('파일 복사하기'),
-    update_file: change('파일 고치기'),
+    update_file: {
+      ...change('파일 정보 바꾸기'),
+      // 이름을 바꾸는 도구로 누가 볼 수 있는지도 바꿀 수 있습니다.
+      risk: (input) =>
+        'inheritedPermissionsDisabled' in input || 'writersCanShare' in input
+          ? 'publish'
+          : 'change',
+    },
     upload_file_revision: change('파일의 새 버전 올리기'),
     resolve_comment_thread: change('댓글을 해결됨으로 바꾸기'),
     add_comment_reply: {
@@ -61,6 +69,21 @@ export const googleDrive: CatalogEntry = {
     textContent: '내용',
     role: '권한',
     emailAddress: '공유할 사람',
+    chatSpaceId: '공유할 채팅방',
+    permissionId: {
+      label: '공유 대상',
+      format: (value) =>
+        value === 'anyoneWithLink' ? '링크가 있는 모든 사람' : formatValue(value),
+    },
+    expirationTime: '공유가 끝나는 때',
+    emailMessage: '함께 보낼 글',
+    contentMimeType: '형식',
+    base64Content: { label: '올릴 파일의 크기', format: contentSize },
+    // 댓글의 글일 수도 있어 크기로 줄이지 않습니다.
+    content: '내용',
+    description: '설명',
+    inheritedPermissionsDisabled: '상위 폴더의 공유 권한 끊기',
+    writersCanShare: '편집자가 공유할 수 있음',
   },
   bodyFields: ['textContent'],
   help: googleHelp('Google Drive'),

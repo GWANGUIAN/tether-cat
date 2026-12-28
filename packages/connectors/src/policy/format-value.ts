@@ -19,14 +19,18 @@ const attachmentsSchema = z.array(
   }),
 );
 
+const sizeText = (base64: string) =>
+  `${Math.ceil(Buffer.byteLength(base64, 'base64') / 1024).toLocaleString('ko-KR')}KB`;
+
+/** base64로 담긴 파일은 읽을 수 없으므로 크기로 보여 줍니다. */
+export const contentSize = (value: unknown): string =>
+  typeof value === 'string' ? sizeText(value) : formatValue(value);
+
 /** base64로 담긴 첨부 파일은 이름과 크기로 보여 줍니다. */
 export function attachmentsText(value: unknown): string {
   const parsed = attachmentsSchema.safeParse(value);
   if (!parsed.success) return formatValue(value);
   return parsed.data
-    .map(({ filename, content }) => {
-      const bytes = Buffer.byteLength(content, 'base64');
-      return `${visibleText(filename)} (${Math.ceil(bytes / 1024).toLocaleString('ko-KR')}KB)`;
-    })
+    .map(({ filename, content }) => `${visibleText(filename)} (${sizeText(content)})`)
     .join('\n');
 }
