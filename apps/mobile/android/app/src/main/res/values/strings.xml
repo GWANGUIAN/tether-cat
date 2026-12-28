@@ -1,4 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">TetherCat</string>
+
+    <!-- 푸시에는 이름만 오고 문구는 여기서 고릅니다(apps/relay/src/push/fcm.ts). -->
+    <string name="push_attention_title">A task needs your attention</string>
+    <string name="push_attention_body">Tap to review it.</string>
+    <string name="push_done_title">A task is done</string>
+    <string name="push_done_body">Tap to see the result.</string>
+    <string name="push_failed_title">A task could not be finished</string>
+    <string name="push_failed_body">Tap to see why.</string>
 </resources>

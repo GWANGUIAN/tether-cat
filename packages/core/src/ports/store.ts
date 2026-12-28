@@ -1,4 +1,10 @@
-import type { LastMessage, PermissionMode, RoomEvent, RoomStatus } from '@tethercat/protocol';
+import type {
+  LastMessage,
+  NotificationSettings,
+  PermissionMode,
+  RoomEvent,
+  RoomStatus,
+} from '@tethercat/protocol';
 import type { AppSettings } from '../settings/app-settings.js';
 
 /**
@@ -70,6 +76,8 @@ export interface RoomStore {
   append(roomId: string, events: readonly NewRoomEvent[], changes: RoomChanges): RoomEvent[];
   /** `afterSeq`보다 큰 이벤트를 순번대로 `limit`개까지 돌려줍니다. */
   eventsAfter(roomId: string, afterSeq: number, limit: number): RoomEvent[];
+  /** 이 요청(`requestId`)이나 실행(`runId`)이 있는 방입니다. */
+  findByRef(ref: string): string | undefined;
 }
 
 export interface Workspace {
@@ -102,6 +110,8 @@ export interface Device {
   lastSeenAt?: number;
   /** 해제했지만 중계 서버에는 아직 알리지 못했습니다. 이 폰의 연결은 받지 않습니다. */
   revokedAt?: number;
+  /** 이 폰의 알림 설정입니다. 알림을 켜지 않았으면 없습니다. */
+  notifications?: NotificationSettings;
 }
 
 export interface DeviceStore {

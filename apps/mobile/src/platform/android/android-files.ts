@@ -1,5 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
-import type { LocalFile } from './platform.js';
+import type { LocalFile } from '../platform.js';
 
 /** `FilesPlugin.java`입니다. */
 interface FilesPlugin {

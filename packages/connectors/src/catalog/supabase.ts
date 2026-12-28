@@ -71,6 +71,8 @@ export const supabase: CatalogEntry = {
     'get_publishable_keys',
     'create_edge_function_secret',
     'update_storage_config',
+    'submit_feedback',
+    'delete_feedback',
   ],
   fields: { project_id: '프로젝트', query: 'SQL', name: '이름', files: '파일' },
   bodyFields: ['query', 'files'],

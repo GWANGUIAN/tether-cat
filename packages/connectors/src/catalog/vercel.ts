@@ -16,7 +16,7 @@ export const vercel: CatalogEntry = {
   },
   tools: {
     ...read('프로젝트를 보는 중', 'list_projects', 'get_project', 'list_teams'),
-    ...read('배포를 보는 중', 'list_deployments', 'get_deployment', 'get_deployment_events'),
+    ...read('배포를 보는 중', 'list_deployments', 'get_deployment', 'list_deployment_events'),
     ...read('로그를 보는 중', 'get_runtime_logs', 'get_runtime_errors'),
     ...read('문서를 찾는 중', 'search_vercel_documentation'),
     // 다른 사람이 만든 주소에 내용을 실어 보내는 데 쓰일 수 있어 묻습니다.

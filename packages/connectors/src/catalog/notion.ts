@@ -37,6 +37,8 @@ export const notion: CatalogEntry = {
       'notion-view-version',
       'notion-get-async-task',
       'notion-get-file-content',
+      'notion-get-file-download-urls',
+      'notion-get-data-source-property',
     ),
     ...read(
       '목록을 보는 중',
@@ -51,6 +53,8 @@ export const notion: CatalogEntry = {
       'notion-get-groups',
       'notion-get-self',
       'notion-get-tool-access',
+      'notion-get-sidebar-tabs',
+      'notion-get-enabled-skills',
     ),
     ...read(
       '일정을 보는 중',
@@ -62,6 +66,9 @@ export const notion: CatalogEntry = {
     ),
     ...change('페이지 만들기', 'notion-create-pages'),
     ...change('페이지 고치기', 'notion-update-page'),
+    ...change('파일 올리기', 'notion-create-attachment', 'notion-create-file-upload'),
+    ...change('회의록 만들기', 'notion-create-meeting-note'),
+    ...change('즐겨찾기 바꾸기', 'notion-update-page-favorites'),
     ...change('페이지 옮기기', 'notion-move-pages'),
     ...change('페이지 복제하기', 'notion-duplicate-page'),
     ...change('페이지 되돌리기', 'notion-restore-pages', 'notion-restore-version'),
@@ -88,7 +95,11 @@ export const notion: CatalogEntry = {
     'notion-send-message-to-session',
     'notion-stop-session',
     'notion-wait-session',
+    // 다음 작업의 지시를 바꿉니다.
     'notion-update-enabled-skills',
+    'notion-update-skill-settings',
+    'notion-convert-page-to-skill',
+    'notion-complete-mcp-setup',
     'notion-upload-skill',
   ],
   fields: {

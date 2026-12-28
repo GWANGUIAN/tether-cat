@@ -21,6 +21,12 @@ export { diffFile, type FileVersions } from './changes/diff-file.js';
 export { needsCare } from './changes/file-rules.js';
 export { checkPeerVersion, type PeerVersionResult } from './check-peer-version.js';
 export {
+  Notifier,
+  type NotifierOptions,
+  type NotifyResult,
+  type PhoneNotification,
+} from './notifications/notifier.js';
+export {
   createPhoneRequests,
   type ExecutablePhoneRequest,
   type PhoneRequestsOptions,

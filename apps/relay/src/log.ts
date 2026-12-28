@@ -14,7 +14,10 @@ export interface RelayLogEntry {
     | 'device.revoked'
     | 'connection.rejected'
     | 'pairing.opened'
-    | 'pairing.lookup';
+    | 'pairing.lookup'
+    | 'push.registered'
+    | 'push.unregistered'
+    | 'push.sent';
   deviceId?: string;
   role?: string;
   reason?: string;

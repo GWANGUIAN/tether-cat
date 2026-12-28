@@ -15,13 +15,15 @@ production은 `workers.dev` 주소를 끄고 `relay.tethercat.app`만 씁니다.
 
 ## 새 환경 만들기
 
-없는 Worker에는 비밀 값을 먼저 넣을 수 없어, 처음 한 번은 자동 배포 대신 이 명령을 씁니다. 등록 키를 만들어 `%USERPROFILE%\.tethercat\setup\relay-<환경>-registration-key.txt`에 저장하고 Worker에 넣으면서 배포합니다. 값은 출력하지 않습니다. **production은 이 명령을 먼저 실행해야 자동 배포가 됩니다.**
+없는 Worker에는 비밀 값을 먼저 넣을 수 없어, 처음 한 번은 자동 배포 대신 이 명령을 씁니다. 등록 키와 웹 푸시 키를 만들어 `%USERPROFILE%\.tethercat\setup\`의 `relay-<환경>-registration-key.txt`와 `relay-<환경>-vapid-key.json`에 저장하고, 같은 폴더의 `firebase-service-account.json`과 함께 Worker에 넣으면서 배포합니다. 값은 출력하지 않습니다. **production은 이 명령을 먼저 실행해야 자동 배포가 됩니다.**
 
 ```powershell
 pnpm run setup production
 ```
 
-등록 키를 바꾸려면 파일을 지우고 다시 실행합니다. 이미 등록한 PC와 폰에는 영향이 없습니다.
+등록 키를 바꾸려면 파일을 지우고 다시 실행합니다. 이미 등록한 PC와 폰에는 영향이 없습니다. 웹 푸시 키를 바꾸면 아이폰은 앱을 다시 열 때까지 알림을 받지 못합니다.
+
+**S15 이전에 만든 환경도 이 명령을 한 번 더 실행해야 합니다.** 푸시의 비밀 값(`FCM_SERVICE_ACCOUNT`, `VAPID_PRIVATE_KEY`)이 없으면 자동 배포가 실패합니다.
 
 ## 동작 확인
 

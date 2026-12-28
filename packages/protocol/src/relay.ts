@@ -89,8 +89,46 @@ export const relayErrorCodeSchema = z.enum([
   /** 다른 PC가 같은 코드를 쓰고 있습니다. 새 코드를 만들어야 합니다. */
   'CODE_UNAVAILABLE',
   'DEVICE_LIMIT',
+  /** 폰이 알림을 켜지 않았거나, 만료됐거나, 푸시 서버가 받지 않았습니다. */
+  'PUSH_UNAVAILABLE',
 ]);
 export type RelayErrorCode = z.infer<typeof relayErrorCodeSchema>;
+
+/** 푸시로 알릴 일의 종류입니다. 화면의 문구는 종류로만 정합니다. */
+export const pushKindSchema = z.enum(['attention', 'done', 'failed']);
+export type PushKind = z.infer<typeof pushKindSchema>;
+
+const base64Url = (bytes: number) =>
+  z.string().regex(new RegExp(`^[A-Za-z0-9_-]{${Math.ceil((bytes * 4) / 3)}}$`));
+
+/**
+ * 구독 주소는 폰이 보내는 값이라 Apple의 푸시 서버만 허용합니다. 확인하지 않으면 중계 서버가 임의의
+ * 주소를 부르게 됩니다.
+ */
+export function isApplePushEndpoint(value: string): boolean {
+  // `URL`마다 해석이 다를 수 있는 글자(`@`, `\\`, `:`)는 정규식에서 모두 거부합니다.
+  return /^https:\/\/(?:[a-z0-9-]+\.)+push\.apple\.com\/[A-Za-z0-9_\-./~%=]+$/.test(value);
+}
+
+/** 폰 하나로 푸시를 보낼 곳입니다. */
+export const pushTargetSchema = z.discriminatedUnion('service', [
+  z.object({ service: z.literal('fcm'), token: z.string().regex(/^[\w:%.~=-]{1,1024}$/) }),
+  z.object({
+    service: z.literal('webpush'),
+    endpoint: z.string().max(1024).refine(isApplePushEndpoint),
+    p256dh: base64Url(65),
+    auth: base64Url(16),
+  }),
+]);
+export type PushTarget = z.infer<typeof pushTargetSchema>;
+
+/** 폰 → 중계 서버. 자신의 푸시 주소를 등록하고 지웁니다. */
+const phoneRelayRequestSchemas = [
+  z.object({ type: z.literal('push.register'), id: uuidSchema, target: pushTargetSchema }),
+  z.object({ type: z.literal('push.unregister'), id: uuidSchema }),
+] as const;
+export const phoneRelayRequestSchema = z.discriminatedUnion('type', phoneRelayRequestSchemas);
+export type PhoneRelayRequest = z.infer<typeof phoneRelayRequestSchema>;
 
 /** PC → 중계 서버. `id`가 같은 `ack`나 `error`로 답합니다. */
 const relayRequestSchemas = [
@@ -109,6 +147,16 @@ const relayRequestSchemas = [
     code: pairingCodeSchema.optional(),
   }),
   z.object({ type: z.literal('pairing.close'), id: uuidSchema }),
+  /** 내용 없이 종류와 임의의 식별자만 보냅니다. */
+  z.object({
+    type: z.literal('push.request'),
+    id: uuidSchema,
+    to: deviceIdSchema,
+    kind: pushKindSchema,
+    ref: uuidSchema,
+    /** 앱 아이콘에 표시할, 답을 기다리는 요청의 수입니다. */
+    badge: z.int().min(0).max(99),
+  }),
 ] as const;
 export const relayRequestSchema = z.discriminatedUnion('type', relayRequestSchemas);
 export type RelayRequest = z.infer<typeof relayRequestSchema>;
@@ -126,13 +174,7 @@ export const relayMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('auth.ok') }),
   z.object({ type: z.literal('presence'), deviceId: deviceIdSchema, online: z.boolean() }),
-  /** 내용 없이 종류와 임의의 식별자만 보냅니다. */
-  z.object({
-    type: z.literal('push.request'),
-    to: deviceIdSchema,
-    kind: z.enum(['attention', 'done']),
-    ref: uuidSchema,
-  }),
+  ...phoneRelayRequestSchemas,
   ...relayRequestSchemas,
   z.object({ type: z.literal('ack'), id: uuidSchema }),
   z.object({ type: z.literal('error'), code: relayErrorCodeSchema, id: uuidSchema.optional() }),
@@ -148,10 +190,19 @@ export const registerPcRequestSchema = z.object({
 export const pairingLookupRequestSchema = z.object({ code: pairingCodeSchema });
 export const pairingLookupResponseSchema = z.object({ pcDeviceId: deviceIdSchema });
 
+/** `GET /v1/push`. 이 중계 서버가 보낼 수 있는 푸시입니다. 이전 버전의 서버에는 이 주소가 없습니다. */
+export const pushSupportSchema = z.object({
+  fcm: z.boolean(),
+  /** 웹 푸시를 구독할 때 쓰는 공개 키입니다. */
+  vapidPublicKey: base64Url(65).optional(),
+});
+export type PushSupport = z.infer<typeof pushSupportSchema>;
+
 /** 기기가 WebSocket으로 접속하는 경로입니다. */
 export const connectPath = (pcDeviceId: DeviceId) => `/v1/pcs/${pcDeviceId}/connect`;
 export const REGISTER_PC_PATH = '/v1/pcs';
 export const PAIRING_LOOKUP_PATH = '/v1/pairing/lookup';
+export const PUSH_SUPPORT_PATH = '/v1/push';
 
 function uuidToBytes(uuid: string): Uint8Array {
   const hex = uuid.replaceAll('-', '');

@@ -92,10 +92,10 @@ claude.ai 커넥터만으로 쓸 수 있으므로 **1번만 하면 됩니다.** 
 ## Firebase (S15 전)
 
 1. Firebase에서 새 프로젝트를 만듭니다. Google Analytics는 필요 없습니다.
-2. Android 앱을 추가하고 패키지 이름에 `com.tethercat.app`을 입력합니다.
-3. `google-services.json`을 받아 `apps/mobile/android/app/`에 둡니다.
+2. Android 앱 두 개를 추가합니다. 패키지 이름은 `com.tethercat.app`과 디버그용 `com.tethercat.app.debug`입니다.
+3. `google-services.json`을 받아 `apps/mobile/android/app/`에 둡니다. 커밋되지 않으므로 **작업 폴더(worktree)마다** 둡니다. 없으면 알림이 빠진 앱이 만들어집니다.
 4. 프로젝트 설정 → 서비스 계정에서 새 비공개 키를 만들고 `%USERPROFILE%\.tethercat\setup\firebase-service-account.json`에 둡니다. **저장소 안에 두지 마세요.**
-5. S15에서 Worker에 등록하고 푸시를 확인하면 이 파일을 지웁니다.
+5. staging과 production에 `pnpm --filter @tethercat/relay run setup <환경>`을 모두 실행하고 푸시를 확인한 뒤 이 파일을 지웁니다. production을 배포하기 전에 지우면 키를 새로 만들어야 합니다.
 
 ## 배포 (S18 전)
 

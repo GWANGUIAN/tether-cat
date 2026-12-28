@@ -45,7 +45,7 @@ export function InstallScreen({ device }: { device: Device }) {
   return (
     <Guide
       title={`${appName}을 홈 화면에 추가해 주세요`}
-      description="추가한 뒤 홈 화면에서 열어야 PC와 연결할 수 있습니다."
+      description="추가한 뒤 홈 화면에서 열어야 PC와 연결하고 알림을 받을 수 있습니다."
     >
       <InstallSteps
         label="홈 화면에 추가하는 방법"

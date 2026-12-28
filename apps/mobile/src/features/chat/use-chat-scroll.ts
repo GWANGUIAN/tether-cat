@@ -2,7 +2,6 @@ import type { ReadingPosition, RoomOpening } from '@tethercat/client';
 import {
   type RefObject,
   useCallback,
-  useEffect,
   useEffectEvent,
   useLayoutEffect,
   useRef,
@@ -148,15 +147,4 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
   }, [scroller]);
 
   return { ...place, scrollToBottom };
-}
-
-/** 앱이 화면에 보이는 동안만 `true`입니다. */
-export function usePageVisible(): boolean {
-  const [visible, setVisible] = useState(() => !document.hidden);
-  useEffect(() => {
-    const update = () => setVisible(!document.hidden);
-    document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
-  }, []);
-  return visible;
 }
