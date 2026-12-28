@@ -1,12 +1,13 @@
 # 데이터 규격
 
-`packages/protocol`의 출발점입니다. S04에서 zod 스키마로 만들며, 그 뒤에는 **코드가 기준**입니다. 이름이나 구조가 바뀌면 이 문서도 고칩니다.
+`packages/protocol/src`에 zod 스키마로 구현했으며 **코드가 기준**입니다. 이 문서는 필드 전체가 아니라 규칙과 이유를 설명합니다. 이름이나 구조가 바뀌면 이 문서도 고칩니다.
 
 ## 공통 규칙
 
 - ID는 UUID, 시간은 Unix 밀리초, 금액처럼 표시만 하는 값은 문자열을 씁니다.
-- 연결할 때 `protocolVersion`을 교환합니다. 주 버전이 다르면 업데이트 안내를 띄웁니다.
-- 모르는 필드는 무시하고, 모르는 이벤트와 카드는 `fallbackText`로 표시합니다.
+- 연결할 때 **핸드셰이크 안에서** `protocolVersion`을 교환합니다. 주 버전이 다르면 다른 메시지를 읽기 전에 멈추고 업데이트 안내를 띄웁니다.
+- 모르는 필드는 무시하고, 모르는 이벤트와 카드는 `fallbackText`로 표시합니다. 받을 때는 `received*` 스키마를, 만들 때는 엄격한 스키마를 씁니다.
+- 새 이벤트나 카드 종류를 더할 때는 부 버전을, 요청이나 `snapshot`의 선택 값(enum)을 더할 때는 주 버전을 올립니다. 뒤의 경우 이전 버전이 메시지 전체를 읽지 못합니다.
 - 상태를 바꾸는 요청에는 `id`를 넣습니다. 같은 `id`를 다시 받으면 실행하지 않고 이전 결과를 돌려줍니다.
 
 ## 1. 바깥 봉투
@@ -16,12 +17,18 @@
 ```ts
 type Frame = {
   v: 1;
+  from: DeviceId;    // 보낸 기기. 중계 서버가 인증한 기기와 같은지 확인
   to: DeviceId;
   sid: string;       // 연결 세션 ID
-  n: number;         // 재전송 방지 번호
-  ct: Uint8Array;    // 암호화된 내용
+  n: number;         // 재전송 방지 번호. 방향마다 0부터 1씩 증가
+  ct: Uint8Array;    // 암호화된 내용. 최대 65,535바이트
 };
 ```
+
+- WebSocket에서 봉투는 바이너리(`encodeFrame`), 중계 서버 자체 메시지는 JSON 문자열로 보냅니다.
+- PC가 여러 폰을 받으려면 핸드셰이크 전에도 답할 곳을 알아야 해서 `from`을 두었습니다.
+- `ct`가 비어 있으면 "이 세션을 더 쓸 수 없으니 다시 연결하라"는 알림입니다. PC 앱이 다시 켜져 키가 없을 때도 보내야 하므로 인증하지 않습니다. 위조해도 연결을 끊는 것 이상은 할 수 없습니다.
+- 살아 있는지 확인하는 신호와 큰 메시지 나누기는 암호문 안에서 `link`가 처리합니다. 메시지 하나는 최대 8MB입니다.
 
 중계 서버 자체 메시지는 `auth.challenge`, `auth.proof`, `presence`, `push.request`, `error`뿐입니다. `push.request`에는 종류(`attention`/`done`)와 임의의 식별자만 넣습니다.
 
@@ -29,17 +36,20 @@ type Frame = {
 
 | 종류 | 주요 필드 |
 |---|---|
-| `sync.start` | `protocolVersion`, `cursors: { [roomId]: seq }` |
+| `sync.start` | `cursors: { [roomId]: seq }`. `snapshot`으로 답함 |
 | `room.create` | `workspaceId?`, `permissionMode`, `connectorIds` |
 | `room.update` | `roomId`, `title?`, `pinned?`, `archived?`, `permissionMode?`, `connectorIds?`, `model?` |
 | `room.history` | `roomId`, `beforeSeq`, `limit` |
 | `message.send` | `roomId`, `text`, `attachments`, `delivery: 'next' \| 'now'` |
 | `run.interrupt` | `roomId`, `runId` |
 | `approval.respond` | `requestId`, `decision: 'allow' \| 'deny'`, `note?` |
-| `question.respond` | `requestId`, `answers` |
-| `secret.respond` | `requestId`, `values` 또는 `cancelled`. **저장과 로그 금지** |
+| `question.respond` | `requestId`, `answers: { [questionId]: string[] }` |
+| `secret.respond` | `requestId`, `response`(`values` 또는 `cancelled`). **저장과 로그 금지.** 로그에는 `describeRequest`만 사용 |
 | `browser.watch` | `roomId`, `enabled` |
-| `file.read` | `blobId`, `offset` |
+| `file.read` | `blobId`, `offset`. 조각 하나를 `blob.chunk`로 답함 |
+
+- `sync.start`, `room.history`, `file.read`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다.
+- PC는 요청을 실행하기 전에 `id`를 기록합니다(`RequestLedger`). 실행 중에 앱이 꺼진 요청은 다시 실행하지 않고 `RUN_FAILED`로 답합니다.
 
 폴더, 연동, 기기, 예약 작업의 요청은 해당 세션에서 같은 규칙으로 추가합니다.
 
@@ -48,14 +58,21 @@ type Frame = {
 | 종류 | 내용 |
 |---|---|
 | `response` | 요청 `id`와 성공 결과 또는 `AppError` |
-| `snapshot` | 방 목록, 폴더, 연동 상태, 대기 중인 요청, PC 상태 |
+| `snapshot` | 방 목록, 폴더, 연동 상태, 대기 중인 요청, PC 상태. `sync.start`의 답이면 `syncId`가 있음 |
 | `room.event` | 저장되는 `RoomEvent` |
-| `ephemeral` | `text.delta`, `browser.frame`, `activity`. 저장하지 않음 |
-| `blob.chunk` | 이미지와 파일 조각. 마지막에 SHA-256으로 확인 |
+| `ephemeral` | `text.delta`, `browser.frame`, `activity`를 약 80ms 단위로 묶은 `items`. 저장하지 않음 |
+| `blob.chunk` | 이미지와 파일 조각. 마지막에 SHA-256으로 확인. 실패하면 대신 `response`로 오류를 보냄 |
+
+**이어받기**
+- 방 요약에는 `lastSeq`가 있습니다. 폰이 아는 방은 `cursors` 다음부터, 모르는 방은 `lastSeq` 다음부터 이벤트를 보냅니다. 그 이전 기록은 `room.history`로 받습니다.
+- 폰은 모르는 방의 시작 순번(`onRoomStart`)도 저장합니다. 저장하지 않으면 첫 이벤트를 받기 전에 앱이 다시 켜졌을 때 이벤트가 빠집니다.
+- `cursors`가 `lastSeq`보다 크면 PC의 기록이 이전으로 돌아간 것입니다. 폰은 그 방의 저장된 이벤트를 버립니다.
+- 파일은 폰이 조각을 하나씩 요청합니다. 큰 파일을 받는 동안에도 채팅이 막히지 않고, 끊기면 받은 곳부터 이어집니다.
+- `browser.frame`은 그림 대신 `blobId`만 보냅니다. 폰이 준비됐을 때만 받아 가므로 느린 연결에서 화면이 쌓이지 않습니다.
 
 ## 4. RoomEvent
 
-공통 필드는 `roomId`, `seq`, `id`, `runId?`, `ts`입니다.
+공통 필드는 `roomId`, `seq`, `id`, `runId?`, `ts`, `fallbackText?`입니다. `seq`는 방마다 1부터 빈 번호 없이 늘어납니다. `run.*`, `step.*`, `plan.updated`에는 `runId`가 꼭 있습니다.
 
 | 종류 | 주요 필드 |
 |---|---|
@@ -127,6 +144,7 @@ type AppError = { code: ErrorCode; message: string; retryable: boolean; action?:
 | `USAGE_LIMIT` | 초기화 시각이 있으면 표시하고 다시 시도 제공 |
 | `RUN_FAILED`, `RUN_TIMEOUT` | 다시 시도 |
 | `REQUEST_EXPIRED` | 다시 요청 |
+| `PAIRING_FAILED` | PC에서 QR이나 코드를 새로 만들기 |
 | `PERMISSION_DENIED`, `PATH_NOT_ALLOWED` | 권한이나 폴더 설정으로 이동 |
 | `CONNECTOR_AUTH_REQUIRED` | 연동 다시 연결 |
 | `BROWSER_UNAVAILABLE` | PC의 Chrome 상태 확인 |
