@@ -1,0 +1,38 @@
+import type { ConnectionMethod } from './types.js';
+
+export const GOOGLE_CHECKED_AT = '2026-12-29';
+
+/** 구글의 세 서비스는 연결 방법이 같습니다. claude.ai 커넥터를 권하고, 직접 등록한 앱도 쓸 수 있습니다. */
+export const googleMethods = (service: string, scopes: readonly string[]): ConnectionMethod[] => [
+  { kind: 'claude-ai', host: `${service}mcp.googleapis.com` },
+  {
+    kind: 'remote-mcp',
+    url: `https://${service}mcp.googleapis.com/mcp/v1`,
+    oauth: {
+      issuer: 'https://accounts.google.com',
+      scopes: [
+        'openid',
+        'email',
+        ...scopes.map((scope) => `https://www.googleapis.com/auth/${scope}`),
+      ],
+      client: {
+        group: 'google',
+        name: '구글 클라이언트',
+        help: [
+          'Google Cloud에서 프로젝트를 만들고 쓸 서비스의 API와 MCP 서버를 켭니다.',
+          '데스크톱 앱 클라이언트를 만들 때 "Use this client for an AI-powered agent"를 고릅니다.',
+          '클라이언트 ID와 보안 비밀번호를 여기에 넣습니다. 이 PC에만 암호화해 보관합니다.',
+          '동의 화면이 "테스트" 상태면 7일마다 다시 로그인해야 합니다.',
+        ],
+      },
+      // 갱신 토큰을 받아야 매시간 다시 로그인하지 않습니다.
+      authorizeParams: { access_type: 'offline', prompt: 'consent' },
+    },
+  },
+];
+
+export const googleHelp = (name: string): string[] => [
+  `claude.ai의 설정 > 커넥터에서 ${name} 연결을 마친 뒤 여기에서 연결을 누릅니다.`,
+  '로그인이 풀리면 claude.ai에서 다시 연결합니다.',
+  '여기에서 해제해도 claude.ai의 연결은 그대로 남습니다.',
+];

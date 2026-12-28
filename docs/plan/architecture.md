@@ -92,7 +92,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
       agent  → 승인 확인을 거쳐 SDK 도구로 변환
 ```
 
-이렇게 하면 브라우저와 연동 코드는 Agent SDK를 모르고, 승인도 한곳에서 처리됩니다. 원격 MCP는 `connectors`가 만든 연결 설정과 위험도 분류를 `agent`에 전달합니다.
+이렇게 하면 브라우저와 연동 코드는 Agent SDK를 모르고, 승인도 한곳에서 처리됩니다. 원격 MCP도 `connectors`가 직접 연결해 `AgentTool`로 만들므로 토큰이 Agent SDK에 가지 않습니다. claude.ai 커넥터만 `agent`가 연결하며, `connectors`가 넘긴 위험도 분류로 확인합니다([ADR 0013](../adr/0013-connectors.md)).
 
 ## 상태와 이벤트
 

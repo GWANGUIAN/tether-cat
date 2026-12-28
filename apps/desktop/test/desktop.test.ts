@@ -65,6 +65,8 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
   const claude: { account: ClaudeAccount } = { account: { signedIn: false } };
   let launchAtLogin = false;
   const windowCalls: string[] = [];
+  /** PC에 띄운 확인 창입니다. 첫 번째는 거절합니다. */
+  const confirmed: string[] = [];
 
   const app = bootstrap({
     appName: '테더캣',
@@ -77,12 +79,16 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     shell: {
       pickFolder: async () => picked.path,
       openFolder: async () => {},
+      openUrl: async () => {},
       applyTheme: () => {},
       launchAtLogin: () => launchAtLogin,
       setLaunchAtLogin: (enabled) => {
         launchAtLogin = enabled;
       },
-      confirm: async () => true,
+      confirm: async ({ detail }) => {
+        confirmed.push(detail);
+        return confirmed.length > 1;
+      },
       chooseCloseAction: async () => undefined,
       hideWindow: () => void windowCalls.push('hide'),
       notifyHidden: () => {},
@@ -102,6 +108,16 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
         logout: async () => {
           claude.account = { signedIn: false };
         },
+      },
+      claudeConnectors: {
+        list: async () => [
+          {
+            id: 'c1',
+            url: 'https://gmailmcp.googleapis.com/mcp/v1',
+            name: 'Gmail',
+            status: 'connected',
+          },
+        ],
       },
       network: {
         registerPc: async (_url, key, identity) => {
@@ -161,6 +177,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     picked,
     claude,
     windowCalls,
+    confirmed,
     invoke: (method: IpcMethod, input?: unknown) =>
       dispatch(method, app.handlers[method], input, log),
     state: async () => appStateSchema.parse(await app.handlers.getState(undefined)),
@@ -683,5 +700,52 @@ describe('IPC', () => {
     const result = await app.invoke('readLog');
     expect(result).toMatchObject({ ok: false, error: { code: 'INTERNAL' } });
     expect(JSON.stringify(result)).not.toContain('내부 정보');
+  });
+});
+
+describe('연동', () => {
+  it('claude.ai에 연결한 것을 찾아 켜고, 켠 방에만 넘긴다', async () => {
+    const app = await restart();
+    expect(await app.invoke('connectConnector', { id: 'google-gmail' })).toMatchObject({
+      ok: true,
+    });
+    await vi.waitFor(async () =>
+      expect((await app.state()).connectors.items[0]?.status).toBe('connected'),
+    );
+    const work = async (connectorIds: string[]) => {
+      const { id } = app.rooms.create({ permissionMode: 'ask', connectorIds });
+      await app.rooms.send({
+        roomId: id,
+        text: '메일 찾아 줘',
+        delivery: 'next',
+        clientMessageId: randomUUID(),
+      });
+      await vi.waitFor(() => expect(app.store.rooms.get(id)?.status).toBe('done'));
+      return app.runner.requests.at(-1)?.connectors?.hosted.map(({ key }) => key);
+    };
+    expect(await work(['google-gmail'])).toEqual(['google_gmail']);
+    expect(await work([])).toBeUndefined();
+  });
+
+  it('로컬 명령은 PC의 확인 창에서 허용해야 추가한다', async () => {
+    const app = await restart();
+    const input = { name: '내 도구', command: `"${process.execPath}" -e "process.exit()"` };
+    expect(await app.invoke('addLocalConnector', input)).toMatchObject({ value: { added: false } });
+    expect(app.confirmed[0]).toContain(`${process.execPath}\n-e\nprocess.exit()`);
+    expect((await app.state()).connectors.custom).toEqual([]);
+    expect(await app.invoke('addLocalConnector', input)).toMatchObject({ value: { added: true } });
+    expect((await app.state()).connectors.custom).toHaveLength(1);
+  });
+
+  it('등록한 앱의 값은 암호화한 파일에만 남긴다', async () => {
+    const app = await restart();
+    const input = { group: 'google', id: 'client-id-for-test', secret: 'client-secret-for-test' };
+    expect(await app.invoke('registerConnectorClient', input)).toMatchObject({ ok: true });
+    const state = await app.state();
+    expect(state.connectors.clients[0]?.registered).toBe(true);
+    const files = readdirSync(app.dataDir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name)).toString('latin1'));
+    expect(JSON.stringify(state) + files.join('')).not.toMatch(/client-(id|secret)-for-test/);
   });
 });

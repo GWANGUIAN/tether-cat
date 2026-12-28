@@ -74,6 +74,9 @@ importers:
       '@tethercat/browser':
         specifier: workspace:*
         version: link:../../packages/browser
+      '@tethercat/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@tethercat/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -372,6 +375,9 @@ importers:
       '@tethercat/client':
         specifier: workspace:*
         version: link:../packages/client
+      '@tethercat/connectors':
+        specifier: workspace:*
+        version: link:../packages/connectors
       '@tethercat/core':
         specifier: workspace:*
         version: link:../packages/core
@@ -408,6 +414,9 @@ importers:
       '@anthropic-ai/claude-agent-sdk':
         specifier: 0.3.358
         version: 0.3.358(@anthropic-ai/sdk@1.25.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(zod@4.6.7)
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.3
+        version: 1.32.3(zod@4.6.7)
       '@tethercat/core':
         specifier: workspace:*
         version: link:../core
@@ -468,6 +477,31 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+
+  packages/connectors:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.3
+        version: 1.32.3(zod@4.6.7)
+      '@tethercat/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tethercat/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

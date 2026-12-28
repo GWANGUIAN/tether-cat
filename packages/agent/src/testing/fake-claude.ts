@@ -10,7 +10,7 @@ export type FakeReply = readonly (string | { tool: string; input: unknown })[];
 
 const apiRequest = z.object({
   model: z.string(),
-  tools: z.array(z.object({ name: z.string() })).default([]),
+  tools: z.array(z.object({ name: z.string(), input_schema: z.unknown() })).default([]),
   messages: z.array(z.object({ role: z.string(), content: z.unknown() })),
 });
 type ApiRequest = z.output<typeof apiRequest>;

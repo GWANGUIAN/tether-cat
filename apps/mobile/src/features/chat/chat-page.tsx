@@ -47,7 +47,10 @@ export function ChatPage({
   const queued = useSyncExternalStore(client.outbox.subscribe, client.outbox.getMessages);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [openedRun, setOpenedRun] = useState<{ id: string; tab: RunTab }>();
-  const [choice, setChoice] = useNewChatChoice(snapshot?.workspaces ?? []);
+  const [choice, setChoice] = useNewChatChoice(
+    snapshot?.workspaces ?? [],
+    snapshot?.connectors ?? [],
+  );
   const toast = useToast();
   const [, notifications] = useNotifications();
   useBack(true, onBack);
@@ -134,6 +137,7 @@ export function ChatPage({
             isNew && (
               <NewChatChips
                 workspaces={snapshot?.workspaces ?? []}
+                connectors={snapshot?.connectors ?? []}
                 choice={choice}
                 onChange={setChoice}
               />

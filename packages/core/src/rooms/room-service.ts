@@ -16,6 +16,7 @@ import type { AgentTool } from '../agent/agent-tool.js';
 import type { ChangeStore } from '../changes/change-store.js';
 import type { AgentRunner } from '../ports/agent-runner.js';
 import type { BrowserPort } from '../ports/browser.js';
+import type { ConnectorPort } from '../ports/connectors.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
 import type { Room, RoomStore, SettingsStore } from '../ports/store.js';
@@ -46,6 +47,7 @@ export interface RoomServiceOptions {
   /** 작업이 바꾼 파일의 원래 내용을 보관합니다. */
   changes: ChangeStore;
   browser?: BrowserPort;
+  connectors?: ConnectorPort;
   findFolder: ActiveRunDeps['findFolder'];
   /** 저장한 뒤에 순번대로 부릅니다. */
   onEvent: (event: RoomEvent) => void;
@@ -192,7 +194,7 @@ export class RoomService {
     return this.#require(id);
   }
 
-  /** 모델은 다음 실행부터, 권한은 하던 작업의 다음 도구부터 적용됩니다. */
+  /** 모델과 연동은 다음 실행부터, 권한은 하던 작업의 다음 도구부터 적용됩니다. */
   update(roomId: string, { title, ...changes }: RoomUpdate): void {
     if (title === undefined) this.#rooms.update(roomId, changes);
     else {

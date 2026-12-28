@@ -12,6 +12,7 @@ const ready: AppState = {
   pairing: { status: 'idle' },
   claude: { account: { status: 'signed_in' }, login: { phase: 'idle' } },
   browser: { installed: true },
+  connectors: { items: [], custom: [], clients: [] },
   workspaces: [],
   work: { running: 0, queued: 0, approvals: 0, paused: false },
   settings: { theme: 'system', closeAction: 'ask', launchAtLogin: false, blockedSites: [] },

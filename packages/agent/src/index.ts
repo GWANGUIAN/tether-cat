@@ -14,5 +14,6 @@ export {
   type LoginMode,
   type LoginProcess,
 } from './claude-cli.js';
+export { createClaudeConnectorDirectory } from './claude-connectors.js';
 export { createClaudeEnv } from './claude-env.js';
 export { type ClaudeRunnerOptions, createClaudeRunner } from './runner/claude-runner.js';

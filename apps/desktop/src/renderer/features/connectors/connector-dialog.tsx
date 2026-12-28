@@ -1,0 +1,113 @@
+import type { ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
+import { Button, ConnectorDetail, DialogContent } from '@tethercat/ui';
+import { useState } from 'react';
+import type { AppState } from '../../../shared/app-state.js';
+import { desktop, unwrap, useAction } from '../../lib/desktop.js';
+import { ClientForm } from './client-form.js';
+import { tileState } from './tile-state.js';
+
+export interface ConnectorDialogProps {
+  connector: ConnectorSummary;
+  clients: AppState['connectors']['clients'];
+  /** 직접 추가한 연동의 주소나 명령입니다. */
+  customTarget: string | undefined;
+  onClose: () => void;
+}
+
+/** 연동 하나를 연결, 시험, 해제합니다. */
+export function ConnectorDialog({
+  connector,
+  clients,
+  customTarget,
+  onClose,
+}: ConnectorDialogProps) {
+  const { id, name, description, account, problem, permissions = [], help = [] } = connector;
+  const { methods = [], connecting = false, status } = connector;
+  const [result, setResult] = useState<ConnectorTestResult>();
+  const [isRegistering, setIsRegistering] = useState(false);
+  const connect = useAction(async (method?: string) => {
+    setResult(undefined);
+    await unwrap(desktop.connectConnector({ id, ...(method !== undefined && { method }) }));
+  });
+  const test = useAction(async () => {
+    setResult(undefined);
+    setResult(await unwrap(desktop.testConnector({ id })));
+  });
+  const disconnect = useAction(async () => {
+    setResult(undefined);
+    await unwrap(desktop.disconnectConnector({ id }));
+  });
+  const remove = useAction(async () => {
+    await unwrap(desktop.removeConnector({ id }));
+    onClose();
+  });
+  const client = clients.find(({ registered }) => !registered);
+  const isConnected = status === 'connected';
+
+  return (
+    <DialogContent title={name} closeLabel="닫기">
+      <ConnectorDetail
+        {...tileState(connector)}
+        description={description}
+        account={account}
+        problem={problem}
+        result={result}
+        waiting={connecting ? '연결하고 있어요. 브라우저가 열리면 로그인해 주세요.' : undefined}
+        sections={[
+          ...permissions,
+          { title: '연결 방법', items: help },
+          { title: '연결할 곳', items: customTarget === undefined ? [] : [customTarget] },
+        ]}
+      >
+        {connecting ? (
+          <Button variant="secondary" loading={disconnect.pending} onClick={disconnect.run}>
+            연결 취소
+          </Button>
+        ) : isConnected ? (
+          <>
+            <Button variant="secondary" loading={test.pending} onClick={test.run}>
+              연결 시험
+            </Button>
+            <Button variant="ghost" loading={disconnect.pending} onClick={disconnect.run}>
+              연결 해제
+            </Button>
+          </>
+        ) : (
+          methods.map((method, index) =>
+            method.ready ? (
+              <Button
+                key={method.id}
+                variant={index === 0 ? 'primary' : 'secondary'}
+                loading={connect.pending}
+                onClick={() => connect.run(method.id)}
+              >
+                {status === 'auth_required' && method.active
+                  ? '다시 연결'
+                  : methods.length === 1
+                    ? '연결'
+                    : method.name}
+              </Button>
+            ) : (
+              <Button
+                key={method.id}
+                variant="secondary"
+                aria-expanded={isRegistering}
+                onClick={() => setIsRegistering(!isRegistering)}
+              >
+                {method.name} (준비 필요)
+              </Button>
+            ),
+          )
+        )}
+        {customTarget !== undefined && (
+          <Button variant="ghost" loading={remove.pending} onClick={remove.run}>
+            목록에서 빼기
+          </Button>
+        )}
+        {isRegistering && client && (
+          <ClientForm client={client} onSaved={() => setIsRegistering(false)} />
+        )}
+      </ConnectorDetail>
+    </DialogContent>
+  );
+}

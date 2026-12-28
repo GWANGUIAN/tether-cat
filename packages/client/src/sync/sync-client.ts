@@ -18,6 +18,8 @@ import {
   type Snapshot,
   type UndoResult,
   undoResultSchema,
+  connectorTestResultSchema,
+  type ConnectorTestResult,
 } from '@tethercat/protocol';
 import type { PushSupport, PushTarget } from '@tethercat/protocol/relay';
 import { z } from 'zod';
@@ -173,9 +175,34 @@ export class SyncClient {
   /** 연결돼 있어야 합니다. 바뀐 결과는 방 목록으로 옵니다. */
   async updateRoom(
     roomId: string,
-    changes: { title?: string; archived?: boolean; permissionMode?: PermissionMode },
+    changes: {
+      title?: string;
+      archived?: boolean;
+      permissionMode?: PermissionMode;
+      connectorIds?: string[];
+    },
   ): Promise<void> {
     await this.#request({ type: 'room.update', roomId, ...changes });
+  }
+
+  /** PC의 브라우저에서 로그인을 시작합니다. 결과는 `snapshot`의 연동 상태로 알 수 있습니다. */
+  async connectConnector(connectorId: string, method?: string): Promise<void> {
+    await this.#request({
+      type: 'connector.connect',
+      connectorId,
+      ...(method !== undefined && { method }),
+    });
+  }
+
+  async disconnectConnector(connectorId: string): Promise<void> {
+    await this.#request({ type: 'connector.disconnect', connectorId });
+  }
+
+  async testConnector(connectorId: string): Promise<ConnectorTestResult> {
+    return this.#online().request(
+      { id: this.#createId(), type: 'connector.test', connectorId },
+      connectorTestResultSchema,
+    );
   }
 
   /** 실행이 끝났는데도 전달되지 않은 지시를 뺍니다. */

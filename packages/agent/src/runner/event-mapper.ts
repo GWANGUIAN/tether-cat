@@ -1,8 +1,9 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { AgentEvent, AgentTool } from '@tethercat/core';
+import type { AgentEvent, AgentTool, HostedConnector } from '@tethercat/core';
 import { z } from 'zod';
 import { findAppTool } from './app-tools.js';
 import { ASK_USER_QUESTION, findBuiltinTool } from './builtin-tools.js';
+import { findHostedTool } from './hosted-connectors.js';
 import { PlanTracker } from './plan-tracker.js';
 
 const toolResults = z.array(z.unknown()).transform((blocks) =>
@@ -20,14 +21,16 @@ const toolResult = z.object({
 /** SDK 메시지를 앱의 이벤트로 바꿉니다. SDK의 형식은 이 폴더 밖으로 나가지 않습니다. */
 export class EventMapper {
   readonly #tools: readonly AgentTool[];
+  readonly #hosted: readonly HostedConnector[];
   readonly #plan = new PlanTracker();
   #lastText: string | undefined;
   readonly #openSteps = new Set<string>();
   /** 거부한 이유입니다. 단계가 끝날 때 함께 보여 줍니다. */
   readonly #refusals = new Map<string, string>();
 
-  constructor(tools: readonly AgentTool[]) {
+  constructor(tools: readonly AgentTool[], hosted: readonly HostedConnector[] = []) {
     this.#tools = tools;
+    this.#hosted = hosted;
   }
 
   /** 도구를 부르기 전에 Claude가 마지막으로 쓴 글입니다. */
@@ -77,7 +80,8 @@ export class EventMapper {
       // 카드와 질문은 대화에 그대로 나타나므로 과정에 또 남기지 않습니다.
       if (appTool?.silent || block.name === ASK_USER_QUESTION) return [];
       this.#openSteps.add(block.id);
-      const tool = appTool ?? findBuiltinTool(block.name);
+      const tool =
+        appTool ?? findBuiltinTool(block.name) ?? findHostedTool(this.#hosted, block.name);
       return [
         {
           type: 'step.started',

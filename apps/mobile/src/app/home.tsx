@@ -203,7 +203,7 @@ export function Home({
           {tab === 'rooms' && (
             <RoomsPage client={client} onOpen={openRoom} onNewChat={openNewChat} />
           )}
-          {tab === 'connectors' && <ConnectorsPage />}
+          {tab === 'connectors' && <ConnectorsPage client={client} />}
           {tab === 'settings' && (
             <SettingsPage pcName={pcName} lock={lock} connection={connection} onUnpair={onUnpair} />
           )}

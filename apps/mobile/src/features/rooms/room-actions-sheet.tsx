@@ -3,6 +3,7 @@ import {
   BellIcon,
   BellSlashIcon,
   PencilSimpleIcon,
+  PlugsIcon,
   ShieldCheckIcon,
 } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
@@ -17,9 +18,10 @@ import {
   TextField,
   useToast,
 } from '@tethercat/ui';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
+import { ConnectorSwitches } from '../connectors/index.js';
 import { useNotifications } from '../notifications/index.js';
 import { permissionOptions } from './permission-options.js';
 
@@ -33,14 +35,16 @@ export interface RoomActionsSheetProps {
   onArchived?: () => void;
 }
 
-type View = 'menu' | 'rename' | 'permission';
+type View = 'menu' | 'rename' | 'permission' | 'connectors';
 
-/** 채팅방의 이름과 권한을 바꾸거나 보관합니다. */
+/** 채팅방의 이름, 권한, 연동을 바꾸거나 보관합니다. */
 export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActionsSheetProps) {
   const [view, setView] = useState<View>('menu');
   const [{ preferences, permission }, notifications] = useNotifications();
   const canMute = preferences.isEnabled && permission === 'granted';
   const isMuted = room !== undefined && preferences.mutedRoomIds.includes(room.id);
+  const connectors =
+    useSyncExternalStore(client.subscribe, client.getState).snapshot?.connectors ?? [];
   const toast = useToast();
   const report = (error: unknown) => toast({ title: errorMessage(error), tone: 'danger' });
   const close = () => {
@@ -94,6 +98,15 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
               }}
             />
           )}
+          {view === 'connectors' && (
+            <ConnectorSwitches
+              connectors={connectors}
+              selected={room.connectorIds}
+              onChange={(connectorIds) =>
+                void client.updateRoom(room.id, { connectorIds }).catch(report)
+              }
+            />
+          )}
           {view === 'menu' && (
             <List aria-label="채팅방으로 할 일">
               <ListItem
@@ -125,6 +138,19 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                   }}
                 />
               )}
+              {connectors.length > 0 && (
+                <ListItem
+                  title="연동"
+                  description={
+                    connectors
+                      .filter(({ id }) => room.connectorIds.includes(id))
+                      .map(({ name }) => name)
+                      .join(', ') || '켠 연동이 없어요'
+                  }
+                  leading={<PlugsIcon aria-hidden className="size-6" />}
+                  onSelect={() => setView('connectors')}
+                />
+              )}
               <ListItem
                 title="보관"
                 description="목록에서 숨기고 대화는 PC에 남겨 둬요"
@@ -139,7 +165,11 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
   );
 }
 
-const titles: Partial<Record<View, string>> = { rename: '이름 바꾸기', permission: '권한' };
+const titles: Partial<Record<View, string>> = {
+  rename: '이름 바꾸기',
+  permission: '권한',
+  connectors: '연동',
+};
 
 function RenameForm({
   title,

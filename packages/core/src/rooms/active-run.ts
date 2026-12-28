@@ -30,6 +30,7 @@ import type {
   SecretOutcome,
   SecretRequest,
 } from '../ports/browser.js';
+import type { ConnectorPort, ConnectorSession } from '../ports/connectors.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
 import type { Room, RoomChanges, RoomStore } from '../ports/store.js';
@@ -59,6 +60,8 @@ export interface ActiveRunDeps {
   changes: ChangeStore;
   /** 없으면 브라우저 도구를 주지 않습니다. */
   browser?: BrowserPort;
+  /** 없으면 연동 도구를 주지 않습니다. */
+  connectors?: ConnectorPort;
   findFolder: (room: Room) => Promise<string>;
   onEphemeral: (item: Ephemeral) => void;
   /** 예상하지 못한 오류입니다. 진단 로그에 남깁니다. */
@@ -112,6 +115,7 @@ export class ActiveRun {
   #editsAllowed = false;
   #changes: RunChanges | undefined;
   #browser: BrowserSession | undefined;
+  #connected: ConnectorSession | undefined;
   #cancelTimer = () => {};
   #remainingMs = RUN_TIMEOUT_MS;
   #timerStartedAt = 0;
@@ -196,6 +200,7 @@ export class ActiveRun {
     this.#isFinished = true;
     this.#cancelTimer();
     await this.#browser?.close().catch(this.#deps.onError);
+    await this.#connected?.close().catch(this.#deps.onError);
     await this.#recordChanges();
     const { status, error } = this.#outcome(result);
     try {
@@ -226,6 +231,11 @@ export class ActiveRun {
     const room = rooms.get(this.#roomId);
     if (!room) throw new Error('room is missing');
     const folder = await findFolder(room);
+    // 방에서 켠 연동만 불러옵니다. 나머지는 에이전트에 보이지 않습니다.
+    const { connectors } = this.#deps;
+    if (connectors && room.connectorIds.length > 0) {
+      this.#connected = await connectors.open(room.connectorIds);
+    }
     if (this.#stopReason) return { status: 'interrupted' };
     // 폴더를 찾는 동안 더 온 지시까지 함께 전달합니다.
     const inputs = rooms.get(this.#roomId)?.pendingInputs ?? [];
@@ -249,12 +259,14 @@ export class ActiveRun {
       ...(room.model !== undefined && { model: room.model }),
       tools: [
         ...tools,
+        ...(this.#connected?.tools ?? []),
         ...(this.#browser?.tools ?? []),
         createPresentTool({
           show: (card) => this.#showCard(card),
           addFile: (path) => blobs.addFile(folder, path),
         }),
       ],
+      ...(this.#connected && { connectors: this.#connected }),
       permissionMode: room.permissionMode,
       needsTitle: room.titleSource === 'default',
       onEvent: (event) => this.#guard(() => this.#record(event)),
