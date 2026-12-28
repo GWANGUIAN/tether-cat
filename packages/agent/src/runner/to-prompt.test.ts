@@ -31,3 +31,12 @@ it('사진은 그 사진을 보낸 지시 앞에 두고, 빈 글은 넣지 않�
     ]),
   ).toEqual([{ type: 'text', text: '하나' }, image, image, { type: 'text', text: '셋' }]);
 });
+
+it('사진과 파일을 함께 보내면 사진은 파일로 열지 않아도 된다고 알립니다', () => {
+  const images = [{ mime: 'image/png' as const, data: new Uint8Array([1, 2]) }];
+  const prompt = toPrompt([{ id: '1', text: '', images, files: ['받은 파일/계약서.pdf'] }]);
+  expect(prompt).toMatchObject([{ type: 'image' }, { type: 'text' }]);
+  const text = JSON.stringify(prompt[1]);
+  expect(text).toContain('[첨부한 사진 1장은 이 메시지에 들어 있습니다.');
+  expect(text).toContain('- 받은 파일/계약서.pdf');
+});
