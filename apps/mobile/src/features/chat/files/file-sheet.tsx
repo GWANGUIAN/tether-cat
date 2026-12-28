@@ -73,13 +73,25 @@ function FileButtons({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuff
     try {
       const { name, mime } = file;
       if (action === 'share') await platform.shareFile({ name, mime, data });
-      else if (await platform.saveFile({ name, mime, data })) toast({ title: '저장했습니다' });
+      else if (await platform.saveFile?.({ name, mime, data })) toast({ title: '저장했습니다' });
     } catch {
       const title = action === 'save' ? '저장하지 못했습니다.' : '공유하지 못했습니다.';
       toast({ title, tone: 'danger' });
     }
     setBusy(undefined);
   };
+  if (!platform.saveFile) {
+    return (
+      <Button
+        block
+        icon={<ShareNetworkIcon weight="bold" />}
+        loading={busy === 'share'}
+        onClick={() => void run('share')}
+      >
+        저장하거나 공유
+      </Button>
+    );
+  }
   return (
     <div className="grid grid-cols-2 gap-2">
       <Button

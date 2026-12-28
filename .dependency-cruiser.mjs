@@ -10,7 +10,7 @@ const external = (names) => `(^|node_modules/)(${names})(/|$)`;
 
 const anyInternal = '^(@tethercat/|packages/|apps/|e2e/)';
 
-const apps = '^@tethercat/(desktop|mobile|relay|storybook)(/|$)';
+const apps = '^@tethercat/(desktop|mobile|relay|site|storybook)(/|$)';
 
 /** 배포하지 않는 코드입니다. testing 진입점은 테스트에서만 쓰입니다. */
 const testCode = [
@@ -257,7 +257,9 @@ export default {
     // 검사 대상은 glob 대신 폴더(`.`)로 넘깁니다. glob은 이 설정을 적용하기 전에 node_modules의
     // 링크까지 따라가서, 패키지끼리 순환 선언되면 검사가 끝나지 않습니다.
     // exclude를 쓰면 그쪽으로 향하는 위반까지 가려지므로 doNotFollow만 씁니다.
-    doNotFollow: { path: ['node_modules', '^poc/', '(^|/)(dist|\\.turbo|\\.wrangler)/'] },
+    doNotFollow: {
+      path: ['node_modules', '^poc/', '(^|/)(dist|dist-web|dist-web-test|\\.turbo|\\.wrangler)/'],
+    },
     // import type도 의존으로 봅니다.
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.base.json' },

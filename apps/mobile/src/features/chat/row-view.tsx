@@ -13,7 +13,7 @@ import { SecretItem } from './secret-item.js';
 import { UserMessage } from './user-message.js';
 
 const rowClass =
-  'px-4 [contain-intrinsic-block-size:auto_88px] [content-visibility:auto] group-data-measuring/chat:[content-visibility:visible]';
+  'px-4 [contain-intrinsic-block-size:auto_88px] [content-visibility:auto] group-data-measuring/chat:[content-visibility:visible] group-data-self-anchored/chat:[content-visibility:visible]';
 
 export interface RowViewProps {
   row: Row;

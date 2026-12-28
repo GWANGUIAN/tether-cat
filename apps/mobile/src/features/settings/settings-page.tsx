@@ -5,11 +5,13 @@ import {
   Button,
   DeviceTile,
   List,
+  Switch,
   RadioGroup,
   type TileStatus,
 } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
+import { useSecretInput } from '../../lib/secret-input.js';
 import { useTheme } from '../../lib/theme.js';
 import type { ConnectionSummary } from '../connection/index.js';
 
@@ -34,6 +36,7 @@ export interface SettingsPageProps {
 
 export function SettingsPage({ pcName, connection, onUnpair }: SettingsPageProps) {
   const [theme, setTheme] = useTheme();
+  const secretInput = useSecretInput();
   const [isAsking, setIsAsking] = useState(false);
   useBack(isAsking, () => setIsAsking(false));
   return (
@@ -70,6 +73,14 @@ export function SettingsPage({ pcName, connection, onUnpair }: SettingsPageProps
           if (selected) setTheme(selected.value);
         }}
       />
+      {secretInput.change && (
+        <Switch
+          label="이 폰에서 로그인 값 입력"
+          description="아이폰은 앱의 화면을 인터넷에서 받아 옵니다. 그 서버가 해킹되면 여기에 입력한 비밀번호가 새어 나갈 수 있습니다. 꺼 두면 PC에서 직접 입력합니다."
+          checked={secretInput.enabled}
+          onCheckedChange={secretInput.change}
+        />
+      )}
     </div>
   );
 }

@@ -26,6 +26,10 @@ export const browserPlatform: Platform = {
   },
   // PC 브라우저에는 공유 창이 없는 경우가 많습니다.
   shareFile: async (file) => download(file),
+  keepsScrollPosition: true,
+  secretInput: 'always',
+  // 앱을 새로 설치할 때만 버전이 바뀝니다.
+  setBusy: () => {},
   applyTheme: () => {},
   onNetworkChange: (listener) => {
     const notify = () => listener(navigator.onLine);

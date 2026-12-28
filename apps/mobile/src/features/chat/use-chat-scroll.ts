@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { usePlatform } from '../../lib/platform-context.js';
 import {
   distanceFromBottom,
   isAtBottom,
@@ -39,6 +40,7 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
   const position = useRef<ReadingPosition | undefined>(undefined);
   /** 맨 아래로 내려가는 중입니다. 멀면 가까이 옮기고(`jumping`) 나서 부드럽게 내려갑니다(`gliding`). */
   const returning = useRef<'jumping' | 'gliding' | undefined>(undefined);
+  const { keepsScrollPosition } = usePlatform();
   const leave = useEffectEvent(onLeave);
   const { position: savedPosition } = opening;
 
@@ -46,7 +48,9 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
     const element = scroller.current;
     if (!element || !isReady) return undefined;
 
+    let rememberedTop = element.scrollTop;
     const remember = () => {
+      rememberedTop = element.scrollTop;
       const isBottom = isAtBottom(element);
       position.current = isBottom ? undefined : readPosition(element);
       const isAway = distanceFromBottom(element) > AWAY_PX;
@@ -98,6 +102,16 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
       if (current) move(() => restorePosition(element, current));
     });
     resized.observe(element);
+    const kept = new ResizeObserver(() => {
+      const { current } = position;
+      // 스크롤 알림이 아직 오지 않았으면 사용자가 옮긴 것이므로 되돌리지 않습니다.
+      if (element.scrollTop !== rememberedTop) remember();
+      else if (current && !returning.current) restorePosition(element, current);
+    });
+    if (!keepsScrollPosition) {
+      kept.observe(element);
+      if (element.firstElementChild) kept.observe(element.firstElementChild);
+    }
     const onHide = () => {
       if (document.hidden) leave(position.current);
     };
@@ -109,13 +123,14 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
       cancelAnimationFrame(frame);
       element.removeAttribute('data-measuring');
       resized.disconnect();
+      kept.disconnect();
       element.removeEventListener('scroll', remember);
       element.removeEventListener('scrollend', onScrollEnd);
       element.removeEventListener('pointerdown', stopReturning);
       document.removeEventListener('visibilitychange', onHide);
       leave(isAtBottom(element) ? undefined : readPosition(element));
     };
-  }, [scroller, isReady, savedPosition]);
+  }, [scroller, isReady, savedPosition, keepsScrollPosition]);
 
   const scrollToBottom = useCallback(() => {
     const element = scroller.current;

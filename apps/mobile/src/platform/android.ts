@@ -44,6 +44,10 @@ export const androidPlatform: Platform = {
   copyText,
   saveFile,
   shareFile,
+  keepsScrollPosition: true,
+  secretInput: 'always',
+  // 앱을 새로 설치할 때만 버전이 바뀝니다.
+  setBusy: () => {},
   applyTheme: (theme) => {
     const style = {
       system: SystemBarsStyle.Default,

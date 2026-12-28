@@ -23,5 +23,5 @@
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/ban-ts-comment": "error"
   },
-  "ignorePatterns": ["dist/**", "poc/**"]
+  "ignorePatterns": ["dist/**", "dist-web/**", "dist-web-test/**", "poc/**"]
 }

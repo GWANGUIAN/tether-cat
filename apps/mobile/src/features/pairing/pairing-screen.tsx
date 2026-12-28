@@ -1,6 +1,6 @@
 import { type PairingRecord, pairByCode, pairByQr } from '@tethercat/client';
 import { Banner, Button, Mascot, Spinner } from '@tethercat/ui';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { appName } from '../../lib/app-name.js';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
@@ -31,13 +31,19 @@ export function PairingScreen({ notice, onPaired }: PairingScreenProps) {
   /** 뒤로 가기로 그만둔 뒤에 끝난 연결은 쓰지 않습니다. */
   const attempt = useRef(0);
 
+  const isPairing = step.name !== 'welcome';
+  useEffect(() => {
+    platform.setBusy(isPairing);
+    return () => platform.setBusy(false);
+  }, [platform, isPairing]);
+
   const leave = (next: Step) => {
     attempt.current++;
     if (step.name === 'confirm') step.answer(false);
     setError(undefined);
     setStep(next);
   };
-  useBack(step.name !== 'welcome', () => leave({ name: 'welcome' }));
+  useBack(isPairing, () => leave({ name: 'welcome' }));
 
   const connect = async (
     from: Step,

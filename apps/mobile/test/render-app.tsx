@@ -39,7 +39,12 @@ export interface TestApp {
 export async function openApp({
   pc = new FakePc(),
   store = createMemoryLocalStore(),
-}: { pc?: FakePc; store?: LocalStore } = {}): Promise<TestApp> {
+  secretInput = 'always',
+}: {
+  pc?: FakePc;
+  store?: LocalStore;
+  secretInput?: Platform['secretInput'];
+} = {}): Promise<TestApp> {
   closeApp();
   const client = new SyncClient({
     store,
@@ -55,8 +60,11 @@ export async function openApp({
     deviceName: async () => '내 폰',
     openLink: vi.fn<(url: string) => void>(),
     copyText: vi.fn<(text: string) => Promise<boolean>>(async () => true),
-    saveFile: vi.fn<Platform['saveFile']>(async () => true),
+    saveFile: vi.fn<NonNullable<Platform['saveFile']>>(async () => true),
     shareFile: vi.fn<Platform['shareFile']>(async () => {}),
+    keepsScrollPosition: !navigator.vendor.startsWith('Apple'),
+    secretInput,
+    setBusy: vi.fn<Platform['setBusy']>(),
     applyTheme: () => {},
     onNetworkChange: () => () => {},
     onResume: () => () => {},
