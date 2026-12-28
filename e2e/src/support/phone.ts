@@ -36,3 +36,31 @@ export const texts = (session: RoomSession): string[] =>
 
 /** 조건이 참이 될 때까지 기다립니다. */
 export const until = (check: () => boolean) => vi.waitUntil(check, WAIT);
+
+/**
+ * 앱이 저장을 마치지 못하고 갑자기 꺼진 것을 흉내 냅니다. `kill` 뒤의 저장은 버리고, 원래 저장소를
+ * 다시 넘기면 그 상태로 다시 켠 것과 같습니다.
+ */
+export function killableStore(store: LocalStore): { store: LocalStore; kill: () => void } {
+  let isKilled = false;
+  const unlessKilled =
+    <A extends unknown[]>(write: (...args: A) => Promise<void>) =>
+    async (...args: A) => {
+      if (!isKilled) await write(...args);
+    };
+  return {
+    store: {
+      ...store,
+      saveCache: unlessKilled((changes) => store.saveCache(changes)),
+      resetCache: unlessKilled((version) => store.resetCache(version)),
+      saveOutbox: unlessKilled((message) => store.saveOutbox(message)),
+      deleteOutbox: unlessKilled((id) => store.deleteOutbox(id)),
+      saveView: unlessKilled((view) => store.saveView(view)),
+      saveDraft: unlessKilled((roomId, text) => store.saveDraft(roomId, text)),
+      saveBlob: unlessKilled((id, bytes, max) => store.saveBlob(id, bytes, max)),
+    },
+    kill: () => {
+      isKilled = true;
+    },
+  };
+}

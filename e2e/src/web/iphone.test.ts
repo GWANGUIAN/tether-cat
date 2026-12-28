@@ -1,0 +1,244 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { type BrowserContext, type Browser, devices, type Page, webkit } from 'playwright';
+import { afterAll, afterEach, beforeAll, expect, inject, it, onTestFailed } from 'vitest';
+import { installPc, type PcInstallation, startPc, type TestPc } from '../support/pc.js';
+
+const relayUrl = inject('relayUrl');
+const webAppUrl = inject('webAppUrl');
+const screenshots = resolve(import.meta.dirname, '../../dist/screenshots');
+
+let browser: Browser;
+let installation: PcInstallation;
+let pc: TestPc;
+let context: BrowserContext | undefined;
+/** 켜면 중계 서버로 새로 여는 연결을 바로 끊습니다. */
+let isAirplaneMode = false;
+
+beforeAll(async () => {
+  mkdirSync(screenshots, { recursive: true });
+  browser = await webkit.launch();
+  installation = await installPc(relayUrl);
+  pc = await startPc(installation);
+});
+afterEach(async () => {
+  await context?.close();
+  context = undefined;
+  isAirplaneMode = false;
+  for (const { id } of pc.store.devices.list()) await pc.revoke(id);
+});
+afterAll(async () => {
+  await pc.stop();
+  await browser.close();
+  rmSync(installation.root, { recursive: true, force: true });
+});
+
+/** 홈 화면에서 연 것처럼 보이게 합니다. 실제 아이폰의 홈 화면 앱은 아닙니다. */
+function pretendInstalled(): void {
+  const original = window.matchMedia.bind(window);
+  window.matchMedia = (query) =>
+    query === '(display-mode: standalone)' ? original('all') : original(query);
+}
+
+async function openPage({ installed = true, userAgent = '' } = {}): Promise<Page> {
+  context = await browser.newContext({
+    ...devices['iPhone 15'],
+    locale: 'ko-KR',
+    ...(userAgent !== '' && { userAgent }),
+  });
+  if (installed) await context.addInitScript(pretendInstalled);
+  const relayPort = new URL(relayUrl).port;
+  await context.routeWebSocket(
+    (url) => url.port === relayPort,
+    (socket) => {
+      if (isAirplaneMode) void socket.close();
+      else socket.connectToServer();
+    },
+  );
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  keepConsoleOnFailure(page);
+  await page.goto(webAppUrl);
+  return page;
+}
+
+/**
+ * 비행기 모드를 흉내 냅니다. WebKit의 `setOffline`은 화면 파일 요청만 막고 WebSocket은 막지 않아,
+ * 중계 서버 연결도 직접 끊습니다. 이미 열린 연결은 그대로라 바꾼 뒤에 다시 엽니다.
+ */
+async function setAirplaneMode(on: boolean): Promise<void> {
+  isAirplaneMode = on;
+  await context?.setOffline(on);
+}
+
+/** 실패하면 앱이 남긴 연결 기록을 스크린샷 옆에 저장합니다. 대화 내용은 기록에 없습니다. */
+function keepConsoleOnFailure(page: Page): void {
+  const lines: string[] = [];
+  page.on('console', (message) => lines.push(`${message.type()} ${message.text()}`));
+  onTestFailed(({ task }) => {
+    const name = task.name.replaceAll(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60);
+    writeFileSync(resolve(screenshots, `failed-${name}.log`), lines.join('\n'));
+  });
+}
+
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: resolve(screenshots, `${name}.png`), animations: 'disabled' });
+
+/** 카메라 대신 코드로 연결합니다. 시험 환경에는 카메라가 없어 저절로 코드 입력으로 넘어갑니다. */
+async function pair(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'QR 스캔' }).click();
+  await page.getByText('카메라를 쓸 수 없습니다').waitFor();
+  await page.getByRole('button', { name: '다른 중계 서버 사용' }).click();
+  await page.getByLabel('중계 서버 주소').fill(relayUrl);
+  await page.getByLabel('8자리 중 1번째 숫자').click();
+  await page.keyboard.type(await pc.createCode());
+  await page.getByRole('button', { name: '연결', exact: true }).click();
+  await page.getByText('두 화면의 숫자가 같나요?').waitFor();
+  await page.getByRole('button', { name: '같아요' }).click();
+  await page.getByRole('navigation', { name: '주 메뉴' }).waitFor();
+}
+
+const answered = (page: Page, text: string) =>
+  page
+    .getByRole('region', { name: '대화' })
+    .getByText(`답변: ${text}`)
+    .waitFor({ timeout: 20_000 });
+
+async function sendText(page: Page, text: string): Promise<void> {
+  await page.getByRole('textbox', { name: '메시지' }).fill(text);
+  await page.getByRole('button', { name: '보내기', exact: true }).click();
+}
+
+it('연결해 채팅하고, 끊긴 채 다시 열어도 대화가 보이며 보낸 글은 한 번만 실행됩니다', async () => {
+  const violations: string[] = [];
+  const page = await openPage();
+  page.on('console', (message) => {
+    if (/Content Security Policy/i.test(message.text())) violations.push(message.text());
+  });
+  await page.getByText('PC와 연결해 주세요').waitFor();
+  await shot(page, '2-connect');
+  await pair(page);
+  expect(pc.store.devices.list().map(({ name }) => name)).toEqual(['아이폰']);
+
+  await page.getByRole('button', { name: '새 채팅' }).first().click();
+  await sendText(page, '오늘 일정 정리해 줘');
+  await answered(page, '오늘 일정 정리해 줘');
+  await shot(page, '3-chat');
+
+  // 서비스 워커가 화면 파일을 모두 저장한 뒤에 비행기 모드로 바꿉니다.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await page.getByText('만든 제목').first().waitFor();
+  await setAirplaneMode(true);
+  await page.reload();
+  await page.getByText('만든 제목').first().click();
+  await answered(page, '오늘 일정 정리해 줘');
+  const before = pc.runner.requests.length;
+  await sendText(page, '끊긴 동안 쓴 글');
+  // 연결되지 않은 채 폰에만 저장됐습니다.
+  await page.getByRole('region', { name: '대화' }).getByText('끊긴 동안 쓴 글').waitFor();
+  expect(pc.runner.requests.length).toBe(before);
+  await shot(page, '4-offline');
+  await page.reload();
+  await setAirplaneMode(false);
+  await page.getByText('만든 제목').first().click();
+  await answered(page, '끊긴 동안 쓴 글');
+  expect(pc.runner.requests.length - before).toBe(1);
+  expect(violations).toEqual([]);
+});
+
+it('저장소에서 기기 키를 평문으로 읽을 수 없고, 저장 공간이 지워지면 다시 연결하라고 합니다', async () => {
+  const page = await openPage();
+  await pair(page);
+  const saved = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((done, fail) => {
+      const request = indexedDB.open('tethercat-vault');
+      request.addEventListener('success', () => done(request.result));
+      request.addEventListener('error', () => fail(new Error('열지 못했습니다.')));
+    });
+    const value = await new Promise<unknown>((done) => {
+      const request = db.transaction('sealed').objectStore('sealed').get('pairing');
+      request.addEventListener('success', () => done(request.result));
+    });
+    if (
+      !(value instanceof Object) ||
+      !('key' in value && value.key instanceof CryptoKey) ||
+      !('data' in value && value.data instanceof ArrayBuffer)
+    ) {
+      throw new Error('저장된 형식이 예상과 다릅니다.');
+    }
+    const exported = await crypto.subtle.exportKey('raw', value.key).then(
+      () => true,
+      () => false,
+    );
+    const text = new TextDecoder('latin1').decode(value.data);
+    await new Promise<void>((done) => {
+      const transaction = db.transaction('sealed', 'readwrite');
+      transaction.objectStore('sealed').clear();
+      transaction.addEventListener('complete', () => done());
+    });
+    db.close();
+    return {
+      exported,
+      extractable: value.key.extractable,
+      hasPlainText: text.includes('secretKey'),
+    };
+  });
+  expect(saved).toEqual({ exported: false, extractable: false, hasPlainText: false });
+  await page.reload();
+  await page.getByText('저장된 연결 정보를 읽을 수 없습니다').waitFor();
+});
+
+it('아이폰에서는 로그인 값 입력이 꺼져 있고 설정에서 켤 수 있습니다', async () => {
+  const page = await openPage();
+  await pair(page);
+  await page.getByRole('button', { name: '설정' }).click();
+  const toggle = page.getByRole('switch', { name: '이 폰에서 로그인 값 입력' });
+  expect(await toggle.getAttribute('aria-checked')).toBe('false');
+  await shot(page, '5-settings');
+  await toggle.click();
+  await page.reload();
+  await page.getByRole('button', { name: '설정' }).click();
+  expect(await toggle.getAttribute('aria-checked')).toBe('true');
+});
+
+it('다른 출처의 스크립트를 실행하지 않습니다', async () => {
+  const page = await openPage();
+  const outcome = await page.evaluate(
+    () =>
+      new Promise<string>((done) => {
+        const script = document.createElement('script');
+        script.src = 'https://example.com/x.js';
+        document.addEventListener('securitypolicyviolation', (event) =>
+          done(event.effectiveDirective),
+        );
+        script.addEventListener('load', () => done('loaded'));
+        document.head.append(script);
+      }),
+  );
+  expect(outcome).toBe('script-src-elem');
+});
+
+it.each([
+  { name: '1-add-to-home', userAgent: '', heading: '테더캣을 홈 화면에 추가해 주세요' },
+  {
+    name: '6-in-app-browser',
+    userAgent: `${devices['iPhone 15'].userAgent} KAKAOTALK 26.1.0`,
+    heading: 'Safari에서 열어 주세요',
+  },
+])('홈 화면의 앱이 아니면 연결 화면 대신 안내를 보여 줍니다 ($name)', async (visit) => {
+  const page = await openPage({ installed: false, userAgent: visit.userAgent });
+  await page.getByRole('heading', { name: visit.heading, exact: true }).waitFor();
+  expect(await page.getByRole('button', { name: 'QR 스캔' }).count()).toBe(0);
+  await shot(page, visit.name);
+});
+
+it('안드로이드에서 열면 앱 다운로드 화면을 보여 줍니다', async () => {
+  const android = 'Mozilla/5.0 (Linux; Android 17; SM-F741N) AppleWebKit/537.36 Chrome/159.0.0.0';
+  const page = await openPage({ installed: false, userAgent: android });
+  await page.getByRole('heading', { name: '테더캣', exact: true }).waitFor();
+  expect(await page.getByRole('button').allTextContents()).toEqual(['앱 다운로드 준비 중']);
+  await shot(page, '7-android-download');
+});
