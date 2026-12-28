@@ -1,9 +1,9 @@
 import { ChatCircleIcon, GearSixIcon, PlugsIcon } from '@phosphor-icons/react';
 import type { RoomSession, SyncClient } from '@tethercat/client';
 import { cn } from '@tethercat/ui';
-import { useState, useSyncExternalStore } from 'react';
-import { ChatPage } from '../features/chat/index.js';
-import { ConnectionBanner, summarizeConnection, useOnline } from '../features/connection/index.js';
+import { useCallback, useRef, useState } from 'react';
+import { ChatPage, NEW_CHAT_DRAFT } from '../features/chat/index.js';
+import { ConnectionBanner, useConnection } from '../features/connection/index.js';
 import { ConnectorsPage } from '../features/connectors/index.js';
 import { RoomsPage } from '../features/rooms/index.js';
 import { SettingsPage } from '../features/settings/index.js';
@@ -22,41 +22,92 @@ export interface HomeProps {
   onUnpair: () => void;
 }
 
+/** 저장된 대화는 보통 이보다 훨씬 빨리 읽습니다. 늦으면 먼저 화면을 바꿉니다. */
+const OPEN_WAIT_MS = 150;
+
+interface OpenRoom {
+  session: RoomSession;
+  initialDraft: string;
+}
+
 export function Home({ client, pcName, onUnpair }: HomeProps) {
   const [tab, setTab] = useState<TabId>('rooms');
-  const [room, setRoom] = useState<RoomSession>();
-  const connection = summarizeConnection(
-    useSyncExternalStore(client.subscribe, client.getState),
-    useOnline(),
-  );
+  const [room, setRoom] = useState<OpenRoom>();
+  const isOpening = useRef(false);
+  const connection = useConnection(client);
   useBack(tab !== 'rooms', () => setTab('rooms'));
 
-  if (room) {
-    const close = () => {
-      room.close();
-      setRoom(undefined);
-    };
-    return <ChatPage client={client} session={room} connection={connection} onBack={close} />;
-  }
+  /** 저장된 대화와 쓰던 글을 읽은 뒤에 화면을 바꿔, 빈 화면이나 스켈레톤이 스치지 않게 합니다. */
+  const open = useCallback(
+    async (start: () => RoomSession, draftKey?: string) => {
+      if (isOpening.current) return;
+      isOpening.current = true;
+      const session = start();
+      const [initialDraft] = await Promise.all([
+        client.readDraft(draftKey ?? session.roomId).catch(() => ''),
+        Promise.race([session.loaded, wait(OPEN_WAIT_MS)]),
+      ]);
+      isOpening.current = false;
+      setRoom({ session, initialDraft });
+    },
+    [client],
+  );
+  const openRoom = useCallback(
+    (roomId: string) => void open(() => client.openRoom(roomId)),
+    [client, open],
+  );
+  const openNewChat = useCallback(
+    () => void open(() => client.openNewRoom(), NEW_CHAT_DRAFT),
+    [client, open],
+  );
+  const close = () => {
+    room?.session.close();
+    setRoom(undefined);
+  };
+
   return (
-    <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
-      <ConnectionBanner summary={connection} />
-      <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-        <h1 className="pt-6 pb-4 text-display font-bold">
-          {tabs.find(({ id }) => id === tab)?.name}
-        </h1>
-        {tab === 'rooms' && (
-          <RoomsPage client={client} onOpen={(roomId) => setRoom(client.openRoom(roomId))} />
+    <>
+      {/* 채팅을 닫았을 때 보던 자리가 그대로이도록 뒤에 남겨 둡니다. */}
+      <div
+        inert={room !== undefined}
+        className={cn(
+          'flex h-dvh flex-col pt-[env(safe-area-inset-top)]',
+          room && 'invisible absolute inset-x-0 top-0',
         )}
-        {tab === 'connectors' && <ConnectorsPage />}
-        {tab === 'settings' && (
-          <SettingsPage pcName={pcName} connection={connection} onUnpair={onUnpair} />
-        )}
-      </main>
-      <TabBar current={tab} onSelect={setTab} />
-    </div>
+      >
+        <ConnectionBanner summary={connection} />
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+          <h1 className="pt-6 pb-4 text-display font-bold">
+            {tabs.find(({ id }) => id === tab)?.name}
+          </h1>
+          {tab === 'rooms' && (
+            <RoomsPage client={client} onOpen={openRoom} onNewChat={openNewChat} />
+          )}
+          {tab === 'connectors' && <ConnectorsPage />}
+          {tab === 'settings' && (
+            <SettingsPage pcName={pcName} connection={connection} onUnpair={onUnpair} />
+          )}
+        </main>
+        <TabBar current={tab} onSelect={setTab} />
+      </div>
+      {room && (
+        <ChatPage
+          key={room.session.roomId}
+          client={client}
+          session={room.session}
+          initialDraft={room.initialDraft}
+          connection={connection}
+          onBack={close}
+        />
+      )}
+    </>
   );
 }
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 function TabBar({ current, onSelect }: { current: TabId; onSelect: (tab: TabId) => void }) {
   return (

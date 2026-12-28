@@ -1,8 +1,8 @@
 import {
-  ArrowClockwiseIcon,
   CheckIcon,
   ClockIcon,
   CloudSlashIcon,
+  ProhibitIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
@@ -43,10 +43,12 @@ export function MessageGroup({ from, label, time, children, className }: Message
 
 export interface MessageDelivery {
   /** `queued`는 연결되면 보내려고 폰에 보관한 상태입니다. */
-  status: 'sending' | 'queued' | 'delivered' | 'failed';
+  status: 'sending' | 'queued' | 'delivered' | 'failed' | 'cancelled';
   text: string;
-  /** 실패했을 때 다시 보내는 버튼입니다. */
-  retry?: { label: string; onRetry: () => void };
+  /** `text`가 시각일 때처럼 아이콘의 뜻을 화면 낭독기에 알릴 말입니다. */
+  statusLabel?: string;
+  /** 다시 보내기, 취소처럼 할 수 있는 일입니다. */
+  actions?: readonly { label: string; onSelect: () => void }[];
 }
 
 export interface MessageBubbleProps {
@@ -91,31 +93,31 @@ const deliveryIcon = {
   queued: CloudSlashIcon,
   delivered: CheckIcon,
   failed: WarningCircleIcon,
+  cancelled: ProhibitIcon,
 } satisfies Record<MessageDelivery['status'], unknown>;
 
-function Delivery({ status, text, retry }: MessageDelivery) {
+function Delivery({ status, text, statusLabel, actions = [] }: MessageDelivery) {
   const Icon = deliveryIcon[status];
+  // 보낼 때마다 읽으면 답변을 듣는 데 방해가 되어, 실패만 화면 낭독기에 바로 알립니다.
+  const Text = status === 'failed' ? 'output' : 'span';
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-2 px-2">
-      <output
+    <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-4 px-2">
+      <Text
         className={cn(
-          'flex items-center gap-1 text-caption',
+          'flex items-center gap-1 text-caption tabular-nums',
           status === 'failed' ? 'font-medium text-danger-strong' : 'text-text-muted',
         )}
       >
         <Icon weight={status === 'failed' ? 'fill' : 'bold'} aria-hidden className="size-3.5" />
+        {statusLabel !== undefined && <span className="sr-only">{statusLabel}</span>}
         {text}
-      </output>
-      {retry && (
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<ArrowClockwiseIcon weight="bold" />}
-          onClick={retry.onRetry}
-        >
-          {retry.label}
+      </Text>
+      {actions.map(({ label, onSelect }) => (
+        // 버튼이 생기거나 없어져도 줄의 높이가 바뀌지 않게 하고, 다음 줄로 넘어가면 `gap-y`로 띄웁니다.
+        <Button key={label} size="sm" variant="ghost" className="-my-2" onClick={onSelect}>
+          {label}
         </Button>
-      )}
+      ))}
     </div>
   );
 }

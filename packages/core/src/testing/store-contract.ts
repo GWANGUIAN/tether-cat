@@ -67,7 +67,8 @@ export function describeStore(name: string, open: () => Store): void {
       store.rooms.create(room);
       const pendingInputs = [{ id: randomUUID(), text: '아직 전달되지 않은 지시' }];
       store.rooms.update(room.id, { title: '여행', titleSource: 'user', sessionId: 's1' });
-      store.rooms.update(room.id, { pinned: true, model: 'haiku', pendingInputs });
+      const lastMessage = { from: 'user', text: '안녕', ts: 3 } as const;
+      store.rooms.update(room.id, { pinned: true, model: 'haiku', pendingInputs, lastMessage });
       const changed = {
         ...room,
         ...initial,
@@ -76,6 +77,7 @@ export function describeStore(name: string, open: () => Store): void {
         pinned: true,
         model: 'haiku',
         pendingInputs,
+        lastMessage,
       };
       expect(store.rooms.get(room.id)).toEqual({ ...changed, sessionId: 's1' });
       store.rooms.append(room.id, [], { sessionId: null });

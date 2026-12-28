@@ -100,6 +100,7 @@ describe('실행', () => {
     expect(app.types(id)).toEqual([
       'message.user',
       'run.started',
+      'message.received',
       'message.assistant',
       'run.finished',
       'room.renamed',
@@ -245,10 +246,91 @@ describe('중간 지시', () => {
     expect(app.types(id).slice(0, 5)).toEqual([
       'message.user',
       'run.started',
+      'message.received',
       'run.finished',
       'message.user',
-      'run.started',
     ]);
+  });
+});
+
+/** 앞부분만 쓰고 1분 뒤에 마칩니다. */
+const slowWrite: FakeScript = async (turn) => {
+  turn.write('쓰다 만 답변');
+  await turn.sleep(MINUTE);
+  await turn.say('끝');
+};
+const items = (events: RoomEvent[]) =>
+  reduceRoom(events).items.flatMap((item) =>
+    item.kind === 'user' ? [item.text] : item.kind === 'assistant' ? [item.markdown] : [],
+  );
+
+describe('쓰다가 끊긴 답변', () => {
+  it('중단하면 보여 준 글까지 같은 ID로 남깁니다', async () => {
+    const app = setUp({ script: slowWrite });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(1);
+    const [answer] = app.service.currentAnswers();
+    expect(answer).toMatchObject({ roomId: id, offset: 0, text: '쓰다 만 답변' });
+    await app.service.interrupt(id);
+    expect(app.service.currentAnswers()).toEqual([]);
+    expect(app.events(id).find(({ type }) => type === 'message.assistant')).toMatchObject({
+      id: answer?.kind === 'text.delta' ? answer.messageId : '',
+      markdown: '쓰다 만 답변',
+    });
+  });
+
+  it('지시를 바로 반영하면 끊긴 답변, 지시, 새 답변 순서로 남습니다', async () => {
+    const app = setUp({
+      script: (turn) => (turn.inputs[0] === '하나' ? slowWrite(turn) : echoScript(turn)),
+    });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(1);
+    await app.send(id, '둘', 'now');
+    await app.clock.advance(MINUTE);
+    expect(items(app.events(id))).toEqual(['하나', '쓰다 만 답변', '둘', '답변: 둘']);
+  });
+
+  it('다음 단계에 반영할 지시는 쓰고 있던 답변 뒤로 옮깁니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        if (turn.inputs[0] !== '하나') return echoScript(turn);
+        turn.write('첫');
+        await turn.sleep(MINUTE);
+        turn.emit({ type: 'message', markdown: '첫 답변' });
+      },
+    });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(1);
+    await app.send(id, '둘');
+    expect(reduceRoom(app.events(id)).items).toMatchObject([
+      { text: '하나', delivery: 'received' },
+      { kind: 'run' },
+      { text: '둘', delivery: 'pending' },
+    ]);
+    await app.clock.advance(MINUTE);
+    expect(items(app.events(id))).toEqual(['하나', '첫 답변', '둘', '답변: 둘']);
+  });
+});
+
+describe('전달되지 않은 지시 취소', () => {
+  it('실행이 끝난 뒤에만 뺄 수 있고, 뺀 지시는 다음 메시지와 함께 전달하지 않습니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(1);
+    await app.send(id, '둘');
+    const second = app.events(id).findLast((event) => event.type === 'message.user')?.id ?? '';
+    expect(() => app.service.cancelMessage(id, second)).toThrow('REQUEST_EXPIRED');
+    await app.service.interrupt(id);
+    app.service.cancelMessage(id, second);
+    expect(reduceRoom(app.events(id)).items.at(-1)).toMatchObject({ delivery: 'cancelled' });
+    expect(() => app.service.cancelMessage(id, second)).toThrow('REQUEST_EXPIRED');
+    await app.send(id, '셋');
+    await app.clock.advance(MINUTE);
+    expect(app.replies(id)).toEqual(['답변: 셋']);
   });
 });
 
@@ -441,7 +523,7 @@ describe('앱 종료', () => {
     await app.clock.advance(0);
     await app.service.stop();
     for (const id of ids) expect(app.statusOf(id)).toBe('interrupted');
-    await expect(app.send(ids[0] ?? '', '둘')).rejects.toThrow('PC_OFFLINE');
+    await expect(app.send(ids[0] ?? '', '둘')).rejects.toThrow('RUN_FAILED');
     expect(app.runner.requests).toHaveLength(2);
   });
 });

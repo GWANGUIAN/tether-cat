@@ -1,10 +1,15 @@
 import type { RoomSession } from '@tethercat/client';
 import { Button, Spinner } from '@tethercat/ui';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../lib/errors.js';
 
-/** 대화의 맨 위입니다. 화면에 들어오면 이전 대화를 한 쪽 더 불러옵니다. */
-export function OlderMessages({ session }: { session: RoomSession }) {
+export interface OlderMessagesProps {
+  session: RoomSession;
+  scroller: RefObject<HTMLElement | null>;
+}
+
+/** 대화의 맨 위입니다. 가까워지면 이전 대화를 한 쪽 더 불러옵니다. */
+export function OlderMessages({ session, scroller }: OlderMessagesProps) {
   const element = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();
 
@@ -18,14 +23,14 @@ export function OlderMessages({ session }: { session: RoomSession }) {
         session.loadOlder().catch((reason: unknown) => setError(errorMessage(reason)));
       },
       // 맨 위에 닿기 전에 미리 불러옵니다.
-      { root: target.parentElement?.parentElement ?? null, rootMargin: '600px 0px 0px' },
+      { root: scroller.current, rootMargin: '1500px 0px 0px' },
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [session, error]);
+  }, [session, scroller, error]);
 
   return (
-    <div ref={element} className="grid place-items-center gap-2 py-2 text-center">
+    <div ref={element} className="grid min-h-14 place-items-center gap-2 px-4 py-2 text-center">
       {error === undefined ? (
         <Spinner label="이전 대화를 불러오는 중" />
       ) : (

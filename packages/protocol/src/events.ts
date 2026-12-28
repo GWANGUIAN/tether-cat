@@ -128,6 +128,10 @@ const plainEventSchemas = [
     attachments: z.array(fileRefSchema),
     clientMessageId: uuidSchema,
   }),
+  /** 에이전트가 이 지시를 읽었습니다. `messageId`는 `message.user` 이벤트의 `id`입니다. */
+  eventBaseSchema.extend({ type: z.literal('message.received'), messageId: uuidSchema }),
+  /** 전달되기 전에 사용자가 취소했습니다. */
+  eventBaseSchema.extend({ type: z.literal('message.cancelled'), messageId: uuidSchema }),
   eventBaseSchema.extend({ type: z.literal('message.assistant'), markdown: z.string() }),
   eventBaseSchema.extend({
     type: z.literal('run.started'),

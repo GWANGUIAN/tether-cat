@@ -17,13 +17,10 @@ export class EphemeralBatch {
   }
 
   add(item: Ephemeral): void {
-    const index = this.#items.findIndex(
-      (other) =>
-        other.kind === item.kind && other.roomId === item.roomId && other.runId === item.runId,
-    );
+    const index = this.#items.findIndex((other) => isSameTarget(other, item));
     const existing = this.#items[index];
     if (existing?.kind === 'text.delta' && item.kind === 'text.delta') {
-      this.#items[index] = { ...item, text: existing.text + item.text };
+      this.#items[index] = { ...existing, text: existing.text + item.text };
     } else if (existing) {
       this.#items[index] = item;
     } else {
@@ -44,6 +41,13 @@ export class EphemeralBatch {
 
   dispose(): void {
     this.#cancelTimer?.();
+    this.#cancelTimer = undefined;
     this.#items = [];
   }
+}
+
+/** 한 답변이 끝나고 다음 답변이 바로 시작되면 두 글을 이어 붙이지 않습니다. */
+function isSameTarget(a: Ephemeral, b: Ephemeral): boolean {
+  if (a.kind !== b.kind || a.roomId !== b.roomId || a.runId !== b.runId) return false;
+  return a.kind !== 'text.delta' || b.kind !== 'text.delta' || a.messageId === b.messageId;
 }

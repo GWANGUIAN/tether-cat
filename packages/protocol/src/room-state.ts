@@ -41,7 +41,14 @@ interface ItemBase {
 /** 대화 화면에 순서대로 그릴 항목입니다. */
 export type TimelineItem = ItemBase &
   (
-    | { kind: 'user'; text: string; attachments: FileRef[]; clientMessageId: string }
+    | {
+        kind: 'user';
+        text: string;
+        attachments: FileRef[];
+        clientMessageId: string;
+        /** `pending`은 PC가 받았지만 에이전트가 아직 읽지 않은 지시입니다. */
+        delivery: 'pending' | 'received' | 'cancelled';
+      }
     | { kind: 'assistant'; markdown: string }
     | { kind: 'run'; runId: string }
     | { kind: 'card'; card: ReceivedCard }
@@ -94,7 +101,19 @@ function applyContent(state: RoomState, event: ReceivedRoomEvent): RoomState {
         text: event.text,
         attachments: event.attachments,
         clientMessageId: event.clientMessageId,
+        delivery: 'pending',
       });
+    case 'message.received':
+      return { ...state, items: receiveMessage(state.items, event.messageId) };
+    case 'message.cancelled':
+      return {
+        ...state,
+        items: state.items.map((item) =>
+          item.kind === 'user' && item.id === event.messageId
+            ? { ...item, delivery: 'cancelled' }
+            : item,
+        ),
+      };
     case 'message.assistant':
       return add({ ...base, kind: 'assistant', markdown: event.markdown });
     case 'run.started':
@@ -160,6 +179,21 @@ function applyContent(state: RoomState, event: ReceivedRoomEvent): RoomState {
   }
 }
 
+/**
+ * 작업 중에 온 지시는 에이전트가 읽은 자리로 옮깁니다. 보낼 때 쓰고 있던 답변이 지시보다 먼저
+ * 시작했으므로, 받은 순서대로 두면 대화의 앞뒤가 바뀝니다.
+ */
+function receiveMessage(items: TimelineItem[], messageId: string): TimelineItem[] {
+  const index = items.findIndex((item) => item.kind === 'user' && item.id === messageId);
+  const item = items[index];
+  if (item?.kind !== 'user' || item.delivery !== 'pending') return items;
+  const received: TimelineItem = { ...item, delivery: 'received' };
+  const isAnsweredAfter = items
+    .slice(index + 1)
+    .some(({ kind }) => kind !== 'user' && kind !== 'run');
+  return isAnsweredAfter ? [...items.toSpliced(index, 1), received] : items.with(index, received);
+}
+
 /** 기록을 중간부터 받으면 `run.started`가 없을 수 있어, 처음 보는 실행은 새로 만듭니다. */
 function updateRun(
   state: RoomState,
@@ -200,11 +234,16 @@ function finishRun(
   }));
   return {
     ...next,
-    items: next.items.map((item) =>
-      item.kind === 'request' && item.runId === event.runId && item.outcome === undefined
-        ? { ...item, outcome: 'cancelled' }
-        : item,
-    ),
+    items: next.items.map((item) => {
+      if (item.kind === 'request' && item.runId === event.runId && item.outcome === undefined) {
+        return { ...item, outcome: 'cancelled' };
+      }
+      // 모든 지시를 읽어야 끝납니다. `message.received`가 없던 예전 기록도 이렇게 닫습니다.
+      if (item.kind === 'user' && item.delivery === 'pending' && event.status === 'done') {
+        return { ...item, delivery: 'received' };
+      }
+      return item;
+    }),
   };
 }
 

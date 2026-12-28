@@ -1,104 +1,156 @@
-import { ArrowLeftIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, DotsThreeVerticalIcon } from '@phosphor-icons/react';
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import type { RoomStatus } from '@tethercat/protocol';
-import { ChatHeader, Composer, IconButton, type MascotState, useToast } from '@tethercat/ui';
-import { useState, useSyncExternalStore } from 'react';
+import type { RoomState } from '@tethercat/protocol';
+import { ChatHeader, IconButton, useToast } from '@tethercat/ui';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
-import type { ConnectionSummary } from '../connection/index.js';
-import { composerLabels } from './labels.js';
+import { usePlatform } from '../../lib/platform-context.js';
+import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js';
+import { RoomActionsSheet } from '../rooms/index.js';
+import { type ChatActions, ChatActionsContext } from './chat-actions.js';
+import { ChatComposer } from './chat-composer.js';
+import { currentStatus, headerStatus, isActiveStatus } from './chat-status.js';
 import { MessageList } from './message-list.js';
-import { useDraft } from './use-draft.js';
+import { NewChatChips } from './new-chat-chips.js';
+import { toRoomOptions, useNewChatChoice } from './new-chat-options.js';
 
-const statuses: Record<RoomStatus, { state: MascotState; text: string }> = {
-  idle: { state: 'idle', text: '대기 중' },
-  queued: { state: 'thinking', text: '순서를 기다리는 중' },
-  running: { state: 'working', text: '작업 중' },
-  waiting: { state: 'waiting', text: '확인을 기다리는 중' },
-  done: { state: 'done', text: '작업을 마쳤어요' },
-  failed: { state: 'error', text: '작업하지 못했어요' },
-  interrupted: { state: 'idle', text: '작업을 중단했어요' },
-};
+/** 아직 방이 없는 새 채팅에서 쓰던 글을 보관하는 이름입니다. */
+export const NEW_CHAT_DRAFT = 'new';
 
-const activeStatuses: ReadonlySet<RoomStatus> = new Set(['queued', 'running', 'waiting']);
+/** 하던 대화에 이어서 다시 하게 하는 말입니다. 전달되지 않은 지시도 함께 전해집니다. */
+const RETRY_TEXT = '다시 시도해 주세요.';
 
 export interface ChatPageProps {
   client: SyncClient;
   session: RoomSession;
+  /** 이 방에서 쓰던 글입니다. 늦게 나타나지 않도록 화면을 열기 전에 읽어 둡니다. */
+  initialDraft: string;
   connection: ConnectionSummary;
   onBack: () => void;
 }
 
-/** 글을 주고받는 간단한 채팅입니다. 카드와 승인은 S09부터 더합니다. */
-export function ChatPage({ client, session, connection, onBack }: ChatPageProps) {
+export function ChatPage({ client, session, initialDraft, connection, onBack }: ChatPageProps) {
   const { roomId } = session;
   const { snapshot, synced } = useSyncExternalStore(client.subscribe, client.getState);
-  const summary = snapshot?.rooms.find(({ id }) => id === roomId);
-  const [draft, setDraft] = useDraft(client, roomId);
-  const [stopping, setStopping] = useState(false);
+  // 쓰는 중인 글자마다 화면 전체를 다시 그리지 않도록 저장된 대화만 봅니다.
+  const room = useSyncExternalStore(session.subscribe, () => session.getView().room);
+  const queued = useSyncExternalStore(client.outbox.subscribe, client.outbox.getMessages);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [choice, setChoice] = useNewChatChoice(snapshot?.workspaces ?? []);
   const toast = useToast();
   useBack(true, onBack);
 
-  const report = (error: unknown) => toast({ title: errorMessage(error), tone: 'danger' });
+  const report = useCallback(
+    (error: unknown) => toast({ title: errorMessage(error), tone: 'danger' }),
+    [toast],
+  );
+  const summary = snapshot?.rooms.find(({ id }) => id === roomId);
+  const status = currentStatus(room, summary);
+  const waiting = queued.filter((message) => message.roomId === roomId);
+  const isNew = !summary && room.items.length === 0 && waiting.length === 0;
 
-  const send = async (delivery: 'next' | 'now') => {
-    const text = draft.trim();
-    if (text === '') return;
-    setDraft('');
-    try {
-      await client.outbox.add({ roomId, text, delivery });
-    } catch (error) {
-      setDraft(text);
-      report(error);
-    }
+  const send = async (text: string, delivery: 'next' | 'now') => {
+    // PC에 방이 생긴 것을 확인할 때까지는 방을 만드는 데 필요한 것도 함께 보관합니다.
+    const newRoom = waiting.find((message) => message.newRoom)?.newRoom ?? toRoomOptions(choice);
+    await client.outbox.add({ roomId, text, delivery, ...(!summary && { newRoom }) });
   };
 
-  const stop = async () => {
-    setStopping(true);
-    try {
-      await client.interrupt(roomId);
-    } catch (error) {
-      report(error);
-    } finally {
-      setStopping(false);
-    }
-  };
+  const platform = usePlatform();
+  const actions = useMemo(
+    (): ChatActions => ({
+      roomId,
+      client,
+      openLink: platform.openLink,
+      copy: {
+        getLabel: (target) => `${target} 복사`,
+        copiedLabel: '복사했습니다',
+        onCopy: async (text) => {
+          const isCopied = await platform.copyText(text);
+          if (!isCopied) toast({ title: '복사하지 못했습니다.', tone: 'danger' });
+          return isCopied;
+        },
+      },
+      report,
+      retryRun: () =>
+        void client.outbox.add({ roomId, text: RETRY_TEXT, delivery: 'next' }).catch(report),
+    }),
+    [roomId, client, platform, report, toast],
+  );
 
-  // 중계 서버와 이어져 있어도 PC가 꺼졌으면 작업 상태 대신 그 이유를 보입니다.
-  const isOnline = connection.status === 'online';
-  const isActive = isOnline && summary !== undefined && activeStatuses.has(summary.status);
-  const status = isOnline
-    ? statuses[summary?.status ?? 'idle']
-    : ({ state: 'offline', text: connection.text } as const);
+  const [stopping, stop] = useStop(client, roomId, room, report);
+  const isOnline = synced && connection.status === 'online';
+  const header = headerStatus(status, connection);
 
   return (
-    <main className="flex h-dvh flex-col">
-      <ChatHeader
-        title={summary?.title ?? '새 채팅'}
-        state={status.state}
-        statusText={status.text}
-        leading={
-          <IconButton label="뒤로" icon={<ArrowLeftIcon weight="bold" />} onClick={onBack} />
-        }
-      />
-      <MessageList client={client} session={session} synced={synced} />
-      <Composer
-        className="px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]"
-        value={draft}
-        onValueChange={setDraft}
-        onSend={() => void send('next')}
-        labels={composerLabels}
-        run={
-          isActive
-            ? { stopping, onStop: () => void stop(), onSendNow: () => void send('now') }
-            : undefined
-        }
-        hint={
-          isOnline || connection.status === 'connecting'
-            ? undefined
-            : { kind: 'offline', text: '지금 보내면 폰에 두었다가 연결되면 보냅니다.' }
-        }
-      />
-    </main>
+    <ChatActionsContext value={actions}>
+      <main className="flex h-dvh flex-col bg-bg">
+        <ChatHeader
+          title={summary?.title ?? '새 채팅'}
+          state={header.state}
+          statusText={header.text}
+          leading={
+            <IconButton label="뒤로" icon={<ArrowLeftIcon weight="bold" />} onClick={onBack} />
+          }
+          trailing={
+            summary && (
+              <IconButton
+                label="더 보기"
+                icon={<DotsThreeVerticalIcon weight="bold" />}
+                onClick={() => setIsMenuOpen(true)}
+              />
+            )
+          }
+        />
+        <ConnectionBanner summary={connection} />
+        <MessageList client={client} session={session} status={status} isOnline={isOnline} />
+        <ChatComposer
+          client={client}
+          draftKey={isNew ? NEW_CHAT_DRAFT : roomId}
+          initialDraft={initialDraft}
+          onSend={send}
+          report={report}
+          run={isOnline && isActiveStatus(status) ? { stopping, onStop: stop } : undefined}
+          above={
+            isNew && (
+              <NewChatChips
+                workspaces={snapshot?.workspaces ?? []}
+                choice={choice}
+                onChange={setChoice}
+              />
+            )
+          }
+        />
+        <RoomActionsSheet
+          client={client}
+          room={isMenuOpen ? summary : undefined}
+          onClose={() => setIsMenuOpen(false)}
+          onArchived={onBack}
+        />
+      </main>
+    </ChatActionsContext>
   );
+}
+
+/** 누른 즉시 "중단하는 중"으로 바꾸고, 그 실행이 끝날 때까지 유지합니다. */
+function useStop(
+  client: SyncClient,
+  roomId: string,
+  room: RoomState,
+  report: (error: unknown) => void,
+): [stopping: boolean, stop: () => void] {
+  const runId = Object.values(room.runs).findLast(({ status }) => status === 'running')?.id;
+  const [target, setTarget] = useState<{ runId: string | undefined }>();
+  const stop = () => {
+    setTarget({ runId });
+    client.interrupt(roomId, runId).then(
+      // 기다리던 실행은 ID가 없어 끝났는지 이벤트로 가릴 수 없습니다.
+      () => runId === undefined && setTarget(undefined),
+      (error: unknown) => {
+        setTarget(undefined);
+        report(error);
+      },
+    );
+  };
+  return [target !== undefined && target.runId === runId, stop];
 }

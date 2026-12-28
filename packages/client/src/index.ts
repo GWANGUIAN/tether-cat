@@ -4,10 +4,18 @@ export {
   encodePairingRecord,
   type PairingRecord,
 } from './pairing/pairing-record.js';
-export type { CacheChanges, LocalStore, RoomRange, StoredMessage } from './storage/local-store.js';
+export type {
+  CacheChanges,
+  LocalStore,
+  ReadingPosition,
+  RoomRange,
+  StoredMessage,
+  StoredView,
+} from './storage/local-store.js';
 export type { SecretVault } from './storage/secret-vault.js';
 export { Observable } from './sync/observable.js';
 export { type ClientLink, type LinkEvents, openPhoneLink } from './sync/open-phone-link.js';
 export type { OutboxMessage } from './sync/outbox.js';
-export type { RoomSession, RoomView } from './sync/room-session.js';
+export type { RoomOpening, RoomSession, RoomView } from './sync/room-session.js';
+export type { StreamingAnswer } from './sync/streaming-answers.js';
 export { type ClientState, SyncClient, type SyncClientOptions } from './sync/sync-client.js';

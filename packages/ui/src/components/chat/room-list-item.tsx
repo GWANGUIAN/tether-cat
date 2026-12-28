@@ -10,8 +10,11 @@ export interface RoomListItemProps {
   /** 마지막 글입니다. 두 줄까지 보입니다. */
   preview?: string | undefined;
   time?: string;
-  /** 지금 하는 일입니다. `waiting`은 승인이나 답을 기다리는 상태입니다. */
-  activity?: { state: 'working' | 'waiting'; label: string } | undefined;
+  /**
+   * 지금 하는 일입니다. `waiting`은 승인이나 답을 기다리는 상태이고, `checking`은 저장된 상태가
+   * 지금도 맞는지 확인하는 중입니다.
+   */
+  activity?: { state: 'working' | 'waiting' | 'checking'; label: string } | undefined;
   /** `label`은 화면 낭독기가 읽습니다. 예: "읽지 않은 메시지 3개" */
   unread?: { count: number; label: string } | undefined;
   /** 고정했으면 넣습니다. */
@@ -20,6 +23,8 @@ export interface RoomListItemProps {
   /** 지금 열려 있는 방입니다. */
   selected?: boolean;
   onSelect: () => void;
+  /** 길게 눌렀을 때입니다. */
+  onLongPress?: (() => void) | undefined;
   /** 메뉴 버튼처럼 따로 눌리는 요소입니다. */
   action?: ReactNode;
 }
@@ -34,6 +39,7 @@ export function RoomListItem({
   folder,
   selected = false,
   onSelect,
+  onLongPress,
   action,
 }: RoomListItemProps) {
   const hasFolder = folder !== undefined && folder !== '';
@@ -43,9 +49,16 @@ export function RoomListItem({
       title={title}
       selected={selected}
       onSelect={onSelect}
+      {...(onLongPress && {
+        className: 'select-none',
+        onContextMenu: (event) => {
+          event.preventDefault();
+          onLongPress();
+        },
+      })}
       leading={
         activity ? (
-          <MascotStatus state={activity.state} />
+          <MascotStatus state={activity.state === 'checking' ? 'offline' : activity.state} />
         ) : (
           <Avatar alt="" fallback={firstLetter(title) ?? <ChatCircleIcon weight="fill" />} />
         )
@@ -71,7 +84,7 @@ export function RoomListItem({
           {(activity !== undefined || hasFolder) && (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {activity && (
-                <Badge tone={activity.state === 'waiting' ? 'accent' : 'primary'} dot>
+                <Badge tone={activityTone[activity.state]} dot>
                   {activity.label}
                 </Badge>
               )}
@@ -101,6 +114,8 @@ export function RoomListItem({
     />
   );
 }
+
+const activityTone = { working: 'primary', waiting: 'accent', checking: 'neutral' } as const;
 
 /** 이모지나 조합된 글자를 반으로 자르지 않습니다. */
 function firstLetter(text: string): string | undefined {

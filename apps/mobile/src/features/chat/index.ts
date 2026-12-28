@@ -1,1 +1,1 @@
-export { ChatPage } from './chat-page.js';
+export { ChatPage, NEW_CHAT_DRAFT } from './chat-page.js';

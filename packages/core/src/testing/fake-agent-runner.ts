@@ -26,6 +26,8 @@ export interface FakeTurn {
   readonly history: readonly string[];
   readonly signal: AbortSignal;
   emit(event: AgentEvent): void;
+  /** 글자 조각만 보냅니다. 이어서 `say`를 부르지 않으면 쓰다가 끊긴 답변이 됩니다. */
+  write(text: string): void;
   /** 글자 조각을 보낸 뒤 완성된 답변을 보냅니다. */
   say(markdown: string): Promise<void>;
   /** 승인이 필요하면 받은 뒤 도구를 실행하고, 단계의 시작과 끝을 알립니다. */
@@ -146,6 +148,11 @@ class FakeRun implements AgentRun {
         }),
         signal,
       );
+    const write = (markdown: string) => {
+      signal.throwIfAborted();
+      onEvent({ type: 'text.started' });
+      for (const text of markdown.match(/.{1,8}/gsu) ?? []) onEvent({ type: 'text.delta', text });
+    };
     return {
       request: this.#request,
       inputs,
@@ -153,9 +160,9 @@ class FakeRun implements AgentRun {
       signal,
       emit: onEvent,
       sleep,
+      write,
       say: async (markdown) => {
-        signal.throwIfAborted();
-        for (const text of markdown.match(/.{1,8}/gsu) ?? []) onEvent({ type: 'text.delta', text });
+        write(markdown);
         onEvent({ type: 'message', markdown });
       },
       useTool: async (name, input) => {

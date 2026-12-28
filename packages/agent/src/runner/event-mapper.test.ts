@@ -37,6 +37,13 @@ const plan = (...items: [string, string][]) => [
 describe('SDK 메시지 변환', () => {
   it('글 조각과 답변만 보내고, 생각과 오류 문구는 보내지 않습니다', () => {
     const mapper = new EventMapper([]);
+    const block = (type: string) =>
+      sdk({
+        type: 'stream_event',
+        event: { type: 'content_block_start', content_block: { type } },
+      });
+    expect(mapper.map(block('text'))).toEqual([{ type: 'text.started' }]);
+    expect(mapper.map(block('thinking'))).toEqual([]);
     const delta = { type: 'content_block_delta', delta: { type: 'text_delta', text: '안' } };
     expect(mapper.map(sdk({ type: 'stream_event', event: delta }))).toEqual([
       { type: 'text.delta', text: '안' },

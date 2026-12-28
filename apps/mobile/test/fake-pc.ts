@@ -1,0 +1,258 @@
+import type { ClientLink, LinkEvents } from '@tethercat/client';
+import { createId, type ExecutableRequest } from '@tethercat/link';
+import {
+  type AppErrorException,
+  type ReceivedRoomEvent,
+  type RoomEvent,
+  type RoomStatus,
+  type RoomSummary,
+  reduceRoom,
+  type Snapshot,
+} from '@tethercat/protocol';
+
+type EventInput = RoomEvent extends infer E
+  ? E extends RoomEvent
+    ? Omit<E, 'roomId' | 'seq' | 'id' | 'ts'> & { id?: string; ts?: number }
+    : never
+  : never;
+
+interface FakeRoom {
+  title: string;
+  events: RoomEvent[];
+  workspaceId?: string;
+  archived: boolean;
+}
+
+/** 처음 연결한 방에서 보내는 최근 이벤트의 앞은 이력으로 요청해야 합니다. */
+const PAGE = 50;
+
+/** 화면을 시험하는 PC입니다. 암호화와 전송은 `packages/link`에서 시험합니다. */
+export class FakePc {
+  readonly rooms = new Map<string, FakeRoom>();
+  readonly requests: ExecutableRequest[] = [];
+  readonly workspaces: Snapshot['workspaces'] = [];
+  /** 받은 메시지를 바로 대화에 넣습니다. */
+  autoReceive = true;
+  failNext: AppErrorException | undefined;
+  /** 이전 대화를 달라는 요청에 `releaseHistory`를 부를 때까지 답하지 않습니다. */
+  holdHistory = false;
+  #held = Promise.withResolvers<void>();
+  #link: LinkEvents | undefined;
+  #online = false;
+  /** 폰에 보낸 방별 마지막 순번입니다. */
+  #sent = new Map<string, number>();
+  #now = Date.now() - 60 * 60_000;
+
+  readonly openLink = (events: LinkEvents): ClientLink => {
+    this.#link = events;
+    this.#sent = new Map(Object.entries(events.cursors));
+    return {
+      start: () => events.onStateChange({ status: 'connecting' }),
+      stop: () => {
+        this.#online = false;
+        this.#link = undefined;
+      },
+      reconnectNow: () => {},
+      request: async (request, schema) => schema.parse(await this.#execute(request)),
+      readBlobChunk: () => Promise.reject(new Error('파일이 없습니다.')),
+    };
+  };
+
+  /** 폰과 이어져 놓친 이벤트와 상태를 보냅니다. */
+  connect(): void {
+    const link = this.#link;
+    if (!link) throw new Error('폰이 연결을 열지 않았습니다.');
+    this.#online = true;
+    link.onStateChange({ status: 'online' });
+    for (const [roomId, { events }] of this.rooms) {
+      if (!this.#sent.has(roomId)) {
+        this.#sent.set(roomId, events.length);
+        link.onRoomStart(roomId, events.length);
+      }
+      this.#flush(roomId);
+    }
+    link.onSnapshot(this.#snapshot());
+  }
+
+  disconnect(): void {
+    this.#online = false;
+    this.#link?.onStateChange({ status: 'connecting' });
+  }
+
+  releaseHistory(): void {
+    this.holdHistory = false;
+    this.#held.resolve();
+    this.#held = Promise.withResolvers();
+  }
+
+  addRoom({ title = '방', count = 0 }: { title?: string; count?: number } = {}): string {
+    const roomId = createId();
+    this.rooms.set(roomId, { title, events: [], archived: false });
+    for (let i = 1; i <= count; i++) {
+      if (i % 2 === 1) this.say(roomId, `질문 ${i}`);
+      else this.answer(roomId, `답변 ${i}\n\n${'내용이 이어집니다. '.repeat((i % 7) + 1)}`);
+    }
+    return roomId;
+  }
+
+  add(roomId: string, input: EventInput): string {
+    const { events } = this.#room(roomId);
+    const id = input.id ?? createId();
+    this.#now = Math.max(this.#now + 1000, 0);
+    events.push({ ts: this.#now, ...input, roomId, seq: events.length + 1, id });
+    if (this.#online) {
+      this.#flush(roomId);
+      this.#link?.onSnapshot(this.#snapshot());
+    }
+    return id;
+  }
+
+  /** 이미 읽은 사용자의 메시지입니다. */
+  say(roomId: string, text: string): void {
+    const messageId = this.add(roomId, {
+      type: 'message.user',
+      text,
+      attachments: [],
+      clientMessageId: createId(),
+    });
+    this.add(roomId, { type: 'message.received', messageId });
+  }
+
+  answer(roomId: string, markdown: string, id = createId()): string {
+    return this.add(roomId, { type: 'message.assistant', markdown, id });
+  }
+
+  startRun(roomId: string): string {
+    const runId = createId();
+    this.add(roomId, { type: 'run.started', runId, trigger: 'user' });
+    return runId;
+  }
+
+  finishRun(roomId: string, runId: string, status: 'done' | 'interrupted' | 'failed' = 'done') {
+    this.add(roomId, {
+      type: 'run.finished',
+      runId,
+      status,
+      durationMs: 3600_000,
+      stepCount: 0,
+      ...(status === 'failed' && {
+        error: { code: 'USAGE_LIMIT', message: '사용 한도에 도달했습니다.', retryable: true },
+      }),
+    });
+  }
+
+  /** 저장하지 않고 화면에만 보내는, 쓰는 중인 답변입니다. */
+  write(roomId: string, runId: string, messageId: string, offset: number, text: string): void {
+    this.#link?.onEphemeral([{ kind: 'text.delta', roomId, runId, messageId, offset, text }]);
+  }
+
+  sent(): string[] {
+    return this.requests.flatMap((request) =>
+      request.type === 'message.send' ? [request.text] : [],
+    );
+  }
+
+  #room(roomId: string): FakeRoom {
+    const room = this.rooms.get(roomId);
+    if (!room) throw new Error('방이 없습니다.');
+    return room;
+  }
+
+  #flush(roomId: string): void {
+    const { events } = this.#room(roomId);
+    for (const event of events.slice(this.#sent.get(roomId) ?? 0)) this.#link?.onEvent(event);
+    this.#sent.set(roomId, events.length);
+  }
+
+  #snapshot(): Snapshot {
+    return {
+      rooms: [...this.rooms].map(([id, room]) => summaryOf(id, room)),
+      workspaces: this.workspaces,
+      connectors: [],
+      pendingRequests: [],
+      pc: { name: '내 PC', claude: 'ready', browser: 'ready' },
+    };
+  }
+
+  async #execute(request: ExecutableRequest): Promise<unknown> {
+    this.requests.push(request);
+    if (this.failNext) {
+      const error = this.failNext;
+      this.failNext = undefined;
+      throw error;
+    }
+    switch (request.type) {
+      case 'room.create':
+        this.rooms.set(request.roomId, {
+          title: '새 채팅',
+          events: [],
+          archived: false,
+          ...(request.workspaceId !== undefined && { workspaceId: request.workspaceId }),
+        });
+        this.#sent.set(request.roomId, 0);
+        this.#link?.onRoomStart(request.roomId, 0);
+        this.#link?.onSnapshot(this.#snapshot());
+        return null;
+      case 'message.send':
+        if (this.autoReceive) {
+          this.add(request.roomId, {
+            type: 'message.user',
+            text: request.text,
+            attachments: [],
+            clientMessageId: request.id,
+          });
+        }
+        return null;
+      case 'message.cancel':
+        this.add(request.roomId, { type: 'message.cancelled', messageId: request.messageId });
+        return null;
+      case 'room.update': {
+        const room = this.#room(request.roomId);
+        room.title = request.title ?? room.title;
+        room.archived = request.archived ?? room.archived;
+        this.#link?.onSnapshot(this.#snapshot());
+        return null;
+      }
+      case 'room.history': {
+        if (this.holdHistory) await this.#held.promise;
+        const end = request.beforeSeq - 1;
+        const limit = Math.min(request.limit, PAGE);
+        return { events: this.#room(request.roomId).events.slice(Math.max(0, end - limit), end) };
+      }
+      case 'approval.respond':
+      case 'question.respond':
+      case 'secret.respond':
+      case 'browser.watch':
+      case 'run.interrupt':
+        return null;
+    }
+  }
+}
+
+function summaryOf(id: string, { title, events, workspaceId, archived }: FakeRoom): RoomSummary {
+  const last = events.findLast(
+    ({ type }) => type === 'message.user' || type === 'message.assistant',
+  );
+  return {
+    id,
+    title,
+    status: statusOf(events),
+    lastSeq: events.length,
+    updatedAt: events.at(-1)?.ts ?? 0,
+    pinned: false,
+    archived,
+    permissionMode: 'ask',
+    connectorIds: [],
+    ...(workspaceId !== undefined && { workspaceId }),
+    ...(last?.type === 'message.user' && {
+      lastMessage: { from: 'user', text: last.text, ts: last.ts },
+    }),
+    ...(last?.type === 'message.assistant' && {
+      lastMessage: { from: 'assistant', text: last.markdown.slice(0, 200), ts: last.ts },
+    }),
+  };
+}
+
+/** `say`로 넣은 메시지만 있으면 실행이 없어도 쉬는 방으로 봅니다. */
+const statusOf = (events: readonly ReceivedRoomEvent[]): RoomStatus =>
+  events.some(({ type }) => type === 'run.started') ? reduceRoom(events).status : 'idle';

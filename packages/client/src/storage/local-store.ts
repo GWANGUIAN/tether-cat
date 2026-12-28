@@ -1,4 +1,4 @@
-import type { ReceivedRoomEvent, Snapshot } from '@tethercat/protocol';
+import type { ReceivedRoomEvent, RoomOptions, Snapshot } from '@tethercat/protocol';
 
 /** 폰에 저장된 이벤트의 범위입니다. 중간에 빈 번호가 없습니다. 비어 있으면 `firstSeq`가 `lastSeq + 1`입니다. */
 export interface RoomRange {
@@ -12,6 +12,7 @@ export interface CacheChanges {
   snapshot?: Snapshot;
   /** `events`를 더하고, `range`를 벗어난 이벤트는 지웁니다. */
   rooms: readonly { range: RoomRange; events: readonly ReceivedRoomEvent[] }[];
+  /** 이벤트와 읽은 위치를 함께 지웁니다. */
   removedRooms: readonly string[];
 }
 
@@ -23,6 +24,22 @@ export interface StoredMessage {
   text: string;
   delivery: 'next' | 'now';
   createdAt: number;
+  /** PC에 아직 없는 방입니다. 메시지를 보내기 전에 이 설정으로 만듭니다. */
+  newRoom?: RoomOptions;
+}
+
+/** 화면 위쪽에 걸친 항목의 순번과, 화면 위쪽에서 그 항목까지의 거리(px)입니다. */
+export interface ReadingPosition {
+  seq: number;
+  offset: number;
+}
+
+/** 폰에서 방을 어디까지 보았는지입니다. */
+export interface StoredView {
+  roomId: string;
+  readSeq: number;
+  /** 맨 아래가 아닌 곳을 읽다가 나갔을 때만 있습니다. */
+  position?: ReadingPosition;
 }
 
 /**
@@ -37,13 +54,17 @@ export interface LocalStore {
   saveCache(changes: CacheChanges): Promise<void>;
   /** `beforeSeq`보다 앞의 이벤트를 `limit`개까지, 순번대로 돌려줍니다. */
   readEvents(roomId: string, beforeSeq: number, limit: number): Promise<unknown[]>;
-  /** 캐시를 비우고 형식 버전을 적습니다. 미전송함과 작성 중인 글은 지우지 않습니다. */
+  /** 캐시를 비우고 형식 버전을 적습니다. 미전송함, 작성 중인 글, 읽은 위치는 지우지 않습니다. */
   resetCache(version: string): Promise<void>;
 
   /** 저장한 순서대로 돌려줍니다. */
   readOutbox(): Promise<unknown[]>;
+  /** 같은 ID가 있으면 지우고 맨 뒤에 다시 넣습니다. */
   saveOutbox(message: StoredMessage): Promise<void>;
   deleteOutbox(id: string): Promise<void>;
+
+  readViews(): Promise<unknown[]>;
+  saveView(view: StoredView): Promise<void>;
 
   readDraft(roomId: string): Promise<unknown>;
   /** 빈 글이면 지웁니다. */

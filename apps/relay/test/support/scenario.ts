@@ -48,6 +48,7 @@ export async function startPc({ relayUrl, registrationKey }: ScenarioOptions) {
         pendingRequests: [],
         pc: { name: identity.name, claude: 'ready', browser: 'ready' },
       }),
+      currentAnswers: () => [],
       eventsAfter: async () => [],
       readBlob: async () => {
         throw new Error('쓰지 않습니다.');

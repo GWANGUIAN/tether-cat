@@ -40,7 +40,14 @@ describe('phoneRequestSchema', () => {
 
 describe('pcMessageSchema', () => {
   it('모르는 임시 상태만 빼고 나머지를 읽는다', () => {
-    const delta = { kind: 'text.delta', roomId: id, runId: id, text: '안' };
+    const delta = {
+      kind: 'text.delta',
+      roomId: id,
+      runId: id,
+      messageId: id,
+      offset: 0,
+      text: '안',
+    };
     expect(
       pcMessageSchema.parse({ type: 'ephemeral', items: [delta, { kind: 'hologram' }, null] }),
     ).toEqual({ type: 'ephemeral', items: [delta] });

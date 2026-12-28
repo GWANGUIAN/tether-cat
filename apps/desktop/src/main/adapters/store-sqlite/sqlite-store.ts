@@ -9,6 +9,7 @@ import {
 import {
   AppErrorException,
   createAppError,
+  lastMessageSchema,
   permissionModeSchema,
   roomEventSchema,
   roomStatusSchema,
@@ -49,6 +50,7 @@ const roomRow = z
     model: z.string().nullable(),
     session_id: z.string().nullable(),
     pending_inputs: json.pipe(z.array(z.object({ id: z.string(), text: z.string() }))),
+    last_message: json.pipe(lastMessageSchema).nullable(),
   })
   .transform((row): Room => ({
     id: row.id,
@@ -65,6 +67,7 @@ const roomRow = z
     ...(row.model !== null && { model: row.model }),
     ...(row.session_id !== null && { sessionId: row.session_id }),
     pendingInputs: row.pending_inputs,
+    ...(row.last_message !== null && { lastMessage: row.last_message }),
   }));
 
 const deviceRow = z
@@ -107,7 +110,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
     updateRoom: db.prepare(
       `UPDATE rooms SET title = ?, title_source = ?, status = ?, last_seq = ?, updated_at = ?,
          pinned = ?, archived = ?, permission_mode = ?, connector_ids = ?, model = ?,
-         session_id = ?, pending_inputs = ? WHERE id = ?`,
+         session_id = ?, pending_inputs = ?, last_message = ? WHERE id = ?`,
     ),
     insertEvent: db.prepare('INSERT INTO events (room_id, seq, body) VALUES (?, ?, ?)'),
     eventsAfter: db.prepare(
@@ -160,6 +163,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
       next.model ?? null,
       next.sessionId ?? null,
       JSON.stringify(next.pendingInputs),
+      next.lastMessage ? JSON.stringify(next.lastMessage) : null,
       roomId,
     );
     return room;

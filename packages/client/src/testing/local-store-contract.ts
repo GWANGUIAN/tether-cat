@@ -59,6 +59,7 @@ export function describeLocalStore(
       expect(await store.readEvents(roomId, 10, 10)).toEqual([]);
       expect(await store.readOutbox()).toEqual([]);
       expect(await store.readDraft(roomId)).toBeUndefined();
+      expect(await store.readViews()).toEqual([]);
       expect(await store.readBlob(createId())).toBeUndefined();
     });
 
@@ -74,6 +75,8 @@ export function describeLocalStore(
       });
       await store.saveOutbox(message);
       await store.saveDraft(roomId, '쓰다 만 글');
+      await store.saveView({ roomId, readSeq: 1 });
+      await store.saveView({ roomId, readSeq: 2, position: { seq: 1, offset: -3.5 } });
       await store.saveBlob(blobId, new Uint8Array([1, 2, 255]), 100);
 
       const reopened = await reopen();
@@ -85,6 +88,9 @@ export function describeLocalStore(
       expect(await reopened.readEvents(roomId, 4, 10)).toEqual(events);
       expect(await reopened.readOutbox()).toEqual([message]);
       expect(await reopened.readDraft(roomId)).toBe('쓰다 만 글');
+      expect(await reopened.readViews()).toEqual([
+        { roomId, readSeq: 2, position: { seq: 1, offset: -3.5 } },
+      ]);
       expect(await reopened.readBlob(blobId)).toEqual(new Uint8Array([1, 2, 255]));
     });
 
@@ -116,14 +122,16 @@ export function describeLocalStore(
       expect(ranges).toEqual([{ roomId, firstSeq: 3, lastSeq: 2 }]);
     });
 
-    it('없어진 방의 이벤트와 순번을 지웁니다', async () => {
+    it('없어진 방의 이벤트, 순번, 읽은 위치를 지웁니다', async () => {
       await save({ firstSeq: 1, lastSeq: 2 }, eventsOf(roomId, 1, 2));
+      await store.saveView({ roomId, readSeq: 2 });
       await store.saveCache({ rooms: [], removedRooms: [roomId] });
+      expect(await store.readViews()).toEqual([]);
       expect((await store.readCache()).ranges).toEqual([]);
       expect(await store.readEvents(roomId, 100, 100)).toEqual([]);
     });
 
-    it('캐시를 비워도 미전송함과 작성 중인 글은 남깁니다', async () => {
+    it('캐시를 비워도 미전송함, 작성 중인 글, 읽은 위치는 남깁니다', async () => {
       const message = messageOf('보내지 못한 글', 1);
       const blobId = createId();
       await store.saveCache({
@@ -134,7 +142,9 @@ export function describeLocalStore(
       await store.saveBlob(blobId, new Uint8Array(3), 100);
       await store.saveOutbox(message);
       await store.saveDraft(roomId, '쓰다 만 글');
+      await store.saveView({ roomId, readSeq: 1 });
       await store.resetCache('v2');
+      expect(await store.readViews()).toEqual([{ roomId, readSeq: 1 }]);
       expect(await store.readCache()).toEqual({ version: 'v2', snapshot: undefined, ranges: [] });
       expect(await store.readEvents(roomId, 100, 100)).toEqual([]);
       expect(await store.readBlob(blobId)).toBeUndefined();
@@ -149,6 +159,13 @@ export function describeLocalStore(
       expect(await store.readOutbox()).toEqual(messages);
       await store.deleteOutbox(messages[1]?.id ?? '');
       expect(await store.readOutbox()).toEqual([messages[0], messages[2]]);
+      const again: StoredMessage = {
+        ...messageOf('하나', 40),
+        id: messages[0]?.id ?? '',
+        newRoom: { permissionMode: 'ask', connectorIds: [] },
+      };
+      await store.saveOutbox(again);
+      expect(await store.readOutbox()).toEqual([messages[2], again]);
     });
 
     it('빈 글을 저장하면 작성 중인 글을 지웁니다', async () => {
@@ -178,6 +195,7 @@ export function describeLocalStore(
       });
       await store.saveOutbox(messageOf('글', 1));
       await store.saveDraft(roomId, '글');
+      await store.saveView({ roomId, readSeq: 1 });
       await store.saveBlob(blobId, new Uint8Array(3), 100);
       await store.deleteAll();
       const reopened = await reopen();
@@ -189,6 +207,7 @@ export function describeLocalStore(
       expect(await reopened.readEvents(roomId, 100, 100)).toEqual([]);
       expect(await reopened.readOutbox()).toEqual([]);
       expect(await reopened.readDraft(roomId)).toBeUndefined();
+      expect(await reopened.readViews()).toEqual([]);
       expect(await reopened.readBlob(blobId)).toBeUndefined();
     });
   });

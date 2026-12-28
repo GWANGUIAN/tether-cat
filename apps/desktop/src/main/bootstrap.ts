@@ -215,6 +215,7 @@ export function bootstrap({
 function changesRoomList({ type }: RoomEvent): boolean {
   return (
     type === 'message.user' ||
+    type === 'message.assistant' ||
     type === 'run.started' ||
     type === 'run.finished' ||
     type === 'room.renamed' ||

@@ -1,4 +1,4 @@
-import type { LocalStore, RoomRange, StoredMessage } from '../storage/local-store.js';
+import type { LocalStore, RoomRange, StoredMessage, StoredView } from '../storage/local-store.js';
 
 /** 브라우저와 Node에 모두 있지만, 이 패키지는 어느 쪽의 타입도 쓰지 않습니다. */
 declare function structuredClone<T>(value: T): T;
@@ -27,6 +27,7 @@ export function createMemoryLocalStore(): MemoryLocalStore {
   const data = emptyData();
   const outbox = new Map<string, StoredMessage>();
   const drafts = new Map<string, string>();
+  const views = new Map<string, StoredView>();
   const blobs = new Map<string, Uint8Array>();
 
   const store: MemoryLocalStore = {
@@ -44,6 +45,7 @@ export function createMemoryLocalStore(): MemoryLocalStore {
       for (const roomId of removedRooms) {
         data.ranges.delete(roomId);
         data.events.delete(roomId);
+        views.delete(roomId);
       }
       for (const { range, events } of rooms) {
         const saved = data.events.get(range.roomId) ?? new Map<number, unknown>();
@@ -68,8 +70,13 @@ export function createMemoryLocalStore(): MemoryLocalStore {
       blobs.clear();
     },
     readOutbox: async () => structuredClone([...outbox.values()]),
-    saveOutbox: async (message) => void outbox.set(message.id, structuredClone(message)),
+    saveOutbox: async (message) => {
+      outbox.delete(message.id);
+      outbox.set(message.id, structuredClone(message));
+    },
     deleteOutbox: async (id) => void outbox.delete(id),
+    readViews: async () => structuredClone([...views.values()]),
+    saveView: async (view) => void views.set(view.roomId, structuredClone(view)),
     readDraft: async (roomId) => drafts.get(roomId),
     saveDraft: async (roomId, text) => {
       if (text === '') drafts.delete(roomId);
@@ -97,6 +104,7 @@ export function createMemoryLocalStore(): MemoryLocalStore {
       Object.assign(data, emptyData());
       outbox.clear();
       drafts.clear();
+      views.clear();
       blobs.clear();
     },
   };

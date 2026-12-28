@@ -210,6 +210,8 @@ function SendButton({
           variant="primary"
           icon={<ArrowUpIcon weight="bold" />}
           disabled={!canSend}
+          // 버튼을 눌러도 입력창에서 포커스가 떠나지 않아 폰의 키보드가 닫히지 않습니다.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             if (!isMenuOpen.current) onSend();
           }}

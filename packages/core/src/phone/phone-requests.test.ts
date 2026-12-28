@@ -1,10 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  AppErrorException,
-  roomCreateResultSchema,
-  roomHistoryResultSchema,
-  snapshotSchema,
-} from '@tethercat/protocol';
+import { AppErrorException, roomHistoryResultSchema, snapshotSchema } from '@tethercat/protocol';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { defineAgentTool } from '../agent/agent-tool.js';
@@ -38,15 +33,17 @@ function setUp(script: FakeScript = echoScript) {
     onError: () => {},
   });
   const phone = createPhoneRequests({ pcName: 'PC', store, rooms, isClaudeReady: () => true });
-  const create = async () =>
-    roomCreateResultSchema.parse(
-      await phone.execute({
-        id: randomUUID(),
-        type: 'room.create',
-        permissionMode: 'ask',
-        connectorIds: [],
-      }),
-    ).roomId;
+  const create = async (roomId: string = randomUUID()) => {
+    await phone.execute({
+      id: randomUUID(),
+      type: 'room.create',
+      roomId,
+      permissionMode: 'ask',
+      connectorIds: [],
+      model: 'haiku',
+    });
+    return roomId;
+  };
   const send = async (roomId: string, text: string) => {
     const id = randomUUID();
     await phone.execute({
@@ -80,7 +77,14 @@ it('방을 만들어 실행하고, 폰이 자신의 메시지를 요청 ID로 �
   ]);
   const snapshot = await phone.snapshot();
   expect(snapshotSchema.strict().parse(snapshot).rooms).toMatchObject([
-    { id: roomId, title: '만든 제목', status: 'done', lastSeq: 5 },
+    {
+      id: roomId,
+      title: '만든 제목',
+      status: 'done',
+      lastSeq: 6,
+      model: 'haiku',
+      lastMessage: { from: 'assistant', text: '답변: 안녕' },
+    },
   ]);
   expect(JSON.stringify(snapshot)).not.toMatch(/sessionId|pendingInputs|titleSource/);
 });
@@ -95,7 +99,7 @@ it('이전 기록은 요청한 순번 바로 앞까지 이어서 줍니다', asy
         await phone.execute({ id: randomUUID(), type: 'room.history', roomId, beforeSeq, limit }),
       )
       .events.map(({ seq }) => seq);
-  expect(await seqs(6, 2)).toEqual([4, 5]);
+  expect(await seqs(7, 2)).toEqual([5, 6]);
   expect(await seqs(4, 500)).toEqual([1, 2, 3]);
   expect(await seqs(1, 50)).toEqual([]);
 });
@@ -149,6 +153,7 @@ it('없는 방과 폴더, 아직 만들지 않은 기능을 오류로 알립니�
       phone.execute({
         id,
         type: 'room.create',
+        roomId: randomUUID(),
         workspaceId: missing,
         permissionMode: 'ask',
         connectorIds: [],
@@ -160,4 +165,12 @@ it('없는 방과 폴더, 아직 만들지 않은 기능을 오류로 알립니�
       phone.execute({ id, type: 'browser.watch', roomId: await create(), enabled: true }),
     ),
   ).toBe('INTERNAL');
+});
+
+it('같은 ID로 다시 만들어도 이미 있는 방을 그대로 둡니다', async () => {
+  const { store, create, send } = setUp();
+  const roomId = await create();
+  await send(roomId, '안녕');
+  await create(roomId);
+  expect(store.rooms.list()).toMatchObject([{ id: roomId, lastSeq: 6 }]);
 });

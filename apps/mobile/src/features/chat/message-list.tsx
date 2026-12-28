@@ -1,110 +1,186 @@
 import type { RoomSession, SyncClient } from '@tethercat/client';
+import type { RoomStatus } from '@tethercat/protocol';
+import { EmptyState, Mascot, ScrollToBottom, Skeleton } from '@tethercat/ui';
 import {
-  EmptyState,
-  Markdown,
-  Mascot,
-  MessageBubble,
-  MessageGroup,
-  ScrollToBottom,
-  Spinner,
-} from '@tethercat/ui';
-import { useRef, useState, useSyncExternalStore } from 'react';
-import { usePlatform } from '../../lib/platform-context.js';
-import { markdownLabels } from './labels.js';
+  memo,
+  type MouseEvent,
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { AnswerAnnouncer } from './answer-announcer.js';
+import { isActiveStatus, liveStatusText } from './chat-status.js';
+import { LiveStatus } from './live-status.js';
+import { type MenuTarget, MessageMenu } from './message-menu.js';
 import { OlderMessages } from './older-messages.js';
-import { TimelineEntry } from './timeline-entry.js';
-import { WaitingMessage } from './waiting-message.js';
+import { RowView } from './row-view.js';
+import { buildRows, type Row } from './rows.js';
+import { useChatScroll, usePageVisible } from './use-chat-scroll.js';
 
-/** 맨 아래에서 이만큼 벗어나면 되돌아가는 버튼을 보여 줍니다. */
-const AWAY_FROM_BOTTOM_PX = 240;
+/** 방을 열 때 먼저 그리는 줄의 수입니다. 화면을 채우고 남으며, 나머지는 바로 뒤에 그립니다. */
+const FIRST_ROWS = 14;
 
 export interface MessageListProps {
   client: SyncClient;
   session: RoomSession;
-  synced: boolean;
+  status: RoomStatus;
+  isOnline: boolean;
 }
 
-export function MessageList({ client, session, synced }: MessageListProps) {
-  const { outbox } = client;
-  const { status, room, hasOlder, partialText } = useSyncExternalStore(
-    session.subscribe,
-    session.getView,
+export const MessageList = memo(function MessageList(props: MessageListProps) {
+  const { client, session, isOnline } = props;
+  const view = useSyncExternalStore(session.subscribe, session.getView);
+  const messages = useSyncExternalStore(client.outbox.subscribe, client.outbox.getMessages);
+  const outbox = useMemo(
+    () => messages.filter(({ roomId }) => roomId === session.roomId),
+    [messages, session.roomId],
   );
-  const messages = useSyncExternalStore(outbox.subscribe, outbox.getMessages);
-  const platform = usePlatform();
-  const scroller = useRef<HTMLDivElement>(null);
-  const [isAway, setIsAway] = useState(false);
-
-  const received = new Set(
-    room.items.flatMap((item) => (item.kind === 'user' ? [item.clientMessageId] : [])),
-  );
-  const waiting = messages.filter((m) => m.roomId === session.roomId && !received.has(m.id));
-  const isEmpty = room.items.length === 0 && waiting.length === 0 && partialText === '';
-
-  if (isEmpty) {
-    return (
-      <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto">
-        {status === 'ready' ? (
-          <EmptyState
-            image={<Mascot pose="hello" size={140} />}
-            title="무엇을 도와드릴까요?"
-            description="폰에서 적으면 PC가 작업합니다."
-          />
-        ) : synced ? (
-          <Spinner size="lg" label="대화를 불러오는 중" />
-        ) : (
-          <EmptyState
-            image={<Mascot pose="sleeping" size={140} />}
-            title="아직 받지 않은 대화예요"
-            description="PC와 연결되면 불러옵니다."
-          />
-        )}
-      </div>
-    );
+  const isEmpty = view.room.items.length + view.streaming.length + outbox.length === 0;
+  if (!isEmpty) {
+    return <Conversation {...props} view={view} outbox={outbox} />;
   }
+  if (view.status === 'loading' && isOnline) return <LoadingMessages />;
+  return (
+    <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto">
+      {view.status === 'loading' ? (
+        <EmptyState
+          image={<Mascot pose="sleeping" size={140} />}
+          title="아직 받지 않은 대화예요"
+          description="PC와 연결되면 불러옵니다."
+        />
+      ) : (
+        <EmptyState
+          image={<Mascot pose="hello" size={140} />}
+          title="무엇을 도와드릴까요?"
+          description="폰에서 적으면 PC가 작업합니다."
+        />
+      )}
+    </div>
+  );
+});
+
+interface ConversationProps extends MessageListProps {
+  view: ReturnType<RoomSession['getView']>;
+  outbox: ReturnType<SyncClient['outbox']['getMessages']>;
+}
+
+function Conversation({ client, session, status, isOnline, view, outbox }: ConversationProps) {
+  const { roomId, opening } = session;
+  const { room, hasOlder, streaming } = view;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [menuTarget, setMenuTarget] = useState<MenuTarget>();
+  /** 방을 열 때 안 읽은 답변이 있었을 때만 표시합니다. 보고 있는 동안 온 답변에는 붙이지 않습니다. */
+  const [unreadAfter] = useState(() =>
+    room.items.some(({ kind, seq }) => kind === 'assistant' && seq > opening.readSeq)
+      ? opening.readSeq
+      : undefined,
+  );
+  const [seenSeq, setSeenSeq] = useState(unreadAfter ?? room.lastSeq);
+  const [showsAll, setShowsAll] = useState(
+    unreadAfter !== undefined || opening.position !== undefined,
+  );
+
+  const isActive = isActiveStatus(status);
+  const rows = useMemo(
+    () => buildRows({ view: { room, hasOlder, streaming }, outbox, isActive, unreadAfter }),
+    [room, hasOlder, streaming, outbox, isActive, unreadAfter],
+  );
+  const { atBottom, isAway, scrollToBottom } = useChatScroll({
+    scroller,
+    isReady: true,
+    opening,
+    onLeave: (position) => client.savePosition(roomId, position),
+  });
+
+  useEffect(() => startTransition(() => setShowsAll(true)), []);
+
+  const isVisible = usePageVisible();
+  const isReading = atBottom && isVisible;
+  if (isReading && seenSeq !== room.lastSeq) setSeenSeq(room.lastSeq);
+  useEffect(() => {
+    if (isReading) client.reads.markRead(roomId, room.lastSeq);
+  }, [isReading, room.lastSeq, client, roomId]);
+
+  // 내가 보낸 글은 어디를 읽고 있었든 보여 줍니다.
+  const newestSentAt = Math.max(0, ...outbox.map(({ createdAt }) => createdAt));
+  const shownSentAt = useRef(newestSentAt);
+  useEffect(() => {
+    if (newestSentAt <= shownSentAt.current) return;
+    shownSentAt.current = newestSentAt;
+    scrollToBottom();
+  }, [newestSentAt, scrollToBottom]);
+
+  const newCount = atBottom
+    ? 0
+    : streaming.length +
+      room.items.filter(({ kind, seq }) => kind === 'assistant' && seq > seenSeq).length;
+
+  const openMenu = (event: MouseEvent) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-row]') : null;
+    const row = rows.find(({ key }) => key === target?.getAttribute('data-row'));
+    if (row?.kind !== 'user' && row?.kind !== 'answer') return;
+    event.preventDefault();
+    setMenuTarget({ from: row.kind === 'user' ? 'user' : 'assistant', text: row.text });
+  };
 
   return (
     <div className="relative min-h-0 flex-1">
       {/* 거꾸로 쌓으면 새 글이 와도, 이전 대화를 위에 붙여도 보던 위치가 그대로입니다. */}
       <div
         ref={scroller}
-        className="flex h-full flex-col-reverse overflow-y-auto overscroll-contain px-4 py-3"
-        onScroll={({ currentTarget }) => setIsAway(-currentTarget.scrollTop > AWAY_FROM_BOTTOM_PX)}
+        data-chat-scroller
+        className="group/chat flex h-full flex-col-reverse overflow-y-auto overscroll-contain pb-3 select-none"
+        onContextMenu={openMenu}
       >
-        <div className="flex flex-col gap-4">
-          {hasOlder && (
+        <section aria-label="대화">
+          {showsAll && hasOlder && (
             // 다시 연결되면 실패했던 불러오기를 새로 시작합니다.
-            <OlderMessages key={`${room.items[0]?.id} ${synced}`} session={session} />
-          )}
-          {room.items.map((item) => (
-            <TimelineEntry
-              key={item.id}
-              item={item}
-              run={item.kind === 'run' ? room.runs[item.runId] : undefined}
-              synced={synced}
+            <OlderMessages
+              key={`${firstSeq(rows)} ${isOnline}`}
+              session={session}
+              scroller={scroller}
             />
-          ))}
-          {partialText !== '' && (
-            <MessageGroup from="assistant" label="TetherCat">
-              <MessageBubble from="assistant" streaming>
-                <Markdown labels={markdownLabels} onOpenLink={platform.openLink} streaming>
-                  {partialText}
-                </Markdown>
-              </MessageBubble>
-            </MessageGroup>
           )}
-          {waiting.map((message) => (
-            <WaitingMessage key={message.id} message={message} client={client} />
+          {(showsAll ? rows : rows.slice(-FIRST_ROWS)).map((row) => (
+            <RowView key={row.key} row={row} isOnline={isOnline} />
           ))}
-        </div>
+          <LiveStatus
+            text={liveStatusText({
+              status,
+              isSending: outbox.some((m) => m.status !== 'failed' && m.status !== 'expired'),
+              view,
+              synced: isOnline,
+            })}
+          />
+        </section>
       </div>
-      {isAway && (
+      {(isAway || newCount > 0) && (
         <ScrollToBottom
-          label="맨 아래로"
+          label={newCount > 0 ? `맨 아래로, 새 메시지 ${newCount}개` : '맨 아래로'}
+          count={newCount}
           className="absolute right-4 bottom-3"
-          onClick={() => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+          onClick={scrollToBottom}
         />
       )}
+      <AnswerAnnouncer room={room} />
+      <MessageMenu target={menuTarget} onClose={() => setMenuTarget(undefined)} />
+    </div>
+  );
+}
+
+const firstSeq = (rows: readonly Row[]) => rows.find(({ seq }) => seq !== undefined)?.seq ?? 0;
+
+/** 저장된 내용이 없는 방의 대화를 받는 동안 말풍선 모양의 자리를 보여 줍니다. */
+function LoadingMessages() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-hidden px-4 pb-3">
+      <output className="sr-only">대화를 불러오는 중</output>
+      {['w-3/5 self-end h-11', 'h-32', 'w-2/5 self-end h-11', 'h-20'].map((shape) => (
+        <Skeleton key={shape} className={`rounded-card ${shape}`} />
+      ))}
     </div>
   );
 }

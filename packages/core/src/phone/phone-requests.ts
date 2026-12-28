@@ -2,7 +2,6 @@ import {
   AppErrorException,
   createAppError,
   type PhoneRequest,
-  type RoomCreateResult,
   type RoomEvent,
   type RoomHistoryResult,
   type RoomSummary,
@@ -39,19 +38,21 @@ export function createPhoneRequests({ pcName, store, rooms, isClaudeReady }: Pho
     execute: async (request: ExecutablePhoneRequest): Promise<unknown> => {
       switch (request.type) {
         case 'room.create': {
-          const { workspaceId, permissionMode, connectorIds } = request;
+          const { roomId, workspaceId, permissionMode, connectorIds, model } = request;
           if (
             workspaceId !== undefined &&
             !store.workspaces.list().some(({ id }) => id === workspaceId)
           ) {
             throw failure('NOT_FOUND', '폴더를 찾지 못했습니다. PC에서 폴더를 확인해 주세요.');
           }
-          const { id: roomId } = rooms.create({
+          rooms.create({
+            id: roomId,
             permissionMode,
             connectorIds,
             ...(workspaceId !== undefined && { workspaceId }),
+            ...(model !== undefined && { model }),
           });
-          return { roomId } satisfies RoomCreateResult;
+          return null;
         }
         case 'room.update': {
           const { roomId, title, pinned, archived, permissionMode, connectorIds, model } = request;
@@ -74,6 +75,9 @@ export function createPhoneRequests({ pcName, store, rooms, isClaudeReady }: Pho
           await rooms.send({ roomId, text, delivery, clientMessageId: id });
           return null;
         }
+        case 'message.cancel':
+          rooms.cancelMessage(request.roomId, request.messageId);
+          return null;
         case 'run.interrupt':
           await rooms.interrupt(request.roomId, request.runId);
           return null;
@@ -97,6 +101,7 @@ export function createPhoneRequests({ pcName, store, rooms, isClaudeReady }: Pho
         browser: 'unavailable',
       },
     }),
+    currentAnswers: () => rooms.currentAnswers(),
     eventsAfter: async (roomId: string, afterSeq: number, limit: number) =>
       store.rooms.eventsAfter(roomId, afterSeq, limit),
     // 폰에 보낼 파일은 S10에서 만듭니다.
@@ -121,6 +126,7 @@ function toSummary(room: Room): RoomSummary {
     connectorIds: room.connectorIds,
     ...(room.workspaceId !== undefined && { workspaceId: room.workspaceId }),
     ...(room.model !== undefined && { model: room.model }),
+    ...(room.lastMessage !== undefined && { lastMessage: room.lastMessage }),
   };
 }
 
