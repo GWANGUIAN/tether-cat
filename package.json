@@ -16,6 +16,7 @@
     "dev:mobile": "turbo run dev --filter=@tethercat/mobile",
     "dev:relay": "turbo run dev --filter=@tethercat/relay",
     "dist:desktop": "turbo run package --filter=@tethercat/desktop",
+    "smoke:web": "node scripts/smoke-web.mjs",
     "e2e:claude": "pnpm build && pnpm --filter @tethercat/agent --filter @tethercat/desktop test:claude",
     "dev:ui": "pnpm --filter @tethercat/storybook dev",
     "format": "prettier --write ."
