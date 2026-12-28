@@ -36,5 +36,7 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
+      # 스토리의 상호작용, 접근성, 잘림 검사를 실제 브라우저에서 실행합니다.
+      - run: pnpm --filter @tethercat/storybook exec playwright install --with-deps --only-shell chromium
       - run: pnpm check $TURBO_FLAGS
       - run: pnpm build $TURBO_FLAGS

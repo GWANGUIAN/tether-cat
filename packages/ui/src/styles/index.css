@@ -1,0 +1,8 @@
+/* 앱은 이 파일 하나만 불러오고 Tailwind Vite 플러그인을 켜면 됩니다. */
+@import 'tailwindcss';
+@import './fonts.css';
+@import './tokens.css';
+@import './base.css';
+@import './motion.css';
+
+@source '../';
