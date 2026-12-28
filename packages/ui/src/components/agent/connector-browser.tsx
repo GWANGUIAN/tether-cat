@@ -13,6 +13,8 @@ export interface ConnectorItem {
   description?: string | undefined;
   category?: string | undefined;
   recommended?: boolean | undefined;
+  /** 상태 옆에 보일 짧은 말입니다. */
+  note?: string | undefined;
 }
 
 export interface ConnectorBrowserLabels {
@@ -52,12 +54,13 @@ export function ConnectorBrowser({ items, labels, empty, onSelect }: ConnectorBr
       empty
     ) : (
       <List variant="card" aria-label={label}>
-        {found.map(({ id, name, status, statusLabel, description }) => (
+        {found.map(({ id, name, status, statusLabel, description, note }) => (
           <ConnectorTile
             key={id}
             name={name}
             status={status}
             statusLabel={statusLabel}
+            note={note}
             onSelect={() => onSelect(id)}
             {...(description !== undefined && { description })}
           />

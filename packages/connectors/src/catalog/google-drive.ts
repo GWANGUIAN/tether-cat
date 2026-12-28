@@ -91,4 +91,5 @@ export const googleDrive: CatalogEntry = {
     url: 'https://developers.google.com/workspace/guides/configure-mcp-servers',
     checkedAt: GOOGLE_CHECKED_AT,
   },
+  verifiedAt: '2026-12-29',
 };

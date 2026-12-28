@@ -22,8 +22,8 @@
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 완료* | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 완료* | [30](https://github.com/GWANGUIAN/tether-cat/pull/30) |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 완료* | [29](https://github.com/GWANGUIAN/tether-cat/pull/29) |
-| [S14](sessions/S14.md) | 연동 확장 | S13 | 대기 | |
-| [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | PR | [31](https://github.com/GWANGUIAN/tether-cat/pull/31) |
+| [S14](sessions/S14.md) | 연동 확장 | S13 | PR | [32](https://github.com/GWANGUIAN/tether-cat/pull/32) |
+| [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 완료* | [31](https://github.com/GWANGUIAN/tether-cat/pull/31) |
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 대기 | |
 | [S17](sessions/S17.md) | 자동화 | S15, S16 | 대기 | |
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 대기 | |
@@ -51,6 +51,9 @@
 - **S12c:** 아래는 아직 확인하지 못했습니다. 등록, 수정, 삭제는 안드로이드 실기기(Galaxy S20+, 디버그 앱)와 WebKit에서, 연결은 로컬 중계 서버, 예약 양식은 로컬 테스트 사이트와 실제 Claude로 통과했습니다(2026-12-29).
   - 실제 아이폰: S12b와 같은 이유로 남겨 둡니다.
   - 실제 예약 사이트: 값과 형식이 맞는지 사용자가 처음 쓸 때 확인합니다.
+- **S14:** 새 연동 16개는 모두 공식 문서와 로그인 없는 연결 시험만 확인했고 화면에 "확인 전"으로 보입니다(2026-12-29).
+  - 완료 기준 중 "사용자가 계정을 가진 서비스 5개 이상에서 연결, 조회, 승인 후 변경": 사용자의 로그인이 필요합니다([직접 할 일](manual-tasks.md#연동-서비스-s14)). 확인하면 항목에 `verifiedAt`을 적습니다.
+  - Slack, PlayMCP의 실제 도구 이름: 공식 문서에 전체 목록이 없습니다. 연결한 뒤 `catalog/slack.ts`, `catalog/kakaotalk.ts`와 비교합니다.
 - **S13:** 아래는 아직 확인하지 못했습니다. Gmail 검색, Calendar 조회, Drive 검색, 승인을 거절하면 보내지 않음, 승인하면 본인에게 시험 메일이 발송됨은 실제 계정으로, 나머지는 가짜 MCP·로그인 서버와 `e2e`로 확인했습니다(2026-12-29).
   - 실제 폰에서 연결하고 승인하기: PC 앱과 폰 앱을 새로 설치해야 합니다.
   - 구글에 직접 로그인하는 방식: Google Cloud 클라이언트가 필요합니다.
@@ -81,6 +84,13 @@
 - 새 도구의 입력은 저절로 내 정보 검사를 거칩니다. 밖으로 보내지 않는 도구에만 `staysLocal`을 붙입니다. 막지 못하는 경우는 [ADR 0014](../adr/0014-my-info.md)에 있습니다.
 - 승인 종류에 `personal`이 생겼습니다. 위험 종류를 나누는 `Record`를 만들면 함께 넣습니다.
 - 값을 돌려주는 폰 요청은 `request-executor.ts`의 `repeatableTypes`에 넣습니다. 빠뜨리면 값이 중복 실행 기록(DB)에 남습니다.
+
+### S14 (2026-12-29)
+
+- 연동을 더하면 `docs/guides/connectors/README.md`의 표에도 적고 `pnpm smoke:connectors`로 점검합니다. 규칙은 `catalog/tool-rules.ts`의 `rulesFor`로 씁니다.
+- 계정, 권한, 결제, 비밀 키를 다루는 도구는 승인받게 하지 말고 `off`에 넣습니다([ADR 0016](../adr/0016-connector-catalog.md)).
+- `verifiedAt`은 실제 계정으로 연결해 조회까지 해 본 날짜입니다. 문서만 봤다면 적지 않습니다.
+- `e2e`와 `test:app`을 동시에 돌리면 PC가 느려져 `sync.test.ts`가 시간 경합으로 실패할 수 있습니다. 따로 실행합니다.
 
 ### S13 (2026-12-29)
 

@@ -7,6 +7,8 @@ import { type TileStatus, tileTones } from './tiles.js';
 export interface ConnectorDetailProps {
   status: TileStatus;
   statusLabel: string;
+  /** 상태 옆에 보일 짧은 말과 그 뜻입니다. */
+  note?: { label: string; description: string } | undefined;
   description?: string | undefined;
   /** 연결한 계정입니다. */
   account?: string | undefined;
@@ -25,6 +27,7 @@ export interface ConnectorDetailProps {
 export function ConnectorDetail({
   status,
   statusLabel,
+  note,
   description,
   account,
   waiting,
@@ -40,11 +43,13 @@ export function ConnectorDetail({
           <Badge tone={tileTones[status]} dot>
             {statusLabel}
           </Badge>
+          {note && <Badge>{note.label}</Badge>}
           {account !== undefined && (
             <span className="text-label wrap-anywhere text-text-muted">{account}</span>
           )}
         </span>
         {description !== undefined && <p className="text-body">{description}</p>}
+        {note && <p className="text-label text-text-muted">{note.description}</p>}
       </div>
       {waiting !== undefined && (
         <output className="flex items-center gap-3 text-label text-text-muted">

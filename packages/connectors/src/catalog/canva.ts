@@ -1,0 +1,71 @@
+import { claudeHelp, rulesFor } from './tool-rules.js';
+import type { CatalogEntry } from './types.js';
+
+const { read, change, send, publish } = rulesFor('Canva');
+
+export const canva: CatalogEntry = {
+  id: 'canva',
+  name: 'Canva',
+  category: '디자인',
+  description: '디자인을 찾고 만들고 파일로 내보냅니다.',
+  // Canva에 등록하고 검토받은 클라이언트만 직접 로그인할 수 있습니다.
+  methods: [{ kind: 'claude-ai', url: 'https://mcp.canva.com/mcp' }],
+  abilities: {
+    read: ['디자인, 폴더, 댓글 찾기와 읽기'],
+    ask: ['디자인 만들기, 고치기, 복사', '파일로 내보내기', '댓글 쓰기', '이미지 올리기'],
+  },
+  tools: {
+    ...read(
+      '디자인을 보는 중',
+      'search-designs',
+      'get-design',
+      'get-design-pages',
+      'get-design-content',
+      'get-design-thumbnail',
+      'get-presenter-notes',
+      'get-export-formats',
+      'get-design-dataset',
+      'get-assets',
+      'resolve-shortlink',
+      'search',
+      'fetch',
+    ),
+    ...read('폴더와 브랜드를 보는 중', 'search-folders', 'list-folder-items', 'list-brand-kits'),
+    ...read('템플릿을 보는 중', 'search-brand-templates', 'get-brand-template-dataset'),
+    ...read('댓글을 보는 중', 'list-comments', 'list-replies'),
+    ...read(
+      '작업이 끝났는지 보는 중',
+      'get-create-design-async-job',
+      'get-generate-image-job',
+      'get-separate-image-layers-job',
+      'get-design-import-from-url-status',
+    ),
+    ...change(
+      '디자인 만들기',
+      'generate-design',
+      'create-design',
+      'create-design-from-candidate',
+      'create-design-from-brand-template',
+      'autofill-design',
+    ),
+    ...change('디자인 복사하거나 합치기', 'copy-design', 'merge-designs', 'resize-design'),
+    ...change('디자인 고치기 시작하기', 'start-editing-transaction'),
+    ...change('디자인 고치기', 'perform-editing-operations'),
+    ...change('고친 내용 저장하기', 'commit-editing-transaction'),
+    ...change('고친 내용 버리기', 'cancel-editing-transaction'),
+    ...change('파일로 내보내기', 'export-design'),
+    ...change('주소의 파일을 디자인으로 가져오기', 'import-design-from-url'),
+    ...change('이미지 올리기', 'upload-asset-from-url', 'create-upload-url'),
+    ...change('이미지 만들거나 고치기', 'generate-image', 'remove-background'),
+    ...change('이미지를 여러 층으로 나누기', 'separate-image-layers'),
+    ...change('폴더 만들기', 'create-folder'),
+    ...change('폴더로 옮기기', 'move-item-to-folder'),
+    ...change('브랜드 템플릿 초안 만들기', 'create-brand-template-draft'),
+    ...publish('브랜드 템플릿 게시하기', 'publish-brand-template'),
+    ...send('댓글 쓰기', 'comment-on-design', 'reply-to-comment'),
+  },
+  fields: { design_id: '디자인', query: '찾을 말', title: '제목', message: '내용', url: '주소' },
+  bodyFields: ['message'],
+  help: [...claudeHelp('Canva'), '자동 채우기, 크기 변경, 브랜드 기능은 Canva Pro부터 됩니다.'],
+  source: { url: 'https://www.canva.dev/docs/apps/mcp/tools/', checkedAt: '2026-12-29' },
+};

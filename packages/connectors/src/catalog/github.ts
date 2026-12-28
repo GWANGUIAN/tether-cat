@@ -1,0 +1,153 @@
+import { deleteOr, rulesFor } from './tool-rules.js';
+import type { CatalogEntry } from './types.js';
+
+const { read, change, send, remove, publish, special } = rulesFor('GitHub');
+
+export const github: CatalogEntry = {
+  id: 'github',
+  name: 'GitHub',
+  category: '개발',
+  description: '저장소, 이슈, PR을 보고 고칩니다.',
+  recommended: true,
+  methods: [
+    {
+      kind: 'remote-mcp',
+      url: 'https://api.githubcopilot.com/mcp/',
+      // 알림과 Actions는 기본 묶음에 없습니다. 이 값을 보내면 기본 묶음도 직접 적어야 합니다.
+      headers: {
+        'X-MCP-Toolsets': 'context,repos,issues,pull_requests,users,actions,notifications',
+      },
+      oauth: {
+        issuer: 'https://github.com/login/oauth',
+        // `offline_access`가 있어야 만료되는 토큰과 갱신 토큰을 받습니다.
+        scopes: ['offline_access', 'repo', 'read:org', 'read:user', 'notifications'],
+        client: {
+          group: 'github',
+          name: 'GitHub OAuth 앱',
+          help: [
+            'GitHub의 Settings > Developer settings > OAuth apps에서 New OAuth App을 누릅니다.',
+            'Authorization callback URL에 http://127.0.0.1/callback 을 넣고 등록합니다.',
+            'Generate a new client secret을 눌러 비밀번호를 만듭니다.',
+            'Client ID와 비밀번호를 여기에 넣습니다. 이 PC에만 암호화해 보관합니다.',
+          ],
+        },
+      },
+    },
+  ],
+  abilities: {
+    read: ['저장소, 코드, 커밋 찾기와 읽기', '이슈와 PR 보기', '알림과 Actions 결과 보기'],
+    ask: [
+      '이슈와 PR 만들기, 고치기, 병합',
+      '댓글과 리뷰 쓰기',
+      '파일과 브랜치 바꾸기',
+      '파일 지우기',
+    ],
+  },
+  tools: {
+    ...read('내 정보를 보는 중', 'get_me', 'get_teams', 'get_team_members'),
+    ...read(
+      '저장소를 보는 중',
+      'search_repositories',
+      'get_file_contents',
+      'get_file_blame',
+      'get_repository_tree',
+      'search_code',
+      'search_commits',
+      'get_commit',
+      'list_commits',
+      'list_branches',
+      'list_tags',
+      'get_tag',
+      'list_releases',
+      'get_latest_release',
+      'get_release_by_tag',
+      'list_repository_collaborators',
+      'list_starred_repositories',
+    ),
+    ...read(
+      '이슈를 보는 중',
+      'issue_read',
+      'list_issues',
+      'search_issues',
+      'list_issue_types',
+      'list_issue_fields',
+      'get_label',
+      'list_label',
+    ),
+    ...read('PR을 보는 중', 'pull_request_read', 'list_pull_requests', 'search_pull_requests'),
+    ...read('Actions를 보는 중', 'actions_get', 'actions_list', 'get_job_logs'),
+    ...read('알림을 보는 중', 'list_notifications', 'get_notification_details'),
+    ...read('사람과 조직을 찾는 중', 'search_users', 'search_orgs'),
+    ...read(
+      '토론과 프로젝트를 보는 중',
+      'list_discussions',
+      'get_discussion',
+      'get_discussion_comments',
+      'list_discussion_categories',
+      'projects_get',
+      'projects_list',
+    ),
+    ...change('이슈 만들기나 고치기', 'issue_write', 'update_issue_status'),
+    ...special('하위 이슈 바꾸기', 'sub_issue_write', { risk: deleteOr('change') }),
+    ...special('라벨 바꾸기', 'label_write', { risk: deleteOr('change') }),
+    ...special('프로젝트 바꾸기', 'projects_write', { risk: deleteOr('change') }),
+    ...send('이슈나 PR에 댓글 쓰기', 'add_issue_comment', 'update_issue_comment'),
+    ...send('PR 댓글에 답하기', 'add_reply_to_pull_request_comment'),
+    ...send('리뷰에 댓글 더하기', 'add_comment_to_pending_review'),
+    ...special('PR 리뷰 쓰기', 'pull_request_review_write', { risk: deleteOr('send') }),
+    ...special('토론 댓글 쓰기', 'discussion_comment_write', { risk: deleteOr('send') }),
+    ...publish('PR 만들기', 'create_pull_request'),
+    ...change('PR 고치기', 'update_pull_request', 'update_pull_request_branch'),
+    ...publish('PR 병합하기', 'merge_pull_request'),
+    ...change('브랜치 만들기', 'create_branch'),
+    ...change('파일을 바꾸고 커밋하기', 'create_or_update_file', 'push_files'),
+    ...remove('파일을 지우고 커밋하기', 'delete_file'),
+    ...special('저장소 만들기', 'create_repository', {
+      risk: (input) => (input.private === true ? 'change' : 'publish'),
+    }),
+    ...publish('저장소 포크하기', 'fork_repository'),
+    ...special('Gist 만들기', 'create_gist', {
+      risk: (input) => (input.public === true ? 'publish' : 'change'),
+    }),
+    ...change('Gist 고치기', 'update_gist'),
+    // 실행 기록을 지우는 일도 이 도구로 합니다.
+    ...special('Actions 실행하거나 멈추기', 'actions_run_trigger', { risk: deleteOr('change') }),
+    ...change('알림 읽음 표시 바꾸기', 'dismiss_notification', 'mark_all_notifications_read'),
+    ...change('별표 바꾸기', 'star_repository', 'unstar_repository'),
+  },
+  off: [
+    'delete_repository',
+    'create_repository_ruleset',
+    'custom_properties_write',
+    // 유료 사용량을 쓰고, 맡긴 일은 여기에서 승인받을 수 없습니다.
+    'assign_copilot_to_issue',
+    'assign_copilot_to_issue_with_intent',
+    'create_pull_request_with_copilot',
+    'request_copilot_review',
+    // 노출된 비밀 키가 에이전트에게 보입니다.
+    'get_secret_scanning_alert',
+    'list_secret_scanning_alerts',
+    'update_secret_scanning_alert',
+  ],
+  fields: {
+    owner: '소유자',
+    repo: '저장소',
+    title: '제목',
+    body: '내용',
+    issue_number: '이슈 번호',
+    pullNumber: 'PR 번호',
+    branch: '브랜치',
+    path: '파일',
+    message: '커밋 메시지',
+    content: '파일 내용',
+    files: '파일',
+    private: '비공개',
+    method: '할 일',
+  },
+  bodyFields: ['body', 'content', 'files'],
+  help: [
+    'GitHub에 OAuth 앱을 한 번 등록해야 합니다. "직접 로그인해서 연결 (준비 필요)"를 누르면 순서가 나옵니다.',
+    '회사 조직의 저장소는 관리자의 승인이 필요할 수 있습니다.',
+  ],
+  source: { url: 'https://github.com/github/github-mcp-server', checkedAt: '2026-12-29' },
+};

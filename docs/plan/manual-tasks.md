@@ -11,7 +11,7 @@
 | S08 후 | [서명 키 백업](#서명-키-s08-후) | 필수 |
 | S12b 전 | [도메인과 아이폰](#도메인과-아이폰-s12b-전) | 필수 |
 | S13 | claude.ai 커넥터 연결 또는 [Google Cloud 설정](#google-cloud-s13) | 필수 |
-| S14 | 시험할 서비스에 로그인 | 5개 이상 |
+| S14 | [시험할 서비스에 로그인](#연동-서비스-s14) | 5개 이상 |
 | S15 전 | [Firebase 프로젝트](#firebase-s15-전) | 필수 |
 | S18 전 | [R2 활성화와 서명 키 등록](#배포-s18-전) | 필수 |
 | S19 전 | [랜딩 이미지](../images/landing-image-prompts.md) 6장 만들기 | 권장 |
@@ -75,14 +75,19 @@ production의 첫 배포 방법은 [relay.md](../relay.md)에 있습니다.
 
 ## Google Cloud (S13)
 
-claude.ai 커넥터만으로 쓸 수 있으므로 **1번만 하면 됩니다.** 2번부터는 구글에 직접 로그인하는 방식을 쓸 때만 필요합니다.
+claude.ai 커넥터만으로 쓸 수 있으므로 **1번만 하면 됩니다.** 2번은 구글에 직접 로그인하는 방식을 쓸 때만 필요합니다.
 
 1. claude.ai의 설정 → 커넥터에서 Gmail, Google Calendar, Google Drive를 연결합니다. 그다음 TetherCat의 연동에서 "claude.ai 커넥터로 연결"을 누릅니다.
-2. Google Cloud 프로젝트를 만들고 [공식 안내](https://developers.google.com/workspace/guides/configure-mcp-servers)에 따라 쓸 서비스의 API와 MCP 서비스를 켭니다.
-3. OAuth 동의 화면을 만들고 **데스크톱 앱** 클라이언트를 만듭니다. 이때 "Use this client for an AI-powered agent"를 고릅니다.
-4. 클라이언트 ID와 보안 비밀번호를 PC 앱의 연동 → Gmail → "직접 로그인해서 연결"에 넣습니다. 채팅이나 저장소에 적지 않습니다.
+2. [가이드](../guides/connectors/google.md)대로 클라이언트를 만들고 PC 앱에 넣습니다. 채팅이나 저장소에 적지 않습니다.
 
 동의 화면이 "외부"이고 "테스트" 상태면 7일마다 다시 로그인해야 합니다. 게시하면 로그인할 때 "확인되지 않은 앱" 경고가 나올 수 있습니다. 구글 비밀번호를 바꾸면 Gmail은 다시 연결해야 합니다.
+
+## 연동 서비스 (S14)
+
+1. claude.ai의 설정 → 커넥터에서 시험할 서비스를 연결합니다. Notion, Slack, Vercel, Supabase, Figma, Canva가 있습니다.
+2. 카카오톡은 [PlayMCP](https://playmcp.kakao.com)의 도구함에 "카카오톡 나챗방"을 담은 뒤 연결합니다.
+3. GitHub는 [가이드](../guides/connectors/github.md)대로 앱을 등록합니다.
+4. Cloudflare는 PC 앱에서 연결을 누르고 `default` 프로필의 계정으로 로그인합니다.
 
 ## Firebase (S15 전)
 

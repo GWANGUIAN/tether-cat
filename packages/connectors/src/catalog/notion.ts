@@ -1,0 +1,110 @@
+import { directHelp, directOrClaude, rulesFor } from './tool-rules.js';
+import type { CatalogEntry, ToolInput } from './types.js';
+
+const { read, change, send, remove, special } = rulesFor('Notion');
+
+/** 참석자가 있으면 초대 메일이 갈 수 있습니다. */
+const invite = (input: ToolInput) =>
+  /attendee|participant|guest/i.test(JSON.stringify(input)) ? 'send' : 'change';
+
+export const notion: CatalogEntry = {
+  id: 'notion',
+  name: 'Notion',
+  category: '문서',
+  description: '페이지와 데이터베이스를 찾아 읽고 고칩니다.',
+  recommended: true,
+  methods: directOrClaude('https://mcp.notion.com/mcp'),
+  abilities: {
+    read: ['페이지와 데이터베이스 찾기, 읽기', '댓글과 변경 기록 보기', 'Notion 캘린더 보기'],
+    ask: ['페이지와 데이터베이스 만들기, 고치기, 옮기기', '댓글 쓰기', '일정 만들기', '지우기'],
+  },
+  tools: {
+    ...read(
+      '내용을 찾는 중',
+      'notion-search',
+      'notion-ai-search',
+      'notion-memory-search',
+      'notion-connector-search',
+    ),
+    ...read(
+      '내용을 읽는 중',
+      'notion-fetch',
+      'notion-query-data-sources',
+      'notion-query-meeting-notes',
+      'notion-get-comments',
+      'notion-get-suggested-edit',
+      'notion-get-version-changes',
+      'notion-view-version',
+      'notion-get-async-task',
+      'notion-get-file-content',
+    ),
+    ...read(
+      '목록을 보는 중',
+      'notion-list-pages',
+      'notion-list-recent-pages',
+      'notion-list-favorite-pages',
+      'notion-list-private-pages',
+      'notion-list-shared-pages',
+      'notion-list-page-backlinks',
+      'notion-get-teams',
+      'notion-get-users',
+      'notion-get-groups',
+      'notion-get-self',
+      'notion-get-tool-access',
+    ),
+    ...read(
+      '일정을 보는 중',
+      'notion-calendar-list-events',
+      'notion-calendar-list-calendars',
+      'notion-calendar-list-calendar-resources',
+      'notion-calendar-list-contacts',
+      'notion-calendar-list-coworkers-events',
+    ),
+    ...change('페이지 만들기', 'notion-create-pages'),
+    ...change('페이지 고치기', 'notion-update-page'),
+    ...change('페이지 옮기기', 'notion-move-pages'),
+    ...change('페이지 복제하기', 'notion-duplicate-page'),
+    ...change('페이지 되돌리기', 'notion-restore-pages', 'notion-restore-version'),
+    ...change('데이터베이스 만들기', 'notion-create-database'),
+    ...change('데이터베이스 고치기', 'notion-update-data-source'),
+    ...change('보기 만들기나 고치기', 'notion-create-view', 'notion-update-view'),
+    ...change('폴더 만들기나 고치기', 'notion-create-folder', 'notion-update-folder'),
+    ...change('수정 제안하기', 'notion-create-suggested-edit'),
+    ...change('수정 제안 처리하기', 'notion-resolve-suggested-edit'),
+    ...change('댓글 반응 바꾸기', 'notion-set-comment-reaction'),
+    ...change('댓글 해결 표시 바꾸기', 'notion-set-discussion-resolved'),
+    ...send('댓글 쓰기', 'notion-create-comment'),
+    ...send('댓글 고치기', 'notion-update-comment'),
+    ...remove('댓글 지우기', 'notion-delete-comment'),
+    ...remove('페이지 지우기', 'notion-delete-pages'),
+    ...remove('데이터베이스 지우기', 'notion-delete-databases'),
+    ...special('일정 만들기', 'notion-calendar-create-events', { risk: invite }),
+    ...special('일정 고치기', 'notion-calendar-update-events', { risk: invite }),
+    ...remove('일정 취소하기', 'notion-calendar-cancel-events'),
+  },
+  // 다른 에이전트를 실행하면 그 안의 일은 여기에서 승인받을 수 없습니다.
+  off: [
+    'notion-spawn-session',
+    'notion-send-message-to-session',
+    'notion-stop-session',
+    'notion-wait-session',
+    'notion-update-enabled-skills',
+    'notion-upload-skill',
+  ],
+  fields: {
+    page_id: '페이지 번호',
+    parent: '넣을 곳',
+    pages: '페이지',
+    command: '할 일',
+    new_str: '새 내용',
+    old_str: '바꿀 내용',
+    content: '내용',
+    properties: '속성',
+  },
+  bodyFields: ['pages', 'content', 'new_str'],
+  help: directHelp('Notion'),
+  source: {
+    url: 'https://developers.notion.com/guides/mcp/mcp-supported-tools',
+    checkedAt: '2026-12-29',
+  },
+};

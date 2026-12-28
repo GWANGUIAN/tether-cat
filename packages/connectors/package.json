@@ -19,7 +19,8 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "smoke": "node dist/check/run.js"
   },
   "dependencies": {
     "@tethercat/core": "workspace:*",

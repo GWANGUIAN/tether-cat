@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { AddConnectorButton } from './add-connector-button.js';
 import { ConnectorDialog } from './connector-dialog.js';
-import { tileState } from './tile-state.js';
+import { tileState, unverifiedNote } from './tile-state.js';
 
 const labels = {
   recommended: '추천',
@@ -21,7 +21,11 @@ export function ConnectorsPage({ state: { connectors } }: { state: AppState }) {
         연결한 서비스는 채팅마다 켜고 끌 수 있습니다. 켜지 않은 연동은 작업에 쓰지 않습니다.
       </p>
       <ConnectorBrowser
-        items={connectors.items.map((connector) => ({ ...connector, ...tileState(connector) }))}
+        items={connectors.items.map((connector) => ({
+          ...connector,
+          ...tileState(connector),
+          note: connector.unverified ? unverifiedNote.label : undefined,
+        }))}
         labels={labels}
         empty={
           <EmptyState

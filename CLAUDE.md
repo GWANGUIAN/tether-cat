@@ -68,6 +68,7 @@
 | `pnpm e2e` | 가짜 실행기를 쓰는 통합 테스트 |
 | `pnpm --filter @tethercat/e2e e2e:web` | 아이폰 웹 앱을 WebKit으로 여는 통합 테스트. 웹 앱을 고치면 PR 전에 실행 |
 | `pnpm smoke:web --app <주소> --site <주소>` | 배포한 아이폰 웹 앱과 설치 안내 화면 확인 |
+| `pnpm smoke:connectors [연동 이름]` | 로그인 없이 연동의 문서, 주소, 로그인 정보 점검. 연동 목록을 고치면 PR 전에 실행 |
 | `pnpm e2e:claude` | 실제 Claude 테스트. Pro 한도를 쓰므로 꼭 필요할 때만 실행 |
 
 안드로이드 빌드의 `JAVA_HOME`은 `C:\Program Files\Android\Android Studio\jbr`, `ANDROID_HOME`은 `%LOCALAPPDATA%\Android\Sdk`입니다.

@@ -2,7 +2,7 @@ import type { SyncClient } from '@tethercat/client';
 import { ConnectorBrowser, EmptyState, Mascot } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { ConnectorSheet } from './connector-sheet.js';
-import { tileState } from './tile-state.js';
+import { tileState, unverifiedNote } from './tile-state.js';
 
 const labels = { recommended: '추천', connected: '연결됨', all: '전체', search: '연동 검색' };
 
@@ -23,7 +23,11 @@ export function ConnectorsPage({ client }: { client: SyncClient }) {
   return (
     <>
       <ConnectorBrowser
-        items={connectors.map((connector) => ({ ...connector, ...tileState(connector) }))}
+        items={connectors.map((connector) => ({
+          ...connector,
+          ...tileState(connector),
+          note: connector.unverified ? unverifiedNote.label : undefined,
+        }))}
         labels={labels}
         empty={
           <EmptyState
