@@ -1,4 +1,4 @@
-import { CloudIcon, SparkleIcon } from '@phosphor-icons/react';
+import { CloudIcon } from '@phosphor-icons/react';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -6,6 +6,7 @@ import {
   Avatar,
   Badge,
   Button,
+  ClaudeIcon,
   Dialog,
   DialogContent,
   DialogTrigger,
@@ -50,7 +51,8 @@ export function StatusPage({ state }: { state: AppState }) {
           action={<RelayAction relay={state.relay} />}
         />
         <StatusRow
-          icon={<SparkleIcon weight="fill" />}
+          icon={<ClaudeIcon />}
+          tone="neutral"
           title="Claude"
           summary={claude}
           action={state.claude.account.status === 'signed_in' && <LogoutButton />}
@@ -63,11 +65,13 @@ export function StatusPage({ state }: { state: AppState }) {
 
 function StatusRow({
   icon,
+  tone = 'primary',
   title,
   summary,
   action,
 }: {
   icon: ReactNode;
+  tone?: Tone;
   title: string;
   summary: { status: TileStatus; label: string; detail: string };
   action: ReactNode;
@@ -75,7 +79,7 @@ function StatusRow({
   return (
     <ListItem
       title={title}
-      leading={<Avatar alt="" tone="primary" fallback={icon} />}
+      leading={<Avatar alt="" tone={tone} fallback={icon} />}
       description={
         <span className="flex flex-col items-start gap-1">
           <span>{summary.detail}</span>

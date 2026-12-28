@@ -12,6 +12,7 @@ import {
   Avatar,
   Badge,
   Button,
+  ClaudeIcon,
   EmptyState,
   IconButton,
   List,
@@ -49,6 +50,12 @@ export const Avatars: Story = {
         <Avatar size="lg" alt="폴더" fallback={<FolderIcon weight="fill" />} />
         <Avatar alt="불러오지 못한 그림" src="/missing.webp" fallback="여" tone="success" />
         <Avatar size="lg" alt="테더캣" src={face} fallback="테" tone="primary" />
+      </Specimen>
+      <Specimen name="ClaudeIcon: 아바타, 버튼">
+        <Avatar alt="Claude" fallback={<ClaudeIcon />} />
+        <Button size="sm" variant="secondary" icon={<ClaudeIcon />}>
+          기본 모델
+        </Button>
       </Specimen>
       <Specimen name="Separator" className="flex-nowrap">
         <span>PC</span>

@@ -22,6 +22,7 @@ export * from './components/badge.js';
 export * from './components/banner.js';
 export * from './components/button.js';
 export * from './components/checkbox.js';
+export * from './components/claude-icon.js';
 export * from './components/dialog.js';
 export * from './components/dropdown-menu.js';
 export * from './components/empty-state.js';
