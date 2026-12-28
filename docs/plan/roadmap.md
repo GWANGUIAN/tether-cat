@@ -11,8 +11,8 @@
 | [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | 완료 | [12](https://github.com/GWANGUIAN/tether-cat/pull/12) |
 | [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 완료 | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
 | [S05](sessions/S05.md) | 중계 서버 | S04 | 완료 | [8](https://github.com/GWANGUIAN/tether-cat/pull/8) |
-| [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | PR | [13](https://github.com/GWANGUIAN/tether-cat/pull/13) |
-| [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 대기 | |
+| [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 완료 | [13](https://github.com/GWANGUIAN/tether-cat/pull/13) |
+| [S07](sessions/S07.md) | 에이전트 엔진 | S06 | PR | |
 | [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 대기 | |
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 대기 | |
 | [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 대기 | |
@@ -46,9 +46,17 @@
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
 
+### S07 (2026-12-28)
+
+- 폰 요청은 아직 오류로만 답합니다. S08에서 `phone-handler.ts`를 `RoomService`에 잇고 `onEvent`, `onEphemeral`을 폰으로 보냅니다. `Room`의 `sessionId`, `pendingInputs`는 폰에 보내지 않습니다.
+- 중간 지시는 별도 실행이 되지 않고 진행 중인 실행에 합쳐집니다. SDK의 실제 동작과 조심할 점은 [ADR 0006](../adr/0006-agent-engine.md)에 있습니다.
+- 도구는 `signal`이 울리면 바로 멈춰야 합니다. "지금 바로 반영"과 중단이 실행 중인 도구를 끊습니다(S12, S13).
+- 다른 세션의 테스트는 `@tethercat/core/testing`의 `FakeAgentRunner`를 씁니다. PC 앱에는 `bootstrap`의 `overrides.agentRunner`로 넣습니다.
+- `pnpm e2e:claude`는 `~/.tethercat/claude`의 로그인과 Pro 한도를 씁니다. 개발 실행(`~/.tethercat-dev`)은 로그인이 따로라 개발용 화면을 쓰려면 한 번 로그인해야 합니다.
+
 ### S06 (2026-12-28)
 
-- 폰 요청을 처리하는 `relay/phone-handler.ts`는 아직 오류로만 답합니다(S07). `relay-service.ts`의 `confirmDigits`는 항상 `false`라 새 폰을 받지 않습니다(S08).
+- `relay-service.ts`의 `confirmDigits`는 항상 `false`라 새 폰을 받지 않습니다(S08).
 - Claude 하위 프로세스는 `agent`의 환경 격리와 앱이 넘긴 `CLAUDE_CONFIG_DIR`를 함께 써야 앱의 로그인을 찾습니다. 로그인 출력은 받거나 기록하지 않습니다([ADR 0005](../adr/0005-desktop-app.md)).
 - DB 구조를 바꾸면 이미 배포한 마이그레이션을 고치지 말고 새 버전을 추가합니다. 설치본의 데이터는 `~/.tethercat`, 개발 실행은 `~/.tethercat-dev`에 있습니다.
 - main에서 최상위 `await app.whenReady()`를 쓰면 앱이 멈춥니다. `.then()`을 씁니다.

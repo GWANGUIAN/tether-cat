@@ -63,7 +63,7 @@ type Frame = {
 | `room.update` | `roomId`, `title?`, `pinned?`, `archived?`, `permissionMode?`, `connectorIds?`, `model?` |
 | `room.history` | `roomId`, `beforeSeq`, `limit` |
 | `message.send` | `roomId`, `text`, `attachments`, `delivery: 'next' \| 'now'` |
-| `run.interrupt` | `roomId`, `runId` |
+| `run.interrupt` | `roomId`, `runId?`. 아직 시작하지 않은 대기 중인 작업은 `runId` 없이 중단 |
 | `approval.respond` | `requestId`, `decision: 'allow' \| 'deny'`, `note?` |
 | `question.respond` | `requestId`, `answers: { [questionId]: string[] }` |
 | `secret.respond` | `requestId`, `response`(`values` 또는 `cancelled`). **저장과 로그 금지.** 로그에는 `describeRequest`만 사용 |
