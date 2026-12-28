@@ -1,106 +1,41 @@
 import { z } from 'zod';
-import { uuidSchema } from './ids.js';
+import { choicesCard } from './cards/choices.js';
+import { factsCard } from './cards/facts.js';
+import { filesCard } from './cards/files.js';
+import { linksCard } from './cards/links.js';
+import { noticeCard } from './cards/notice.js';
+import { reportCard } from './cards/report.js';
+import { tableCard } from './cards/table.js';
 
-export const factSchema = z.object({
-  label: z.string().min(1),
-  value: z.string(),
-  emphasis: z.boolean().optional(),
-  copyable: z.boolean().optional(),
-});
-export type Fact = z.infer<typeof factSchema>;
+export { type Fact, factSchema } from './cards/fact.js';
+export { type FileRef, fileRefSchema, MAX_FILE_BYTES } from './cards/file-ref.js';
 
-export const fileRefSchema = z.object({
-  name: z.string().min(1),
-  blobId: uuidSchema,
-  size: z.int().nonnegative(),
-  mime: z.string().min(1),
-});
-export type FileRef = z.infer<typeof fileRefSchema>;
+/**
+ * 모든 카드입니다. 종류를 더할 때는 `cards/`에 파일을 만들어 이곳에 더합니다. 그러면 에이전트의
+ * 안내(`core`)와 폰의 화면(`mobile`)에서 빠진 곳을 타입 검사가 알려 줍니다.
+ */
+export const cardDefinitions = {
+  report: reportCard,
+  facts: factsCard,
+  table: tableCard,
+  notice: noticeCard,
+  files: filesCard,
+  links: linksCard,
+  choices: choicesCard,
+};
 
-const reportCardSchema = z.object({
-  kind: z.literal('report'),
-  status: z.enum(['success', 'partial', 'failed']),
-  title: z.string().min(1),
-  sections: z.array(
-    z.object({
-      heading: z.string().optional(),
-      status: z.string().optional(),
-      facts: z.array(factSchema),
-      notes: z.array(z.string()).optional(),
-    }),
-  ),
-});
+export type CardKind = keyof typeof cardDefinitions;
+export type CardOf<K extends CardKind> = z.output<(typeof cardDefinitions)[K]['schema']>;
+export type Card = { [K in CardKind]: CardOf<K> }[CardKind];
 
-const factsCardSchema = z.object({
-  kind: z.literal('facts'),
-  title: z.string().optional(),
-  facts: z.array(factSchema).min(1),
-});
-
-const tableCardSchema = z
-  .object({
-    kind: z.literal('table'),
-    title: z.string().optional(),
-    columns: z
-      .array(z.object({ label: z.string(), align: z.enum(['start', 'end']).optional() }))
-      .min(1),
-    rows: z.array(z.array(z.string())),
-    highlightRow: z.int().nonnegative().optional(),
-  })
-  .refine((card) => card.rows.every((row) => row.length === card.columns.length), {
-    path: ['rows'],
-    error: '모든 행의 칸 수가 columns의 개수와 같아야 합니다.',
-  })
-  .refine((card) => card.highlightRow === undefined || card.highlightRow < card.rows.length, {
-    path: ['highlightRow'],
-    error: 'highlightRow는 rows 안의 순서(0부터)여야 합니다.',
-  });
-
-const noticeCardSchema = z.object({
-  kind: z.literal('notice'),
-  tone: z.enum(['info', 'warning', 'danger']),
-  title: z.string().min(1),
-  body: z.string(),
-});
-
-const filesCardSchema = z.object({
-  kind: z.literal('files'),
-  files: z.array(fileRefSchema).min(1),
-});
-
-const linksCardSchema = z.object({
-  kind: z.literal('links'),
-  links: z
-    .array(
-      z.object({
-        title: z.string().min(1),
-        url: z.url({ protocol: /^https$/, error: 'https 주소만 쓸 수 있습니다.' }),
-        description: z.string().optional(),
-      }),
-    )
-    .min(1),
-});
-
-const choicesCardSchema = z.object({
-  kind: z.literal('choices'),
-  prompt: z.string(),
-  options: z
-    .array(z.object({ label: z.string().min(1), message: z.string().min(1) }))
-    .min(1)
-    .max(3),
-});
+export function isCardKind(kind: string): kind is CardKind {
+  return Object.hasOwn(cardDefinitions, kind);
+}
 
 /** 에이전트가 만드는 카드입니다. 틀리면 이유를 알려 고치게 하므로 엄격하게 검사합니다. */
-export const cardSchema = z.discriminatedUnion('kind', [
-  reportCardSchema,
-  factsCardSchema,
-  tableCardSchema,
-  noticeCardSchema,
-  filesCardSchema,
-  linksCardSchema,
-  choicesCardSchema,
-]);
-export type Card = z.infer<typeof cardSchema>;
+export const cardSchema: z.ZodType<Card> = z.union(
+  Object.values(cardDefinitions).map(({ schema }) => schema),
+);
 
 const fallbackTextSchema = z.object({ fallbackText: z.string() });
 
@@ -133,43 +68,11 @@ export function presentCard(card: Card): PresentedCard {
 
 /** 카드를 그릴 수 없는 곳(이전 버전 앱, 알림, 복사)에서 쓸 글을 만듭니다. */
 export function cardFallbackText(card: Card): string {
-  switch (card.kind) {
-    case 'report':
-      return lines(
-        `${card.title} (${reportStatusLabels[card.status]})`,
-        ...card.sections.flatMap((section) => [
-          section.heading !== undefined || section.status !== undefined
-            ? `\n${[section.heading, section.status].filter(Boolean).join(' - ')}`
-            : '',
-          ...section.facts.map(factLine),
-          ...(section.notes ?? []).map((note) => `- ${note}`),
-        ]),
-      );
-    case 'facts':
-      return lines(card.title, ...card.facts.map(factLine));
-    case 'table':
-      return lines(
-        card.title,
-        card.columns.map((column) => column.label).join(' | '),
-        ...card.rows.map((row) => row.join(' | ')),
-      );
-    case 'notice':
-      return lines(card.title, card.body);
-    case 'files':
-      return lines(...card.files.map((file) => `파일: ${file.name}`));
-    case 'links':
-      return lines(...card.links.map((link) => `${link.title}: ${link.url}`));
-    case 'choices':
-      return lines(card.prompt, ...card.options.map((option) => `- ${option.label}`));
-  }
+  return writeText(card.kind, card);
 }
 
-const reportStatusLabels = { success: '완료', partial: '일부 완료', failed: '실패' } as const;
+const writers: { [K in CardKind]: { toText: (card: CardOf<K>) => string } } = cardDefinitions;
 
-function factLine(fact: Fact): string {
-  return `${fact.label}: ${fact.value}`;
-}
-
-function lines(...parts: (string | undefined)[]): string {
-  return parts.filter(Boolean).join('\n');
+function writeText<K extends CardKind>(kind: K, card: CardOf<K>): string {
+  return writers[kind].toText(card);
 }

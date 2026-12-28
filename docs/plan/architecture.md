@@ -128,7 +128,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 | 하고 싶은 일 | 수정할 곳 |
 |---|---|
 | 연동 서비스 추가 | `packages/connectors/src/catalog/`에 항목 하나 추가 |
-| 응답 카드 추가 | `protocol` 카드 스키마, `ui` 컴포넌트, `mobile`의 카드 등록표 |
+| 응답 카드 추가 | `protocol`의 `cards/`에 파일을 만들어 `cardDefinitions`에 추가. 이후 `core`의 `card-guides.ts`(쓰임새)와 `mobile`의 `card-view.tsx`(화면)에 빠진 것을 타입 검사가 알려 줌 |
 | 도구의 진행 문구 변경 | 앱 도구는 `AgentTool`의 `label`, SDK 내장 도구는 `packages/agent/src/runner/builtin-tools.ts` |
 | 승인 규칙 변경 | `core`의 `decideApproval` 순수 함수 |
 | 이벤트 종류 추가 | `protocol` 스키마와 `reduceRoom` |

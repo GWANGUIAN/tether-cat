@@ -31,6 +31,7 @@ describe('로그인하지 않은 실행', () => {
       needsTitle: true,
       onEvent: (event) => events.push(event),
       requestApproval: async () => 'cancelled',
+      askQuestions: async () => ({ outcome: 'cancelled' }),
     };
     return { run: runner.start(request), events, errors };
   };

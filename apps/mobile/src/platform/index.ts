@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import type { Platform } from './platform.js';
 
-export type { Platform, QrScan } from './platform.js';
+export type { LocalFile, Platform, QrScan } from './platform.js';
 
 /** 폰에서는 실제 기능을, PC 브라우저로 개발할 때는 대체 구현을 불러옵니다. */
 export async function loadPlatform(): Promise<Platform> {

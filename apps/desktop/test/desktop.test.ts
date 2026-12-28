@@ -39,6 +39,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     logs: join(dataDir, 'logs'),
     claude: join(dataDir, 'claude'),
     rooms: join(dataDir, 'rooms'),
+    blobs: join(dataDir, 'blobs'),
     scratch: join(dataDir, 'scratch'),
     electron: join(dataDir, 'electron'),
   };

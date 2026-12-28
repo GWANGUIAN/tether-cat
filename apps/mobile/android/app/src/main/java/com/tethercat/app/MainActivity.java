@@ -40,6 +40,7 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         );
+        registerPlugin(FilesPlugin.class);
         super.onCreate(savedInstanceState);
         // WebView를 쓸 수 없으면 Capacitor의 안내 화면이 보여야 합니다.
         if (getBridge() == null) showPage();

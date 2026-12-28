@@ -1,11 +1,13 @@
 import { win32 } from 'node:path';
+import type { FileAccess } from '@tethercat/core';
 import type { StepKind } from '@tethercat/protocol';
 import { z } from 'zod';
-import type { FileAccess } from './file-access.js';
 
 /** SDK의 할 일 도구입니다. 단계가 아니라 할 일 목록으로 보여 줍니다. */
 export const TASK_CREATE = 'TaskCreate';
 export const TASK_UPDATE = 'TaskUpdate';
+/** 사용자에게 묻는 도구입니다. 단계가 아니라 질문 카드로 보여 줍니다. */
+export const ASK_USER_QUESTION = 'AskUserQuestion';
 
 interface BuiltinTool {
   kind: StepKind;
@@ -45,6 +47,12 @@ const builtinTools: Readonly<Record<string, BuiltinTool>> = {
   },
   [TASK_CREATE]: { kind: 'other', label: () => '할 일을 정리하는 중', allows: async () => true },
   [TASK_UPDATE]: { kind: 'other', label: () => '할 일을 정리하는 중', allows: async () => true },
+  // 답은 `canUseTool`에서 받습니다(ask-user-question.ts).
+  [ASK_USER_QUESTION]: {
+    kind: 'other',
+    label: () => '질문을 준비하는 중',
+    allows: async () => true,
+  },
 };
 
 export const builtinToolNames = Object.keys(builtinTools);

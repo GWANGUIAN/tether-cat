@@ -6,15 +6,18 @@ import {
   type Ephemeral,
   type PendingRequest,
   type PermissionMode,
+  type QuestionAnswers,
   reduceRoom,
   type RoomEvent,
   type RoomState,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
 import type { AgentRunner } from '../ports/agent-runner.js';
+import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
 import type { Room, RoomStore } from '../ports/store.js';
 import { ActiveRun, type ActiveRunDeps, shutdownError } from './active-run.js';
+import { isValidAnswer } from './check-answers.js';
 import { RoomLog } from './room-log.js';
 
 export const MAX_CONCURRENT_RUNS = 2;
@@ -26,6 +29,8 @@ export interface RoomServiceOptions {
   runner: AgentRunner;
   clock: Clock;
   tools: readonly AgentTool[];
+  /** 결과로 보여 줄 파일을 보관합니다. */
+  blobs: BlobStore;
   findFolder: ActiveRunDeps['findFolder'];
   /** 저장한 뒤에 순번대로 부릅니다. */
   onEvent: (event: RoomEvent) => void;
@@ -204,8 +209,21 @@ export class RoomService {
   /** 이미 처리했거나 기다리지 않는 요청이면 `REQUEST_EXPIRED`입니다. */
   respondToApproval(requestId: string, decision: 'allow' | 'deny'): void {
     const outcome = decision === 'allow' ? 'allowed' : 'denied';
-    for (const run of this.#active.values()) if (run.respond(requestId, outcome)) return;
-    throw failure('REQUEST_EXPIRED', '이미 처리했거나 시간이 지난 요청입니다.');
+    for (const run of this.#active.values()) if (run.respondToApproval(requestId, outcome)) return;
+    throw requestExpired();
+  }
+
+  /** 답을 받은 작업은 멈췄던 곳부터 이어 갑니다. */
+  respondToQuestions(requestId: string, answers: QuestionAnswers): void {
+    const request = this.#pending.get(requestId);
+    if (request?.type !== 'question.requested') throw requestExpired();
+    if (!isValidAnswer(request.questions, answers)) {
+      throw failure('INVALID_INPUT', '모든 질문에 답해 주세요.');
+    }
+    for (const run of this.#active.values()) {
+      if (run.respondToQuestions(requestId, answers)) return;
+    }
+    throw requestExpired();
   }
 
   /** 실행 중인 작업을 멈추고 기록이 끝나기를 기다립니다. */
@@ -309,6 +327,8 @@ export class RoomService {
     return room;
   }
 }
+
+const requestExpired = () => failure('REQUEST_EXPIRED', '이미 처리했거나 시간이 지난 요청입니다.');
 
 function failure(...args: Parameters<typeof createAppError>): AppErrorException {
   return new AppErrorException(createAppError(...args));

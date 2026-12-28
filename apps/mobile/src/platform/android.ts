@@ -10,6 +10,7 @@ import { Device } from '@capacitor/device';
 import { type ConnectionStatus, Network } from '@capacitor/network';
 import type { Platform, QrScan, Unsubscribe } from './platform.js';
 import { copyText } from './copy-text.js';
+import { saveFile, shareFile } from './android-files.js';
 import { openIdbLocalStore } from './storage/idb-local-store.js';
 
 const PAIRING_KEY = 'pairing';
@@ -41,6 +42,8 @@ export const androidPlatform: Platform = {
   // Capacitor가 앱 밖의 주소를 가로채 폰의 기본 앱으로 엽니다.
   openLink: (url) => void window.open(url, '_blank', 'noopener'),
   copyText,
+  saveFile,
+  shareFile,
   applyTheme: (theme) => {
     const style = {
       system: SystemBarsStyle.Default,

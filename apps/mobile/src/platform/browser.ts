@@ -1,4 +1,4 @@
-import type { Platform } from './platform.js';
+import type { LocalFile, Platform } from './platform.js';
 import { copyText } from './copy-text.js';
 import { openIdbLocalStore } from './storage/idb-local-store.js';
 
@@ -20,6 +20,12 @@ export const browserPlatform: Platform = {
   deviceName: async () => '개발용 브라우저',
   openLink: (url) => void window.open(url, '_blank', 'noopener'),
   copyText,
+  saveFile: async (file) => {
+    download(file);
+    return true;
+  },
+  // PC 브라우저에는 공유 창이 없는 경우가 많습니다.
+  shareFile: async (file) => download(file),
   applyTheme: () => {},
   onNetworkChange: (listener) => {
     const notify = () => listener(navigator.onLine);
@@ -44,3 +50,12 @@ export const browserPlatform: Platform = {
     return () => window.removeEventListener('popstate', notify);
   },
 };
+
+function download({ name, mime, data }: LocalFile): void {
+  const url = URL.createObjectURL(new Blob([data], { type: mime }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}

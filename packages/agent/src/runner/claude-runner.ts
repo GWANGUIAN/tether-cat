@@ -8,21 +8,22 @@ import {
   type SDKRateLimitInfo,
   type SDKResultMessage,
 } from '@anthropic-ai/claude-agent-sdk';
-import type {
-  AgentInput,
-  AgentRun,
-  AgentRunner,
-  AgentRunRequest,
-  AgentRunResult,
+import {
+  type AgentInput,
+  type AgentRun,
+  type AgentRunner,
+  type AgentRunRequest,
+  type AgentRunResult,
+  FileAccess,
 } from '@tethercat/core';
 import { createAppError } from '@tethercat/protocol';
 import type { ClaudeRuntime } from '../claude-cli.js';
 import { createSystemPrompt } from '../prompt/system-prompt.js';
+import { askUserQuestion } from './ask-user-question.js';
 import { appToolName, createAppTools, findAppTool } from './app-tools.js';
 import { baseOptions } from './base-options.js';
-import { builtinToolNames, findBuiltinTool } from './builtin-tools.js';
+import { ASK_USER_QUESTION, builtinToolNames, findBuiltinTool } from './builtin-tools.js';
 import { EventMapper } from './event-mapper.js';
-import { FileAccess } from './file-access.js';
 import { InputStream } from './input-stream.js';
 import { toRunError } from './run-error.js';
 import { generateTitle, readSessionTitle } from './title.js';
@@ -160,15 +161,20 @@ class ClaudeRun implements AgentRun {
   }
 
   #createOptions(): Options {
-    const { folder, sessionId, model, tools, requestApproval } = this.#request;
+    const { folder, sessionId, model, tools, requestApproval, askQuestions } = this.#request;
     const mcpServers = createAppTools({
       tools,
       requestApproval,
       runSignal: this.#abort.signal,
       onError: this.#options.onError,
     });
+    const base = baseOptions(this.#options, folder);
     return {
-      ...baseOptions(this.#options, folder),
+      ...base,
+      canUseTool: async (name, input, { signal }) =>
+        name === ASK_USER_QUESTION
+          ? askUserQuestion(input, AbortSignal.any([this.#abort.signal, signal]), askQuestions)
+          : base.canUseTool(),
       abortController: this.#abort,
       ...(sessionId !== undefined && { resume: sessionId }),
       ...(model !== undefined && { model }),

@@ -6,6 +6,7 @@ export {
   type FakeTurn,
 } from './fake-agent-runner.js';
 export { FakeClock } from './fake-clock.js';
+export { MemoryBlobStore } from './memory-blob-store.js';
 export { MemorySecretStore } from './memory-secret-store.js';
 export { createMemoryStore } from './memory-store.js';
 export { describeStore } from './store-contract.js';

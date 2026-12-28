@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type Question } from '@tethercat/protocol';
 import type { AgentToolResult } from '../agent/agent-tool.js';
 import type {
   AgentEvent,
@@ -8,6 +8,7 @@ import type {
   AgentRunner,
   AgentRunRequest,
   AgentRunResult,
+  QuestionOutcome,
 } from '../ports/agent-runner.js';
 import { type Clock, systemClock } from '../ports/clock.js';
 
@@ -32,6 +33,8 @@ export interface FakeTurn {
   say(markdown: string): Promise<void>;
   /** 승인이 필요하면 받은 뒤 도구를 실행하고, 단계의 시작과 끝을 알립니다. */
   useTool(name: string, input: unknown): Promise<AgentToolResult>;
+  /** 사용자의 답을 기다립니다. */
+  ask(questions: Question[]): Promise<QuestionOutcome>;
   sleep(ms: number): Promise<void>;
 }
 
@@ -131,7 +134,7 @@ class FakeRun implements AgentRun {
 
   #createTurn(history: string[]): FakeTurn {
     const { signal } = this.#turn;
-    const { onEvent, tools, requestApproval } = this.#request;
+    const { onEvent, tools, requestApproval, askQuestions } = this.#request;
     const inputs: string[] = [];
     const receive = () => {
       for (const input of this.#waiting.splice(0)) {
@@ -165,13 +168,21 @@ class FakeRun implements AgentRun {
         write(markdown);
         onEvent({ type: 'message', markdown });
       },
+      ask: async (questions) => {
+        signal.throwIfAborted();
+        const outcome = await untilAborted(askQuestions({ questions, signal }), signal);
+        receive();
+        return outcome;
+      },
       useTool: async (name, input) => {
         signal.throwIfAborted();
         const tool = tools.find((candidate) => candidate.name === name);
         if (!tool) throw new Error(`없는 도구입니다: ${name}`);
         const stepId = randomUUID();
         const title = tool.label(input);
-        onEvent({ type: 'step.started', stepId, kind: tool.kind, label: title });
+        if (!tool.silent) {
+          onEvent({ type: 'step.started', stepId, kind: tool.kind, label: title });
+        }
         const run = async (): Promise<AgentToolResult> => {
           if (tool.risk !== 'none') {
             const request = { risk: tool.risk, title, preview: { facts: [] }, signal };
@@ -181,10 +192,12 @@ class FakeRun implements AgentRun {
           return tool.execute(input, { signal });
         };
         const result = await untilAborted(run(), signal).catch((error: unknown) => {
-          onEvent({ type: 'step.finished', stepId, status: 'failed' });
+          if (!tool.silent) onEvent({ type: 'step.finished', stepId, status: 'failed' });
           throw error;
         });
-        onEvent({ type: 'step.finished', stepId, status: result.isError ? 'failed' : 'done' });
+        if (!tool.silent) {
+          onEvent({ type: 'step.finished', stepId, status: result.isError ? 'failed' : 'done' });
+        }
         receive();
         return result;
       },

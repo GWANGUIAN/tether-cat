@@ -1,5 +1,5 @@
 import type { OutboxMessage, RoomView, StreamingAnswer } from '@tethercat/client';
-import type { RunState, TimelineItem } from '@tethercat/protocol';
+import type { ReceivedCard, RunState, TimelineItem } from '@tethercat/protocol';
 
 type UserItem = Extract<TimelineItem, { kind: 'user' }>;
 
@@ -47,8 +47,10 @@ export type Row = RowBase &
         isFirst: boolean;
         isLast: boolean;
       }
-    | { kind: 'run'; run: RunState; canRetry: boolean }
-    | { kind: 'other'; item: Exclude<TimelineItem, { kind: 'user' | 'assistant' | 'run' }> }
+    | { kind: 'run'; run: RunState; canRetry: boolean; isWaiting: boolean }
+    | { kind: 'card'; card: ReceivedCard; isLatest: boolean }
+    | { kind: 'request'; item: Extract<TimelineItem, { kind: 'request' }> }
+    | { kind: 'other'; item: Extract<TimelineItem, { kind: 'files' | 'image' | 'unknown' }> }
   );
 
 export interface RowSource {
@@ -68,15 +70,15 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
   const unreadInputs: UserItem[] = [];
   const lastRunId = room.items.findLast(({ kind }) => kind === 'run')?.runId;
   const runEnds = findRunEnds(room.items);
+  /** 선택지는 글보다 먼저 와도 답변이 끝난 뒤 맨 아래에 놓습니다. */
+  const choices = new Map<string, Row[]>();
   let isUnreadShown = false;
+  /** 이 순번보다 앞의 선택지는 이미 지나갔습니다. */
+  const lastUserSeq =
+    outbox.length > 0 ? Infinity : (room.items.findLast(({ kind }) => kind === 'user')?.seq ?? 0);
 
   for (const [index, item] of room.items.entries()) {
-    if (
-      !isUnreadShown &&
-      unreadAfter !== undefined &&
-      item.kind === 'assistant' &&
-      item.seq > unreadAfter
-    ) {
+    if (!isUnreadShown && unreadAfter !== undefined && isAnswer(item) && item.seq > unreadAfter) {
       rows.push({ kind: 'unread', key: 'unread' });
       isUnreadShown = true;
     }
@@ -92,12 +94,28 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
         isFirst: true,
         isLast: true,
       });
+    } else if (item.kind === 'card') {
+      const { id: key, seq, card, runId } = item;
+      const isLatest = seq > lastUserSeq;
+      if (card.kind === 'choices' && runId !== undefined) {
+        const row: Row = { kind: 'card', key, card, isLatest };
+        choices.set(runId, [...(choices.get(runId) ?? []), row]);
+      } else rows.push({ kind: 'card', key, seq, card, isLatest });
+    } else if (item.kind === 'request') {
+      rows.push({ kind: 'request', key: item.id, seq: item.seq, item });
     } else if (item.kind !== 'run') rows.push({ kind: 'other', key: item.id, seq: item.seq, item });
 
     for (const runId of runEnds.get(index) ?? []) {
       const run = room.runs[runId];
+      if (run?.status !== 'running') rows.push(...(choices.get(runId) ?? []));
       if (run && run.status !== 'running' && isRunShown(run)) {
-        rows.push({ kind: 'run', key: `run:${runId}`, run, canRetry: runId === lastRunId });
+        rows.push({
+          kind: 'run',
+          key: `run:${runId}`,
+          run,
+          canRetry: runId === lastRunId,
+          isWaiting: false,
+        });
       }
     }
   }
@@ -105,7 +123,10 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
   for (const answer of streaming) rows.push(streamingRow(answer));
   const current = lastRunId === undefined ? undefined : room.runs[lastRunId];
   if (current?.status === 'running' && isRunShown(current)) {
-    rows.push({ kind: 'run', key: `run:${current.id}`, run: current, canRetry: false });
+    const isWaiting = room.items.some(
+      (item) => item.kind === 'request' && item.outcome === undefined,
+    );
+    rows.push({ kind: 'run', key: `run:${current.id}`, run: current, canRetry: false, isWaiting });
   }
   for (const item of unreadInputs) {
     rows.push(userRow(item, unreadStatus(item, current, isActive)));
@@ -157,9 +178,20 @@ const streamingRow = ({ id, text }: StreamingAnswer): Row => ({
   isLast: true,
 });
 
-/** 답변만 하고 끝난 작업은 카드를 보이지 않습니다. */
-const isRunShown = ({ status, steps }: RunState) =>
-  steps.length > 0 || status === 'failed' || status === 'interrupted';
+/** 글 없이 카드로만 답하기도 합니다. */
+export const isAnswer = ({ kind }: TimelineItem): boolean =>
+  kind === 'assistant' || kind === 'card';
+
+/** 답변만 하고 끝난 작업에는 과정을 보이지 않습니다. */
+export const isRunShown = (run: RunState): boolean =>
+  countSteps(run) > 0 ||
+  run.status === 'failed' ||
+  run.status === 'interrupted' ||
+  (run.status === 'running' && run.plan.length > 0);
+
+/** 기록을 중간부터 받아도 끝난 작업의 전체 단계 수는 압니다. */
+export const countSteps = ({ steps, stepCount = 0 }: RunState): number =>
+  Math.max(steps.length, stepCount);
 
 /** 작업의 결과는 그 작업에서 나온 마지막 항목 아래에 놓습니다. */
 function findRunEnds(items: readonly TimelineItem[]): Map<number, string[]> {

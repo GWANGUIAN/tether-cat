@@ -44,6 +44,7 @@ describe.concurrent('Agent SDK의 파일 읽기와 제목', { timeout: 60_000 },
       needsTitle: false,
       onEvent: (event) => events.push(event),
       requestApproval: async () => 'cancelled',
+      askQuestions: async () => ({ outcome: 'cancelled' }),
     });
     expect(await run.finished).toEqual({ status: 'done' });
     const reply = events.flatMap((event) => (event.type === 'message' ? [event.markdown] : []));

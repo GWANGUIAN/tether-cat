@@ -34,6 +34,7 @@ async function startApp() {
       logs: join(dataDir, 'logs'),
       // 이미 로그인한 전용 폴더입니다. 다른 폴더를 쓰려면 변수로 바꿉니다.
       claude: process.env['TETHERCAT_CLAUDE_DIR'] ?? join(homedir(), '.tethercat', 'claude'),
+      blobs: join(dataDir, 'blobs'),
       rooms: join(dataDir, 'rooms'),
       scratch: join(dataDir, 'scratch'),
       electron: join(dataDir, 'electron'),

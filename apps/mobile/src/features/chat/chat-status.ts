@@ -2,6 +2,7 @@ import type { ClientState, RoomView } from '@tethercat/client';
 import type { RoomState, RoomStatus, RoomSummary } from '@tethercat/protocol';
 import type { MascotState } from '@tethercat/ui';
 import type { ConnectionSummary } from '../connection/index.js';
+import { isRunShown } from './rows.js';
 
 const statuses: Record<RoomStatus, { state: MascotState; text: string }> = {
   idle: { state: 'idle', text: '대기 중' },
@@ -54,11 +55,12 @@ export function liveStatusText({
 }): string | undefined {
   if (!synced || streaming.length > 0) return undefined;
   if (status === 'queued') return '앞선 작업이 끝나기를 기다리고 있어요';
-  if (status === 'waiting') return '확인을 기다리고 있어요';
+  // 답할 수 있는 카드가 대화에 있습니다.
+  if (status === 'waiting') return undefined;
   if (status === 'running') {
     const run = Object.values(room.runs).findLast((candidate) => candidate.status === 'running');
-    // 단계가 있으면 진행 카드가 지금 하는 일을 보여 줍니다.
-    return run && run.steps.length > 0 ? undefined : '생각하고 있어요';
+    // 진행 카드가 지금 하는 일을 보여 줍니다.
+    return run && isRunShown(run) ? undefined : '생각하고 있어요';
   }
   return isSending ? 'PC에 전하고 있어요' : undefined;
 }

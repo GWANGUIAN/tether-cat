@@ -17,7 +17,7 @@ import { LiveStatus } from './live-status.js';
 import { type MenuTarget, MessageMenu } from './message-menu.js';
 import { OlderMessages } from './older-messages.js';
 import { RowView } from './row-view.js';
-import { buildRows, type Row } from './rows.js';
+import { buildRows, isAnswer, type Row } from './rows.js';
 import { useChatScroll, usePageVisible } from './use-chat-scroll.js';
 
 /** 방을 열 때 먼저 그리는 줄의 수입니다. 화면을 채우고 남으며, 나머지는 바로 뒤에 그립니다. */
@@ -74,7 +74,7 @@ function Conversation({ client, session, status, isOnline, view, outbox }: Conve
   const [menuTarget, setMenuTarget] = useState<MenuTarget>();
   /** 방을 열 때 안 읽은 답변이 있었을 때만 표시합니다. 보고 있는 동안 온 답변에는 붙이지 않습니다. */
   const [unreadAfter] = useState(() =>
-    room.items.some(({ kind, seq }) => kind === 'assistant' && seq > opening.readSeq)
+    room.items.some((item) => isAnswer(item) && item.seq > opening.readSeq)
       ? opening.readSeq
       : undefined,
   );
@@ -115,15 +115,15 @@ function Conversation({ client, session, status, isOnline, view, outbox }: Conve
 
   const newCount = atBottom
     ? 0
-    : streaming.length +
-      room.items.filter(({ kind, seq }) => kind === 'assistant' && seq > seenSeq).length;
+    : streaming.length + room.items.filter((item) => isAnswer(item) && item.seq > seenSeq).length;
 
   const openMenu = (event: MouseEvent) => {
-    const target = event.target instanceof Element ? event.target.closest('[data-row]') : null;
-    const row = rows.find(({ key }) => key === target?.getAttribute('data-row'));
-    if (row?.kind !== 'user' && row?.kind !== 'answer') return;
+    const element = event.target instanceof Element ? event.target.closest('[data-row]') : null;
+    const row = rows.find(({ key }) => key === element?.getAttribute('data-row'));
+    const target = row && toMenuTarget(row);
+    if (!target) return;
     event.preventDefault();
-    setMenuTarget({ from: row.kind === 'user' ? 'user' : 'assistant', text: row.text });
+    setMenuTarget(target);
   };
 
   return (
@@ -169,6 +169,14 @@ function Conversation({ client, session, status, isOnline, view, outbox }: Conve
       <MessageMenu target={menuTarget} onClose={() => setMenuTarget(undefined)} />
     </div>
   );
+}
+
+function toMenuTarget(row: Row): MenuTarget | undefined {
+  if (row.kind === 'card') return { text: row.card.fallbackText, isMarkdown: false };
+  if (row.kind === 'user' || row.kind === 'answer') {
+    return { text: row.text, isMarkdown: row.kind === 'answer' };
+  }
+  return undefined;
 }
 
 const firstSeq = (rows: readonly Row[]) => rows.find(({ seq }) => seq !== undefined)?.seq ?? 0;

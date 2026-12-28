@@ -1,7 +1,9 @@
 import { Banner, cn } from '@tethercat/ui';
 import { memo } from 'react';
 import { AnswerMessage } from './answer-message.js';
+import { CardView } from './cards/card-view.js';
 import { formatDay } from './labels.js';
+import { QuestionItem } from './question-item.js';
 import { isSameRow, type Row } from './rows.js';
 import { RunSummary } from './run-summary.js';
 import { UserMessage } from './user-message.js';
@@ -51,7 +53,11 @@ function RowContent({ row, isOnline }: RowViewProps) {
     case 'answer':
       return <AnswerMessage row={row} />;
     case 'run':
-      return <RunSummary run={row.run} canRetry={row.canRetry} isOnline={isOnline} />;
+      return <RunSummary {...row} isOnline={isOnline} />;
+    case 'card':
+      return <CardView card={row.card} isLatest={row.isLatest} />;
+    case 'request':
+      return <RequestItem item={row.item} isOnline={isOnline} />;
     case 'other':
       return <OtherItem item={row.item} />;
   }
@@ -70,22 +76,40 @@ function Divider({ strong = false, children }: { strong?: boolean; children: str
   );
 }
 
-function OtherItem({ item }: { item: Extract<Row, { kind: 'other' }>['item'] }) {
-  if (item.kind === 'request') {
+function RequestItem({
+  item: { request, outcome, answers },
+  isOnline,
+}: {
+  item: Extract<Row, { kind: 'request' }>['item'];
+  isOnline: boolean;
+}) {
+  if (request.type === 'question.requested') {
     return (
-      <Banner
-        tone={item.outcome === undefined ? 'accent' : 'neutral'}
-        title={item.request.type === 'approval.requested' ? item.request.title : '질문이 있어요'}
-      >
-        {item.outcome === undefined ? '이 버전의 앱에서는 아직 답할 수 없습니다.' : '처리했습니다.'}
-      </Banner>
+      <QuestionItem
+        request={request}
+        isOnline={isOnline}
+        {...(outcome !== undefined && { outcome })}
+        {...(answers !== undefined && { answers })}
+      />
     );
   }
+  // 승인은 S11, 로그인 값 입력은 S12에서 만듭니다.
+  return (
+    <Banner
+      tone={outcome === undefined ? 'accent' : 'neutral'}
+      title={request.type === 'approval.requested' ? request.title : '로그인 값이 필요해요'}
+    >
+      {outcome === undefined ? '이 버전의 앱에서는 아직 답할 수 없습니다.' : '처리했습니다.'}
+    </Banner>
+  );
+}
+
+function OtherItem({ item }: { item: Extract<Row, { kind: 'other' }>['item'] }) {
   return (
     <p className="text-caption text-text-muted">
       {item.kind === 'unknown'
         ? (item.fallbackText ?? '앱을 업데이트하면 볼 수 있는 내용입니다.')
-        : // 결과 카드, 파일, 화면 캡처는 S10부터 보여 줍니다.
+        : // 바뀐 파일은 S11, 화면 캡처는 S12부터 보여 줍니다.
           '아직 보여 줄 수 없는 결과입니다.'}
     </p>
   );

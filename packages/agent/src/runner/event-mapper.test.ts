@@ -30,6 +30,16 @@ const search = defineAgentTool({
   execute: async () => ({ text: '' }),
 });
 
+const cardTool = {
+  name: 'present',
+  description: '',
+  inputSchema: z.object({}),
+  kind: 'other' as const,
+  risk: 'none' as const,
+  label: '',
+  execute: async () => ({ text: '' }),
+};
+
 const plan = (...items: [string, string][]) => [
   { type: 'plan', items: items.map(([text, status]) => ({ text, status })) },
 ];
@@ -55,6 +65,15 @@ describe('SDK 메시지 변환', () => {
     ]);
     expect(mapper.map(assistant([text], { error: 'rate_limit' }))).toEqual([]);
     expect(mapper.map(assistant([text], { parent_tool_use_id: 'agent' }))).toEqual([]);
+  });
+
+  it('대화에 따로 보이는 카드와 질문은 단계로 만들지 않습니다', () => {
+    const present = defineAgentTool({ ...cardTool, silent: true });
+    const mapper = new EventMapper([present]);
+    const calls = [use('1', 'mcp__tethercat__present', {}), use('2', 'AskUserQuestion', {})];
+    expect(mapper.map(assistant(calls))).toEqual([]);
+    expect(mapper.map(result('1'))).toEqual([]);
+    expect(mapper.map(result('2'))).toEqual([]);
   });
 
   it('도구를 읽기 쉬운 단계로 바꾸고 원래 이름과 결과는 넣지 않습니다', () => {
