@@ -22,9 +22,9 @@
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 완료* | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 완료* | [30](https://github.com/GWANGUIAN/tether-cat/pull/30) |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 완료* | [29](https://github.com/GWANGUIAN/tether-cat/pull/29) |
-| [S14](sessions/S14.md) | 연동 확장 | S13 | PR | [32](https://github.com/GWANGUIAN/tether-cat/pull/32) |
+| [S14](sessions/S14.md) | 연동 확장 | S13 | 완료* | [32](https://github.com/GWANGUIAN/tether-cat/pull/32) |
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 완료* | [31](https://github.com/GWANGUIAN/tether-cat/pull/31) |
-| [S16](sessions/S16.md) | 편의 기능 | S12 | 대기 | |
+| [S16](sessions/S16.md) | 편의 기능 | S12 | PR | |
 | [S17](sessions/S17.md) | 자동화 | S15, S16 | 대기 | |
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 대기 | |
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 대기 | |
@@ -44,6 +44,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S16:** 아래는 아직 확인하지 못했습니다. 클라우드 작업 환경에서 끝내 실기기, 실제 Claude, Electron, WebKit이 없었습니다. `pnpm check`, `build`, `e2e`와 안드로이드 빌드는 CI에서 확인합니다(2026-12-29).
+  - 안드로이드 실기기: 사진과 PDF를 첨부하고 질문, 음성 인식 결과를 고쳐서 보내기, 갤러리와 파일 앱에서 공유하기([직접 할 일](manual-tasks.md#편의-기능-s16))
+  - 실제 Claude: 5시간·주간 한도와 대화 길이가 보이는지. 실험용 기능이라 형식이 다르면 숨겨집니다.
+  - `pnpm --filter @tethercat/desktop test:app`과 `e2e:web`: PC에서 실행합니다.
 - **S15:** 아래는 아직 확인하지 못했습니다. 안드로이드 실기기와 실제 FCM으로 최근 앱에서 지운 상태와 화면이 꺼진 상태의 수신, 승인 카드로 이동해 작업 계속, 보고 있는 방의 알림 없음, 공유한 글, 권한 거부, 잠긴 상태의 알림·공유 진입을 확인했습니다. PC는 시험용 실행기를 썼습니다(2026-12-29).
   - 아이폰 실기기 전체: 홈 화면 앱을 닫고 화면을 끈 상태의 수신과 이동, 알림 거부와 Safari 탭의 안내, 아이콘의 개수, 패스키 잠금. 시험할 아이폰(iOS 18.4 이상)과 배포된 staging이 필요합니다.
   - 안드로이드에서 지문이나 기기 암호로 잠금을 실제로 푸는 것: 본인이 직접 해야 합니다. 인증 창이 뜨는 것과 취소하면 잠긴 채인 것까지 확인했습니다.
@@ -69,6 +73,14 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S16 (2026-12-29)
+
+- 프로토콜이 `6.0`입니다. PC 앱과 폰 앱을 **둘 다** 새로 설치합니다. DB 마이그레이션은 6~8을 썼습니다.
+- 방에 딸린 자료를 새로 저장하면 `RoomService.delete`에서도 지웁니다. 나눈 방끼리는 첨부와 전용 폴더(`folderId`)를 함께 쓰므로 `roomId`로 폴더를 찾지 않습니다([ADR 0017](../adr/0017-chat-extras.md)).
+- 이벤트에 ID나 파일을 넣으면 `copy-events.ts`도 확인합니다. 대화를 나눌 때 복사하면서 새 ID로 바꿉니다.
+- 검색할 글의 규칙(`searchableText`, `search-index.ts`)을 바꾸면 색인을 다시 만드는 마이그레이션을 더합니다.
+- 사용량 조회와 `forkSession`은 SDK의 실제 동작에 기댑니다. SDK를 올리면 `packages/agent`의 실제 실행 파일 테스트를 확인합니다.
 
 ### S15 (2026-12-29)
 
@@ -112,7 +124,7 @@
 - 입력만으로 위험을 알 수 없는 도구는 `AgentTool`의 `inspect`를 씁니다. `risk`와 `preview`로 충분하면 그대로 둡니다. 브라우저를 고치기 전에 [ADR 0011](../adr/0011-browser.md)의 확인한 동작과 한계를 봅니다.
 - 브라우저 테스트는 화면 없는 Chromium을 씁니다. `TETHERCAT_TEST_CHANNEL=chrome`을 주면 실제 Chrome으로 실행합니다. Playwright를 올리면 둘 다 실행합니다.
 - Playwright의 오류 글에는 입력한 비밀번호가 들어 있습니다. 로그에 남기거나 다른 오류의 `cause`로 붙이지 않습니다.
-- 사이트의 로그인 상태는 `~/.tethercat/browser`, 내려받은 파일은 `~/.tethercat/downloads`에 있습니다. 캡처는 `blobs`에 쌓이고 아직 지우지 않습니다.
+- 사이트의 로그인 상태는 `~/.tethercat/browser`, 내려받은 파일은 `~/.tethercat/downloads`에 있습니다. 캡처는 `blobs`에 쌓이고 방을 지울 때 함께 지웁니다(S16).
 
 ### S11b (2026-12-28)
 
@@ -127,14 +139,14 @@
 - 프로토콜이 `3.0`입니다. PC 앱과 폰 앱을 **둘 다** 새로 설치해야 연결됩니다.
 - 새 도구(S12, S13)는 `AgentTool`의 `risk`에 값이나 함수를, `preview`에 승인 화면의 내용을 넣습니다. 실행은 꼭 `runAgentTool`을 거칩니다. SDK 도구를 더 켜면 `builtin-tools.ts`에 분류를 추가합니다.
 - SDK를 올리거나 실행 설정을 바꾸기 전에 [ADR 0009](../adr/0009-approvals.md)의 우회 경로를 봅니다. `src/testing/fake-claude.ts`로 한도를 쓰지 않고 실제 실행 파일을 시험합니다.
-- 되돌리기용 원본이 `~/.tethercat/changes`에 쌓이고 아직 지우지 않습니다. `blobs`와 함께 정리합니다.
+- 되돌리기용 원본이 `~/.tethercat/changes`에 쌓이고 방을 지울 때 함께 지웁니다(S16).
 - 승인한 명령은 폴더 밖에도 영향을 줄 수 있고, 명령이 바꾼 파일은 되돌릴 수 없습니다. 남은 위험은 ADR 0009에 있습니다.
 
 ### S10 (2026-12-28)
 
 - 프로토콜이 `2.1`입니다. 이전 앱과도 연결되지만, 새 화면을 쓰려면 PC 앱과 폰 앱을 모두 새로 설치합니다.
 - 승인(S11)은 질문과 같은 길을 씁니다. `core`의 `pending-requests.ts`가 기다림과 만료를, 폰은 `rows.ts`의 `request` 줄이 담당합니다. 승인 카드는 `question-item.tsx` 옆에 더합니다.
-- 보낸 파일의 사본은 `~/.tethercat/blobs`에 쌓이고 아직 지우지 않습니다. 화면 캡처(S12)를 넣거나 방 삭제를 만들 때 함께 정리합니다.
+- 보낸 파일의 사본은 `~/.tethercat/blobs`에 쌓이고 방을 지울 때 함께 지웁니다(S16).
 - 프롬프트를 바꾸면 실제 Claude의 답을 폰 폭에서 확인합니다. 순서나 개수처럼 꼭 지킬 것은 프롬프트로는 지켜지지 않아 코드로 정했습니다(선택지는 항상 맨 아래).
 - 웹 검색 도구가 아직 없어 조사 작업은 폴더의 파일로 확인했습니다.
 

@@ -190,6 +190,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 **보관**
 - PC: 토큰과 기기 키는 `safeStorage`로 암호화합니다. 채팅 DB는 사용자 폴더에 저장하며 같은 Windows 계정의 다른 프로그램은 읽을 수 있습니다.
 - 폰: 기기 키는 Android Keystore로 보호하고, 백업 대상에서 제외합니다.
+- 방을 지우면 대화, 첨부, 되돌리기용 원본, Claude의 대화 기록을 PC에서 함께 지웁니다. 지우는 순서와 남는 것은 [ADR 0017](../adr/0017-chat-extras.md)에 있습니다.
 - 데이터 위치는 `%USERPROFILE%\.tethercat`입니다. 개발 실행은 `.tethercat-dev`를 씁니다. `%APPDATA%`는 PoC에서 가상화 문제가 있었습니다.
 
 **로그인 값:** [PoC의 비밀번호가 지나는 길](../../poc/docs/architecture.md)을 유지합니다. 폰에서 받은 값을 PC가 직접 입력하고 Claude에는 "채웠습니다"만 알립니다.
