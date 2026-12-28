@@ -1,7 +1,7 @@
 // 배포한 아이폰 웹 앱과 설치 안내 화면이 빌드한 그대로 응답하는지 확인합니다. 실패하면 종료 코드가 1입니다.
 // 사용법: node scripts/smoke-web.mjs --app <주소> --site <주소>
-//   `apps/mobile/dist-web`과 `apps/site/dist`를 빌드한 뒤 실행합니다. 배포 직후에는 이전 버전이 잠시
-//   답할 수 있어, 화면 파일이 빌드한 것과 같아질 때까지 기다립니다.
+//   `apps/mobile/dist-web`과 `apps/site/dist`를 빌드한 뒤 실행합니다. 배포 직후에는 이전 버전이 답하거나
+//   새 파일이 아직 없을 수 있어, 화면 파일이 빌드한 것과 같아질 때까지 기다립니다.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -105,18 +105,32 @@ async function checkScripts({ name, url }) {
   }
 }
 
-/** 배포된 파일이 빌드한 파일과 같습니다. 오래된 파일이 섞이지 않았는지 봅니다. */
+/**
+ * 배포된 파일이 빌드한 파일과 같습니다. 오래된 파일이 섞이지 않았는지 봅니다. 새로 올린 파일은 배포
+ * 직후 잠시 404로 응답할 수 있어, 모든 파일이 맞을 때까지 최대 1분 동안 다시 확인합니다.
+ */
 async function checkFiles({ name, url, dir }, files) {
+  const deadline = Date.now() + 60_000;
   for (const file of files) {
     // Cloudflare는 `/index.html`을 `/`로 돌려보냅니다.
     const path = file === 'index.html' ? '/' : `/${file}`;
-    const response = await fetch(new URL(path, url));
-    if (!response.ok) fail(`${name}의 ${path}가 ${response.status}로 응답합니다.`);
-    const served = sha256(new Uint8Array(await response.arrayBuffer()));
-    if (served !== sha256(readFileSync(join(dir, file)))) {
-      fail(`${name}의 ${path}가 빌드한 파일과 다릅니다.`);
+    const expected = sha256(readFileSync(join(dir, file)));
+    for (;;) {
+      const problem = await compareServed(new URL(path, url), expected);
+      if (problem === undefined) break;
+      if (Date.now() > deadline) fail(`${name}의 ${path}가 ${problem}`);
+      await sleep(2000);
     }
   }
+}
+
+/** 같으면 `undefined`, 다르면 그 이유입니다. */
+async function compareServed(url, expected) {
+  const response = await fetch(url, { cache: 'no-store' }).catch(() => undefined);
+  if (!response) return '응답하지 않습니다.';
+  if (!response.ok) return `${response.status}로 응답합니다.`;
+  const served = sha256(new Uint8Array(await response.arrayBuffer()));
+  return served === expected ? undefined : '빌드한 파일과 다릅니다.';
 }
 
 /** 홈 화면에 추가하는 데 필요한 파일과 이름이 있습니다. */
