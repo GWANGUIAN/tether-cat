@@ -14,3 +14,4 @@ export function isCompatibleVersion(a: ProtocolVersion, b: ProtocolVersion): boo
 function majorOf(version: ProtocolVersion): number {
   return Number.parseInt(version, 10);
 }
+// CI 확인용
