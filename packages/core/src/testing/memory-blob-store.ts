@@ -54,6 +54,10 @@ export class MemoryBlobStore implements BlobStore {
     return data;
   };
 
+  delete: BlobStore['delete'] = async (blobId) => {
+    this.#blobs.delete(blobId);
+  };
+
   read: BlobStore['read'] = async (blobId, offset, maxBytes) => {
     const data = this.#blobs.get(blobId);
     if (!data) throw missing();

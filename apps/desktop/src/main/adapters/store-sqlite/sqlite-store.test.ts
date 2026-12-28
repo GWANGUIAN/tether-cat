@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -142,6 +142,36 @@ describe('마이그레이션', () => {
     open([...migrations, addNote]).close();
     expect(() => open()).toThrow(NewerDatabaseError);
   });
+});
+
+/** DB 파일과 WAL에 있는 글자 그대로입니다. */
+const savedBytes = () =>
+  readdirSync(join(dir, 'data'))
+    .map((name) => readFileSync(join(dir, 'data', name)).toString('latin1'))
+    .join('');
+
+it('방을 지우면 대화의 글이 DB 파일 어디에도 남지 않습니다', () => {
+  const store = createSqliteStore(open());
+  const other = { ...room, id: '0b7c2f0e-55a5-4c39-9d5b-3a1f1f0c8a03' };
+  for (const { id } of [room, other]) {
+    store.rooms.create({ ...room, id, connectorIds: [] });
+    const text = id === room.id ? '지울 비밀 이야기 topsecret' : '남길 이야기 keepthis';
+    for (let index = 0; index < 20; index++) {
+      store.rooms.append(
+        id,
+        [{ type: 'message.assistant', id: crypto.randomUUID(), ts: index, markdown: text }],
+        { lastMessage: { from: 'assistant', text, ts: index } },
+      );
+    }
+  }
+  expect(savedBytes()).toContain('topsecret');
+  store.rooms.delete(room.id);
+  const left = savedBytes();
+  for (const word of ['topsecret', '비밀', '밀 이']) {
+    expect(left).not.toContain(Buffer.from(word).toString('latin1'));
+  }
+  expect(left).toContain('keepthis');
+  store.close();
 });
 
 describe('요청 기록', () => {

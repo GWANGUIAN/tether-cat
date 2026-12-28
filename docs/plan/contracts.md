@@ -64,6 +64,7 @@ type Frame = {
 | `room.create` | `roomId`(폰이 정함), `workspaceId?`, `permissionMode`, `connectorIds`, `model?`. 이미 있는 방이면 새로 만들지 않음 |
 | `room.update` | `roomId`, `title?`, `pinned?`, `archived?`, `permissionMode?`, `connectorIds?`, `model?` |
 | `room.history` | `roomId`, `beforeSeq`, `limit` |
+| `room.delete` | `roomId`. 하던 작업을 멈추고 대화, 첨부 파일, 되돌리기용 원본, Claude의 대화 기록, 방의 전용 폴더를 지움. 사용자가 등록한 폴더는 건드리지 않음. 되돌릴 수 없어 폰에서 확인받고 보냄 |
 | `room.search` | `query`, `limit`. 모든 방의 내 메시지와 답변, 첨부한 파일의 이름에서 찾아 `{ hits }`로 답함. 최근 것부터이며 항목마다 `roomId`, `seq`, `ts`, `from`, `snippet`(찾은 말의 앞뒤) |
 | `message.send` | `roomId`, `text`, `attachments`, `delivery: 'next' \| 'now'` |
 | `message.cancel` | `roomId`, `messageId`. 에이전트가 아직 읽지 않은 지시만 취소 |

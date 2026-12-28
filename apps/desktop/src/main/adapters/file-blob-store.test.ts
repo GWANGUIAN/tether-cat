@@ -56,6 +56,19 @@ it('보관하지 않은 파일은 찾지 못했다고 알립니다', async () =>
   await expect(blobs.read(crypto.randomUUID(), 0, 10)).rejects.toThrow('NOT_FOUND');
 });
 
+it('지운 파일만 사라지고 원본은 그대로입니다', async () => {
+  writeFileSync(join(folder, '원본.txt'), '원본');
+  const [first, second] = [
+    await blobs.addFile(folder, '원본.txt'),
+    await blobs.addFile(folder, '원본.txt'),
+  ];
+  await blobs.delete(first.blobId);
+  await blobs.delete(first.blobId);
+  await expect(blobs.readAll(first.blobId)).rejects.toThrow('NOT_FOUND');
+  expect((await blobs.readAll(second.blobId)).toString()).toBe('원본');
+  expect(readdirSync(folder)).toContain('원본.txt');
+});
+
 describe('폰이 보내는 파일', () => {
   const data = new TextEncoder().encode('0123456789');
   const totalSize = data.length;

@@ -22,6 +22,8 @@ export interface AgentRunner {
   start(request: AgentRunRequest): AgentRun;
   /** 에이전트가 제목을 정하지 않았을 때 작은 모델로 만듭니다. 만들지 못하면 `undefined`입니다. */
   createTitle(text: string): Promise<string | undefined>;
+  /** 에이전트가 보관한 대화 기록을 지웁니다. 이미 없으면 아무 일도 하지 않습니다. */
+  deleteSession(sessionId: string): Promise<void>;
 }
 
 export interface AgentInput {

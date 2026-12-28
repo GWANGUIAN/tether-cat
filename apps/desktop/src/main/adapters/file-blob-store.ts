@@ -112,6 +112,12 @@ export class FileBlobStore implements BlobStore {
     }
   }
 
+  delete(blobId: string): Promise<void> {
+    return this.#inOrder(blobId, () =>
+      rm(join(this.#root, blobId), { recursive: true, force: true, maxRetries: 5 }),
+    );
+  }
+
   async readAll(blobId: string): Promise<Uint8Array> {
     const kept = await this.#find(blobId);
     if (!kept) throw notFound();

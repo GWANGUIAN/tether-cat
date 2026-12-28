@@ -20,7 +20,7 @@ import {
   type NotificationCenter,
   NotificationsContext,
 } from '../features/notifications/index.js';
-import { RoomsPage } from '../features/rooms/index.js';
+import { ArchivePage, RoomsPage } from '../features/rooms/index.js';
 import { SearchPage } from '../features/search/index.js';
 import { SettingsPage } from '../features/settings/index.js';
 import { ShareSheet } from '../features/share/index.js';
@@ -83,7 +83,7 @@ export function Home({
 }: HomeProps) {
   const [tab, setTab] = useState<TabId>('rooms');
   const [room, setRoom] = useState<OpenRoom>();
-  const [isSearching, setIsSearching] = useState(false);
+  const [overlay, setOverlay] = useState<'search' | 'archive'>();
   const isOpening = useRef(false);
   const openCount = useRef(0);
   const toast = useToast();
@@ -129,11 +129,7 @@ export function Home({
     (id: string, seq?: number) => {
       // 알림의 방을 찾는 동안 직접 다른 방을 열었으면 그 방에 있게 둡니다.
       onArrivalHandled();
-      void open(
-        () => client.openRoom(id),
-        undefined,
-        seq === undefined ? {} : { focus: { seq } },
-      );
+      void open(() => client.openRoom(id), undefined, seq === undefined ? {} : { focus: { seq } });
     },
     [client, open, onArrivalHandled],
   );
@@ -141,11 +137,21 @@ export function Home({
     onArrivalHandled();
     void open(() => client.openNewRoom(), NEW_CHAT_DRAFT);
   }, [client, open, onArrivalHandled]);
+  const openArchive = useCallback(() => setOverlay('archive'), []);
   const close = () => {
     room?.session.close();
     setRoom(undefined);
     onRoomChange(undefined);
   };
+
+  // 보고 있던 방이 지워지면 목록으로 돌아갑니다. 아직 보내지 않은 새 채팅은 처음부터 PC에 없습니다.
+  const isRoomOnPc = snapshot?.rooms.some(({ id }) => id === roomId) === true;
+  const seenOnPc = useRef<string>(undefined);
+  const closeDeleted = useEffectEvent(close);
+  useEffect(() => {
+    if (isRoomOnPc) seenOnPc.current = roomId;
+    else if (roomId !== undefined && roomId === seenOnPc.current) closeDeleted();
+  }, [isRoomOnPc, roomId]);
 
   const reopen = useEffectEvent(() => {
     const id = openedRoomId.current;
@@ -214,12 +220,17 @@ export function Home({
               <IconButton
                 label="채팅 검색"
                 icon={<MagnifyingGlassIcon weight="bold" />}
-                onClick={() => setIsSearching(true)}
+                onClick={() => setOverlay('search')}
               />
             )}
           </div>
           {tab === 'rooms' && (
-            <RoomsPage client={client} onOpen={openRoom} onNewChat={openNewChat} />
+            <RoomsPage
+              client={client}
+              onOpen={openRoom}
+              onNewChat={openNewChat}
+              onOpenArchive={openArchive}
+            />
           )}
           {tab === 'connectors' && <ConnectorsPage client={client} />}
           {tab === 'settings' && (
@@ -233,13 +244,16 @@ export function Home({
           )}
         </main>
         <TabBar current={tab} onSelect={setTab} />
-        {isSearching && (
+        {overlay === 'search' && (
           <SearchPage
             client={client}
             isOnline={synced}
             onOpen={openRoom}
-            onClose={() => setIsSearching(false)}
+            onClose={() => setOverlay(undefined)}
           />
+        )}
+        {overlay === 'archive' && (
+          <ArchivePage client={client} onOpen={openRoom} onClose={() => setOverlay(undefined)} />
         )}
       </div>
       {room && (

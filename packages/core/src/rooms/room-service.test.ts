@@ -55,6 +55,7 @@ function setUp({
   const errors: unknown[] = [];
   const blobs = new MemoryBlobStore();
   const folder = { find: async () => workFolder };
+  const deletedFolders: string[] = [];
   const service = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
@@ -64,6 +65,7 @@ function setUp({
     blobs,
     changes: new ChangeStore(changes),
     findFolder: () => folder.find(),
+    deletePrivateFolder: async (roomId) => void deletedFolders.push(roomId),
     onEvent: (event) => published.push(event),
     onEphemeral: (item) => item.kind === 'text.delta' && deltas.push(item.text),
     onError: (error) => errors.push(error),
@@ -83,6 +85,7 @@ function setUp({
     deltas,
     errors,
     folder,
+    deletedFolders,
     blobs,
     room,
     events,
@@ -434,6 +437,91 @@ describe('동시 실행', () => {
     for (const id of ids) await app.send(id, '하나');
     await app.clock.advance(2 * MINUTE);
     for (const id of ids) expect(app.statusOf(id)).toBe('failed');
+  });
+});
+
+it('보관한 방에 새로 시키면 목록으로 꺼냅니다', async () => {
+  const app = setUp();
+  const id = app.create();
+  app.service.update(id, { archived: true, pinned: true });
+  expect(app.room(id)).toMatchObject({ archived: true, pinned: true });
+  await app.send(id, '하나');
+  expect(app.room(id)).toMatchObject({ archived: false, pinned: true });
+});
+
+describe('방 삭제', () => {
+  it('하던 작업을 멈추고 그 방의 기록만 모두 지웁니다', async () => {
+    const workFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-delete-')));
+    const app = setUp({ workFolder });
+    const [id, other] = [app.create(), app.create()];
+    const data = new TextEncoder().encode('%PDF');
+    const file = { blobId: randomUUID(), name: '계약서.pdf', mime: 'application/pdf', size: 4 };
+    await app.blobs.writeUpload(file.blobId, { offset: 0, totalSize: 4, data });
+    const message = { roomId: id, text: '하나', delivery: 'next' as const, attachments: [file] };
+    await app.service.send({ ...message, clientMessageId: randomUUID() });
+    await app.send(other, '하나');
+    await app.clock.advance(0);
+    app.runner.script = slowEcho;
+    await app.send(id, '둘');
+    expect(app.statusOf(id)).toBe('running');
+
+    const deletion = app.service.delete(id);
+    // 지우는 동안에는 없는 방으로 봅니다. 다시 지우라고 해도 한 번만 지웁니다.
+    await expect(app.send(id, '셋')).rejects.toThrow('NOT_FOUND');
+    await Promise.all([deletion, app.service.delete(id)]);
+    expect(app.store.rooms.list().map((room) => room.id)).toEqual([other]);
+    expect(app.runner.sessionIds).toEqual([app.room(other).sessionId]);
+    await expect(app.blobs.readAll(file.blobId)).rejects.toThrow('NOT_FOUND');
+    expect(app.deletedFolders).toEqual([id]);
+    expect(app.service.work()).toMatchObject({ running: 0, queued: 0 });
+    // 작업 폴더에 둔 파일은 사용자의 것입니다.
+    expect(readFileSync(join(workFolder, '받은 파일', '계약서.pdf'), 'utf8')).toBe('%PDF');
+    await expect(app.service.delete(id)).rejects.toThrow('NOT_FOUND');
+    rmSync(workFolder, { recursive: true });
+
+    await app.clock.advance(2 * MINUTE);
+    expect(app.errors).toEqual([]);
+  });
+
+  it('순서를 기다리던 방은 시작하지 않고 지웁니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const ids = [app.create(), app.create(), app.create()];
+    for (const id of ids) await app.send(id, '하나');
+    const waiting = ids[2] ?? '';
+    await app.service.delete(waiting);
+    await app.clock.advance(2 * MINUTE);
+    expect(app.runner.requests).toHaveLength(2);
+    expect(app.store.rooms.get(waiting)).toBeUndefined();
+    expect(app.errors).toEqual([]);
+  });
+
+  it('제목을 만드는 동안 지워도 오류가 없습니다', async () => {
+    const app = setUp();
+    const title = Promise.withResolvers<string>();
+    app.runner.createTitle = () => title.promise;
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    await app.service.delete(id);
+    title.resolve('늦은 제목');
+    await app.clock.advance(0);
+    expect(app.errors).toEqual([]);
+  });
+
+  it('중간에 실패하면 방이 남아 다시 지울 수 있습니다', async () => {
+    const app = setUp();
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    const { deleteSession } = app.runner;
+    app.runner.deleteSession = async () => {
+      throw new Error('파일을 쓰는 중');
+    };
+    await expect(app.service.delete(id)).rejects.toThrow('파일을 쓰는 중');
+    expect(app.replies(id)).toEqual(['답변: 하나']);
+    app.runner.deleteSession = deleteSession;
+    await app.service.delete(id);
+    expect(app.store.rooms.list()).toEqual([]);
   });
 });
 

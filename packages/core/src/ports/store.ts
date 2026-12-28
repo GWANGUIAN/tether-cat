@@ -76,6 +76,10 @@ export interface RoomStore {
   create(room: NewRoom): void;
   /** 이벤트 없이 방의 정보만 바꿉니다. 없는 방이면 `NOT_FOUND`입니다. */
   update(roomId: string, changes: RoomChanges): void;
+  /** 방과 이벤트를 함께 지웁니다. 없는 방이면 아무 일도 하지 않습니다. */
+  delete(roomId: string): void;
+  /** 이 방의 대화에 나오는 파일 중 다른 방에는 나오지 않는 것의 `blobId`입니다. */
+  ownBlobs(roomId: string): string[];
   /**
    * 이벤트를 순서대로 더하고 방의 순번과 `changes`를 함께 바꿉니다. 모두 저장되거나 하나도 저장되지
    * 않습니다. 없는 방이면 `NOT_FOUND`입니다.

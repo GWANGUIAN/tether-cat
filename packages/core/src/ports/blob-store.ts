@@ -30,4 +30,6 @@ export interface BlobStore {
   readAll(blobId: string): Promise<Uint8Array>;
   /** `offset`부터 `maxBytes`까지 읽습니다. 보관하지 않은 ID면 `NOT_FOUND`입니다. */
   read(blobId: string, offset: number, maxBytes: number): Promise<BlobChunk>;
+  /** 보관한 파일을 지웁니다. 이미 없으면 아무 일도 하지 않습니다. */
+  delete(blobId: string): Promise<void>;
 }

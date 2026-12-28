@@ -214,12 +214,26 @@ export class SyncClient {
     roomId: string,
     changes: {
       title?: string;
+      pinned?: boolean;
       archived?: boolean;
       permissionMode?: PermissionMode;
       connectorIds?: string[];
     },
   ): Promise<void> {
     await this.#request({ type: 'room.update', roomId, ...changes });
+  }
+
+  /**
+   * 방과 대화를 PC와 폰에서 지웁니다. 되돌릴 수 없으므로 사용자에게 확인한 뒤에 부릅니다. 연결돼 있어야
+   * 하며, 저장된 대화는 방이 빠진 목록을 받을 때 지웁니다.
+   */
+  async deleteRoom(roomId: string): Promise<void> {
+    await this.#request({ type: 'room.delete', roomId });
+    const unsent = this.outbox.getMessages().filter((message) => message.roomId === roomId);
+    await Promise.all([
+      ...unsent.map(({ id }) => this.outbox.discard(id)),
+      this.saveDraft(roomId, ''),
+    ]);
   }
 
   /** PC에 있는 모든 대화에서 찾습니다. 최근 것부터 돌려줍니다. */

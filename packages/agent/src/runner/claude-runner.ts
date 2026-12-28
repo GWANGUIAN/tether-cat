@@ -24,6 +24,7 @@ import { ASK_USER_QUESTION, builtinToolNames } from './builtin-tools.js';
 import { HostedConnections, isHostedTool } from './hosted-connectors.js';
 import { EventMapper } from './event-mapper.js';
 import { InputStream } from './input-stream.js';
+import { deleteClaudeSession } from './sessions.js';
 import { toPrompt } from './to-prompt.js';
 import { toRunError } from './run-error.js';
 import { generateTitle, readSessionTitle } from './title.js';
@@ -52,6 +53,7 @@ export function createClaudeRunner(options: ClaudeRunnerOptions): AgentRunner {
   return {
     start: (request) => new ClaudeRun(request, options),
     createTitle: (text) => generateTitle(text, options, options.scratchFolder),
+    deleteSession: (sessionId) => deleteClaudeSession(sessionId, options.configDir),
   };
 }
 

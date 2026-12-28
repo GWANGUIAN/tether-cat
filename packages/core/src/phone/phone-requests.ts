@@ -92,6 +92,9 @@ export function createPhoneRequests({
           });
           return null;
         }
+        case 'room.delete':
+          await rooms.delete(request.roomId);
+          return null;
         case 'room.history':
           return history(request.roomId, request.beforeSeq, request.limit);
         case 'room.search':

@@ -23,10 +23,11 @@ export interface RoomListSource {
   outbox: readonly OutboxMessage[];
 }
 
-/** 방 목록입니다. 진행 중인 방과 나머지를 나누고 각각 고정, 최근 순서로 놓습니다. */
+/** 방 목록입니다. 진행 중인 방, 나머지, 보관한 방을 나누고 각각 고정, 최근 순서로 놓습니다. */
 export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSource): {
   active: RoomEntry[];
   recent: RoomEntry[];
+  archived: RoomEntry[];
 } {
   const folders = new Map(snapshot.workspaces.map(({ id, name }) => [id, name]));
   const known = new Set(snapshot.rooms.map(({ id }) => id));
@@ -38,7 +39,8 @@ export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSour
     const isLocalNewer = local && local.createdAt > (lastMessage?.ts ?? 0);
     const preview = isLocalNewer
       ? localPreview(local)
-      : lastMessage && `${lastMessage.from === 'user' ? '나: ' : ''}${toPlainText(lastMessage.text)}`;
+      : lastMessage &&
+        `${lastMessage.from === 'user' ? '나: ' : ''}${toPlainText(lastMessage.text)}`;
     const folder = workspaceId === undefined ? undefined : folders.get(workspaceId);
     const activity = activityOf(status, synced);
     return {
@@ -68,13 +70,15 @@ export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSour
         ...(folder !== undefined && { folder }),
       };
     });
-  const entries = [
-    ...snapshot.rooms.filter(({ archived }) => !archived).map(entryOf),
-    ...locals,
-  ].toSorted((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+  const entries = [...snapshot.rooms.map(entryOf), ...locals].toSorted(
+    (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt,
+  );
+  const isArchived = ({ summary }: RoomEntry) => summary?.archived === true;
+  const listed = entries.filter((entry) => !isArchived(entry));
   return {
-    active: entries.filter(({ activity }) => activity),
-    recent: entries.filter(({ activity }) => !activity),
+    active: listed.filter(({ activity }) => activity),
+    recent: listed.filter(({ activity }) => !activity),
+    archived: entries.filter(isArchived),
   };
 }
 

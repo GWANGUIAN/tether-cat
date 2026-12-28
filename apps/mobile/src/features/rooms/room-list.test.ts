@@ -19,20 +19,21 @@ const room = (id: string, changes: Partial<RoomSummary> = {}): RoomSummary => ({
 const list = (rooms: RoomSummary[], synced = true, outbox: OutboxMessage[] = []) =>
   buildRoomList({ snapshot: { rooms, workspaces: [] }, synced, unread: {}, outbox });
 
-it('진행 중인 방을 나누고 고정한 방, 최근 방의 순서로 놓으며 보관한 방은 숨깁니다', () => {
-  const { active, recent } = list([
+it('진행 중인 방을 나누고 고정한 방, 최근 방의 순서로 놓으며 보관한 방은 따로 모읍니다', () => {
+  const { active, recent, archived } = list([
     room('오래된 방'),
     room('고정', { pinned: true }),
     room('최근', { updatedAt: 5 }),
     room('작업', { status: 'running' }),
     room('승인', { status: 'waiting', updatedAt: 3 }),
-    room('보관', { archived: true }),
+    room('보관', { archived: true, pinned: true }),
   ]);
   expect(active.map(({ id, activity }) => [id, activity?.state])).toEqual([
     ['승인', 'waiting'],
     ['작업', 'working'],
   ]);
   expect(recent.map(({ id }) => id)).toEqual(['고정', '최근', '오래된 방']);
+  expect(archived.map(({ id }) => id)).toEqual(['보관']);
 });
 
 it('PC와 맞추기 전에는 저장된 "작업 중"을 확인하는 중으로 보입니다', () => {

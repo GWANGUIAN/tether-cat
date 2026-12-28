@@ -27,7 +27,7 @@ import type { AppState } from '../shared/app-state.js';
 import { type Encryption, FileSecretStore } from './adapters/secrets-windows/file-secret-store.js';
 import { FileBlobStore } from './adapters/file-blob-store.js';
 import { nodeFolderLookup } from './adapters/node-folder-lookup.js';
-import { createPrivateFolders } from './adapters/private-folders.js';
+import { privateFolders } from './adapters/private-folders.js';
 import { openDatabase } from './adapters/store-sqlite/database.js';
 import { createSqliteRequestLedger } from './adapters/store-sqlite/sqlite-request-ledger.js';
 import { createSqliteStore } from './adapters/store-sqlite/sqlite-store.js';
@@ -111,6 +111,7 @@ export function bootstrap({
     onError: (error) => log.writeError('my_info.failed', error),
   });
   const blobs = new FileBlobStore(paths.blobs);
+  const folders = privateFolders(paths.rooms);
   const browser =
     overrides.browser ??
     new PlaywrightBrowser({
@@ -156,8 +157,9 @@ export function bootstrap({
       findRoomFolder(room, {
         workspaces: store.workspaces,
         folders: nodeFolderLookup,
-        createPrivateFolder: createPrivateFolders(paths.rooms),
+        createPrivateFolder: folders.create,
       }),
+    deletePrivateFolder: folders.delete,
     onEvent: (event) => {
       devChat?.onEvent(event);
       relay.notifyEvents(event.roomId);

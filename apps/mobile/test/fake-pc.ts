@@ -28,6 +28,7 @@ interface FakeRoom {
   title: string;
   events: RoomEvent[];
   workspaceId?: string;
+  pinned?: boolean;
   archived: boolean;
   permissionMode: PermissionMode;
   connectorIds?: string[];
@@ -300,12 +301,19 @@ export class FakePc {
       case 'room.update': {
         const room = this.#room(request.roomId);
         room.title = request.title ?? room.title;
+        room.pinned = request.pinned ?? room.pinned ?? false;
         room.archived = request.archived ?? room.archived;
         room.permissionMode = request.permissionMode ?? room.permissionMode;
         room.connectorIds = request.connectorIds ?? room.connectorIds ?? [];
         this.#link?.onSnapshot(this.#snapshot());
         return null;
       }
+      case 'room.delete':
+        this.#room(request.roomId);
+        this.rooms.delete(request.roomId);
+        this.#sent.delete(request.roomId);
+        this.#link?.onSnapshot(this.#snapshot());
+        return null;
       case 'room.history': {
         if (this.holdHistory) await this.#held.promise;
         const end = request.beforeSeq - 1;
@@ -379,7 +387,15 @@ export class FakePc {
 
 function summaryOf(
   id: string,
-  { title, events, workspaceId, archived, permissionMode, connectorIds = [] }: FakeRoom,
+  {
+    title,
+    events,
+    workspaceId,
+    pinned = false,
+    archived,
+    permissionMode,
+    connectorIds = [],
+  }: FakeRoom,
 ): RoomSummary {
   const last = events.findLast(
     ({ type }) => type === 'message.user' || type === 'message.assistant',
@@ -390,7 +406,7 @@ function summaryOf(
     status: statusOf(events),
     lastSeq: events.length,
     updatedAt: events.at(-1)?.ts ?? 0,
-    pinned: false,
+    pinned,
     archived,
     permissionMode,
     connectorIds,

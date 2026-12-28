@@ -16,6 +16,7 @@ import {
   permissionModeSchema,
   roomEventSchema,
   roomStatusSchema,
+  uuidSchema,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { transaction } from './database.js';
@@ -111,6 +112,7 @@ const deviceRow = z
 
 const eventRow = z.object({ body: json.pipe(roomEventSchema) }).transform((row) => row.body);
 const refRow = z.object({ room_id: z.string() }).transform((row) => row.room_id);
+const blobRow = z.object({ blob_id: uuidSchema }).transform((row) => row.blob_id);
 const settingRow = z.object({ key: z.string(), value: json });
 
 /** DB에서 읽은 값도 밖에서 들어온 값이므로 형식을 확인합니다. */
@@ -132,6 +134,14 @@ export function createSqliteStore(db: DatabaseSync): Store {
          pinned = ?, archived = ?, permission_mode = ?, connector_ids = ?, model = ?,
          session_id = ?, pending_inputs = ?, last_message = ? WHERE id = ?`,
     ),
+    deleteRoom: db.prepare('DELETE FROM rooms WHERE id = ?'),
+    ownBlobs: db.prepare(
+      `SELECT tree.atom AS blob_id FROM events, json_tree(body) AS tree
+         WHERE room_id = ?1 AND tree.key = 'blobId'
+       EXCEPT
+       SELECT tree.atom FROM events, json_tree(body) AS tree
+         WHERE room_id <> ?1 AND body LIKE '%"blobId"%' AND tree.key = 'blobId'`,
+    ),
     insertEvent: db.prepare('INSERT INTO events (room_id, seq, body) VALUES (?, ?, ?)'),
     eventsAfter: db.prepare(
       'SELECT body FROM events WHERE room_id = ? AND seq > ? ORDER BY seq LIMIT ?',
@@ -140,6 +150,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
       'INSERT INTO searchable_messages (room_id, seq, ts) VALUES (?, ?, ?)',
     ),
     indexMessage: db.prepare('INSERT INTO message_index (rowid, text) VALUES (?, ?)'),
+    compactIndex: db.prepare("INSERT INTO message_index (message_index) VALUES ('optimize')"),
     search: db.prepare(
       `SELECT body FROM message_index
          JOIN searchable_messages AS message ON message.id = message_index.rowid
@@ -226,6 +237,16 @@ export function createSqliteStore(db: DatabaseSync): Store {
           room.model ?? null,
         );
       },
+      delete: (roomId) => {
+        transaction(db, () => {
+          sql.deleteRoom.run(roomId);
+          // 지운 글의 조각은 색인을 합칠 때까지 파일에 남습니다.
+          sql.compactIndex.run();
+        });
+        // 바뀌기 전 내용이 남은 WAL도 비웁니다. 다른 곳에서 읽는 중이면 다음에 비웁니다.
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      },
+      ownBlobs: (roomId) => all(sql.ownBlobs.all(roomId), blobRow),
       append: (roomId, drafts, changes) =>
         transaction(db, () => {
           const { lastSeq } = changeRoom(roomId, changes, drafts.length);

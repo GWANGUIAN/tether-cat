@@ -128,6 +128,11 @@ class FakePc {
       this.link.sendSnapshot(this.snapshot());
       return null;
     }
+    if (request.type === 'room.delete') {
+      this.rooms.delete(request.roomId);
+      this.link.sendSnapshot(this.snapshot());
+      return null;
+    }
     if (request.type === 'notification.open') {
       return { roomId: [...this.rooms.keys()][0] };
     }
@@ -568,6 +573,41 @@ describe('메시지 보내기', () => {
     expect(await client.outbox.discard(message?.id ?? '')).toBe(true);
     expect(client.outbox.getMessages()).toEqual([]);
     expect(await store.readOutbox()).toEqual([]);
+  });
+});
+
+describe('방 삭제', () => {
+  it('PC와 폰의 대화, 쓰던 글, 보내지 못한 글을 함께 지웁니다', async () => {
+    const { clock, openApp, pc, setOnline, skew, store } = world();
+    const [roomId, other] = [pc.addRoom(3), pc.addRoom(3)];
+    const client = await openApp();
+    await clock.advance(1000);
+    setOnline(false);
+    await clock.advance(10);
+    await expect(client.deleteRoom(roomId)).rejects.toThrow('PC_OFFLINE');
+    for (const id of [roomId, other]) {
+      await client.outbox.add({ roomId: id, text: '보내지 못한 글', delivery: 'next' });
+      await client.saveDraft(id, '쓰던 글');
+    }
+    skew.ms = MESSAGE_EXPIRY_MS + 1;
+    setOnline(true);
+    client.reconnectNow();
+    await clock.advance(5000);
+
+    const deletion = client.deleteRoom(roomId);
+    await clock.advance(1000);
+    await deletion;
+    await client.stop();
+    expect([...pc.rooms.keys()]).toEqual([other]);
+    expect(client.getState().snapshot?.rooms.map(({ id }) => id)).toEqual([other]);
+    expect(await store.readOutbox()).toMatchObject([{ roomId: other }]);
+    expect(await Promise.all([roomId, other].map((id) => client.readDraft(id)))).toEqual([
+      '',
+      '쓰던 글',
+    ]);
+    const cache = await store.readCache();
+    expect(JSON.stringify(cache)).not.toContain(roomId);
+    expect(JSON.stringify(cache)).toContain(other);
   });
 });
 

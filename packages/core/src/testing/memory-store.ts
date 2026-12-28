@@ -1,4 +1,9 @@
-import { AppErrorException, createAppError, roomEventSchema } from '@tethercat/protocol';
+import {
+  AppErrorException,
+  createAppError,
+  type RoomEvent,
+  roomEventSchema,
+} from '@tethercat/protocol';
 import type { Device, Room, RoomChanges, Store, Workspace } from '../ports/store.js';
 import { isMessage, searchableText, toSearchWords } from '../rooms/message-search.js';
 import { appSettingsSchema } from '../settings/app-settings.js';
@@ -51,6 +56,16 @@ export function createMemoryStore(): Store {
         rooms.set(roomId, { ...room, lastSeq: room.lastSeq + added.length });
         return structuredClone(added);
       },
+      delete: (roomId) => {
+        rooms.delete(roomId);
+        events.delete(roomId);
+      },
+      ownBlobs: (roomId) => {
+        const others = [...events].flatMap(([id, saved]) => (id === roomId ? [] : saved));
+        const shared = new Set(others.flatMap(blobIdsOf));
+        const own = new Set((events.get(roomId) ?? []).flatMap(blobIdsOf));
+        return [...own].filter((blobId) => !shared.has(blobId));
+      },
       eventsAfter: (roomId, afterSeq, limit) =>
         structuredClone((events.get(roomId) ?? []).slice(afterSeq, afterSeq + limit)),
       search: (query, limit) => {
@@ -101,4 +116,11 @@ export function createMemoryStore(): Store {
     },
     close: () => {},
   };
+}
+
+function blobIdsOf(event: RoomEvent): string[] {
+  if (event.type === 'image.captured') return [event.blobId];
+  if (event.type === 'message.user') return event.attachments.map(({ blobId }) => blobId);
+  if (event.type !== 'card.presented' || event.card.kind !== 'files') return [];
+  return event.card.files.map(({ blobId }) => blobId);
 }

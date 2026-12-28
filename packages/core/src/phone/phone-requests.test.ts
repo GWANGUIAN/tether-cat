@@ -41,6 +41,7 @@ function setUp(script: FakeScript = echoScript) {
     blobs,
     changes: new ChangeStore(changesRoot),
     findFolder: async () => 'C:\\work',
+    deletePrivateFolder: async () => {},
     onEvent: () => {},
     onEphemeral: () => {},
     onError: () => {},

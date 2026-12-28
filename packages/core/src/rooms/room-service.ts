@@ -54,6 +54,8 @@ export interface RoomServiceOptions {
   myInfo?: MyInfoService;
   connectors?: ConnectorPort;
   findFolder: ActiveRunDeps['findFolder'];
+  /** 등록한 폴더가 없는 방의 전용 폴더를 지웁니다. 이미 없으면 아무 일도 하지 않습니다. */
+  deletePrivateFolder: (roomId: string) => Promise<void>;
   /** 저장한 뒤에 순번대로 부릅니다. */
   onEvent: (event: RoomEvent) => void;
   onEphemeral: (item: Ephemeral) => void;
@@ -118,6 +120,8 @@ export class RoomService {
   readonly #queue: string[] = [];
   /** 답을 기다리는 요청입니다. 기다리는 작업이 메모리에만 있으므로 함께 메모리에 둡니다. */
   readonly #pending = new Map<string, PendingRequest>();
+  /** 지우는 중인 방입니다. 새 메시지를 받지 않습니다. */
+  readonly #deleting = new Map<string, Promise<void>>();
   #stopped = false;
 
   constructor(options: RoomServiceOptions) {
@@ -214,6 +218,35 @@ export class RoomService {
     }
   }
 
+  /**
+   * 방과 대화, 첨부 파일, 되돌리기용 원본, 에이전트의 기록을 모두 지웁니다. 하던 작업은 멈춥니다.
+   * 사용자가 등록한 작업 폴더의 파일은 지우지 않습니다.
+   */
+  async delete(roomId: string): Promise<void> {
+    const running = this.#deleting.get(roomId);
+    if (running) return running;
+    const { sessionId } = this.#require(roomId);
+    const active = this.#active.get(roomId);
+    active?.stop('user');
+    this.#leaveQueue(roomId);
+    const deletion = (async () => {
+      await active?.finished;
+      await this.#deleteRecords(roomId, this.#rooms.get(roomId)?.sessionId ?? sessionId);
+    })().finally(() => this.#deleting.delete(roomId));
+    this.#deleting.set(roomId, deletion);
+    return deletion;
+  }
+
+  /** 방은 마지막에 지웁니다. 중간에 실패하면 방이 남아 있어 다시 지울 수 있습니다. */
+  async #deleteRecords(roomId: string, sessionId: string | undefined): Promise<void> {
+    const { runner, changes, blobs, deletePrivateFolder } = this.#options;
+    if (sessionId !== undefined) await runner.deleteSession(sessionId);
+    for (const runId of Object.keys(this.#replay(roomId).runs)) await changes.delete(runId);
+    for (const blobId of this.#rooms.ownBlobs(roomId)) await blobs.delete(blobId);
+    await deletePrivateFolder(roomId);
+    this.#rooms.delete(roomId);
+  }
+
   /** 작업 중이면 그 작업에 반영하고, 아니면 새로 실행합니다. 저장한 뒤에 끝납니다. */
   async send({
     roomId,
@@ -247,6 +280,8 @@ export class RoomService {
       { type: 'message.user', id: input.id, text, attachments: [...attachments], clientMessageId },
       {
         pendingInputs: [...this.#require(roomId).pendingInputs, input],
+        // 보관한 방에서 다시 일을 시키면 승인 요청을 놓치지 않게 목록으로 꺼냅니다.
+        archived: false,
         ...(!active && { status: 'queued' }),
       },
     );
@@ -282,8 +317,13 @@ export class RoomService {
       await active.finished;
       return;
     }
+    if (runId === undefined) this.#leaveQueue(roomId);
+  }
+
+  /** 순서를 기다리던 작업을 시작하지 않고 닫습니다. */
+  #leaveQueue(roomId: string): void {
     const position = this.#queue.indexOf(roomId);
-    if (position === -1 || runId !== undefined) return;
+    if (position === -1) return;
     this.#queue.splice(position, 1);
     this.#finishWithoutRun(roomId, {});
   }
@@ -490,7 +530,7 @@ export class RoomService {
   }
 
   #require(roomId: string): Room {
-    const room = this.#rooms.get(roomId);
+    const room = this.#deleting.has(roomId) ? undefined : this.#rooms.get(roomId);
     if (!room) throw failure('NOT_FOUND', '채팅방을 찾지 못했습니다.');
     return room;
   }

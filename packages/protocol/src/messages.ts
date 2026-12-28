@@ -46,6 +46,8 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     connectorIds: connectorIdsSchema.optional(),
     model: z.string().min(1).optional(),
   }),
+  /** 방과 그 방의 기록을 모두 지웁니다. 하던 작업은 멈춥니다. 되돌릴 수 없으므로 사용자에게 확인한 뒤에만 씁니다. */
+  request('room.delete').extend({ roomId: uuidSchema }),
   request('room.history').extend({
     roomId: uuidSchema,
     beforeSeq: seqSchema,

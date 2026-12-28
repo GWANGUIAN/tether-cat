@@ -69,6 +69,15 @@ export class FakeAgentRunner implements AgentRunner {
     this.requests.push(request);
     return new FakeRun(request, this.script, this.#clock, this.#sessions);
   }
+
+  deleteSession: AgentRunner['deleteSession'] = async (sessionId) => {
+    this.#sessions.delete(sessionId);
+  };
+
+  /** 남아 있는 대화 기록입니다. */
+  get sessionIds(): string[] {
+    return [...this.#sessions.keys()];
+  }
 }
 
 class FakeRun implements AgentRun {
