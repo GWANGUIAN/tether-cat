@@ -28,6 +28,8 @@ export interface MessageListProps {
   session: RoomSession;
   status: RoomStatus;
   isOnline: boolean;
+  /** PC가 새 작업을 받지 않습니다. */
+  isPaused: boolean;
 }
 
 export const MessageList = memo(function MessageList(props: MessageListProps) {
@@ -67,7 +69,15 @@ interface ConversationProps extends MessageListProps {
   outbox: ReturnType<SyncClient['outbox']['getMessages']>;
 }
 
-function Conversation({ client, session, status, isOnline, view, outbox }: ConversationProps) {
+function Conversation({
+  client,
+  session,
+  status,
+  isOnline,
+  isPaused,
+  view,
+  outbox,
+}: ConversationProps) {
   const { roomId, opening } = session;
   const { room, hasOlder, streaming } = view;
   const scroller = useRef<HTMLDivElement>(null);
@@ -159,6 +169,7 @@ function Conversation({ client, session, status, isOnline, view, outbox }: Conve
               isSending: outbox.some((m) => m.status !== 'failed' && m.status !== 'expired'),
               view,
               synced: isOnline,
+              isPaused,
             })}
           />
         </section>

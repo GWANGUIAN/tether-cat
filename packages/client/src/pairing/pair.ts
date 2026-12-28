@@ -14,10 +14,7 @@ export async function pairByQr(text: string, phoneName: string): Promise<Pairing
   const qr = parsePairingQr(text);
   if (!qr) {
     throw new AppErrorException(
-      createAppError(
-        'INVALID_INPUT',
-        'TetherCat의 QR이 아닙니다. PC의 폰 연결 화면을 찍어 주세요.',
-      ),
+      createAppError('INVALID_INPUT', '폰 연결용 QR이 아닙니다. PC의 폰 연결 화면을 찍어 주세요.'),
     );
   }
   const { relayUrl, pcDeviceId } = qr;

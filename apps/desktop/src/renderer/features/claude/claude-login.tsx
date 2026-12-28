@@ -1,6 +1,7 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react';
 import { Banner, Button, Spinner } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
+import { appName } from '../../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 
 const endedMessages = {
@@ -87,7 +88,7 @@ export function ClaudeLogin({ claude }: { claude: AppState['claude'] }) {
         Claude로 로그인
       </Button>
       <p className="text-center text-caption text-text-muted">
-        공식 Claude 로그인 페이지가 브라우저에서 열립니다. TetherCat은 로그인 정보를 읽거나 저장하지
+        공식 Claude 로그인 페이지가 브라우저에서 열립니다. {appName}은 로그인 정보를 읽거나 저장하지
         않습니다.
       </p>
     </div>

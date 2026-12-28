@@ -1,7 +1,7 @@
 import { AppErrorException } from '@tethercat/protocol';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useToast } from '@tethercat/ui';
-import type { AppState } from '../../shared/app-state.js';
+import type { AppState, PageId } from '../../shared/app-state.js';
 import type { DesktopApi, IpcResult } from '../../shared/ipc-contract.js';
 
 declare global {
@@ -31,6 +31,15 @@ const publish = (state: AppState) => {
   for (const listener of listeners) listener();
 };
 desktop.onState(publish);
+
+let currentPage: PageId | 'dev' = 'status';
+/** 트레이 메뉴가 연 화면은 상태를 받기 전에도 올 수 있어 화면 밖에 둡니다. */
+export const openPage = (page: PageId | 'dev') => {
+  currentPage = page;
+  for (const listener of listeners) listener();
+};
+desktop.onNavigate(openPage);
+export const useCurrentPage = () => useSyncExternalStore(subscribe, () => currentPage);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);

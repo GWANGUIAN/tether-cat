@@ -1,6 +1,12 @@
 import { type AppError, permissionModeSchema, uuidSchema } from '@tethercat/protocol';
 import { z } from 'zod';
-import { type AppState, appStateSchema, themeSchema } from './app-state.js';
+import {
+  type AppState,
+  appStateSchema,
+  closeActionSchema,
+  type PageId,
+  themeSchema,
+} from './app-state.js';
 import { devChatRequestSchema, devChatViewSchema } from './dev-chat.js';
 
 const none = z.undefined();
@@ -48,10 +54,13 @@ export const ipcContract = {
   updateSettings: {
     input: z.strictObject({
       theme: themeSchema.optional(),
+      closeAction: closeActionSchema.optional(),
       launchAtLogin: z.boolean().optional(),
     }),
     output: none,
   },
+  /** 상단바의 나머지 버튼은 Windows가 그리고 처리합니다. */
+  hideToTray: { input: none, output: none },
   finishOnboardingStep: {
     input: z.strictObject({ step: z.enum(['workspace', 'phone']) }),
     output: none,
@@ -77,4 +86,5 @@ type IpcFunction<M extends IpcMethod> = (
 export type DesktopApi = { [M in IpcMethod]: IpcFunction<M> } & {
   /** 돌려받은 함수로 그만 받습니다. */
   onState(listener: (state: AppState) => void): () => void;
+  onNavigate(listener: (page: PageId) => void): () => void;
 };

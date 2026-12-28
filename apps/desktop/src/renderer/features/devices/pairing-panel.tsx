@@ -1,6 +1,7 @@
 import { Banner, Button, Mascot, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
+import { appName } from '../../lib/app-name.js';
 import { desktop, errorMessage, unwrap } from '../../lib/desktop.js';
 import { QrImage } from './qr-image.js';
 import { useCountdown } from './use-countdown.js';
@@ -88,14 +89,14 @@ function Waiting({ offer, onStart }: { offer: Offer; onStart: (kind: Kind) => vo
       {kind === 'qr' ? (
         <>
           <p className="text-label text-text-muted">
-            폰의 TetherCat 앱에서 &lsquo;QR 스캔&rsquo;을 누르고 이 화면을 비춰 주세요.
+            폰의 {appName} 앱에서 &lsquo;QR 스캔&rsquo;을 누르고 이 화면을 비춰 주세요.
           </p>
           <QrImage value={value} label="폰 연결 QR" />
         </>
       ) : (
         <>
           <p className="text-label text-text-muted">
-            폰의 TetherCat 앱에서 &lsquo;코드로 연결&rsquo;을 누르고 이 숫자를 입력해 주세요.
+            폰의 {appName} 앱에서 &lsquo;코드로 연결&rsquo;을 누르고 이 숫자를 입력해 주세요.
           </p>
           <p
             aria-label={`연결 코드 ${value.replaceAll(/\B/g, ' ')}`}

@@ -36,7 +36,8 @@ export class StatePublisher<T> {
         if (!this.#dirty && !this.#stopped) this.#publish(state);
       }
     } catch (error) {
-      this.#onError(error);
+      // 멈춘 뒤에는 DB가 닫혀 읽지 못하는 것이 당연합니다.
+      if (!this.#stopped) this.#onError(error);
     } finally {
       this.#running = false;
     }

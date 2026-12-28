@@ -3,6 +3,11 @@ import { z } from 'zod';
 
 export const themeSchema = z.enum(['system', 'light', 'dark']);
 
+export const closeActionSchema = z.enum(['ask', 'tray', 'quit']);
+
+/** main이 열 수 있는 화면입니다. */
+export type PageId = 'status' | 'devices' | 'workspaces' | 'settings';
+
 const loginModeSchema = z.enum(['browser', 'console']);
 
 /** renderer가 그리는 모든 정보입니다. 비밀 값과 로그인 주소는 넣지 않습니다. */
@@ -79,8 +84,18 @@ export const appStateSchema = z.object({
       missing: z.boolean(),
     }),
   ),
+  /** 지금 하고 있는 일의 수입니다. */
+  work: z.object({
+    running: z.int(),
+    queued: z.int(),
+    approvals: z.int(),
+    /** 새 작업을 시작하지 않습니다. */
+    paused: z.boolean(),
+  }),
   settings: z.object({
     theme: themeSchema,
+    /** 창을 닫을 때 할 일입니다. */
+    closeAction: closeActionSchema,
     /** 개발 실행처럼 자동 실행을 등록할 수 없으면 `null`입니다. */
     launchAtLogin: z.boolean().nullable(),
   }),

@@ -57,6 +57,7 @@ function setUp({
   const folder = { find: async () => workFolder };
   const service = new RoomService({
     rooms: store.rooms,
+    settings: store.settings,
     runner,
     clock,
     tools: [sendMail],
@@ -878,5 +879,100 @@ describe('제목', () => {
     await app.clock.advance(0);
     expect(app.room(making)).toMatchObject({ title: '내 제목', titleSource: 'user', pinned: true });
     expect(app.statusOf(making)).toBe('done');
+  });
+});
+
+describe('새 작업 받지 않기', () => {
+  it('켠 동안 온 메시지를 보관했다가, 끄면 순서대로 한 번씩 실행합니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const [a, b, c] = [app.create(), app.create(), app.create()];
+    app.service.setPaused(true);
+    await app.send(b, 'b1');
+    await app.send(a, 'a1');
+    await app.send(c, 'c1');
+    await app.send(b, 'b2');
+    await app.clock.advance(10 * MINUTE);
+    expect([a, b, c].map(app.statusOf)).toEqual(['queued', 'queued', 'queued']);
+    expect(app.runner.requests).toEqual([]);
+    expect(app.service.work()).toEqual({ running: 0, queued: 3, approvals: 0, paused: true });
+
+    app.service.setPaused(false);
+    await app.clock.advance(10 * MINUTE);
+    const started = app.published.filter(({ type }) => type === 'run.started');
+    expect(started.map(({ roomId }) => roomId)).toEqual([b, a, c]);
+    expect(app.replies(a)).toEqual(['답변: a1']);
+    expect(app.replies(b)).toEqual(['답변: b1 / b2']);
+    expect(app.replies(c)).toEqual(['답변: c1']);
+    expect(app.service.work()).toEqual({ running: 0, queued: 0, approvals: 0, paused: false });
+  });
+
+  it('하던 작업은 계속하고 그 작업에 보낸 지시도 전달합니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(MINUTE / 2);
+    app.service.setPaused(true);
+    await app.send(id, '둘');
+    await app.clock.advance(3 * MINUTE);
+    expect(app.replies(id)).toEqual(['답변: 하나', '답변: 둘']);
+    expect(app.statusOf(id)).toBe('done');
+  });
+
+  it('앱을 껐다 켜도 보관한 메시지와 순서가 남습니다', async () => {
+    const store = createMemoryStore();
+    const before = setUp({ store });
+    const [a, b] = [before.create(), before.create()];
+    await before.send(a, '예전 일');
+    await before.clock.advance(MINUTE);
+    before.service.setPaused(true);
+    await before.send(b, 'b1');
+    await before.clock.advance(MINUTE);
+    await before.send(a, 'a1');
+    await before.clock.advance(MINUTE);
+    // 먼저 온 방에 나중에 또 보내도 순서는 그대로입니다.
+    await before.send(b, 'b2');
+    await before.service.stop();
+    expect([a, b].map(before.statusOf)).toEqual(['queued', 'queued']);
+
+    const after = setUp({ store });
+    after.service.recover();
+    await after.clock.advance(MINUTE);
+    expect(after.runner.requests).toEqual([]);
+    after.service.setPaused(false);
+    await after.clock.advance(MINUTE);
+    const started = after.published.filter(({ type }) => type === 'run.started');
+    expect(started.map(({ roomId }) => roomId)).toEqual([b, a]);
+    expect(after.replies(b)).toEqual(['답변: b1 / b2']);
+    expect(after.runner.requests).toHaveLength(2);
+  });
+});
+
+describe('모두 중단', () => {
+  it('하던 작업과 기다리던 작업을 모두 멈추고 다음 작업을 시작하지 않습니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const ids = [app.create(), app.create(), app.create()];
+    for (const id of ids) await app.send(id, '하나');
+    expect(app.service.work()).toMatchObject({ running: 2, queued: 1 });
+    const stopped = app.service.interruptAll();
+    await app.clock.advance(INTERRUPT_GRACE_MS);
+    await stopped;
+    await app.clock.advance(10 * MINUTE);
+    expect(ids.map(app.statusOf)).toEqual(['interrupted', 'interrupted', 'interrupted']);
+    expect(app.runner.requests).toHaveLength(2);
+  });
+
+  it('새 작업을 받지 않는 동안 보관한 메시지는 멈추지 않습니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const [running, held] = [app.create(), app.create()];
+    await app.send(running, '하나');
+    app.service.setPaused(true);
+    await app.send(held, '둘');
+    const stopped = app.service.interruptAll();
+    await app.clock.advance(INTERRUPT_GRACE_MS);
+    await stopped;
+    expect([running, held].map(app.statusOf)).toEqual(['interrupted', 'queued']);
+    app.service.setPaused(false);
+    await app.clock.advance(MINUTE);
+    expect(app.replies(held)).toEqual(['답변: 둘']);
   });
 });

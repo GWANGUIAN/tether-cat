@@ -17,6 +17,7 @@ import {
 } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
+import { appName } from '../../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 
 type Workspace = AppState['workspaces'][number];
@@ -83,7 +84,7 @@ function WorkspaceRow({ workspace }: { workspace: Workspace }) {
       <AlertDialog open={open === 'remove'} onOpenChange={(isOpen) => !isOpen && close()}>
         <AlertDialogContent
           title={`'${workspace.name}' 등록을 해제할까요?`}
-          description="폴더와 파일은 그대로 남고, TetherCat이 이 폴더에서 작업할 수 없게 됩니다."
+          description={`폴더와 파일은 그대로 남고, ${appName}이 이 폴더에서 작업할 수 없게 됩니다.`}
           cancelLabel="취소"
           actionLabel="등록 해제"
           tone="danger"

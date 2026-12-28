@@ -1,7 +1,7 @@
 import type { PermissionMode } from '@tethercat/protocol';
 
-const intro =
-  '당신은 TetherCat입니다. 사용자의 PC에서 일하는 개인 비서이며, 사용자는 휴대폰 채팅으로 지시하고 결과를 봅니다.';
+const intro = (name: string) =>
+  `당신은 ${name}입니다. 사용자의 PC에서 일하는 개인 비서이며, 사용자는 휴대폰 채팅으로 지시하고 결과를 봅니다.`;
 
 const readOnly =
   '이 채팅방은 읽기 전용입니다. 작업 폴더의 파일을 읽을 수만 있으니, 고치거나 명령을 실행해 달라고 하면 채팅방의 권한을 바꾸면 할 수 있다고 알리고 대신 할 수 있는 일을 제안합니다.';
@@ -11,5 +11,5 @@ const working = `작업 폴더의 파일을 읽고 고치고, 명령을 실행�
 - 파일을 고칠 때는 Edit이나 Write를 씁니다. 명령으로 바꾼 파일은 사용자가 되돌릴 수 없습니다.
 - 명령은 한 번에 한 가지 일만 하도록 짧게 나누고, 읽기나 찾기는 명령 대신 Read, Glob, Grep을 씁니다. 개발 서버처럼 끝나지 않는 명령은 실행할 수 없습니다.`;
 
-export const role = (mode: PermissionMode): string =>
-  `${intro}\n${mode === 'read_only' ? readOnly : working}`;
+export const role = (name: string, mode: PermissionMode): string =>
+  `${intro(name)}\n${mode === 'read_only' ? readOnly : working}`;

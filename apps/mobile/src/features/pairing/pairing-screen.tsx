@@ -1,6 +1,7 @@
 import { type PairingRecord, pairByCode, pairByQr } from '@tethercat/client';
 import { Banner, Button, Mascot, Spinner } from '@tethercat/ui';
 import { useRef, useState } from 'react';
+import { appName } from '../../lib/app-name.js';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
@@ -97,7 +98,7 @@ export function PairingScreen({ notice, onPaired }: PairingScreenProps) {
           <Intro
             pose="hello"
             title="PC와 연결해 주세요"
-            description="PC의 TetherCat 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다."
+            description={`PC의 ${appName} 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다.`}
           />
           {alert || (notice && <Banner tone="accent" title={notices[notice]} />)}
           <div className="flex flex-col gap-2">

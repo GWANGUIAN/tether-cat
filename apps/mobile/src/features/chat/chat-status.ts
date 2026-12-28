@@ -46,15 +46,22 @@ export function liveStatusText({
   isSending,
   view: { room, streaming },
   synced,
+  isPaused,
 }: {
   status: RoomStatus;
   /** 보내는 중인 메시지가 있습니다. */
   isSending: boolean;
   view: Pick<RoomView, 'room' | 'streaming'>;
   synced: ClientState['synced'];
+  /** PC가 새 작업을 받지 않습니다. */
+  isPaused: boolean;
 }): string | undefined {
   if (!synced || streaming.length > 0) return undefined;
-  if (status === 'queued') return '앞선 작업이 끝나기를 기다리고 있어요';
+  if (status === 'queued') {
+    return isPaused
+      ? 'PC에서 새 작업 받지 않기를 켰어요. 끄면 바로 시작해요'
+      : '앞선 작업이 끝나기를 기다리고 있어요';
+  }
   // 답할 수 있는 카드가 대화에 있습니다.
   if (status === 'waiting') return undefined;
   if (status === 'running') {

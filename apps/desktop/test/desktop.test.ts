@@ -36,6 +36,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     database: join(dataDir, 'tethercat.db'),
     backups: join(dataDir, 'backups'),
     secrets: join(dataDir, 'secrets'),
+    windowState: join(dataDir, 'window.json'),
     logs: join(dataDir, 'logs'),
     claude: join(dataDir, 'claude'),
     rooms: join(dataDir, 'rooms'),
@@ -59,8 +60,10 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
   const picked: { path: string | undefined } = { path: undefined };
   const claude: { account: ClaudeAccount } = { account: { signedIn: false } };
   let launchAtLogin = false;
+  const windowCalls: string[] = [];
 
   const app = bootstrap({
+    appName: '테더캣',
     version: '0.0.0',
     devTools,
     paths,
@@ -75,6 +78,12 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
       setLaunchAtLogin: (enabled) => {
         launchAtLogin = enabled;
       },
+      confirm: async () => true,
+      chooseCloseAction: async () => undefined,
+      hideWindow: () => void windowCalls.push('hide'),
+      notifyHidden: () => {},
+      quit: () => {},
+      restart: () => {},
     },
     onState: (state) => states.push(state),
     overrides: {
@@ -143,6 +152,7 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     network,
     picked,
     claude,
+    windowCalls,
     invoke: (method: IpcMethod, input?: unknown) =>
       dispatch(method, app.handlers[method], input, log),
     state: async () => appStateSchema.parse(await app.handlers.getState(undefined)),
@@ -396,12 +406,16 @@ describe('폴더와 설정', () => {
     expect(await app.invoke('addWorkspace')).toEqual({ ok: true, value: { added: true } });
     const [workspace] = (await app.state()).workspaces;
     await app.invoke('updateWorkspace', { id: workspace?.id, permissionMode: 'read_only' });
-    await app.invoke('updateSettings', { theme: 'dark', launchAtLogin: true });
+    await app.invoke('updateSettings', {
+      theme: 'dark',
+      closeAction: 'tray',
+      launchAtLogin: true,
+    });
 
     app = await restart();
     expect(await app.state()).toMatchObject({
       workspaces: [{ name: '문서', path: folder, permissionMode: 'read_only', missing: false }],
-      settings: { theme: 'dark' },
+      settings: { theme: 'dark', closeAction: 'tray' },
     });
     rmSync(folder, { recursive: true });
     expect((await app.state()).workspaces).toMatchObject([{ missing: true }]);
@@ -481,6 +495,40 @@ describe('작업 실행', () => {
   });
 });
 
+describe('창과 트레이', () => {
+  it('새 작업을 받지 않는 상태가 화면에 보이고 다시 켜도 이어집니다', async () => {
+    let app = await restart();
+    expect((await app.state()).work).toEqual({
+      running: 0,
+      queued: 0,
+      approvals: 0,
+      paused: false,
+    });
+    app.rooms.setPaused(true);
+    app = await restart();
+    const { id: roomId } = app.rooms.create({ permissionMode: 'ask', connectorIds: [] });
+    await app.rooms.send({
+      roomId,
+      text: '하나',
+      clientMessageId: randomUUID(),
+      delivery: 'next',
+    });
+    expect((await app.state()).work).toMatchObject({ queued: 1, paused: true });
+    expect(app.runner.requests).toEqual([]);
+    app.rooms.setPaused(false);
+    await vi.waitFor(() =>
+      expect(app.states.at(-1)?.work).toMatchObject({ running: 0, queued: 0 }),
+    );
+    expect(app.runner.requests).toHaveLength(1);
+  });
+
+  it('상단바의 버튼은 창을 숨기기만 합니다', async () => {
+    const app = await restart();
+    expect(await app.invoke('hideToTray')).toMatchObject({ ok: true });
+    expect(app.windowCalls).toEqual(['hide']);
+  });
+});
+
 describe('IPC', () => {
   it.each<[IpcMethod, unknown]>([
     ['getState', {}],
@@ -494,7 +542,11 @@ describe('IPC', () => {
     ['addWorkspace', { path: 'C:\\Windows' }],
     ['updateWorkspace', { id: '../../x', name: 'a' }],
     ['updateSettings', { theme: 1 }],
+    ['updateSettings', { closeAction: 'minimize' }],
+    // 새 작업 받지 않기는 트레이 메뉴에서만 바꿉니다.
+    ['updateSettings', { newRunsPaused: true }],
     ['updateSettings', { onboardingDone: true }],
+    ['hideToTray', { quit: true }],
     ['finishOnboardingStep', { step: 'relay' }],
   ])('%s에 잘못된 입력을 거부합니다', async (method, input) => {
     const app = await restart();

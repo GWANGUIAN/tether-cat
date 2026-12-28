@@ -1,5 +1,12 @@
 import type { AppState } from '../../shared/app-state.js';
 
+export interface Confirmation {
+  title: string;
+  /** 누르면 무슨 일이 일어나는지 적습니다. */
+  detail: string;
+  actionLabel: string;
+}
+
 /** Windows와 Electron에 부탁하는 일입니다. 나머지 코드는 이것만 알아 Electron 없이 시험합니다. */
 export interface DesktopShell {
   /** 고르지 않으면 `undefined`입니다. */
@@ -9,4 +16,13 @@ export interface DesktopShell {
   /** 등록할 수 없는 개발 실행이면 `null`입니다. */
   launchAtLogin(): boolean | null;
   setLaunchAtLogin(enabled: boolean): void;
+  /** 취소하면 `false`입니다. */
+  confirm(confirmation: Confirmation): Promise<boolean>;
+  /** 창을 닫을 때 할 일을 고르게 합니다. 취소하면 `undefined`입니다. */
+  chooseCloseAction(): Promise<'tray' | 'quit' | undefined>;
+  hideWindow(): void;
+  /** 창이 없어도 계속 동작한다고 알립니다. */
+  notifyHidden(): void;
+  quit(): void;
+  restart(): void;
 }

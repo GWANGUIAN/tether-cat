@@ -1,4 +1,5 @@
 import { Markdown, MessageBubble, MessageGroup } from '@tethercat/ui';
+import { appName } from '../../lib/app-name.js';
 import { useChatActions } from './chat-actions.js';
 import { formatTime, markdownLabels } from './labels.js';
 import type { Row } from './rows.js';
@@ -11,7 +12,7 @@ export function AnswerMessage({ row }: { row: Extract<Row, { kind: 'answer' }> }
   const text = useSmoothText(row.text, streaming);
   const time = row.ts === undefined ? '쓰는 중' : formatTime(row.ts);
   return (
-    <MessageGroup from="assistant" label="TetherCat" {...(row.isLast && { time })}>
+    <MessageGroup from="assistant" label={appName} {...(row.isLast && { time })}>
       <MessageBubble from="assistant" streaming={streaming}>
         <Markdown labels={markdownLabels} copy={copy} onOpenLink={openLink} streaming={streaming}>
           {text}

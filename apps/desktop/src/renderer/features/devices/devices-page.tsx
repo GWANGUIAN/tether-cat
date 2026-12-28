@@ -14,6 +14,7 @@ import {
 } from '@tethercat/ui';
 import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
+import { appName } from '../../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { PairingPanel } from './pairing-panel.js';
 
@@ -33,7 +34,7 @@ export function DevicesPage({ state: { devices, pairing } }: { state: AppState }
         <EmptyState
           image={<Mascot pose="connect" size={140} />}
           title="연결한 폰이 없어요"
-          description="폰에 TetherCat 앱을 설치한 뒤 연결해 주세요."
+          description={`폰에 ${appName} 앱을 설치한 뒤 연결해 주세요.`}
         />
       )}
       <PairButton pairing={pairing} />

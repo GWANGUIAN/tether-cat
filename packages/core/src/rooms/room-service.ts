@@ -17,7 +17,7 @@ import type { ChangeStore } from '../changes/change-store.js';
 import type { AgentRunner } from '../ports/agent-runner.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
-import type { Room, RoomStore } from '../ports/store.js';
+import type { Room, RoomStore, SettingsStore } from '../ports/store.js';
 import { ActiveRun, type ActiveRunDeps, type ApprovalAnswer, shutdownError } from './active-run.js';
 import { isValidAnswer } from './check-answers.js';
 import { RoomLog } from './room-log.js';
@@ -28,6 +28,8 @@ const HISTORY_PAGE = 500;
 
 export interface RoomServiceOptions {
   rooms: RoomStore;
+  /** 앱을 다시 켜도 새 작업을 받지 않는 상태가 이어지게 합니다. */
+  settings: SettingsStore;
   runner: AgentRunner;
   clock: Clock;
   tools: readonly AgentTool[];
@@ -68,6 +70,17 @@ export interface OutgoingMessage {
   delivery: 'next' | 'now';
 }
 
+/** 지금 하고 있는 일의 수입니다. */
+export interface WorkSummary {
+  running: number;
+  /** 시작을 기다리는 작업입니다. */
+  queued: number;
+  /** 사용자의 승인을 기다리는 요청입니다. */
+  approvals: number;
+  /** 새 작업을 시작하지 않습니다. */
+  paused: boolean;
+}
+
 export interface UndoFilesOptions {
   runId: string;
   /** `files.changed`에 있는 위치입니다. */
@@ -96,10 +109,19 @@ export class RoomService {
     });
   }
 
-  /** 앱이 갑자기 꺼져 남은 작업을 중단된 것으로 정리합니다. 저절로 다시 실행하지 않습니다. */
+  /**
+   * 앱이 갑자기 꺼져 남은 작업을 중단된 것으로 정리합니다. 저절로 다시 실행하지 않습니다. 새 작업을
+   * 받지 않는 동안 온 메시지는 시작한 적이 없으므로 계속 보관합니다.
+   */
   recover(): void {
-    for (const room of this.#rooms.list()) {
+    const held: { roomId: string; since: number }[] = [];
+    // 오래된 방부터 봅니다. 같은 순간에 온 메시지도 먼저 온 순서를 지킵니다.
+    for (const room of this.#rooms.list().toReversed()) {
       if (!['queued', 'running', 'waiting'].includes(room.status)) continue;
+      if (room.status === 'queued' && this.#isPaused) {
+        held.push({ roomId: room.id, since: this.#queuedSince(room.id) });
+        continue;
+      }
       const run = Object.values(this.#replay(room.id).runs).findLast(
         ({ status }) => status === 'running',
       );
@@ -108,6 +130,22 @@ export class RoomService {
         error: shutdownError(),
       });
     }
+    this.#queue.push(...held.toSorted((a, b) => a.since - b.since).map(({ roomId }) => roomId));
+  }
+
+  work(): WorkSummary {
+    return {
+      running: this.#active.size,
+      queued: this.#queue.length,
+      approvals: this.pendingRequests().filter(({ type }) => type === 'approval.requested').length,
+      paused: this.#isPaused,
+    };
+  }
+
+  /** 켜면 하던 작업만 계속하고, 끄면 그동안 온 메시지를 먼저 온 순서대로 시작합니다. */
+  setPaused(paused: boolean): void {
+    this.#options.settings.update({ newRunsPaused: paused });
+    this.#startNext();
   }
 
   create({
@@ -207,6 +245,17 @@ export class RoomService {
     this.#finishWithoutRun(roomId, {});
   }
 
+  /** 모든 작업을 멈춥니다. 새 작업을 받지 않는 동안 보관한 메시지는 그대로 둡니다. */
+  async interruptAll(): Promise<void> {
+    if (!this.#isPaused) {
+      // 먼저 비우지 않으면 멈춘 자리에서 다음 작업이 시작됩니다.
+      for (const roomId of this.#queue.splice(0)) this.#finishWithoutRun(roomId, {});
+    }
+    const running = [...this.#active.values()];
+    for (const run of running) run.stop('user');
+    await Promise.all(running.map((run) => run.finished));
+  }
+
   /** 지금 쓰고 있는 답변입니다. 저장된 이벤트에는 아직 없습니다. */
   currentAnswers(): Ephemeral[] {
     return [...this.#active.values()].flatMap(({ answer }) => (answer ? [answer] : []));
@@ -264,12 +313,33 @@ export class RoomService {
   /** 실행 중인 작업을 멈추고 기록이 끝나기를 기다립니다. */
   async stop(): Promise<void> {
     this.#stopped = true;
-    for (const roomId of this.#queue.splice(0)) {
-      this.#finishWithoutRun(roomId, { error: shutdownError() });
+    // 보관한 메시지는 다시 켠 뒤에도 이어서 기다립니다.
+    if (!this.#isPaused) {
+      for (const roomId of this.#queue.splice(0)) {
+        this.#finishWithoutRun(roomId, { error: shutdownError() });
+      }
     }
     const running = [...this.#active.values()];
     for (const run of running) run.stop('shutdown');
     await Promise.all(running.map((run) => run.finished));
+  }
+
+  get #isPaused(): boolean {
+    return this.#options.settings.get().newRunsPaused;
+  }
+
+  /** 마지막 실행이 끝난 뒤 처음 온 메시지의 시각입니다. */
+  #queuedSince(roomId: string): number {
+    let since: number | undefined;
+    for (let seq = 0; ;) {
+      const events = this.#rooms.eventsAfter(roomId, seq, HISTORY_PAGE);
+      for (const event of events) {
+        if (event.type === 'run.finished') since = undefined;
+        else if (event.type === 'message.user') since ??= event.ts;
+        seq = event.seq;
+      }
+      if (events.length === 0) return since ?? 0;
+    }
   }
 
   #trackPending(event: RoomEvent): void {
@@ -285,7 +355,7 @@ export class RoomService {
   }
 
   #startNext(): void {
-    while (!this.#stopped && this.#active.size < MAX_CONCURRENT_RUNS) {
+    while (!this.#stopped && !this.#isPaused && this.#active.size < MAX_CONCURRENT_RUNS) {
       const roomId = this.#queue.shift();
       if (roomId === undefined) return;
       const run = new ActiveRun(roomId, { ...this.#options, log: this.#log });

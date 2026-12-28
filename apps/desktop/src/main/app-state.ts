@@ -1,5 +1,5 @@
 import type { ClaudeAuthState } from '@tethercat/agent';
-import type { AppSettings, WorkspaceView } from '@tethercat/core';
+import type { AppSettings, WorkspaceView, WorkSummary } from '@tethercat/core';
 import type { AppState } from '../shared/app-state.js';
 
 interface StateSources {
@@ -9,12 +9,14 @@ interface StateSources {
   pairing: AppState['pairing'];
   claude: ClaudeAuthState;
   workspaces: WorkspaceView[];
+  work: WorkSummary;
   settings: AppSettings;
   launchAtLogin: boolean | null;
 }
 
 export function buildAppState(sources: StateSources): AppState {
-  const { app, relay, devices, pairing, claude, workspaces, settings, launchAtLogin } = sources;
+  const { app, relay, devices, pairing, claude, workspaces, work, settings, launchAtLogin } =
+    sources;
   return {
     app,
     relay,
@@ -28,7 +30,8 @@ export function buildAppState(sources: StateSources): AppState {
       permissionMode,
       missing,
     })),
-    settings: { theme: settings.theme, launchAtLogin },
+    work,
+    settings: { theme: settings.theme, closeAction: settings.closeAction, launchAtLogin },
     onboarding: onboardingStep(sources),
   };
 }

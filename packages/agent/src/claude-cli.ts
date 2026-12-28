@@ -98,7 +98,7 @@ function spawnConsoleLogin(executable: string, env: Record<string, string>): Chi
   // `start`만 새 명령 창에 입력을 연결해 줍니다. 경로의 기호가 명령으로 읽히지 않게 변수로 넘깁니다.
   return spawn(
     'cmd.exe',
-    ['/d', '/c', 'start "TetherCat - Claude" /wait "%TETHERCAT_CLAUDE%" auth login --claudeai'],
+    ['/d', '/c', 'start "Claude 로그인" /wait "%TETHERCAT_CLAUDE%" auth login --claudeai'],
     {
       env: { ...env, TETHERCAT_CLAUDE: executable },
       windowsHide: true,

@@ -170,6 +170,67 @@ async function checkPhones(page: Page): Promise<void> {
   step('QR은 한 번만 쓸 수 있고, 해제한 폰은 바로 끊깁니다');
 }
 
+const windowOf = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    return {
+      title: window?.getTitle(),
+      visible: window?.isVisible(),
+      maximized: window?.isMaximized(),
+      bounds: window?.getNormalBounds(),
+    };
+  });
+
+/** 누른 버튼을 정해 두고, 대화상자에 보인 내용을 모읍니다. */
+const answerDialogs = (app: ElectronApplication, response: number) =>
+  app.evaluate(({ dialog }, answer) => {
+    const shown: string[] = [];
+    Reflect.set(globalThis, 'shownDialogs', shown);
+    dialog.showMessageBox = (...args: unknown[]) => {
+      shown.push(JSON.stringify(args.at(-1)));
+      return Promise.resolve({ response: answer, checkboxChecked: false });
+    };
+  }, response);
+const shownDialogs = (app: ElectronApplication): Promise<unknown> =>
+  app.evaluate((): unknown => Reflect.get(globalThis, 'shownDialogs'));
+const closeWindow = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+
+/** 상단바의 자리와 버튼, 창 위치 기억을 확인합니다. */
+async function checkTitleBar(app: ElectronApplication, page: Page): Promise<void> {
+  const bar: unknown = await page.evaluate(`(() => {
+    const overlay = navigator.windowControlsOverlay;
+    const button = document.querySelector('[aria-label="트레이로 내리기"]').getBoundingClientRect();
+    const { height } = document.querySelector('header').getBoundingClientRect();
+    const area = overlay.getTitlebarAreaRect();
+    return {
+      visible: overlay.visible,
+      sameHeight: Math.abs(area.height - height) <= 1,
+      besideButtons: Math.abs(area.right - button.right) <= 1,
+      hasButtons: area.right < innerWidth,
+      page: document.documentElement.scrollHeight <= innerHeight,
+    };
+  })()`);
+  assert.deepEqual(bar, {
+    visible: true,
+    sameHeight: true,
+    besideButtons: true,
+    hasButtons: true,
+    page: true,
+  });
+  const name = await page.title();
+  assert.equal((await windowOf(app)).title, name);
+  await page.getByRole('banner').getByText(name, { exact: true }).waitFor();
+
+  await page.getByRole('button', { name: '트레이로 내리기' }).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  assert.equal((await windowOf(app)).visible, false);
+  await app.evaluate(({ app: electronApp }) => void electronApp.emit('second-instance'));
+  assert.equal((await windowOf(app)).visible, true);
+  step(`상단바에 ${name}과 버튼이 있고, 키보드로 트레이로 내렸다가 다시 엽니다`);
+}
+
 let relay = await startRelay();
 let current: ElectronApplication | undefined;
 try {
@@ -231,6 +292,8 @@ try {
   await shot(page, '3-status');
   step('다시 켜면 저장된 기기 키로 연결합니다');
 
+  await checkTitleBar(app, page);
+
   stopTree(relay);
   await text(page, '연결 끊김');
   await shot(page, '3-status-offline');
@@ -271,10 +334,25 @@ try {
   await page.getByText('app.started').first().waitFor();
   await shot(page, '5-log');
   step('폴더를 추가하고 금지된 폴더는 이유를 알립니다');
+  const moved = { x: 120, y: 90, width: 1000, height: 700 };
+  await app.evaluate(({ BrowserWindow }, bounds) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    window?.setBounds(bounds);
+    window?.maximize();
+  }, moved);
   await app.close();
 
   ({ app, page } = await launch());
   current = app;
+  const restored = await windowOf(app);
+  assert.equal(restored.maximized, true);
+  // Electron이 1px쯤 어긋나게 맞추지만, 다시 켤 때마다 더 커지지는 않아야 합니다.
+  const { bounds } = restored;
+  assert(bounds && bounds.x === moved.x && bounds.y === moved.y, JSON.stringify(bounds));
+  assert(Math.abs(bounds.width - moved.width) <= 1, JSON.stringify(bounds));
+  assert(Math.abs(bounds.height - moved.height) <= 1, JSON.stringify(bounds));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
+  step('창의 크기, 위치, 최대화를 기억합니다');
   await page.waitForFunction("matchMedia('(prefers-color-scheme: dark)').matches");
   await page.getByRole('button', { name: '폴더', exact: true }).click();
   await text(page, '세금');
@@ -296,12 +374,22 @@ try {
   assert.equal(exitCode, 0);
   step('다시 켜도 폴더와 설정이 남아 있고, 앱은 하나만 실행됩니다');
 
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
-  const hidden = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows().map((window) => window.isVisible()),
-  );
-  assert.deepEqual(hidden, [false]);
-  step('창을 닫아도 트레이에서 계속 동작합니다');
+  await answerDialogs(app, 2);
+  await closeWindow(app);
+  await page.waitForTimeout(300);
+  assert.equal((await windowOf(app)).visible, true);
+  await answerDialogs(app, 0);
+  await closeWindow(app);
+  await page.waitForTimeout(300);
+  assert.equal((await windowOf(app)).visible, false);
+  assert.match(JSON.stringify(await shownDialogs(app)), /완전히 종료/);
+  await app.evaluate(({ app: electronApp }) => void electronApp.emit('second-instance'));
+  await answerDialogs(app, 2);
+  await closeWindow(app);
+  await page.waitForTimeout(300);
+  assert.equal((await windowOf(app)).visible, false);
+  assert.deepEqual(await shownDialogs(app), []);
+  step('창을 닫을 때 처음 한 번 묻고, 고른 대로 트레이에서 계속 동작합니다');
   await app.close();
   current = undefined;
 

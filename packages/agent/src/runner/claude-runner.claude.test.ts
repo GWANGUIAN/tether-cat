@@ -29,6 +29,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retr
 
 const errors: unknown[] = [];
 const runner = createClaudeRunner({
+  assistantName: '테더캣',
   executable: findBundledExecutable(),
   // 이미 로그인한 전용 폴더입니다. 다른 폴더를 쓰려면 변수로 바꿉니다.
   configDir: process.env['TETHERCAT_CLAUDE_DIR'] ?? join(homedir(), '.tethercat', 'claude'),

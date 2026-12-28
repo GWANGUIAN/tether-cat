@@ -20,7 +20,7 @@ const rejectionMessages: Record<FolderRejection, string> = {
   drive_root: '드라이브 전체는 추가할 수 없습니다. 안쪽의 폴더를 골라 주세요.',
   windows: 'Windows 폴더는 추가할 수 없습니다.',
   home: '사용자 폴더 전체는 추가할 수 없습니다. 안쪽의 폴더를 골라 주세요.',
-  app_data: 'TetherCat이 쓰는 폴더는 추가할 수 없습니다.',
+  app_data: '이 앱이 쓰는 폴더는 추가할 수 없습니다.',
 };
 
 /** 에이전트가 작업할 수 있는 폴더를 등록하고 관리합니다. */

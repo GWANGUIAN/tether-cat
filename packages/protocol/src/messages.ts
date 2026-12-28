@@ -157,6 +157,8 @@ export const snapshotSchema = z.object({
     name: z.string(),
     claude: z.enum(['ready', 'login_required', 'usage_limited']),
     browser: z.enum(['ready', 'unavailable']),
+    /** 새 작업을 시작하지 않고 메시지만 보관하고 있습니다. 3.0에는 없습니다. */
+    paused: z.boolean().optional(),
   }),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;

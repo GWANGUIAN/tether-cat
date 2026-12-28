@@ -75,7 +75,7 @@ export function ToastProvider({ label, regionLabel, closeLabel, children }: Toas
         ))}
         <Primitive.Viewport
           label={regionLabel}
-          className="fixed inset-x-0 top-0 z-60 mx-auto flex w-full max-w-md flex-col gap-2 p-4 pt-[max(16px,env(safe-area-inset-top))] outline-none empty:hidden md:top-auto md:right-0 md:bottom-0 md:mx-0 md:ml-auto"
+          className="fixed inset-x-0 top-(--titlebar-height,0px) z-60 mx-auto flex w-full max-w-md flex-col gap-2 p-4 pt-[max(16px,env(safe-area-inset-top))] outline-none empty:hidden md:top-auto md:right-0 md:bottom-0 md:mx-0 md:ml-auto"
         />
       </Primitive.Provider>
     </ToastContext>

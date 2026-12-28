@@ -82,7 +82,7 @@ type Frame = {
 | 종류 | 내용 |
 |---|---|
 | `response` | 요청 `id`와 성공 결과 또는 `AppError` |
-| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동 상태, 대기 중인 요청, PC 상태. `sync.start`의 답이면 `syncId`가 있음 |
+| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동 상태, 대기 중인 요청, PC 상태(이름, 새 작업을 받지 않는 중이면 `paused`). `sync.start`의 답이면 `syncId`가 있음 |
 | `room.event` | 저장되는 `RoomEvent` |
 | `ephemeral` | `text.delta`(`messageId`, `offset`, `text`), `browser.frame`, `activity`를 약 80ms 단위로 묶은 `items`. 저장하지 않음 |
 | `blob.chunk` | 이미지와 파일 조각. 마지막에 SHA-256으로 확인. 실패하면 대신 `response`로 오류를 보냄 |

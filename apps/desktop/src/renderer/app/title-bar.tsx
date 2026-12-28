@@ -1,0 +1,75 @@
+import { TrayArrowDownIcon } from '@phosphor-icons/react';
+import { cn, Mascot, Tooltip } from '@tethercat/ui';
+import { useSyncExternalStore } from 'react';
+import type { AppState } from '../../shared/app-state.js';
+import { type ConnectionSummary, connectionSummary } from '../../shared/connection-summary.js';
+import { appName } from '../lib/app-name.js';
+import { desktop, unwrap, useAction } from '../lib/desktop.js';
+
+const dotClass: Record<ConnectionSummary['level'], string> = {
+  ready: 'bg-success',
+  connecting: 'bg-control',
+  offline: 'bg-danger',
+  attention: 'bg-accent',
+};
+
+/**
+ * 끌어서 옮기기, 두 번 눌러 최대화, 오른쪽 클릭 메뉴는 `app-region: drag`가, 최소화, 최대화, 닫기는
+ * Windows가 오른쪽 끝에 그리는 버튼이 맡습니다. 그 자리를 뺀 폭이 `titlebar-area-width`입니다.
+ */
+export function TitleBar({ state }: { state: AppState | undefined }) {
+  const isFocused = useWindowFocus();
+  const hide = useAction(() => unwrap(desktop.hideToTray()));
+  const connection = state && connectionSummary(state);
+  return (
+    <header className="h-(--titlebar-height) shrink-0 bg-surface select-none [app-region:drag]">
+      <div
+        className={cn(
+          'flex h-full w-[env(titlebar-area-width,100%)] items-center gap-2 pl-3 transition-colors',
+          isFocused ? 'text-text' : 'text-text-muted',
+        )}
+      >
+        <Mascot pose="face" size={22} className={cn(!isFocused && 'opacity-60')} />
+        <span className="text-caption font-bold">{appName}</span>
+        {connection && (
+          <span className="flex min-w-0 items-center gap-1.5 pl-2 text-caption text-text-muted">
+            <span
+              aria-hidden
+              className={cn(
+                'size-2 shrink-0 rounded-full',
+                dotClass[connection.level],
+                !isFocused && 'opacity-60',
+              )}
+            />
+            <span className="truncate">{connection.text}</span>
+          </span>
+        )}
+        <Tooltip content="트레이로 내리기" side="bottom">
+          {/* 옆에 Windows가 그리는 버튼과 크기를 맞춥니다. 대화상자가 떠 있어도 누를 수 있습니다. */}
+          <button
+            type="button"
+            aria-label="트레이로 내리기"
+            onClick={hide.run}
+            className={cn(
+              'focus-ring pointer-events-auto ml-auto grid h-full w-11.5 shrink-0 place-items-center',
+              '-outline-offset-2 transition-colors [app-region:no-drag] hover:bg-surface-strong hover:text-text',
+            )}
+          >
+            <TrayArrowDownIcon aria-hidden className="size-4" />
+          </button>
+        </Tooltip>
+      </div>
+    </header>
+  );
+}
+
+function subscribeFocus(listener: () => void) {
+  window.addEventListener('focus', listener);
+  window.addEventListener('blur', listener);
+  return () => {
+    window.removeEventListener('focus', listener);
+    window.removeEventListener('blur', listener);
+  };
+}
+
+const useWindowFocus = () => useSyncExternalStore(subscribeFocus, () => document.hasFocus());

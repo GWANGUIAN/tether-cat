@@ -35,6 +35,8 @@ const EXIT_GRACE_MS = 5_000;
 const KILLED_EXIT_MS = 3_000;
 
 export interface ClaudeRunnerOptions extends ClaudeRuntime {
+  /** 에이전트가 자신을 부르는 이름입니다. */
+  assistantName: string;
   /** 제목을 만들 때 쓰는 빈 폴더입니다. */
   scratchFolder: string;
   /** 예상하지 못한 오류입니다. 내용이 들어 있을 수 있어 종류만 기록합니다. */
@@ -203,7 +205,11 @@ class ClaudeRun implements AgentRun {
       // 앱을 업데이트하면 이전 대화에도 새 안내를 씁니다.
       systemPrompt: {
         type: 'custom',
-        prompt: createSystemPrompt(folder, permissionMode),
+        prompt: createSystemPrompt({
+          assistantName: this.#options.assistantName,
+          folder,
+          mode: permissionMode,
+        }),
         snapshot: false,
       },
     };

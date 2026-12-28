@@ -116,6 +116,7 @@ export function createPhoneRequests({
         name: pcName,
         claude: isClaudeReady() ? 'ready' : 'login_required',
         browser: 'unavailable',
+        ...(rooms.work().paused && { paused: true }),
       },
     }),
     currentAnswers: () => rooms.currentAnswers(),

@@ -25,10 +25,13 @@ import type { DiagnosticLog } from './diagnostic-log.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import type { DataPaths } from './paths.js';
 import { RelayService, type RelayServiceOptions } from './relay/relay-service.js';
+import { createAppActions } from './shell/app-actions.js';
 import type { DesktopShell } from './shell/desktop-shell.js';
 import { StatePublisher } from './state-publisher.js';
 
 export interface BootstrapOptions {
+  /** 언어에 맞춘 앱 이름. 에이전트도 자신을 이 이름으로 부릅니다. */
+  appName: string;
   version: string;
   /** 개발용 화면을 켭니다. 설치한 앱에서는 `false`여야 합니다. */
   devTools: boolean;
@@ -49,6 +52,7 @@ export interface BootstrapOptions {
 
 /** 포트에 실제 구현을 연결합니다. 업무 규칙은 `core`와 각 서비스에 둡니다. */
 export function bootstrap({
+  appName,
   version,
   devTools,
   paths,
@@ -87,9 +91,11 @@ export function bootstrap({
   const blobs = new FileBlobStore(paths.blobs);
   const rooms = new RoomService({
     rooms: store.rooms,
+    settings: store.settings,
     runner:
       overrides.agentRunner ??
       createClaudeRunner({
+        assistantName: appName,
         executable: claudeExecutable,
         configDir: paths.claude,
         scratchFolder: paths.scratch,
@@ -109,7 +115,7 @@ export function bootstrap({
     onEvent: (event) => {
       devChat?.onEvent(event);
       relay.notifyEvents(event.roomId);
-      if (changesRoomList(event)) snapshots.changed();
+      if (changesRoomList(event)) stateChanged();
       if (event.type !== 'run.finished') return;
       const { roomId, runId, status, durationMs, stepCount, error } = event;
       log.write('run.finished', {
@@ -174,6 +180,7 @@ export function bootstrap({
       pairing: relay.pairing.state,
       claude: claude.state,
       workspaces: await workspaces.list(),
+      work: rooms.work(),
       settings: store.settings.get(),
       launchAtLogin: shell.launchAtLogin(),
     });
@@ -185,10 +192,13 @@ export function bootstrap({
     snapshots.changed();
   };
 
+  const actions = createAppActions({ rooms, settings: store.settings, shell });
+
   return {
     store,
     rooms,
     relay,
+    actions,
     handlers: createIpcHandlers({
       store,
       workspaces,
@@ -196,12 +206,14 @@ export function bootstrap({
       claude,
       log,
       shell,
+      actions,
       readState,
       devChat,
     }),
     /** 화면의 요청을 처리한 뒤 부릅니다. */
     stateChanged,
     start: async (): Promise<void> => {
+      stateChanged();
       // 폰이 연결되기 전에 지난번에 끝내지 못한 작업부터 정리합니다.
       rooms.recover();
       await Promise.all([relay.start(), claude.refresh()]);

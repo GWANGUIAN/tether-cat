@@ -141,6 +141,35 @@ it('끊긴 동안 만든 방과 메시지 3개가 연결된 뒤 순서대로 한
   await reopened.client.stop();
 });
 
+it('PC에서 새 작업을 받지 않는 동안 보낸 메시지는 PC를 껐다 켜도 남고, 끄면 순서대로 한 번씩 실행됩니다', async () => {
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  pc.rooms.setPaused(true);
+  const rooms = [client.openNewRoom(), client.openNewRoom(), client.openNewRoom()];
+  for (const [index, { roomId }] of rooms.entries()) {
+    await client.outbox.add({ roomId, text: `${index + 1}번`, delivery: 'next', newRoom });
+    await until(() => pc.store.rooms.get(roomId)?.status === 'queued');
+  }
+  await until(() => client.getState().snapshot?.pc.paused === true);
+  expect(client.outbox.getMessages()).toEqual([]);
+
+  await pc.stop();
+  pc = await startPc(installation);
+  await until(() => client.getState().synced);
+  expect(rooms.map(({ roomId }) => pc.store.rooms.get(roomId)?.status)).toEqual(
+    Array(3).fill('queued'),
+  );
+
+  const before = pc.runner.requests.length;
+  pc.rooms.setPaused(false);
+  for (const [index, room] of rooms.entries()) {
+    await until(() => texts(room).length === 2);
+    expect(texts(room)).toEqual([`${index + 1}번`, `답변: ${index + 1}번`]);
+  }
+  expect(pc.runner.requests).toHaveLength(before + rooms.length);
+  await client.stop();
+});
+
 it('쓰는 중에 끊겼다 이어지면 답변을 처음부터 다시 보여 주고 같은 ID로 완성합니다', async () => {
   const { promise: finish, resolve } = Promise.withResolvers<void>();
   pc.runner.script = async (turn) => {

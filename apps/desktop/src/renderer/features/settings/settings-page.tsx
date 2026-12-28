@@ -15,6 +15,7 @@ import { RelayForm } from '../relay/index.js';
 import { DiagnosticLogDialog } from './diagnostic-log-dialog.js';
 
 type Settings = AppState['settings'];
+type Changes = Partial<Pick<Settings, 'theme' | 'closeAction'>> & { launchAtLogin?: boolean };
 
 const themeOptions = [
   { value: 'system', label: 'Windows 설정 따르기' },
@@ -22,11 +23,15 @@ const themeOptions = [
   { value: 'dark', label: '어둡게' },
 ] satisfies { value: Settings['theme']; label: string }[];
 
+const closeOptions = [
+  { value: 'ask', label: '물어보기' },
+  { value: 'tray', label: '트레이에서 계속 실행' },
+  { value: 'quit', label: '완전히 종료' },
+] satisfies { value: Settings['closeAction']; label: string }[];
+
 export function SettingsPage({ state }: { state: AppState }) {
-  const { theme, launchAtLogin } = state.settings;
-  const update = useAction((changes: { theme?: Settings['theme']; launchAtLogin?: boolean }) =>
-    unwrap(desktop.updateSettings(changes)),
-  );
+  const { theme, closeAction, launchAtLogin } = state.settings;
+  const update = useAction((changes: Changes) => unwrap(desktop.updateSettings(changes)));
   return (
     <>
       <Section title="일반">
@@ -37,6 +42,16 @@ export function SettingsPage({ state }: { state: AppState }) {
           onValueChange={(value) => {
             const selected = themeOptions.find((option) => option.value === value);
             if (selected) update.run({ theme: selected.value });
+          }}
+        />
+        <Select
+          label="창을 닫을 때"
+          hint="완전히 종료하면 다시 켤 때까지 폰에서 이 PC를 쓸 수 없습니다."
+          options={closeOptions}
+          value={closeAction}
+          onValueChange={(value) => {
+            const selected = closeOptions.find((option) => option.value === value);
+            if (selected) update.run({ closeAction: selected.value });
           }}
         />
         <Switch

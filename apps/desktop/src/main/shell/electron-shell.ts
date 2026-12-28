@@ -1,19 +1,30 @@
-import { app, type BrowserWindow, dialog, nativeTheme, shell } from 'electron';
+import { app, dialog, type MessageBoxOptions, nativeTheme, Notification, shell } from 'electron';
 import type { DesktopShell } from './desktop-shell.js';
+import type { MainWindow } from './main-window.js';
 
 /** Windows가 로그인할 때 켰다는 표시입니다. 창을 띄우지 않고 트레이에만 둡니다. */
 export const HIDDEN_FLAG = '--hidden';
 
-export function createElectronShell(getWindow: () => BrowserWindow | undefined): DesktopShell {
+export function createElectronShell(appName: string, mainWindow: MainWindow): DesktopShell {
   const loginItem = { args: [HIDDEN_FLAG] };
+  /** 창이 보이면 그 위에, 트레이에만 있으면 따로 띄웁니다. */
+  const ask = async (options: MessageBoxOptions): Promise<number> => {
+    const window = mainWindow.current;
+    const settings = { title: appName, noLink: true, ...options };
+    const { response } = await (window?.isVisible()
+      ? dialog.showMessageBox(window, settings)
+      : dialog.showMessageBox(settings));
+    return response;
+  };
+
   return {
     pickFolder: async () => {
       const options = {
-        title: 'TetherCat에 추가할 폴더 선택',
+        title: `${appName}에 추가할 폴더 선택`,
         buttonLabel: '이 폴더 추가',
         properties: ['openDirectory' as const],
       };
-      const window = getWindow();
+      const window = mainWindow.current;
       const { filePaths } = await (window
         ? dialog.showOpenDialog(window, options)
         : dialog.showOpenDialog(options));
@@ -30,6 +41,35 @@ export function createElectronShell(getWindow: () => BrowserWindow | undefined):
     launchAtLogin: () => (app.isPackaged ? app.getLoginItemSettings(loginItem).openAtLogin : null),
     setLaunchAtLogin: (enabled) => {
       if (app.isPackaged) app.setLoginItemSettings({ ...loginItem, openAtLogin: enabled });
+    },
+    confirm: async ({ title, detail, actionLabel }) => {
+      const buttons = [actionLabel, '취소'];
+      const options = { message: title, detail, buttons, defaultId: 1, cancelId: 1 };
+      return (await ask({ type: 'warning', ...options })) === 0;
+    },
+    chooseCloseAction: async () => {
+      const response = await ask({
+        type: 'question',
+        message: '창을 닫으면 어떻게 할까요?',
+        detail:
+          '트레이에 두면 폰에서 계속 이 PC를 쓸 수 있습니다. 완전히 종료하면 다시 켤 때까지 폰에서 쓸 수 없습니다.\n고른 대로 기억하며, 설정에서 바꿀 수 있습니다.',
+        buttons: ['트레이에서 계속 실행', '완전히 종료', '취소'],
+        defaultId: 0,
+        cancelId: 2,
+      });
+      return (['tray', 'quit'] as const)[response];
+    },
+    hideWindow: () => mainWindow.hide(),
+    notifyHidden: () =>
+      new Notification({
+        title: `${appName}은 계속 실행 중이에요`,
+        body: '창이 없어도 폰과 연결을 유지해요. 끝내려면 트레이 아이콘을 오른쪽 클릭하고 종료를 누르세요.',
+      }).show(),
+    quit: () => app.quit(),
+    restart: () => {
+      // 트레이에서만 켜진 채로 다시 시작해도 창이 떠야 다시 켜진 것을 알 수 있습니다.
+      app.relaunch({ args: process.argv.slice(1).filter((arg) => arg !== HIDDEN_FLAG) });
+      app.quit();
     },
   };
 }
