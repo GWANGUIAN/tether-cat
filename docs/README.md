@@ -6,6 +6,7 @@
 | [plan/roadmap.md](plan/roadmap.md) | 순서, 진행 상태, 인수인계 메모 |
 | [plan/manual-tasks.md](plan/manual-tasks.md) | 직접 해야 하는 준비 작업과 시점 |
 | [images/image-prompts.md](images/image-prompts.md) | 추가 이미지를 만들 때 |
+| [images/landing-image-prompts.md](images/landing-image-prompts.md) | 랜딩 페이지 이미지를 만들 때 (S19 전) |
 | [plan/overview.md](plan/overview.md) | 목표, 범위, 결정한 내용, 요구사항별 담당 세션 |
 | [plan/architecture.md](plan/architecture.md) | 코드 구조, 데이터 흐름, 보안, 테스트 |
 | [plan/contracts.md](plan/contracts.md) | 메시지, 이벤트, 응답 카드, 오류 코드 |
