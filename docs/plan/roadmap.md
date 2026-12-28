@@ -22,7 +22,7 @@
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 완료* | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 완료* | [30](https://github.com/GWANGUIAN/tether-cat/pull/30) |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 완료* | [29](https://github.com/GWANGUIAN/tether-cat/pull/29) |
-| [S14](sessions/S14.md) | 연동 확장 | S13 | PR | [32](https://github.com/GWANGUIAN/tether-cat/pull/32) |
+| [S14](sessions/S14.md) | 연동 확장 | S13 | PR | [32](https://github.com/GWANGUIAN/tether-cat/pull/32), [34](https://github.com/GWANGUIAN/tether-cat/pull/34) |
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 완료* | [31](https://github.com/GWANGUIAN/tether-cat/pull/31) |
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 대기 | |
 | [S17](sessions/S17.md) | 자동화 | S15, S16 | 대기 | |
