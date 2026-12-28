@@ -12,7 +12,7 @@
 | [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 완료 | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
 | [S05](sessions/S05.md) | 중계 서버 | S04 | 완료 | [8](https://github.com/GWANGUIAN/tether-cat/pull/8) |
 | [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 완료 | [13](https://github.com/GWANGUIAN/tether-cat/pull/13) |
-| [S07](sessions/S07.md) | 에이전트 엔진 | S06 | PR | |
+| [S07](sessions/S07.md) | 에이전트 엔진 | S06 | PR | [14](https://github.com/GWANGUIAN/tether-cat/pull/14) |
 | [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 대기 | |
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 대기 | |
 | [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 대기 | |
