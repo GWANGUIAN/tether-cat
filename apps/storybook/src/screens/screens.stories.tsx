@@ -31,11 +31,12 @@ import {
   TabsTrigger,
 } from '@tethercat/ui';
 import { fn } from 'storybook/test';
+import { phoneGlobals } from '../environment.js';
 
 /** 실제 화면이 아니라, 컴포넌트를 함께 놓았을 때 어울리는지 보는 예시입니다. */
 const meta = {
   title: '화면 예시/폰',
-  globals: { viewport: { value: 'phone' } },
+  globals: phoneGlobals,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

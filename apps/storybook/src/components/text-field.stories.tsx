@@ -13,7 +13,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const wide = 'flex-col items-stretch gap-5';
+const wide = 'flex-col flex-nowrap items-stretch gap-5';
 
 export const States: Story = {
   name: '모든 상태',
