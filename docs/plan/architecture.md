@@ -203,7 +203,23 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 
 **macOS (S21):** 화면과 `core`는 Windows와 함께 쓰고, 운영체제마다 다른 부분만 `apps/desktop/src/main/platform/`에서 나눕니다. 경로 비교, 보호할 폴더, 메뉴, 자동 실행, 설치 파일이 해당합니다. 비밀 값은 키체인으로 보호합니다.
 
+**PC에서 승인 (S23):** PC 앱의 승인도 폰과 같은 `core`의 길을 지나며, 먼저 온 답만 적용합니다. 에이전트가 일하는 PC에서 승인하는 것이므로, 승인한 명령이 화면을 조작해 다음 승인을 대신 누를 위험을 따로 확인합니다.
+
 **Electron:** `contextIsolation`과 `sandbox`를 켜고 `nodeIntegration`을 끕니다. IPC 발신자를 확인하고 외부 링크는 기본 브라우저로 엽니다.
+
+## PC 채팅
+
+S23에서 PC 앱에 채팅을 더합니다. 폰과 PC는 같은 화면 코드와 `SyncClient`를 쓰고, 연결만 다릅니다.
+
+```
+폰 화면 ┐                       ┌ PhoneLink → 중계 서버 → PcLink ┐
+        ├ packages/chat → client ┤                                ├→ 같은 요청 처리 → core
+PC 화면 ┘                       └ IPC용 ClientLink ──────────────┘
+```
+
+- **`packages/chat`:** 메시지 목록, 카드, 승인처럼 양쪽이 함께 쓰는 React 화면입니다. `protocol`, `client`, `ui`에만 의존하고 Capacitor와 Electron을 모릅니다. 링크 열기, 복사, 파일 저장은 앱이 넘깁니다.
+- **중계 서버를 거치지 않음:** PC 화면은 main과 IPC로 바로 이어져 인터넷이 끊겨도 대화를 볼 수 있습니다.
+- **다시 저장하지 않음:** 원본이 같은 PC의 SQLite에 있으므로 PC 화면은 대화를 캐시하지 않습니다. 작성 중인 글과 읽은 위치만 보관합니다.
 
 ## 도메인과 아이폰 웹 앱
 
