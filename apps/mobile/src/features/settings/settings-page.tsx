@@ -1,0 +1,75 @@
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogTrigger,
+  Button,
+  DeviceTile,
+  List,
+  RadioGroup,
+  type TileStatus,
+} from '@tethercat/ui';
+import { useState } from 'react';
+import { useBack } from '../../lib/back-stack.js';
+import { useTheme } from '../../lib/theme.js';
+import type { ConnectionSummary } from '../connection/index.js';
+
+const themes = [
+  { value: 'system', label: '폰 설정 따르기' },
+  { value: 'light', label: '밝게' },
+  { value: 'dark', label: '어둡게' },
+] as const;
+
+const tileStatus: Record<ConnectionSummary['status'], TileStatus> = {
+  online: 'connected',
+  connecting: 'disconnected',
+  offline: 'disconnected',
+  failed: 'attention',
+};
+
+export interface SettingsPageProps {
+  pcName: string;
+  connection: ConnectionSummary;
+  onUnpair: () => void;
+}
+
+export function SettingsPage({ pcName, connection, onUnpair }: SettingsPageProps) {
+  const [theme, setTheme] = useTheme();
+  const [isAsking, setIsAsking] = useState(false);
+  useBack(isAsking, () => setIsAsking(false));
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-3">
+        <List variant="card" aria-label="연결한 PC">
+          <DeviceTile
+            kind="pc"
+            name={pcName}
+            status={tileStatus[connection.status]}
+            statusLabel={connection.text}
+          />
+        </List>
+        <AlertDialog open={isAsking} onOpenChange={setIsAsking}>
+          <AlertDialogTrigger asChild>
+            <Button variant="secondary">이 폰에서 연결 지우기</Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent
+            title="연결을 지울까요?"
+            description="이 폰에 저장된 대화와 아직 보내지 못한 메시지가 지워집니다. PC의 대화는 그대로 남습니다."
+            cancelLabel="취소"
+            actionLabel="지우기"
+            tone="danger"
+            onAction={onUnpair}
+          />
+        </AlertDialog>
+      </section>
+      <RadioGroup
+        label="화면 테마"
+        options={themes}
+        value={theme}
+        onValueChange={(value) => {
+          const selected = themes.find((option) => option.value === value);
+          if (selected) setTheme(selected.value);
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,79 @@
+import { SecureStorage } from '@aparajita/capacitor-secure-storage';
+import { App } from '@capacitor/app';
+import {
+  CapacitorBarcodeScanner,
+  CapacitorBarcodeScannerAndroidScanningLibrary,
+  CapacitorBarcodeScannerTypeHint,
+} from '@capacitor/barcode-scanner';
+import { type PluginListenerHandle, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Device } from '@capacitor/device';
+import { type ConnectionStatus, Network } from '@capacitor/network';
+import type { Platform, QrScan, Unsubscribe } from './platform.js';
+import { openIdbLocalStore } from './storage/idb-local-store.js';
+
+const PAIRING_KEY = 'pairing';
+
+export const androidPlatform: Platform = {
+  scanQr: async (): Promise<QrScan> => {
+    try {
+      const { ScanResult: text } = await CapacitorBarcodeScanner.scanBarcode({
+        hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
+        scanInstructions: 'PC 화면의 QR을 비춰 주세요',
+        android: { scanningLibrary: CapacitorBarcodeScannerAndroidScanningLibrary.ZXING },
+      });
+      return { status: 'scanned', text };
+    } catch (error) {
+      return { status: errorCode(error) === SCAN_CANCELLED ? 'cancelled' : 'unavailable' };
+    }
+  },
+  // Android Keystore의 키로 암호화하고, 백업되지 않는 폴더에 저장합니다.
+  vault: {
+    read: async () => (await SecureStorage.getItem(PAIRING_KEY)) ?? undefined,
+    write: (value) => SecureStorage.setItem(PAIRING_KEY, value),
+    delete: () => SecureStorage.removeItem(PAIRING_KEY),
+  },
+  openStore: () => openIdbLocalStore(),
+  deviceName: async () => {
+    const { name, model } = await Device.getInfo();
+    return name ?? model;
+  },
+  // Capacitor가 앱 밖의 주소를 가로채 폰의 기본 앱으로 엽니다.
+  openLink: (url) => void window.open(url, '_blank', 'noopener'),
+  applyTheme: (theme) => {
+    const style = {
+      system: SystemBarsStyle.Default,
+      dark: SystemBarsStyle.Dark,
+      light: SystemBarsStyle.Light,
+    };
+    void SystemBars.setStyle({ style: style[theme] });
+  },
+  onNetworkChange: (listener) => {
+    // 신호 세기만 바뀌어도 알림이 오므로 네트워크의 종류가 바뀔 때만 전합니다.
+    let last: ConnectionStatus['connectionType'] | undefined;
+    const notify = ({ connected, connectionType }: ConnectionStatus) => {
+      if (connectionType === last) return;
+      last = connectionType;
+      listener(connected);
+    };
+    void Network.getStatus().then(notify);
+    return stopLater(Network.addListener('networkStatusChange', notify));
+  },
+  onResume: (listener) => stopLater(App.addListener('resume', listener)),
+  onBack: (listener) =>
+    stopLater(
+      App.addListener('backButton', () => {
+        if (!listener()) void App.minimizeApp();
+      }),
+    ),
+};
+
+/** 플러그인이 사용자가 스캔을 닫았을 때 주는 오류 코드입니다. */
+const SCAN_CANCELLED = 'OS-PLUG-BARC-0006';
+
+function errorCode(error: unknown): unknown {
+  return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+}
+
+function stopLater(listening: Promise<PluginListenerHandle>): Unsubscribe {
+  return () => void listening.then((handle) => handle.remove());
+}

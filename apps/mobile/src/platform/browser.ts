@@ -1,0 +1,44 @@
+import type { Platform } from './platform.js';
+import { openIdbLocalStore } from './storage/idb-local-store.js';
+
+const PAIRING_KEY = 'tethercat:dev-pairing';
+
+/** PC 브라우저에서 화면을 만들 때 씁니다. 기기 키를 암호화하지 않으므로 개발에만 씁니다. */
+export const browserPlatform: Platform = {
+  scanQr: async () => {
+    const text = window.prompt('PC의 QR 내용을 붙여 넣으세요.');
+    return text === null ? { status: 'cancelled' } : { status: 'scanned', text };
+  },
+  vault: {
+    // 새로 고침해도 남고, 탭을 닫으면 사라집니다.
+    read: async () => sessionStorage.getItem(PAIRING_KEY) ?? undefined,
+    write: async (value) => sessionStorage.setItem(PAIRING_KEY, value),
+    delete: async () => sessionStorage.removeItem(PAIRING_KEY),
+  },
+  openStore: () => openIdbLocalStore(),
+  deviceName: async () => '개발용 브라우저',
+  openLink: (url) => void window.open(url, '_blank', 'noopener'),
+  applyTheme: () => {},
+  onNetworkChange: (listener) => {
+    const notify = () => listener(navigator.onLine);
+    notify();
+    window.addEventListener('online', notify);
+    window.addEventListener('offline', notify);
+    return () => {
+      window.removeEventListener('online', notify);
+      window.removeEventListener('offline', notify);
+    };
+  },
+  onResume: (listener) => {
+    const notify = () => {
+      if (!document.hidden) listener();
+    };
+    document.addEventListener('visibilitychange', notify);
+    return () => document.removeEventListener('visibilitychange', notify);
+  },
+  onBack: (listener) => {
+    const notify = () => void listener();
+    window.addEventListener('popstate', notify);
+    return () => window.removeEventListener('popstate', notify);
+  },
+};

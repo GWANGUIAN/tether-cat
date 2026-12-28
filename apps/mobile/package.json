@@ -1,0 +1,47 @@
+{
+  "name": "@tethercat/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "android:debug": "node scripts/gradle.mjs assembleDebug",
+    "android:release": "node scripts/gradle.mjs assembleRelease",
+    "signing-key": "node scripts/create-signing-key.mjs",
+    "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/barcode-scanner": "4.1.0",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/device": "9.0.3",
+    "@capacitor/network": "9.0.3",
+    "@phosphor-icons/react": "2.1.10",
+    "@tethercat/client": "workspace:*",
+    "@tethercat/link": "workspace:*",
+    "@tethercat/protocol": "workspace:*",
+    "@tethercat/ui": "workspace:*",
+    "idb": "8.0.4",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "^24.19.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "1.66.1",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "8.4.6",
+    "vitest": "catalog:"
+  }
+}
