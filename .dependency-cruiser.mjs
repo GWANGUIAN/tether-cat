@@ -258,7 +258,13 @@ export default {
     // 링크까지 따라가서, 패키지끼리 순환 선언되면 검사가 끝나지 않습니다.
     // exclude를 쓰면 그쪽으로 향하는 위반까지 가려지므로 doNotFollow만 씁니다.
     doNotFollow: {
-      path: ['node_modules', '^poc/', '(^|/)(dist|dist-web|dist-web-test|\\.turbo|\\.wrangler)/'],
+      // `.claude/worktrees`는 Claude Code가 만든 다른 브랜치의 복사본이라 검사하지 않습니다.
+      path: [
+        'node_modules',
+        '^poc/',
+        '^\\.claude/',
+        '(^|/)(dist|dist-web|dist-web-test|\\.turbo|\\.wrangler)/',
+      ],
     },
     // import type도 의존으로 봅니다.
     tsPreCompilationDeps: true,
