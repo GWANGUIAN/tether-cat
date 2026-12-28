@@ -35,6 +35,8 @@ export interface AgentTool {
   name: string;
   description: string;
   inputSchema: z.ZodObject;
+  /** 외부 서버가 정한 입력 형식입니다. 있으면 `inputSchema` 대신 그대로 에이전트에 알립니다. */
+  jsonSchema?: Record<string, unknown>;
   kind: StepKind;
   /** 결과가 대화에 따로 나타나 과정에 단계로 남기지 않는 도구입니다. */
   silent: boolean;

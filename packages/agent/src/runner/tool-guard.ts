@@ -18,6 +18,7 @@ import {
 } from '@tethercat/core';
 import { z } from 'zod';
 import { findAppTool } from './app-tools.js';
+import { findHostedTool, type RunningTool } from './hosted-connectors.js';
 import { ASK_USER_QUESTION, findBuiltinTool } from './builtin-tools.js';
 import type { InspectedCall } from './inspected-call.js';
 
@@ -27,20 +28,24 @@ const HOOK_TIMEOUT_S = 60 * 60;
 const MAX_REASON_LENGTH = 200;
 
 export interface ToolGuardOptions {
-  request: Pick<AgentRunRequest, 'folder' | 'tools' | 'authorize' | 'changes'>;
+  request: Pick<AgentRunRequest, 'folder' | 'tools' | 'authorize' | 'changes' | 'connectors'>;
   /** 실행 전체가 끝나면 울립니다. */
   runSignal: AbortSignal;
   /** Claude가 마지막으로 쓴 글입니다. 왜 하려는지 보여 줍니다. */
   lastText: () => string | undefined;
   /** 실행하지 않은 호출과 사용자에게 보일 이유입니다. */
   onRefused: (callId: string, reason: string) => void;
+  /** claude.ai 커넥터의 호출이 실패했습니다. 로그인이 풀렸는지 확인할 때입니다. */
+  onHostedFailure: () => void;
   /** 확인하지 않은 호출이 실행됐습니다. 작업을 바로 끝내야 합니다. */
   onBreach: () => void;
   onError: (error: unknown) => void;
 }
 
 /** 허용한 호출입니다. `input`이 없으면 다른 곳에서 입력을 확인합니다. */
-type Allowed = Partial<Pick<InspectedCall, 'input' | 'editedFile'>>;
+type Allowed = Partial<Pick<InspectedCall, 'input' | 'editedFile'>> & {
+  running?: RunningTool;
+};
 
 /**
  * SDK의 모든 도구 호출이 지나는 관문입니다. 실행해도 되는지는 `authorize`가 정하고, 여기서는 빠져나가는
@@ -60,6 +65,11 @@ export class ToolGuard {
   /** 훅이 실제로 불렸습니다. 조직 정책처럼 앱 밖의 설정이 훅을 꺼 두면 `false`로 남습니다. */
   get isConnected(): boolean {
     return this.#isConnected;
+  }
+
+  /** 지금 실행 중인 도구와, 사용자가 직접 승인했는지입니다. */
+  get running(): RunningTool[] {
+    return [...this.#allowed.values()].flatMap(({ running }) => running ?? []);
   }
 
   readonly hooks: Partial<Record<HookEvent, HookCallbackMatcher[]>> = {
@@ -105,7 +115,11 @@ export class ToolGuard {
           '이 도구를 이런 입력으로는 쓸 수 없습니다. 백그라운드 실행은 지원하지 않습니다.',
         );
       }
-      const { input, editedFile, isStillValid, ...action } = call;
+      const { input, editedFile, isStillValid, refusal, ...action } = call;
+      if (refusal !== undefined) {
+        onRefused(callId, '확인할 수 없는 방식이라 막았어요');
+        return deny(refusal);
+      }
       const authorization = await request.authorize({ ...action, signal });
       if (authorization.outcome !== 'allowed') return this.#refuse(callId, authorization);
       if (isStillValid && !(await isStillValid())) {
@@ -114,7 +128,11 @@ export class ToolGuard {
       }
       if (editedFile !== undefined) await request.changes.willEdit(editedFile);
       if (signal.aborted) return this.#refuse(callId, { outcome: 'cancelled' });
-      this.#allowed.set(callId, { input, ...(editedFile !== undefined && { editedFile }) });
+      this.#allowed.set(callId, {
+        input,
+        ...(editedFile !== undefined && { editedFile }),
+        running: { name, isApproved: action.risk !== 'none' },
+      });
       // 질문은 `canUseTool`에서 답을 받아야 하므로 여기서 끝내지 않습니다.
       return name === ASK_USER_QUESTION ? {} : allow(input);
     } catch (error) {
@@ -131,6 +149,8 @@ export class ToolGuard {
 
   /** 켜 둔 도구인데 모르는 형식이면 `undefined`입니다. */
   async #inspect(name: string, input: unknown, cwd: string): Promise<InspectedCall | undefined> {
+    const hosted = findHostedTool(this.#options.request.connectors?.hosted ?? [], name);
+    if (hosted) return hosted.inspect(input);
     const tool = findBuiltinTool(name);
     if (!tool) return inspectUnknown(name, input);
     let call: InspectedCall;
@@ -185,6 +205,12 @@ export class ToolGuard {
       await request.changes.didEdit(allowed.editedFile).catch(onError);
     }
     this.#allowed.delete(callId);
+    if (
+      hook.hook_event_name === 'PostToolUseFailure' &&
+      findHostedTool(request.connectors?.hosted ?? [], name)
+    ) {
+      this.#options.onHostedFailure();
+    }
     return {};
   }
 }

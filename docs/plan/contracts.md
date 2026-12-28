@@ -71,18 +71,21 @@ type Frame = {
 | `secret.respond` | `requestId`, `response`(`values` 또는 `cancelled`). **저장과 로그 금지.** 로그에는 `describeRequest`만 사용 |
 | `browser.watch` | `roomId`, `enabled` |
 | `file.read` | `blobId`, `offset`. 조각 하나를 `blob.chunk`로 답함 |
+| `connector.connect` | `connectorId`, `method?`. 연결을 시작하면 답함. 로그인은 PC의 브라우저에서 하고 결과는 `snapshot`으로 옴 |
+| `connector.disconnect` | `connectorId`. 보관한 토큰도 지움 |
+| `connector.test` | `connectorId`. 결과는 `ok`, `message` |
 
 - `sync.start`, `room.history`, `file.read`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다.
 - PC는 요청을 실행하기 전에 `id`를 기록합니다(`RequestLedger`). 실행 중에 앱이 꺼진 요청은 다시 실행하지 않고 `RUN_FAILED`로 답합니다.
 
-폴더, 연동, 기기, 예약 작업의 요청은 해당 세션에서 같은 규칙으로 추가합니다.
+폴더, 기기, 예약 작업의 요청은 해당 세션에서 같은 규칙으로 추가합니다.
 
 ## 3. PC → 폰 메시지
 
 | 종류 | 내용 |
 |---|---|
 | `response` | 요청 `id`와 성공 결과 또는 `AppError` |
-| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동 상태, 대기 중인 요청, PC 상태(이름, 새 작업을 받지 않는 중이면 `paused`). `sync.start`의 답이면 `syncId`가 있음 |
+| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동(이름, 상태, 계정, 권한 설명, 연결 방식), 대기 중인 요청, PC 상태(이름, 새 작업을 받지 않는 중이면 `paused`). `sync.start`의 답이면 `syncId`가 있음 |
 | `room.event` | 저장되는 `RoomEvent` |
 | `ephemeral` | `text.delta`(`messageId`, `offset`, `text`), `browser.frame`, `activity`를 약 80ms 단위로 묶은 `items`. 저장하지 않음 |
 | `blob.chunk` | 이미지와 파일 조각. 마지막에 SHA-256으로 확인. 실패하면 대신 `response`로 오류를 보냄 |
@@ -124,7 +127,7 @@ type Frame = {
 - `step.kind`: `think`, `browser`, `file`, `command`, `connector`, `web`, `agent`, `other`
 - `label`은 "Gmail에서 메일을 찾는 중"처럼 사람이 읽는 문장입니다. 도구의 원래 이름과 입력은 진단 로그에만 가려서 남깁니다.
 - `hunks`는 앞뒤 세 줄을 포함한 바뀐 부분입니다. `omitted`가 `secret`(비밀 값이 있을 수 있는 이름), `binary`면 내용을 담지 않고, `too_large`면 앞부분만 담습니다.
-- `risk`: `edit`, `command`, `send`, `payment`, `delete`, `publish`, `unknown`
+- `risk`: `edit`, `command`, `send`, `payment`, `delete`, `publish`, `change`(외부 서비스의 내용 변경), `unknown`
 
 ## 5. 응답 카드
 

@@ -1,0 +1,35 @@
+{
+  "name": "@tethercat/connectors",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@tethercat/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@tethercat/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tethercat/core": "workspace:*",
+    "@tethercat/protocol": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

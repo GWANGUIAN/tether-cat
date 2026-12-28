@@ -1,0 +1,73 @@
+import type { AgentTool } from '@tethercat/core';
+import type { Risk } from '@tethercat/protocol';
+
+export type ToolInput = Readonly<Record<string, unknown>>;
+
+/** 앱이 정한 도구의 위험도입니다. 서버가 알려 주는 정보보다 우선합니다. */
+export interface ToolRule {
+  /** 진행 화면에 보일 문장입니다. 예: "Gmail에서 메일을 찾는 중" */
+  label: string;
+  /** 승인 화면의 제목입니다. 보기만 하는 도구에는 없어도 됩니다. */
+  title?: string;
+  /** 같은 도구라도 입력에 따라 위험도가 다르면 함수로 정합니다. */
+  risk: Risk | 'none' | ((input: ToolInput) => Risk | 'none');
+  /** 승인 화면이 실제로 할 일을 다 보여 줄 수 없는 입력입니다. 에이전트에게 알릴 이유를 돌려줍니다. */
+  refuse?: (input: ToolInput) => string | undefined;
+}
+
+/** 승인 화면에 보일 입력의 이름입니다. 여기에 없는 입력도 원래 이름으로 모두 보여 줍니다. */
+export type FieldLabels = Readonly<
+  Record<string, string | { label: string; format: (value: unknown) => string }>
+>;
+
+export interface OAuthSetup {
+  scopes?: readonly string[];
+  /** 로그인을 맡은 서버입니다. 있으면 연동 서버가 다른 곳을 알려 줘도 이 서버만 씁니다. */
+  issuer?: string;
+  /** 사용자가 서비스에 직접 등록해야 하는 앱입니다. 없으면 자동으로 등록합니다. */
+  client?: ManualClient;
+  authorizeParams?: Readonly<Record<string, string>>;
+}
+
+export interface ManualClient {
+  /** 같은 앱을 함께 쓰는 연동을 묶습니다. 영문 소문자만 씁니다. */
+  group: string;
+  /** PC 화면에 보일 이름입니다. */
+  name: string;
+  help: readonly string[];
+}
+
+export type ConnectionMethod =
+  /** claude.ai에 이미 연결한 커넥터입니다. 주소의 호스트로 찾습니다. */
+  | { kind: 'claude-ai'; host: string }
+  /** 공식 원격 MCP입니다. `oauth`가 없으면 서버가 로그인을 요구할 때만 로그인합니다. */
+  | { kind: 'remote-mcp'; url: string; oauth?: OAuthSetup }
+  /** 공식 API를 감싼 앱의 도구입니다. 토큰은 `origins`에만 보냅니다. */
+  | {
+      kind: 'builtin';
+      origins: readonly string[];
+      oauth: OAuthSetup & { issuer: string };
+      createTools: (fetch: typeof globalThis.fetch) => AgentTool[];
+    };
+
+/** 연동 하나입니다. 이 데이터를 목록에 더하면 화면과 실행기에 모두 나타납니다. */
+export interface CatalogEntry {
+  /** 영문 소문자, 숫자, `-`만 씁니다. */
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  recommended?: boolean;
+  /** 앞의 방식을 권합니다. */
+  methods: readonly ConnectionMethod[];
+  /** 바로 할 수 있는 일과 승인을 받고 하는 일입니다. */
+  abilities: { read: readonly string[]; ask: readonly string[] };
+  /** 도구마다의 규칙입니다. 여기에 없는 도구는 늘 승인을 받습니다. */
+  tools: Readonly<Record<string, ToolRule>>;
+  fields?: FieldLabels;
+  /** 길어서 승인 화면의 본문에 보일 입력입니다. */
+  bodyFields?: readonly string[];
+  help: readonly string[];
+  /** 주소와 도구를 확인한 공식 문서와 날짜입니다. */
+  source: { url: string; checkedAt: string };
+}

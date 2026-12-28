@@ -2,12 +2,14 @@ import {
   DeviceMobileIcon,
   FolderIcon,
   GearSixIcon,
+  PlugsIcon,
   PulseIcon,
   WrenchIcon,
 } from '@phosphor-icons/react';
 import { cn, EmptyState, Mascot, Spinner } from '@tethercat/ui';
 import type { ReactNode } from 'react';
 import type { AppState } from '../../shared/app-state.js';
+import { ConnectorsPage } from '../features/connectors/index.js';
 import { DevicesPage } from '../features/devices/index.js';
 import { DevChatPage } from '../features/dev-chat/index.js';
 import { Onboarding } from '../features/onboarding/index.js';
@@ -55,11 +57,11 @@ function Content({ state, error }: ReturnType<typeof useAppState>) {
   );
 }
 
-/** 연동(S13)은 화면을 만들 때 더합니다. */
 const pages = [
   { id: 'status', label: '상태', Icon: PulseIcon, Page: StatusPage },
   { id: 'devices', label: '폰', Icon: DeviceMobileIcon, Page: DevicesPage },
   { id: 'workspaces', label: '폴더', Icon: FolderIcon, Page: WorkspacesPage },
+  { id: 'connectors', label: '연동', Icon: PlugsIcon, Page: ConnectorsPage },
   { id: 'settings', label: '설정', Icon: GearSixIcon, Page: SettingsPage },
   { id: 'dev', label: '개발', Icon: WrenchIcon, Page: DevChatPage },
 ] as const;

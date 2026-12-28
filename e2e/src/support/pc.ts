@@ -1,6 +1,8 @@
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { type CatalogEntry, ConnectorService } from '@tethercat/connectors';
+import { FakeService, memorySecrets } from '@tethercat/connectors/testing';
 import {
   ChangeStore,
   createPhoneRequests,
@@ -59,6 +61,21 @@ export async function startPc({
   const clock = { ...systemClock, skewMs: 0, now: () => Date.now() + clock.skewMs };
 
   const browser = new FakeBrowser();
+  const service = await FakeService.start({
+    tools: [{ name: 'find', result: '회의록' }, { name: 'post' }],
+  });
+  const secrets = memorySecrets();
+  const connectors = new ConnectorService({
+    settings: store.settings,
+    secrets,
+    directory: { list: async () => [] },
+    openBrowser: service.openBrowser,
+    onChange: () => void publish(),
+    onError: (error) => {
+      throw error;
+    },
+    catalog: [sampleConnector(service.url)],
+  });
   const rooms: RoomService = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
@@ -66,6 +83,7 @@ export async function startPc({
     clock: systemClock,
     tools: [],
     browser,
+    connectors,
     blobs,
     changes: new ChangeStore(join(root, 'changes')),
     findFolder: async ({ workspaceId }) =>
@@ -84,6 +102,7 @@ export async function startPc({
     store,
     rooms,
     blobs,
+    connectors,
     isClaudeReady: () => true,
     isBrowserReady: () => browser.isAvailable(),
   });
@@ -133,6 +152,9 @@ export async function startPc({
     rooms,
     runner,
     browser,
+    /** 목록에 항목 하나로 더한 가짜 서비스와 그 토큰입니다. */
+    service,
+    secrets,
     screen,
     clock,
     /** 새 방을 만들어 메시지를 보내고, 작업이 끝날 때까지 기다리지 않습니다. */
@@ -167,11 +189,30 @@ export async function startPc({
       stopped = true;
       await rooms.stop();
       link.stop();
+      connectors.close();
+      await service.close();
     },
   };
 }
 
 export type TestPc = Awaited<ReturnType<typeof startPc>>;
+
+const sampleConnector = (url: string): CatalogEntry => ({
+  id: 'notes',
+  name: '메모장',
+  category: '메모',
+  description: '메모를 찾고 올립니다.',
+  recommended: true,
+  methods: [{ kind: 'remote-mcp', url, oauth: {} }],
+  abilities: { read: ['메모 찾기'], ask: ['메모 올리기'] },
+  tools: {
+    find: { label: '메모를 찾는 중', risk: 'none' },
+    post: { label: '메모를 올리는 중', title: '메모 올리기', risk: 'send' },
+  },
+  fields: { text: '내용' },
+  help: [],
+  source: { url: 'https://example.com', checkedAt: '2026-12-29' },
+});
 
 const toPhone = (device: Device | undefined) =>
   device && {

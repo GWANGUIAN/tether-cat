@@ -93,7 +93,7 @@ export function Home({ client, pcName, onUnpair }: HomeProps) {
           {tab === 'rooms' && (
             <RoomsPage client={client} onOpen={openRoom} onNewChat={openNewChat} />
           )}
-          {tab === 'connectors' && <ConnectorsPage />}
+          {tab === 'connectors' && <ConnectorsPage client={client} />}
           {tab === 'settings' && (
             <SettingsPage pcName={pcName} connection={connection} onUnpair={onUnpair} />
           )}

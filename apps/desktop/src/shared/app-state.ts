@@ -1,4 +1,4 @@
-import { permissionModeSchema, uuidSchema } from '@tethercat/protocol';
+import { connectorSummarySchema, permissionModeSchema, uuidSchema } from '@tethercat/protocol';
 import { z } from 'zod';
 
 export const themeSchema = z.enum(['system', 'light', 'dark']);
@@ -6,7 +6,7 @@ export const themeSchema = z.enum(['system', 'light', 'dark']);
 export const closeActionSchema = z.enum(['ask', 'tray', 'quit']);
 
 /** main이 열 수 있는 화면입니다. */
-export type PageId = 'status' | 'devices' | 'workspaces' | 'settings';
+export type PageId = 'status' | 'devices' | 'workspaces' | 'connectors' | 'settings';
 
 const loginModeSchema = z.enum(['browser', 'console']);
 
@@ -86,6 +86,20 @@ export const appStateSchema = z.object({
       missing: z.boolean(),
     }),
   ),
+  connectors: z.object({
+    items: z.array(connectorSummarySchema),
+    /** 사용자가 직접 추가해 목록에서 뺄 수 있는 연동과 그 주소나 명령입니다. */
+    custom: z.array(z.object({ id: z.string(), target: z.string() })),
+    /** 서비스에 직접 등록해야 쓸 수 있는 앱입니다. 등록한 값은 보내지 않습니다. */
+    clients: z.array(
+      z.object({
+        group: z.string(),
+        name: z.string(),
+        help: z.array(z.string()),
+        registered: z.boolean(),
+      }),
+    ),
+  }),
   /** 지금 하고 있는 일의 수입니다. */
   work: z.object({
     running: z.int(),

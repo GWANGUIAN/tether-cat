@@ -346,6 +346,30 @@ try {
   await shot(page, '4-workspace-edit');
   await page.getByRole('button', { name: '저장' }).click();
   await text(page, '세금');
+
+  await page.getByRole('button', { name: '연동', exact: true }).click();
+  await text(page, 'Gmail');
+  await shot(page, '4-connectors');
+  await page.getByRole('button', { name: /^Gmail/ }).click();
+  await page.getByRole('button', { name: 'claude.ai 커넥터로 연결' }).waitFor();
+  await page.getByRole('button', { name: '직접 로그인해서 연결 (준비 필요)' }).click();
+  await page.getByLabel('클라이언트 ID').waitFor();
+  await shot(page, '4-connector-detail');
+  await page.getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '직접 추가' }).click();
+  await page.getByLabel('이 PC에서 실행').click();
+  await page.getByLabel('이름', { exact: true }).fill('내 도구');
+  await page.getByLabel('명령', { exact: true }).fill('no-such-command --all');
+  await shot(page, '4-connector-add');
+  await answerDialogs(app, 1);
+  await page.getByRole('button', { name: '추가', exact: true }).click();
+  await page.waitForTimeout(300);
+  assert.match(JSON.stringify(await shownDialogs(app)), /no-such-command/);
+  await page.getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('tab', { name: '전체' }).click();
+  assert.equal(await page.getByText('내 도구').count(), 0);
+  step('연동 목록을 보여 주고, 로컬 명령은 PC에서 허용해야만 추가합니다');
+
   await page.getByRole('button', { name: '설정', exact: true }).click();
   await page.getByLabel('화면 테마').click();
   await page.getByRole('option', { name: '어둡게' }).click();

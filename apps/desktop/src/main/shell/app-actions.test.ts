@@ -11,6 +11,7 @@ function setUp(work = idle) {
   const shell = {
     pickFolder: vi.fn<DesktopShell['pickFolder']>(),
     openFolder: vi.fn<DesktopShell['openFolder']>(),
+    openUrl: vi.fn<(url: string) => Promise<void>>(),
     applyTheme: vi.fn<DesktopShell['applyTheme']>(),
     launchAtLogin: vi.fn<DesktopShell['launchAtLogin']>(),
     setLaunchAtLogin: vi.fn<DesktopShell['setLaunchAtLogin']>(),

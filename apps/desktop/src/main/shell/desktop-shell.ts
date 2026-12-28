@@ -12,6 +12,8 @@ export interface DesktopShell {
   /** 고르지 않으면 `undefined`입니다. */
   pickFolder(): Promise<string | undefined>;
   openFolder(path: string): Promise<void>;
+  /** 기본 브라우저로 엽니다. */
+  openUrl(url: string): Promise<void>;
   applyTheme(theme: AppState['settings']['theme']): void;
   /** 등록할 수 없는 개발 실행이면 `null`입니다. */
   launchAtLogin(): boolean | null;

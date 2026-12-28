@@ -10,7 +10,8 @@ export type PermissionMode = z.infer<typeof permissionModeSchema>;
 /** 거절하며 남기는 지시의 최대 길이입니다. */
 export const MAX_NOTE_LENGTH = 2_000;
 
-const connectorIdsSchema = z.array(z.string().min(1));
+const connectorIdSchema = z.string().min(1).max(100);
+const connectorIdsSchema = z.array(connectorIdSchema);
 
 /** 새 채팅을 시작할 때 고르는 것입니다. */
 export const roomOptionsSchema = z.object({
@@ -88,6 +89,14 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
       z.object({ kind: z.literal('cancelled') }),
     ]),
   }),
+  /** `snapshot`에 연동이 있을 때만 보냅니다. 3.1 이하의 PC는 연동을 보내지 않습니다. */
+  request('connector.connect').extend({
+    connectorId: connectorIdSchema,
+    /** 없으면 PC가 권하는 방식입니다. */
+    method: z.string().min(1).optional(),
+  }),
+  request('connector.disconnect').extend({ connectorId: connectorIdSchema }),
+  request('connector.test').extend({ connectorId: connectorIdSchema }),
   request('browser.watch').extend({ roomId: uuidSchema, enabled: z.boolean() }),
   request('file.read').extend({ blobId: uuidSchema, offset: z.int().nonnegative() }),
 ]);
@@ -135,6 +144,45 @@ export const roomSummarySchema = z.object({
 });
 export type RoomSummary = z.infer<typeof roomSummarySchema>;
 
+/** 연동 하나의 정보와 상태입니다. 폰은 연동 목록을 따로 갖지 않고 이것만 보여 줍니다. */
+export const connectorSummarySchema = z.object({
+  id: connectorIdSchema,
+  name: z.string(),
+  status: z.enum(['connected', 'disconnected', 'auth_required', 'error']),
+  description: z.string().optional(),
+  /** 사람이 읽는 분류입니다. 예: "메일" */
+  category: z.string().optional(),
+  recommended: z.boolean().optional(),
+  /** 연결한 계정입니다. 알 수 없으면 없습니다. */
+  account: z.string().optional(),
+  /** PC의 브라우저에서 로그인을 기다리고 있습니다. */
+  connecting: z.boolean().optional(),
+  /** 마지막으로 연결하지 못한 이유입니다. */
+  problem: z.string().optional(),
+  /** 무엇을 할 수 있고 언제 승인을 받는지입니다. */
+  permissions: z.array(z.object({ title: z.string(), items: z.array(z.string()) })).optional(),
+  methods: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        /** 버튼에 보일 말입니다. 예: "직접 로그인해서 연결" */
+        name: z.string(),
+        description: z.string(),
+        /** `false`면 PC에서 먼저 설정해야 합니다. */
+        ready: z.boolean(),
+        /** 지금 연결한 방식입니다. */
+        active: z.boolean(),
+      }),
+    )
+    .optional(),
+  help: z.array(z.string()).optional(),
+});
+export type ConnectorSummary = z.infer<typeof connectorSummarySchema>;
+
+/** `connector.test`의 결과입니다. */
+export const connectorTestResultSchema = z.object({ ok: z.boolean(), message: z.string() });
+export type ConnectorTestResult = z.infer<typeof connectorTestResultSchema>;
+
 export const snapshotSchema = z.object({
   rooms: z.array(roomSummarySchema),
   workspaces: z.array(
@@ -145,13 +193,7 @@ export const snapshotSchema = z.object({
       permissionMode: permissionModeSchema,
     }),
   ),
-  connectors: z.array(
-    z.object({
-      id: z.string().min(1),
-      name: z.string(),
-      status: z.enum(['connected', 'disconnected', 'auth_required', 'error']),
-    }),
-  ),
+  connectors: z.array(connectorSummarySchema),
   pendingRequests: z.array(pendingRequestSchema),
   pc: z.object({
     name: z.string(),

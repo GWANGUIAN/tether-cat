@@ -1,11 +1,19 @@
 import { mkdirSync, realpathSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
-import { ClaudeAuth, type ClaudeCli, createClaudeCli, createClaudeRunner } from '@tethercat/agent';
+import {
+  ClaudeAuth,
+  type ClaudeCli,
+  createClaudeCli,
+  createClaudeConnectorDirectory,
+  createClaudeRunner,
+} from '@tethercat/agent';
 import { PlaywrightBrowser } from '@tethercat/browser';
+import { type CatalogEntry, ConnectorService } from '@tethercat/connectors';
 import {
   type AgentRunner,
   type BrowserPort,
   ChangeStore,
+  type ClaudeConnectorDirectory,
   createPhoneRequests,
   findRoomFolder,
   RoomService,
@@ -22,6 +30,7 @@ import { openDatabase } from './adapters/store-sqlite/database.js';
 import { createSqliteRequestLedger } from './adapters/store-sqlite/sqlite-request-ledger.js';
 import { createSqliteStore } from './adapters/store-sqlite/sqlite-store.js';
 import { buildAppState } from './app-state.js';
+import { describeConnectors } from './connectors/describe-connectors.js';
 import { DevChat } from './dev/dev-chat.js';
 import type { DiagnosticLog } from './diagnostic-log.js';
 import { createIpcHandlers } from './ipc/handlers.js';
@@ -49,6 +58,8 @@ export interface BootstrapOptions {
     claudeCli?: ClaudeCli;
     agentRunner?: AgentRunner;
     browser?: BrowserPort & { stop: () => Promise<void> };
+    claudeConnectors?: ClaudeConnectorDirectory;
+    connectorCatalog?: readonly CatalogEntry[];
     network?: RelayServiceOptions['network'];
   };
 }
@@ -100,6 +111,21 @@ export function bootstrap({
       clock: systemClock,
       blockedSites: () => store.settings.get().blockedSites,
     });
+  const secrets = new FileSecretStore(paths.secrets, encryption);
+  const connectors = new ConnectorService({
+    settings: store.settings,
+    secrets,
+    directory:
+      overrides.claudeConnectors ??
+      createClaudeConnectorDirectory(
+        { executable: claudeExecutable, configDir: paths.claude },
+        paths.scratch,
+      ),
+    openBrowser: (url) => shell.openUrl(url),
+    onChange: () => stateChanged(),
+    onError: (error) => log.writeError('connector.failed', error),
+    ...(overrides.connectorCatalog && { catalog: overrides.connectorCatalog }),
+  });
   const rooms = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
@@ -113,9 +139,9 @@ export function bootstrap({
         onError: (error) => log.writeError('agent.failed', error),
       }),
     clock: systemClock,
-    // 연동(S13)의 도구를 이곳에 더합니다.
     tools: [],
     browser,
+    connectors,
     blobs,
     changes: new ChangeStore(paths.changes),
     findFolder: (room) =>
@@ -155,6 +181,7 @@ export function bootstrap({
     store,
     rooms,
     blobs,
+    connectors,
     isClaudeReady: () => claude.state.account.status === 'signed_in',
     isBrowserReady: () => browser.isAvailable(),
   });
@@ -168,7 +195,7 @@ export function bootstrap({
   const relay = new RelayService({
     pcName,
     store,
-    secrets: new FileSecretStore(paths.secrets, encryption),
+    secrets,
     ledger: createSqliteRequestLedger(db),
     handler: {
       ...phone,
@@ -194,6 +221,7 @@ export function bootstrap({
       pairing: relay.pairing.state,
       claude: claude.state,
       browser: { installed: browser.isAvailable() },
+      connectors: describeConnectors(connectors, store.settings.get()),
       workspaces: await workspaces.list(),
       work: rooms.work(),
       settings: store.settings.get(),
@@ -217,6 +245,7 @@ export function bootstrap({
     handlers: createIpcHandlers({
       store,
       workspaces,
+      connectors,
       relay,
       claude,
       log,
@@ -230,6 +259,7 @@ export function bootstrap({
     start: async (): Promise<void> => {
       stateChanged();
       // 폰이 연결되기 전에 지난번에 끝내지 못한 작업부터 정리합니다.
+      await connectors.start();
       rooms.recover();
       await Promise.all([relay.start(), claude.refresh()]);
     },
@@ -238,6 +268,7 @@ export function bootstrap({
       snapshots.stop();
       await rooms.stop();
       await browser.stop();
+      connectors.close();
       relay.stop();
       await claude.cancelLogin();
       store.close();

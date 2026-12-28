@@ -32,6 +32,8 @@ export const riskSchema = z.enum([
   'payment',
   'delete',
   'publish',
+  /** 외부 서비스의 내용을 바꿉니다. 3.1 이하의 폰은 `unknown`으로 봅니다. */
+  'change',
   'unknown',
 ]);
 export type Risk = z.infer<typeof riskSchema>;

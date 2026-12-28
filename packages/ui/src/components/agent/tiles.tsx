@@ -24,7 +24,7 @@ export interface TileProps {
   action?: ReactNode;
 }
 
-const toneByStatus: Record<TileStatus, Tone> = {
+export const tileTones: Record<TileStatus, Tone> = {
   connected: 'success',
   disconnected: 'neutral',
   attention: 'accent',
@@ -46,7 +46,7 @@ function Tile({
       description={
         <span className="flex flex-col items-start gap-1">
           {detail !== undefined && <span>{detail}</span>}
-          <Badge tone={toneByStatus[status]} dot>
+          <Badge tone={tileTones[status]} dot>
             {statusLabel}
           </Badge>
         </span>

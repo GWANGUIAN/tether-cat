@@ -25,6 +25,7 @@ interface FakeRoom {
   workspaceId?: string;
   archived: boolean;
   permissionMode: PermissionMode;
+  connectorIds?: string[];
 }
 
 /** 처음 연결한 방에서 보내는 최근 이벤트의 앞은 이력으로 요청해야 합니다. */
@@ -38,6 +39,7 @@ export class FakePc {
   /** 다음 되돌리기의 결과입니다. */
   undoResults: UndoResult[] = [];
   readonly workspaces: Snapshot['workspaces'] = [];
+  readonly connectors: Snapshot['connectors'] = [];
   /** 새 작업을 받지 않습니다. */
   paused = false;
   /** 받은 메시지를 바로 대화에 넣습니다. */
@@ -166,6 +168,15 @@ export class FakePc {
     this.#link?.onEphemeral([{ kind: 'text.delta', roomId, runId, messageId, offset, text }]);
   }
 
+  /** PC에서 연동의 상태가 바뀝니다. */
+  changeConnector(id: string, changes: Partial<Snapshot['connectors'][number]>): void {
+    const index = this.connectors.findIndex((connector) => connector.id === id);
+    const connector = this.connectors[index];
+    if (!connector) throw new Error('연동이 없습니다.');
+    this.connectors[index] = { ...connector, ...changes };
+    this.#link?.onSnapshot(this.#snapshot());
+  }
+
   sent(): string[] {
     return this.requests.flatMap((request) =>
       request.type === 'message.send' ? [request.text] : [],
@@ -188,7 +199,7 @@ export class FakePc {
     return {
       rooms: [...this.rooms].map(([id, room]) => summaryOf(id, room)),
       workspaces: this.workspaces,
-      connectors: [],
+      connectors: this.connectors,
       pendingRequests: [],
       pc: { name: '내 PC', claude: 'ready', browser: 'ready', paused: this.paused },
     };
@@ -226,6 +237,7 @@ export class FakePc {
           events: [],
           archived: false,
           permissionMode: request.permissionMode,
+          connectorIds: request.connectorIds,
           ...(request.workspaceId !== undefined && { workspaceId: request.workspaceId }),
         });
         this.#sent.set(request.roomId, 0);
@@ -250,6 +262,7 @@ export class FakePc {
         room.title = request.title ?? room.title;
         room.archived = request.archived ?? room.archived;
         room.permissionMode = request.permissionMode ?? room.permissionMode;
+        room.connectorIds = request.connectorIds ?? room.connectorIds ?? [];
         this.#link?.onSnapshot(this.#snapshot());
         return null;
       }
@@ -265,6 +278,14 @@ export class FakePc {
         if (result.status === 'done') this.add(roomId, { type: 'files.undone', runId, paths });
         return result;
       }
+      case 'connector.connect':
+        this.changeConnector(request.connectorId, { connecting: true });
+        return null;
+      case 'connector.disconnect':
+        this.changeConnector(request.connectorId, { status: 'disconnected', connecting: false });
+        return null;
+      case 'connector.test':
+        return { ok: true, message: '연결됐습니다. 도구 3개를 쓸 수 있습니다.' };
       case 'approval.respond':
       case 'question.respond':
       case 'secret.respond':
@@ -277,7 +298,7 @@ export class FakePc {
 
 function summaryOf(
   id: string,
-  { title, events, workspaceId, archived, permissionMode }: FakeRoom,
+  { title, events, workspaceId, archived, permissionMode, connectorIds = [] }: FakeRoom,
 ): RoomSummary {
   const last = events.findLast(
     ({ type }) => type === 'message.user' || type === 'message.assistant',
@@ -291,7 +312,7 @@ function summaryOf(
     pinned: false,
     archived,
     permissionMode,
-    connectorIds: [],
+    connectorIds,
     ...(workspaceId !== undefined && { workspaceId }),
     ...(last?.type === 'message.user' && {
       lastMessage: { from: 'user', text: last.text, ts: last.ts },
