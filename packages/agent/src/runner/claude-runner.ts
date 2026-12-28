@@ -210,6 +210,7 @@ class ClaudeRun implements AgentRun {
           folder,
           mode: permissionMode,
           canBrowse: this.#request.tools.some(({ name }) => name.startsWith('browser_')),
+          myInfoItems: this.#request.myInfoItems,
         }),
         snapshot: false,
       },

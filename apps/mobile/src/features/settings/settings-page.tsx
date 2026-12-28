@@ -1,3 +1,5 @@
+import { IdentificationCardIcon } from '@phosphor-icons/react';
+import type { SyncClient } from '@tethercat/client';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -5,6 +7,7 @@ import {
   Button,
   DeviceTile,
   List,
+  ListItem,
   Switch,
   RadioGroup,
   type TileStatus,
@@ -14,6 +17,7 @@ import { useBack } from '../../lib/back-stack.js';
 import { useSecretInput } from '../../lib/secret-input.js';
 import { useTheme } from '../../lib/theme.js';
 import type { ConnectionSummary } from '../connection/index.js';
+import { MyInfoSheet } from '../my-info/index.js';
 
 const themes = [
   { value: 'system', label: '폰 설정 따르기' },
@@ -29,15 +33,17 @@ const tileStatus: Record<ConnectionSummary['status'], TileStatus> = {
 };
 
 export interface SettingsPageProps {
+  client: SyncClient;
   pcName: string;
   connection: ConnectionSummary;
   onUnpair: () => void;
 }
 
-export function SettingsPage({ pcName, connection, onUnpair }: SettingsPageProps) {
+export function SettingsPage({ client, pcName, connection, onUnpair }: SettingsPageProps) {
   const [theme, setTheme] = useTheme();
   const secretInput = useSecretInput();
   const [isAsking, setIsAsking] = useState(false);
+  const [isMyInfoOpen, setIsMyInfoOpen] = useState(false);
   useBack(isAsking, () => setIsAsking(false));
   return (
     <div className="flex flex-col gap-8">
@@ -64,6 +70,16 @@ export function SettingsPage({ pcName, connection, onUnpair }: SettingsPageProps
           />
         </AlertDialog>
       </section>
+      <List variant="card" aria-label="개인 정보">
+        <ListItem
+          title="내 정보"
+          description="이름, 전화번호, 생년월일"
+          leading={<IdentificationCardIcon aria-hidden className="size-6" />}
+          chevron
+          onSelect={() => setIsMyInfoOpen(true)}
+        />
+      </List>
+      <MyInfoSheet client={client} isOpen={isMyInfoOpen} onClose={() => setIsMyInfoOpen(false)} />
       <RadioGroup
         label="화면 테마"
         options={themes}

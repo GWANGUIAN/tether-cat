@@ -5,6 +5,7 @@ import {
   ChangeStore,
   createPhoneRequests,
   type Device,
+  MyInfoService,
   RoomService,
   systemClock,
 } from '@tethercat/core';
@@ -13,6 +14,7 @@ import {
   FakeAgentRunner,
   FakeBrowser,
   MemoryBlobStore,
+  MemorySecretStore,
 } from '@tethercat/core/testing';
 import { createDeviceIdentity, PcLink, registerPc, RelayClient } from '@tethercat/link';
 import { MemoryRequestLedger } from '@tethercat/link/testing';
@@ -34,6 +36,7 @@ export async function installPc(relayUrl: string) {
     store: createMemoryStore(),
     blobs: new MemoryBlobStore(),
     ledger: new MemoryRequestLedger(),
+    secrets: new MemorySecretStore(),
     // Claude의 대화 기록도 디스크에 남아 다시 켠 뒤에 이어집니다.
     runner: new FakeAgentRunner(),
   };
@@ -49,6 +52,7 @@ export async function startPc({
   store,
   blobs,
   ledger,
+  secrets,
   runner,
 }: PcInstallation) {
   const relay = new RelayClient({ relayUrl, pcDeviceId: identity.deviceId, identity });
@@ -59,6 +63,13 @@ export async function startPc({
   const clock = { ...systemClock, skewMs: 0, now: () => Date.now() + clock.skewMs };
 
   const browser = new FakeBrowser();
+  const myInfo = new MyInfoService({
+    secrets,
+    clock: systemClock,
+    onError: (error) => {
+      throw error;
+    },
+  });
   const rooms: RoomService = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
@@ -66,6 +77,7 @@ export async function startPc({
     clock: systemClock,
     tools: [],
     browser,
+    myInfo,
     blobs,
     changes: new ChangeStore(join(root, 'changes')),
     findFolder: async ({ workspaceId }) =>
@@ -84,6 +96,7 @@ export async function startPc({
     store,
     rooms,
     blobs,
+    myInfo,
     isClaudeReady: () => true,
     isBrowserReady: () => browser.isAvailable(),
   });
@@ -133,6 +146,7 @@ export async function startPc({
     rooms,
     runner,
     browser,
+    myInfo,
     screen,
     clock,
     /** 새 방을 만들어 메시지를 보내고, 작업이 끝날 때까지 기다리지 않습니다. */

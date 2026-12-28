@@ -40,7 +40,10 @@ async function openChat(count = 2) {
   const ask = (
     title: string,
     preview: ApprovalPreview,
-    { risk = 'command', canAllowEdits }: { risk?: Risk; canAllowEdits?: boolean } = {},
+    {
+      risk = 'command',
+      ...options
+    }: { risk?: Risk; canAllowEdits?: boolean; canAllowSite?: boolean } = {},
   ) => {
     const requestId = createId();
     pc.add(roomId, {
@@ -51,7 +54,7 @@ async function openChat(count = 2) {
       title,
       preview,
       expiresAt: Date.now() + 60_000,
-      ...(canAllowEdits !== undefined && { canAllowEdits }),
+      ...options,
     });
     return requestId;
   };
@@ -99,6 +102,25 @@ describe('승인', () => {
     await expect.element(page.getByText('포도 메모/a.txt')).toBeVisible();
     await button('이번 작업 동안 이 폴더의 편집 허용').click();
     expect(answers()).toMatchObject([{ decision: 'allow', allowEdits: true }]);
+  });
+
+  it('내 정보를 처음 넣는 사이트는 다음부터 묻지 않게 할 수 있습니다', async () => {
+    const { pc, roomId, runId, ask, answers } = await openChat();
+    const preview = {
+      facts: [
+        { label: '사이트', value: 'booking.example.com', emphasis: true },
+        { label: '입력할 항목', value: '이름, 전화번호' },
+      ],
+    };
+    const title = '이 사이트에 내 정보를 입력할까요?';
+    const requestId = ask(title, preview, { risk: 'personal', canAllowSite: true });
+    await expect.element(page.getByText('booking.example.com')).toBeVisible();
+    await expect.element(button('허용하기')).toBeEnabled();
+    await button('허용하고 다음부터 이 사이트에는 묻지 않기').click();
+    expect(answers()).toMatchObject([{ requestId, decision: 'allow', allowSite: true }]);
+    const outcome = { outcome: 'allowed', allowedSite: true } as const;
+    pc.add(roomId, { type: 'request.resolved', runId, requestId, ...outcome });
+    await expect.element(page.getByText(/다음부터 이 사이트에는 묻지 않아요/)).toBeVisible();
   });
 
   it('거절하면서 대신 할 일을 적어 보냅니다', async () => {

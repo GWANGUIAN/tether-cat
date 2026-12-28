@@ -38,4 +38,6 @@ export interface TargetField {
   value: string;
   /** 사용자가 폰에서 직접 입력한 칸입니다. */
   isFromUser: boolean;
+  /** 내 정보가 들었다고 표시한 칸이면 그 항목입니다. */
+  myInfo?: string;
 }

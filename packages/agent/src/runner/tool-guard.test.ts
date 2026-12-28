@@ -32,7 +32,7 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-type Asked = Pick<ToolRequest, 'risk' | 'title'> & { preview: ApprovalPreview };
+type Asked = Pick<ToolRequest, 'risk' | 'title' | 'outgoing'> & { preview: ApprovalPreview };
 type Answer = (asked: Asked) => Authorization | Promise<Authorization>;
 interface Setup {
   mode?: PermissionMode;
@@ -63,7 +63,8 @@ function createAuthorize(mode: PermissionMode, answer: Answer) {
     const decision = decideApproval(action, { mode, editsAllowed: false });
     if (decision.decision === 'deny') return { outcome: decision.reason };
     if (decision.decision === 'allow') return allowed;
-    const request = { risk: action.risk, title, preview: await preview() };
+    const { risk, outgoing } = action;
+    const request = { risk, title, preview: await preview(), ...(outgoing && { outgoing }) };
     asked.push(request);
     signal.throwIfAborted();
     return answer(request);
@@ -403,6 +404,10 @@ describe('관문', () => {
       body: '{\n  "a": 1\n}',
     });
     expect(refused).toHaveLength(names.length);
+    // 내 정보가 들어 있는지는 `core`가 확인합니다.
+    expect(asked[0]?.outgoing).toBe('{"a":1}');
+    await call('PreToolUse', 'Bash', { command: 'echo 010' });
+    expect(asked.at(-1)?.outgoing).toBe('echo 010');
   });
 
   it('훅에서 허용한 입력과 다르면 SDK가 다시 물어도 거부하고, 실행됐으면 작업을 끝냅니다', async () => {

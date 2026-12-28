@@ -95,7 +95,12 @@ export function Home({ client, pcName, onUnpair }: HomeProps) {
           )}
           {tab === 'connectors' && <ConnectorsPage />}
           {tab === 'settings' && (
-            <SettingsPage pcName={pcName} connection={connection} onUnpair={onUnpair} />
+            <SettingsPage
+              client={client}
+              pcName={pcName}
+              connection={connection}
+              onUnpair={onUnpair}
+            />
           )}
         </main>
         <TabBar current={tab} onSelect={setTab} />

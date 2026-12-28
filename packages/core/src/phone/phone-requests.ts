@@ -9,6 +9,7 @@ import {
 } from '@tethercat/protocol';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Room, Store } from '../ports/store.js';
+import type { MyInfoService } from '../my-info/my-info-service.js';
 import type { ApprovalAnswer } from '../rooms/active-run.js';
 import type { RoomService } from '../rooms/room-service.js';
 
@@ -17,6 +18,7 @@ export interface PhoneRequestsOptions {
   store: Pick<Store, 'rooms' | 'workspaces'>;
   rooms: RoomService;
   blobs: BlobStore;
+  myInfo: MyInfoService;
   isClaudeReady: () => boolean;
   isBrowserReady: () => boolean;
 }
@@ -30,6 +32,7 @@ export function createPhoneRequests({
   store,
   rooms,
   blobs,
+  myInfo,
   isClaudeReady,
   isBrowserReady,
 }: PhoneRequestsOptions) {
@@ -119,6 +122,21 @@ export function createPhoneRequests({
           requireRoom(store, request.roomId);
           rooms.watch.set(request.roomId, deviceId, request.enabled);
           return null;
+        case 'my_info.read':
+          return myInfo.read();
+        // 아래 요청의 결과는 중복 실행 기록에 남으므로 값을 넣지 않습니다.
+        case 'my_info.save':
+          await myInfo.save(request.values);
+          return null;
+        case 'my_info.delete':
+          await myInfo.delete(request.items);
+          return null;
+        case 'my_info.set_enabled':
+          await myInfo.setEnabled(request.enabled);
+          return null;
+        case 'my_info.forget_site':
+          await myInfo.forgetSite(request.site);
+          return null;
       }
     },
     snapshot: async (): Promise<Snapshot> => ({
@@ -148,9 +166,15 @@ function toApprovalAnswer({
   decision,
   note = '',
   allowEdits = false,
+  allowSite = false,
 }: Extract<PhoneRequest, { type: 'approval.respond' }>): ApprovalAnswer {
-  if (decision === 'allow')
-    return { outcome: 'allowed', ...(allowEdits && { allowedEdits: true }) };
+  if (decision === 'allow') {
+    return {
+      outcome: 'allowed',
+      ...(allowEdits && { allowedEdits: true }),
+      ...(allowSite && { allowedSite: true }),
+    };
+  }
   return { outcome: 'denied', ...(note.trim() !== '' && { note: note.trim() }) };
 }
 

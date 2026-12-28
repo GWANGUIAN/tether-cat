@@ -197,6 +197,8 @@ const inspectUnknown = (name: string, input: unknown): InspectedCall => ({
     const { facts, ...rest } = rawPreview(input);
     return { ...rest, facts: [{ label: '도구', value: visibleText(name) }, ...facts] };
   },
+  // 웹 검색이나 연동이 밖으로 보내는 입력에 내 정보가 있으면 승인 카드에 알립니다.
+  outgoing: JSON.stringify(input),
   input: z.record(z.string(), z.unknown()).parse(input),
 });
 

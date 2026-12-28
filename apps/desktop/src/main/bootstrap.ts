@@ -8,6 +8,7 @@ import {
   ChangeStore,
   createPhoneRequests,
   findRoomFolder,
+  MyInfoService,
   RoomService,
   systemClock,
   WorkspaceService,
@@ -91,6 +92,12 @@ export function bootstrap({
     data: realpathSync(paths.root),
   });
 
+  const secrets = new FileSecretStore(paths.secrets, encryption);
+  const myInfo = new MyInfoService({
+    secrets,
+    clock: systemClock,
+    onError: (error) => log.writeError('my_info.failed', error),
+  });
   const blobs = new FileBlobStore(paths.blobs);
   const browser =
     overrides.browser ??
@@ -116,6 +123,7 @@ export function bootstrap({
     // 연동(S13)의 도구를 이곳에 더합니다.
     tools: [],
     browser,
+    myInfo,
     blobs,
     changes: new ChangeStore(paths.changes),
     findFolder: (room) =>
@@ -155,6 +163,7 @@ export function bootstrap({
     store,
     rooms,
     blobs,
+    myInfo,
     isClaudeReady: () => claude.state.account.status === 'signed_in',
     isBrowserReady: () => browser.isAvailable(),
   });
@@ -168,7 +177,7 @@ export function bootstrap({
   const relay = new RelayService({
     pcName,
     store,
-    secrets: new FileSecretStore(paths.secrets, encryption),
+    secrets,
     ledger: createSqliteRequestLedger(db),
     handler: {
       ...phone,
@@ -212,6 +221,7 @@ export function bootstrap({
   return {
     store,
     rooms,
+    myInfo,
     relay,
     actions,
     handlers: createIpcHandlers({

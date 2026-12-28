@@ -9,7 +9,7 @@ export interface SecretStore {
   delete(name: SecretName): Promise<void>;
 }
 
-export type SecretName = 'device-identity';
+export type SecretName = 'device-identity' | 'my-info';
 
 /** `message`에는 비밀 값을 넣지 않습니다. */
 export class SecretStoreError extends Error {

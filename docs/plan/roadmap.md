@@ -19,8 +19,8 @@
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 완료 | [22](https://github.com/GWANGUIAN/tether-cat/pull/22) |
 | [S11b](sessions/S11b.md) | PC 앱 마무리·앱 이름 | S11 | 완료 | [23](https://github.com/GWANGUIAN/tether-cat/pull/23) |
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 완료 | [25](https://github.com/GWANGUIAN/tether-cat/pull/25) |
-| [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | PR | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
-| [S12c](sessions/S12c.md) | 내 정보 | S12b | 대기 | |
+| [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 완료* | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
+| [S12c](sessions/S12c.md) | 내 정보 | S12b | PR | PRLINK |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 대기 | |
 | [S14](sessions/S14.md) | 연동 확장 | S13 | 대기 | |
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 대기 | |
@@ -44,6 +44,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S12c:** 아래는 아직 확인하지 못했습니다. 화면은 Chromium과 WebKit, 연결은 로컬 중계 서버, 예약 양식은 로컬 테스트 사이트와 실제 Claude로 통과했습니다(2026-12-29).
+  - 안드로이드 실기기의 내 정보 화면: S15 작업이 폰을 쓰고 있어 설치하지 않았습니다. 디버그 APK 빌드만 확인했습니다.
+  - 실제 아이폰: S12b와 같은 이유로 남겨 둡니다.
+  - 실제 예약 사이트: 값과 형식이 맞는지 사용자가 처음 쓸 때 확인합니다.
 - **S12b:** 아래는 아직 확인하지 못했습니다. `pnpm check`, `e2e:web`, WebKit 화면 테스트, PC 앱 `test:app`, 안드로이드 실기기 연결은 PC에서 통과했습니다(2026-12-29).
   - 실제 아이폰의 홈 화면 앱: 시험할 아이폰이 없어 완료 기준 중 아이폰 실기기 항목은 아이폰을 구할 때까지 남겨 둡니다. 안드로이드의 Chrome 결과로 대신하지 않습니다.
   - staging 웹 앱 배포와 `pnpm smoke:web`, 아이폰 크기 스크린샷: `main`에 병합하면 자동 배포됩니다.
@@ -57,7 +61,14 @@
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
 
-### S12b (진행 중, 2026-12-29)
+### S12c (2026-12-29)
+
+- 프로토콜이 `4.0`입니다. PC 앱과 폰 앱을 **둘 다** 새로 설치해야 연결됩니다. S15도 `4.0`을 쓰므로, 나중에 병합하는 쪽은 배포 전이면 그대로 두고 배포했다면 올립니다.
+- 새 도구의 입력은 저절로 내 정보 검사를 거칩니다. 밖으로 보내지 않는 도구에만 `staysLocal`을 붙입니다. 막지 못하는 경우는 [ADR 0014](../adr/0014-my-info.md)에 있습니다.
+- 승인 종류에 `personal`이 생겼습니다. 위험 종류를 나누는 `Record`를 만들면 함께 넣습니다.
+- 값을 돌려주는 폰 요청은 `request-executor.ts`의 `readOnlyTypes`에 넣습니다. 빠뜨리면 값이 중복 실행 기록(DB)에 남습니다.
+
+### S12b (2026-12-29)
 
 - 아이폰 웹 앱은 `apps/mobile`을 `vite.web.config.ts`로 따로 빌드합니다. 폰 기능을 더하면 `platform/web/web.ts`도 함께 만듭니다([ADR 0012](../adr/0012-iphone-web-app.md)).
 - 아이폰 통합 테스트는 `pnpm --filter @tethercat/e2e e2e:web`이며 CI에서 돌지 않습니다. WebKit의 `setOffline`은 WebSocket을 막지 않아 시험이 중계 연결을 직접 끊습니다.

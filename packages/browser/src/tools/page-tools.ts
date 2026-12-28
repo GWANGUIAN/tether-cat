@@ -38,6 +38,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
       const url = upgrade(normalizeUrl(text), policy().trustedOrigins);
       const problem = checkDocument(url, policy(), true);
       if (problem) throw browserError(PROBLEM_TEXT[problem], 'PERMISSION_DENIED');
+      await session.refreshMyInfo();
       return {
         risk: classifyUrl(url) === 'unknown' ? 'none' : classifyUrl(url),
         title: '이 주소를 열까요?',
@@ -46,7 +47,9 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
           session.run(signal, async () => {
             const tabs = await session.openTabs(signal);
             const page = newTab || !tabs.current ? await tabs.create() : tabs.current;
-            const content = await session.act(page, NONE, undefined, async () => {
+            // 주소는 이미 `authorize`가 확인했습니다.
+            const action = { ...NONE, mayCarryMyInfo: true };
+            const content = await session.act(page, action, undefined, async () => {
               // 막은 주소면 이유가 알림에 남고, 다른 오류는 화면을 확인할 때 알 수 있습니다.
               await page.goto(url, { waitUntil: 'domcontentloaded' }).catch(async () => {
                 const [reason] = tabs.takeNotes();
@@ -159,6 +162,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
   }),
   defineAgentTool({
     name: 'browser_screenshot',
+    staysLocal: true,
     description:
       '지금 화면을 찍어 사용자의 대화에 보여 줍니다. 그림은 사용자만 봅니다. 화면을 이해하려면 browser_read를 쓰세요.',
     inputSchema: z.object({ description: z.string().min(1).max(100).describe('사진 설명') }),

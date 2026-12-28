@@ -22,6 +22,8 @@ export interface InspectedToolCall {
   title: string;
   /** 승인 화면에 보일 내용입니다. 실행할 내용을 빠짐없이 담습니다. */
   preview(): ApprovalPreview;
+  /** 내 정보를 직접 입력하는 호출이면 그 사이트입니다. 승인할 때 다음부터 묻지 않게 고를 수 있습니다. */
+  site?: string;
   /** 승인을 기다리는 동안 대상이 바뀔 수 있는 도구는 실행하기 직전에 다시 확인합니다. */
   execute(): Promise<AgentToolResult>;
 }
@@ -38,6 +40,10 @@ export interface AgentTool {
   kind: StepKind;
   /** 결과가 대화에 따로 나타나 과정에 단계로 남기지 않는 도구입니다. */
   silent: boolean;
+  /**
+   * 입력이 이 PC와 사용자의 폰에만 남습니다. 아니면 입력에 등록한 내 정보가 있는지 확인하고 승인받습니다.
+   */
+  staysLocal: boolean;
   /** 진행 화면에 보일 문장입니다. 예: "Gmail에서 메일을 찾는 중" */
   label(input: unknown): string;
   /**
@@ -53,6 +59,7 @@ interface ToolBase<S extends z.ZodObject> {
   inputSchema: S;
   kind: StepKind;
   silent?: boolean;
+  staysLocal?: boolean;
   label: string | ((input: z.output<S>) => string);
 }
 
@@ -73,7 +80,8 @@ export interface InspectingToolDefinition<S extends z.ZodObject> extends ToolBas
 export function defineAgentTool<S extends z.ZodObject>(
   definition: AgentToolDefinition<S> | InspectingToolDefinition<S>,
 ): AgentTool {
-  const { name, description, inputSchema, kind, silent = false, label } = definition;
+  const { name, description, inputSchema, kind, label } = definition;
+  const { silent = false, staysLocal = false } = definition;
   const toLabel = (input: unknown) => {
     if (typeof label === 'string') return label;
     const parsed = inputSchema.safeParse(input);
@@ -85,6 +93,7 @@ export function defineAgentTool<S extends z.ZodObject>(
     inputSchema,
     kind,
     silent,
+    staysLocal,
     label: toLabel,
     inspect: async (input, context) => {
       const parsed = inputSchema.safeParse(input);

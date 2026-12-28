@@ -9,6 +9,10 @@ import {
   AppErrorException,
   createAppError,
   type Ephemeral,
+  type MyInfo,
+  type MyInfoItem,
+  myInfoSchema,
+  type MyInfoValues,
   type PermissionMode,
   type QuestionAnswers,
   type ReceivedRoomEvent,
@@ -65,8 +69,9 @@ export interface SyncClientOptions {
 }
 
 export type ApprovalAnswer =
-  /** `allowEdits`면 이번 작업의 나머지 편집도 허용합니다. */
-  { decision: 'allow'; allowEdits?: boolean } | { decision: 'deny'; note?: string };
+  /** `allowEdits`면 이번 작업의 나머지 편집도, `allowSite`면 이 사이트의 다음 입력도 허용합니다. */
+  | { decision: 'allow'; allowEdits?: boolean; allowSite?: boolean }
+  | { decision: 'deny'; note?: string };
 
 /** 저장된 내용을 먼저 보여 주고, PC와 연결되면 달라진 부분만 반영합니다. 화면을 모릅니다. */
 export class SyncClient {
@@ -221,6 +226,27 @@ export class SyncClient {
       { id: this.#createId(), type: 'files.undo', roomId, ...target },
       undoResultSchema,
     );
+  }
+
+  /** 등록한 내 정보를 PC에서 읽습니다. 폰에 저장하지 않으므로 화면을 닫으면 값을 버려야 합니다. */
+  readMyInfo(): Promise<MyInfo> {
+    return this.#online().request({ id: this.#createId(), type: 'my_info.read' }, myInfoSchema);
+  }
+
+  async saveMyInfo(values: MyInfoValues): Promise<void> {
+    await this.#request({ type: 'my_info.save', values });
+  }
+
+  async deleteMyInfo(items: MyInfoItem[]): Promise<void> {
+    await this.#request({ type: 'my_info.delete', items });
+  }
+
+  async setMyInfoEnabled(enabled: boolean): Promise<void> {
+    await this.#request({ type: 'my_info.set_enabled', enabled });
+  }
+
+  async forgetMyInfoSite(site: string): Promise<void> {
+    await this.#request({ type: 'my_info.forget_site', site });
   }
 
   async interrupt(roomId: string, runId?: string): Promise<void> {
