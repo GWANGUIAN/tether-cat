@@ -47,6 +47,10 @@ const violations = [
   ['apps/desktop/src/b.ts', '@anthropic-ai/claude-agent-sdk', 'claude-sdk-only-in-agent'],
   ['apps/desktop/src/c.ts', 'playwright', 'playwright-only-in-browser'],
   ['packages/agent/src/b.ts', 'playwright-core', 'playwright-only-in-browser'],
+  ['packages/agent/src/d.ts', 'electron', 'adapters-have-no-electron'],
+  ['apps/desktop/src/renderer/a.ts', '../main/main.js', 'desktop-renderer-is-isolated'],
+  ['apps/desktop/src/renderer/b.ts', 'electron', 'desktop-renderer-is-isolated'],
+  ['apps/desktop/src/renderer/c.ts', 'node:fs', 'desktop-renderer-has-no-node-builtins'],
   ['apps/relay/src/a.ts', '@tethercat/protocol', 'relay-only-uses-relay-entries'],
   ['apps/relay/src/b.ts', '@tethercat/link', 'relay-only-uses-relay-entries'],
   ['apps/relay/src/c.ts', '@tethercat/core', 'relay-only-uses-relay-entries'],
@@ -73,6 +77,7 @@ const allowed = [
   ['apps/relay/src/ok2.ts', '@tethercat/link/device-auth'],
   ['apps/relay/test/ok.ts', '@tethercat/link'],
   ['apps/relay/test/ok2.ts', '@tethercat/link/testing'],
+  ['apps/desktop/src/main/ok.ts', 'electron'],
   ['apps/desktop/src/ok.test.ts', 'playwright'],
   ['e2e/src/ok.ts', '@tethercat/core/testing'],
   ['e2e/src/ok2.ts', 'playwright'],
@@ -152,6 +157,7 @@ function createRepo(repo) {
   for (const app of ['desktop', 'mobile', 'relay']) {
     write(`apps/${app}/src/main.ts`, 'export {};\n');
   }
+  write('apps/desktop/src/main/main.ts', 'export {};\n');
   write('e2e/src/run.ts', 'export {};\n');
   write('packages/protocol/src/events.ts', 'export {};\n');
   write('packages/link/src/session.ts', "import './crypto/ok.js';\n");

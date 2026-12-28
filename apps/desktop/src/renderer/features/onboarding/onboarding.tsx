@@ -1,0 +1,85 @@
+import { Button, Mascot, type MascotPose } from '@tethercat/ui';
+import type { ReactNode } from 'react';
+import type { AppState } from '../../../shared/app-state.js';
+import { desktop, unwrap, useAction } from '../../lib/desktop.js';
+import { ClaudeLogin } from '../claude/index.js';
+import { RelayForm } from '../relay/index.js';
+import { AddWorkspaceButton, WorkspaceList } from '../workspaces/index.js';
+
+type Step = Exclude<AppState['onboarding'], 'done'>;
+
+const steps: readonly Step[] = ['relay', 'claude', 'workspace', 'phone'];
+
+const intro: Record<Step, { pose: MascotPose; title: string; description: string }> = {
+  relay: {
+    pose: 'hello',
+    title: '안녕하세요, 이 PC를 등록할게요',
+    description: '밖에서도 폰으로 이 PC를 찾을 수 있게 내 중계 서버에 등록합니다.',
+  },
+  claude: {
+    pose: 'thinking',
+    title: 'Claude에 로그인해 주세요',
+    description: '폰에서 시킨 일은 이 PC에서 내 Claude 계정으로 처리합니다.',
+  },
+  workspace: {
+    pose: 'folder',
+    title: '작업할 폴더를 골라 주세요',
+    description: 'TetherCat은 추가한 폴더에서만 파일을 읽고 고칩니다. 나중에 추가해도 됩니다.',
+  },
+  phone: {
+    pose: 'connect',
+    title: 'PC 준비가 끝났어요',
+    description: '폰 앱이 준비되면 이 PC의 폰 연결 화면에서 QR로 연결할 수 있습니다.',
+  },
+};
+
+/** 어느 단계인지는 main이 저장된 상태로 정하므로, 중간에 꺼도 이어서 할 수 있습니다. */
+export function Onboarding({ state, step }: { state: AppState; step: Step }) {
+  const { pose, title, description } = intro[step];
+  const number = steps.indexOf(step) + 1;
+  return (
+    <main className="h-full overflow-y-auto">
+      <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-7 px-6 py-10">
+        <header className="flex flex-col items-center gap-2 text-center text-balance">
+          <Mascot pose={pose} size={132} />
+          <p className="text-caption font-semibold text-text-muted tabular-nums">
+            {steps.length}단계 중 {number}단계
+          </p>
+          <h1 className="text-title font-bold">{title}</h1>
+          <p className="text-label text-text-muted">{description}</p>
+        </header>
+        <StepBody state={state} step={step} />
+      </div>
+    </main>
+  );
+}
+
+function StepBody({ state, step }: { state: AppState; step: Step }): ReactNode {
+  switch (step) {
+    case 'relay':
+      return <RelayForm url={state.relay.url} submitLabel="등록하고 계속" />;
+    case 'claude':
+      return <ClaudeLogin claude={state.claude} />;
+    case 'workspace':
+      return (
+        <div className="flex flex-col gap-4">
+          {state.workspaces.length > 0 && <WorkspaceList workspaces={state.workspaces} />}
+          <AddWorkspaceButton />
+          <FinishStepButton step="workspace">
+            {state.workspaces.length > 0 ? '계속' : '나중에 추가'}
+          </FinishStepButton>
+        </div>
+      );
+    case 'phone':
+      return <FinishStepButton step="phone">시작하기</FinishStepButton>;
+  }
+}
+
+function FinishStepButton({ step, children }: { step: 'workspace' | 'phone'; children: string }) {
+  const finish = useAction(() => unwrap(desktop.finishOnboardingStep({ step })));
+  return (
+    <Button size="lg" block loading={finish.pending} onClick={finish.run}>
+      {children}
+    </Button>
+  );
+}

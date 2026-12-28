@@ -1,0 +1,33 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+export interface DataPaths {
+  root: string;
+  database: string;
+  backups: string;
+  secrets: string;
+  logs: string;
+  /** Claude 실행 파일의 전용 `CLAUDE_CONFIG_DIR` */
+  claude: string;
+  /** Electron이 쓰는 폴더. `secrets`를 푸는 열쇠도 Windows 계정으로 보호된 채 이곳에 있습니다. */
+  electron: string;
+}
+
+/**
+ * `%APPDATA%`는 패키지 앱 안에서 실행하면 다른 곳으로 바뀔 수 있어 사용자 폴더를 씁니다.
+ * 개발 실행은 설치한 앱과 폴더를 나눕니다. 같은 기기 키로 둘을 켜면 서로 연결을 끊습니다.
+ */
+export function resolveDataPaths(isPackaged: boolean): DataPaths {
+  const root =
+    process.env['TETHERCAT_DATA_DIR'] ??
+    join(homedir(), isPackaged ? '.tethercat' : '.tethercat-dev');
+  return {
+    root,
+    database: join(root, 'tethercat.db'),
+    backups: join(root, 'backups'),
+    secrets: join(root, 'secrets'),
+    logs: join(root, 'logs'),
+    claude: join(root, 'claude'),
+    electron: join(root, 'electron'),
+  };
+}

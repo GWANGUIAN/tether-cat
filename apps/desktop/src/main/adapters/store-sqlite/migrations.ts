@@ -1,0 +1,55 @@
+/**
+ * DB의 버전별 변경입니다. 순서가 곧 버전이라 이미 배포한 항목은 고치거나 지우지 않고 뒤에 더합니다.
+ * 비밀 값을 담는 열을 만들지 않습니다.
+ */
+export const migrations: readonly string[] = [
+  // 1: 방, 이벤트, 폴더, 기기, 설정, 처리한 요청
+  `
+  CREATE TABLE workspaces (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    path TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    permission_mode TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE rooms (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL,
+    last_seq INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    pinned INTEGER NOT NULL,
+    archived INTEGER NOT NULL,
+    permission_mode TEXT NOT NULL,
+    connector_ids TEXT NOT NULL,
+    workspace_id TEXT REFERENCES workspaces (id) ON DELETE SET NULL,
+    model TEXT
+  ) STRICT;
+
+  CREATE TABLE events (
+    room_id TEXT NOT NULL REFERENCES rooms (id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    PRIMARY KEY (room_id, seq)
+  ) STRICT;
+
+  CREATE TABLE devices (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    link_public_key BLOB NOT NULL,
+    signing_public_key BLOB NOT NULL,
+    paired_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE requests (
+    key TEXT PRIMARY KEY,
+    outcome TEXT
+  ) STRICT;
+  `,
+];

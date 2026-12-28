@@ -3,4 +3,5 @@
 poc/
 pnpm-lock.yaml
 dist/
+release/
 .turbo/

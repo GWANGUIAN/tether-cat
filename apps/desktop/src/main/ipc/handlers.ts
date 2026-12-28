@@ -1,0 +1,107 @@
+import type { ClaudeAuth } from '@tethercat/agent';
+import type { Store, WorkspaceService } from '@tethercat/core';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
+import type { z } from 'zod';
+import type { AppState } from '../../shared/app-state.js';
+import { ipcContract, type IpcMethod } from '../../shared/ipc-contract.js';
+import type { DiagnosticLog } from '../diagnostic-log.js';
+import type { RelayService } from '../relay/relay-service.js';
+import type { DesktopShell } from '../shell/desktop-shell.js';
+
+const LOG_LINES = 300;
+
+export interface IpcServices {
+  store: Store;
+  workspaces: WorkspaceService;
+  relay: RelayService;
+  claude: ClaudeAuth;
+  log: DiagnosticLog;
+  shell: DesktopShell;
+  readState: () => Promise<AppState>;
+}
+
+/** 검증하지 않은 값을 받아, 검증한 입력으로 실행하고 검증한 결과를 돌려줍니다. */
+export type IpcHandler = (input: unknown) => Promise<unknown>;
+
+function handle<I, O>(
+  contract: { input: z.ZodType<I>; output: z.ZodType<O> },
+  run: (input: I) => O | Promise<O>,
+): IpcHandler {
+  return async (raw) => {
+    const input = contract.input.safeParse(raw);
+    if (!input.success) {
+      throw new AppErrorException(
+        createAppError('INVALID_INPUT', '입력한 값이 올바르지 않습니다.'),
+      );
+    }
+    return contract.output.parse(await run(input.data));
+  };
+}
+
+/** 화면의 요청을 담당하는 곳으로 넘깁니다. 규칙은 이곳이 아니라 각 서비스에 둡니다. */
+export function createIpcHandlers({
+  store,
+  workspaces,
+  relay,
+  claude,
+  log,
+  shell,
+  readState,
+}: IpcServices): Record<IpcMethod, IpcHandler> {
+  return {
+    getState: handle(ipcContract.getState, readState),
+    registerRelay: handle(ipcContract.registerRelay, async (input) => {
+      await relay.register(input);
+    }),
+    reconnectRelay: handle(ipcContract.reconnectRelay, async () => {
+      await relay.reconnect();
+    }),
+    loginClaude: handle(ipcContract.loginClaude, async ({ mode }) => {
+      await claude.login(mode);
+    }),
+    cancelClaudeLogin: handle(ipcContract.cancelClaudeLogin, async () => {
+      await claude.cancelLogin();
+    }),
+    logoutClaude: handle(ipcContract.logoutClaude, async () => {
+      await claude.logout();
+    }),
+    refreshClaude: handle(ipcContract.refreshClaude, async () => {
+      await claude.refresh();
+    }),
+    addWorkspace: handle(ipcContract.addWorkspace, async () => {
+      const path = await shell.pickFolder();
+      if (path === undefined) return { added: false };
+      await workspaces.add(path);
+      return { added: true };
+    }),
+    updateWorkspace: handle(ipcContract.updateWorkspace, ({ id, name, permissionMode }) => {
+      workspaces.update(id, {
+        ...(name !== undefined && { name }),
+        ...(permissionMode !== undefined && { permissionMode }),
+      });
+      return undefined;
+    }),
+    removeWorkspace: handle(ipcContract.removeWorkspace, ({ id }) => {
+      workspaces.remove(id);
+      return undefined;
+    }),
+    updateSettings: handle(ipcContract.updateSettings, ({ theme, launchAtLogin }) => {
+      if (theme !== undefined) {
+        store.settings.update({ theme });
+        shell.applyTheme(theme);
+      }
+      if (launchAtLogin !== undefined) shell.setLaunchAtLogin(launchAtLogin);
+      return undefined;
+    }),
+    finishOnboardingStep: handle(ipcContract.finishOnboardingStep, ({ step }) => {
+      store.settings.update(
+        step === 'workspace' ? { workspaceStepDone: true } : { onboardingDone: true },
+      );
+      return undefined;
+    }),
+    readLog: handle(ipcContract.readLog, () => ({ lines: log.readRecent(LOG_LINES) })),
+    openLogFolder: handle(ipcContract.openLogFolder, async () => {
+      await shell.openFolder(log.dir);
+    }),
+  };
+}
