@@ -23,7 +23,7 @@
 
 ## 결정
 
-**규칙은 `core`, 강제는 `agent`.** 판단은 순수 함수 `decideApproval`에만 있습니다. `ToolGuard`는 호출을 분류하고 입력을 고정해 `authorize`에 넘깁니다. 브라우저(S12)와 연동(S13)의 도구는 `AgentTool`의 `risk`와 `preview`로 분류하며, 같은 `authorize`를 지납니다.
+**규칙은 `core`, 강제는 `agent`.** 판단은 순수 함수 `decideApproval`에만 있습니다. `ToolGuard`는 호출을 분류하고 입력을 고정해 `authorize`에 넘깁니다. 연동(S13)의 도구는 `AgentTool`의 `risk`와 `preview`로, 브라우저의 도구는 `inspect`([ADR 0011](0011-browser.md))로 분류하며, 같은 `authorize`를 지납니다.
 
 **확인하지 못하면 실행하지 않음.** 훅이 불리지 않은 채 답변이 시작되거나, 허용하지 않은 도구나 슬래시 명령이 켜져 있거나, 확인하지 않은 호출이 실행됐으면 작업을 바로 끝냅니다.
 
