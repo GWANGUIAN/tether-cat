@@ -9,6 +9,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { conditions: ['@tethercat/source', ...defaultClientConditions] },
   test: {
+    // 다른 테스트와 함께 도는 느린 CI에서는 부드러운 스크롤 하나도 기본값인 1초를 넘깁니다.
+    expect: { poll: { timeout: 5000 } },
     browser: {
       enabled: true,
       headless: true,

@@ -73,9 +73,9 @@ export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrol
     else remember();
 
     const snap = () => {
-      // 1~2px 어긋나 새 글을 따라가지 못하는 일이 없게 끝에 붙입니다.
+      // 1~2px 어긋나 새 글을 따라가지 못하는 일이 없게 끝에 붙입니다. 끝을 1px 지나쳐 멈추기도 합니다.
       const distance = distanceFromBottom(element);
-      if (distance > 0 && (distance <= NEAR_BOTTOM_PX || isReturning.current)) {
+      if (distance !== 0 && (distance <= NEAR_BOTTOM_PX || isReturning.current)) {
         element.scrollTop = 0;
       }
       isReturning.current = false;
