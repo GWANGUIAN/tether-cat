@@ -11,13 +11,17 @@ import {
   Switch,
   RadioGroup,
   type TileStatus,
+  useToast,
 } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
+import { usePlatform } from '../../lib/platform-context.js';
 import { useSecretInput } from '../../lib/secret-input.js';
 import { useTheme } from '../../lib/theme.js';
+import { type AppLock, LockSettings } from '../app-lock/index.js';
 import type { ConnectionSummary } from '../connection/index.js';
 import { MyInfoSheet } from '../my-info/index.js';
+import { NotificationSettings } from '../notifications/index.js';
 
 const themes = [
   { value: 'system', label: '폰 설정 따르기' },
@@ -35,16 +39,23 @@ const tileStatus: Record<ConnectionSummary['status'], TileStatus> = {
 export interface SettingsPageProps {
   client: SyncClient;
   pcName: string;
+  lock: AppLock;
   connection: ConnectionSummary;
   onUnpair: () => void;
 }
 
-export function SettingsPage({ client, pcName, connection, onUnpair }: SettingsPageProps) {
+export function SettingsPage({ client, pcName, lock, connection, onUnpair }: SettingsPageProps) {
   const [theme, setTheme] = useTheme();
   const secretInput = useSecretInput();
+  const { onShare } = usePlatform();
   const [isAsking, setIsAsking] = useState(false);
   const [isMyInfoOpen, setIsMyInfoOpen] = useState(false);
+  const toast = useToast();
   useBack(isAsking, () => setIsAsking(false));
+  const openMyInfo = async () => {
+    if (await lock.confirm()) setIsMyInfoOpen(true);
+    else toast({ title: '본인인지 확인하지 못해 열지 않았습니다.', tone: 'danger' });
+  };
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
@@ -70,13 +81,15 @@ export function SettingsPage({ client, pcName, connection, onUnpair }: SettingsP
           />
         </AlertDialog>
       </section>
+      <NotificationSettings />
+      <LockSettings lock={lock} />
       <List variant="card" aria-label="개인 정보">
         <ListItem
           title="내 정보"
           description="이름, 전화번호, 생년월일"
           leading={<IdentificationCardIcon aria-hidden className="size-6" />}
           chevron
-          onSelect={() => setIsMyInfoOpen(true)}
+          onSelect={() => void openMyInfo()}
         />
       </List>
       <MyInfoSheet client={client} isOpen={isMyInfoOpen} onClose={() => setIsMyInfoOpen(false)} />
@@ -96,6 +109,15 @@ export function SettingsPage({ client, pcName, connection, onUnpair }: SettingsP
           checked={secretInput.enabled}
           onCheckedChange={secretInput.change}
         />
+      )}
+      {!onShare && (
+        <section className="flex flex-col gap-1">
+          <h2 className="text-label font-bold text-text-muted">다른 앱의 글 보내기</h2>
+          <p className="text-label text-text-muted">
+            이 앱은 아이폰의 공유 목록에 나타나지 않습니다. 글이나 링크를 복사한 뒤 채팅의 입력창을
+            길게 눌러 붙여 넣어 주세요.
+          </p>
+        </section>
       )}
     </div>
   );

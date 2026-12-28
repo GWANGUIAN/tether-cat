@@ -7,6 +7,7 @@ import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js';
+import { useNotifications } from '../notifications/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
 import { type ChatActions, ChatActionsContext, type RunTab } from './chat-actions.js';
 import { ChatComposer } from './chat-composer.js';
@@ -15,6 +16,7 @@ import { MessageList } from './message-list.js';
 import { NewChatChips } from './new-chat-chips.js';
 import { toRoomOptions, useNewChatChoice } from './new-chat-options.js';
 import { RunSheet } from './run-sheet.js';
+import type { RowFocus } from './use-row-focus.js';
 
 /** 아직 방이 없는 새 채팅에서 쓰던 글을 보관하는 이름입니다. */
 export const NEW_CHAT_DRAFT = 'new';
@@ -24,11 +26,20 @@ export interface ChatPageProps {
   session: RoomSession;
   /** 이 방에서 쓰던 글입니다. 늦게 나타나지 않도록 화면을 열기 전에 읽어 둡니다. */
   initialDraft: string;
+  /** 누른 알림의 승인 요청이나 작업입니다. 그 자리부터 보여 줍니다. */
+  focus: RowFocus | undefined;
   connection: ConnectionSummary;
   onBack: () => void;
 }
 
-export function ChatPage({ client, session, initialDraft, connection, onBack }: ChatPageProps) {
+export function ChatPage({
+  client,
+  session,
+  initialDraft,
+  focus,
+  connection,
+  onBack,
+}: ChatPageProps) {
   const { roomId } = session;
   const { snapshot, synced } = useSyncExternalStore(client.subscribe, client.getState);
   // 쓰는 중인 글자마다 화면 전체를 다시 그리지 않도록 저장된 대화만 봅니다.
@@ -41,6 +52,7 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
     snapshot?.connectors ?? [],
   );
   const toast = useToast();
+  const [, notifications] = useNotifications();
   useBack(true, onBack);
 
   const report = useCallback(
@@ -56,6 +68,7 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
     // PC에 방이 생긴 것을 확인할 때까지는 방을 만드는 데 필요한 것도 함께 보관합니다.
     const newRoom = waiting.find((message) => message.newRoom)?.newRoom ?? toRoomOptions(choice);
     await client.outbox.add({ roomId, text, delivery, ...(!summary && { newRoom }) });
+    notifications.askOnce();
   };
 
   const platform = usePlatform();
@@ -108,6 +121,7 @@ export function ChatPage({ client, session, initialDraft, connection, onBack }: 
         <MessageList
           client={client}
           session={session}
+          focus={focus}
           status={status}
           isOnline={isOnline}
           isPaused={snapshot?.pc.paused === true}

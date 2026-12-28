@@ -1,5 +1,6 @@
 package com.tethercat.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.webkit.WebView.VisualStateCallback;
@@ -40,7 +41,11 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         );
+        // 시스템이 정리한 앱을 되살리면 이미 처리한 공유나 알림이 다시 옵니다. 새로 누른 것은 `onNewIntent`로 따로 옵니다.
+        if (savedInstanceState != null) setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
         registerPlugin(FilesPlugin.class);
+        registerPlugin(SharedTextPlugin.class);
+        registerPlugin(SystemPlugin.class);
         super.onCreate(savedInstanceState);
         // WebView를 쓸 수 없으면 Capacitor의 안내 화면이 보여야 합니다.
         if (getBridge() == null) showPage();

@@ -1,6 +1,7 @@
 import {
   AppErrorException,
   createAppError,
+  type NotificationTarget,
   type PhoneRequest,
   type RoomEvent,
   type RoomHistoryResult,
@@ -12,12 +13,14 @@ import type { ConnectorPort } from '../ports/connectors.js';
 import type { Room, Store } from '../ports/store.js';
 import type { MyInfoService } from '../my-info/my-info-service.js';
 import type { ApprovalAnswer } from '../rooms/active-run.js';
+import type { Notifier } from '../notifications/notifier.js';
 import type { RoomService } from '../rooms/room-service.js';
 
 export interface PhoneRequestsOptions {
   pcName: string;
-  store: Pick<Store, 'rooms' | 'workspaces'>;
+  store: Pick<Store, 'rooms' | 'workspaces' | 'devices'>;
   rooms: RoomService;
+  notifier: Pick<Notifier, 'setView'>;
   blobs: BlobStore;
   myInfo: MyInfoService;
   /** 없으면 연동을 쓸 수 없는 PC입니다. */
@@ -34,6 +37,7 @@ export function createPhoneRequests({
   pcName,
   store,
   rooms,
+  notifier,
   blobs,
   myInfo,
   connectors,
@@ -134,6 +138,24 @@ export function createPhoneRequests({
           requireRoom(store, request.roomId);
           rooms.watch.set(request.roomId, deviceId, request.enabled);
           return null;
+        case 'room.view':
+          notifier.setView(deviceId, request.roomId);
+          return null;
+        case 'notification.update': {
+          const device = store.devices.get(deviceId);
+          if (!device) throw failure('NOT_FOUND', '등록되지 않은 기기입니다.');
+          const { notifications: _, ...rest } = device;
+          store.devices.save({
+            ...rest,
+            ...(request.settings && { notifications: request.settings }),
+          });
+          return null;
+        }
+        case 'notification.open': {
+          const roomId = store.rooms.findByRef(request.ref);
+          if (roomId === undefined) throw failure('NOT_FOUND', '알림의 작업을 찾지 못했습니다.');
+          return { roomId } satisfies NotificationTarget;
+        }
         case 'my_info.read':
           return myInfo.read();
         // 아래 요청의 결과는 중복 실행 기록에 남으므로 값을 넣지 않습니다.

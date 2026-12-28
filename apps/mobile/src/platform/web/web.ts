@@ -3,8 +3,10 @@ import { copyText } from '../copy-text.js';
 import { openIdbLocalStore } from '../storage/idb-local-store.js';
 import { listenBackGesture } from './back-gesture.js';
 import { createKeyVault } from './key-vault.js';
+import { passkeyLock } from './passkey-lock.js';
 import { scanQr } from './scan-qr.js';
 import { setBusy } from './updates.js';
+import { webNotifications } from './web-notifications.js';
 
 /** 아이폰의 홈 화면에서 연 웹 앱입니다. */
 export const webPlatform: Platform = {
@@ -19,6 +21,8 @@ export const webPlatform: Platform = {
   shareFile,
   keepsScrollPosition: false,
   secretInput: 'opt-in',
+  notifications: webNotifications,
+  lock: passkeyLock,
   setBusy,
   applyTheme,
   onNetworkChange: (listener) => {

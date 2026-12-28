@@ -46,7 +46,14 @@ describe('봉투', () => {
 
 describe('중계 서버 메시지', () => {
   it('푸시 요청에 내용을 넣어도 전달하지 않는다', () => {
-    const push = { type: 'push.request', to: frame.to, kind: 'done', ref: frame.sid };
+    const push = {
+      type: 'push.request',
+      id: frame.sid,
+      to: frame.to,
+      kind: 'done',
+      ref: frame.sid,
+      badge: 0,
+    };
     expect(relayMessageSchema.parse({ ...push, text: '메일 내용' })).toEqual(push);
   });
 

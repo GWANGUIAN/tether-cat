@@ -12,7 +12,7 @@ export async function connectPc(relay: TestRelay) {
   await registerPc(relay.relayUrl, REGISTRATION_KEY, identity);
   const pc = new RawDevice(relay.relayUrl, identity.deviceId, identity);
   expect(await pc.authenticate()).toEqual({ type: 'auth.ok' });
-  const request = async (body: Record<string, string>) => {
+  const request = async (body: Record<string, unknown>) => {
     const id = createId();
     pc.sendText(JSON.stringify({ ...body, id }));
     for (;;) {

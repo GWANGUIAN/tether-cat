@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { usePageVisible } from '../../lib/page-visible.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { AnswerAnnouncer } from './answer-announcer.js';
 import { isActiveStatus, liveStatusText } from './chat-status.js';
@@ -19,7 +20,8 @@ import { type MenuTarget, MessageMenu } from './message-menu.js';
 import { OlderMessages } from './older-messages.js';
 import { RowView } from './row-view.js';
 import { buildRows, findPendingRequest, isAnswer, type Row } from './rows.js';
-import { useChatScroll, usePageVisible } from './use-chat-scroll.js';
+import { useChatScroll } from './use-chat-scroll.js';
+import { type RowFocus, useRowFocus } from './use-row-focus.js';
 
 /** 방을 열 때 먼저 그리는 줄의 수입니다. 화면을 채우고 남으며, 나머지는 바로 뒤에 그립니다. */
 const FIRST_ROWS = 14;
@@ -27,6 +29,7 @@ const FIRST_ROWS = 14;
 export interface MessageListProps {
   client: SyncClient;
   session: RoomSession;
+  focus: RowFocus | undefined;
   status: RoomStatus;
   isOnline: boolean;
   /** PC가 새 작업을 받지 않습니다. */
@@ -73,6 +76,7 @@ interface ConversationProps extends MessageListProps {
 function Conversation({
   client,
   session,
+  focus,
   status,
   isOnline,
   isPaused,
@@ -92,7 +96,7 @@ function Conversation({
   );
   const [seenSeq, setSeenSeq] = useState(unreadAfter ?? room.lastSeq);
   const [showsAll, setShowsAll] = useState(
-    unreadAfter !== undefined || opening.position !== undefined,
+    unreadAfter !== undefined || opening.position !== undefined || focus !== undefined,
   );
 
   const isActive = isActiveStatus(status);
@@ -106,6 +110,8 @@ function Conversation({
     opening,
     onLeave: (position) => client.savePosition(roomId, position),
   });
+
+  useRowFocus({ scroller, session, rows, focus, isReady: showsAll, isOnline });
 
   useEffect(() => startTransition(() => setShowsAll(true)), []);
 

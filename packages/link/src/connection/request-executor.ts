@@ -3,8 +3,16 @@ import { createId } from '../bytes.js';
 import type { LinkLog } from '../log.js';
 import type { RequestLedger, RequestOutcome } from './request-ledger.js';
 
-/** 상태를 바꾸지 않아 기록하지 않습니다. `my_info.read`의 결과는 값이 들어 있어 남기면 안 됩니다. */
-const readOnlyTypes: ReadonlySet<PhoneRequest['type']> = new Set(['room.history', 'my_info.read']);
+/**
+ * 여러 번 실행해도 결과가 같아 기록하지 않습니다. `my_info.read`의 결과는 값이 들어 있어 남기면 안 됩니다.
+ */
+const repeatableTypes: ReadonlySet<PhoneRequest['type']> = new Set([
+  'room.history',
+  'room.view',
+  'notification.update',
+  'notification.open',
+  'my_info.read',
+]);
 
 /** 같은 요청을 여러 번 받아도 한 번만 실행하고 같은 결과를 돌려줍니다. */
 export class RequestExecutor {
@@ -22,7 +30,7 @@ export class RequestExecutor {
     request: PhoneRequest,
     run: () => Promise<unknown>,
   ): Promise<RequestOutcome> {
-    if (readOnlyTypes.has(request.type)) return this.#run(deviceId, request, run);
+    if (repeatableTypes.has(request.type)) return this.#run(deviceId, request, run);
     const key = `${deviceId}:${request.id}`;
     const existing = this.#running.get(key);
     if (existing) return existing;
@@ -72,7 +80,7 @@ export class RequestExecutor {
     return outcome.ok ? { ok: true, result: outcome.value } : outcome;
   }
 
-  /** 기록하지 않고 실행합니다. 상태를 바꾸지 않는 요청에만 씁니다. */
+  /** 기록하지 않고 실행합니다. 여러 번 실행해도 되는 요청에만 씁니다. */
   async read<T>(
     deviceId: string,
     request: Pick<PhoneRequest, 'id' | 'type'>,

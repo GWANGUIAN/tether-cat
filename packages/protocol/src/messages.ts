@@ -3,6 +3,7 @@ import { fileRefSchema } from './cards.js';
 import { appErrorSchema } from './errors.js';
 import { pendingRequestSchema, questionAnswersSchema, receivedRoomEventSchema } from './events.js';
 import { bytesSchema, cursorSchema, seqSchema, timestampSchema, uuidSchema } from './ids.js';
+import { notificationSettingsSchema } from './notifications.js';
 import { myInfoItemSchema, myInfoValuesSchema } from './my-info.js';
 
 export const permissionModeSchema = z.enum(['read_only', 'ask', 'auto_edit']);
@@ -101,6 +102,12 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   request('connector.disconnect').extend({ connectorId: connectorIdSchema }),
   request('connector.test').extend({ connectorId: connectorIdSchema }),
   request('browser.watch').extend({ roomId: uuidSchema, enabled: z.boolean() }),
+  /** 지금 화면에 보이는 방입니다. 앱을 내렸거나 다른 화면이면 없습니다. 이 방의 일은 알리지 않습니다. */
+  request('room.view').extend({ roomId: uuidSchema.optional() }),
+  /** 이 폰의 알림 설정입니다. 없으면 알림을 끕니다. */
+  request('notification.update').extend({ settings: notificationSettingsSchema.optional() }),
+  /** 알림을 눌렀습니다. 어느 방의 일인지 묻습니다. */
+  request('notification.open').extend({ ref: uuidSchema }),
   request('file.read').extend({ blobId: uuidSchema, offset: z.int().nonnegative() }),
   /** 결과는 `myInfoSchema`입니다. 값이 들어 있으므로 PC도 폰도 기록하지 않습니다. */
   request('my_info.read'),
@@ -290,6 +297,10 @@ export const undoResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('conflict'), paths: z.array(z.string()) }),
 ]);
 export type UndoResult = z.infer<typeof undoResultSchema>;
+
+/** `notification.open`의 결과입니다. */
+export const notificationTargetSchema = z.object({ roomId: uuidSchema });
+export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
 
 function knownItems(items: unknown[]): Ephemeral[] {
   return items.flatMap((item) => {

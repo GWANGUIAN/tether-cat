@@ -1,4 +1,11 @@
-import { ArchiveIcon, PencilSimpleIcon, PlugsIcon, ShieldCheckIcon } from '@phosphor-icons/react';
+import {
+  ArchiveIcon,
+  BellIcon,
+  BellSlashIcon,
+  PencilSimpleIcon,
+  PlugsIcon,
+  ShieldCheckIcon,
+} from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
 import {
@@ -15,6 +22,7 @@ import { type SubmitEvent, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
 import { ConnectorSwitches } from '../connectors/index.js';
+import { useNotifications } from '../notifications/index.js';
 import { permissionOptions } from './permission-options.js';
 
 const MAX_TITLE_LENGTH = 60;
@@ -32,6 +40,9 @@ type View = 'menu' | 'rename' | 'permission' | 'connectors';
 /** 채팅방의 이름, 권한, 연동을 바꾸거나 보관합니다. */
 export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActionsSheetProps) {
   const [view, setView] = useState<View>('menu');
+  const [{ preferences, permission }, notifications] = useNotifications();
+  const canMute = preferences.isEnabled && permission === 'granted';
+  const isMuted = room !== undefined && preferences.mutedRoomIds.includes(room.id);
   const connectors =
     useSyncExternalStore(client.subscribe, client.getState).snapshot?.connectors ?? [];
   const toast = useToast();
@@ -111,6 +122,22 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                 leading={<ShieldCheckIcon aria-hidden className="size-6" />}
                 onSelect={() => setView('permission')}
               />
+              {canMute && (
+                <ListItem
+                  title={isMuted ? '이 채팅의 알림 켜기' : '이 채팅의 알림 끄기'}
+                  leading={
+                    isMuted ? (
+                      <BellIcon aria-hidden className="size-6" />
+                    ) : (
+                      <BellSlashIcon aria-hidden className="size-6" />
+                    )
+                  }
+                  onSelect={() => {
+                    close();
+                    notifications.setRoomMuted(room.id, !isMuted);
+                  }}
+                />
+              )}
               {connectors.length > 0 && (
                 <ListItem
                   title="연동"

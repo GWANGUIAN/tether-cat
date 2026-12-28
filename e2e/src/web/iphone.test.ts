@@ -110,6 +110,27 @@ async function sendText(page: Page, text: string): Promise<void> {
   await page.getByRole('button', { name: '보내기', exact: true }).click();
 }
 
+/** 화면에는 저장이 끝나기 전에 먼저 보입니다. 폰에 저장된 뒤에 앱을 다시 열어야 합니다. */
+async function savedInOutbox(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((done, fail) => {
+          const request = indexedDB.open('tethercat');
+          request.addEventListener('success', () => done(request.result));
+          request.addEventListener('error', () => fail(new Error('열지 못했습니다.')));
+        });
+        const count = await new Promise<number>((done) => {
+          const request = db.transaction('outbox').objectStore('outbox').count();
+          request.addEventListener('success', () => done(request.result));
+        });
+        db.close();
+        return count;
+      }),
+    )
+    .toBe(1);
+}
+
 it('연결해 채팅하고, 끊긴 채 다시 열어도 대화가 보이며 보낸 글은 한 번만 실행됩니다', async () => {
   const violations: string[] = [];
   const page = await openPage();
@@ -140,6 +161,7 @@ it('연결해 채팅하고, 끊긴 채 다시 열어도 대화가 보이며 보�
   await sendText(page, '끊긴 동안 쓴 글');
   // 연결되지 않은 채 폰에만 저장됐습니다.
   await page.getByRole('region', { name: '대화' }).getByText('끊긴 동안 쓴 글').waitFor();
+  await savedInOutbox(page);
   expect(pc.runner.requests.length).toBe(before);
   await shot(page, '4-offline');
   await page.reload();
