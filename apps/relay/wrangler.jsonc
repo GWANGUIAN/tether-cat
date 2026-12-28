@@ -44,6 +44,8 @@
     },
     "production": {
       "name": "tethercat-relay",
+      "workers_dev": false,
+      "routes": [{ "pattern": "relay.tethercat.app", "custom_domain": true }],
       "durable_objects": {
         "bindings": [
           { "name": "HUB", "class_name": "Hub" },
