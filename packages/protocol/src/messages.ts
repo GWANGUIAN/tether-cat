@@ -1,0 +1,175 @@
+import { z } from 'zod';
+import { fileRefSchema } from './cards.js';
+import { appErrorSchema } from './errors.js';
+import { pendingRequestSchema, receivedRoomEventSchema } from './events.js';
+import { bytesSchema, cursorSchema, seqSchema, timestampSchema, uuidSchema } from './ids.js';
+
+export const permissionModeSchema = z.enum(['read_only', 'ask', 'auto_edit']);
+export type PermissionMode = z.infer<typeof permissionModeSchema>;
+
+const connectorIdsSchema = z.array(z.string().min(1));
+
+const request = <T extends string>(type: T) => z.object({ id: uuidSchema, type: z.literal(type) });
+
+/** 폰이 PC에 보내는 요청입니다. 같은 `id`를 다시 받으면 실행하지 않고 이전 결과를 돌려줍니다. */
+export const phoneRequestSchema = z.discriminatedUnion('type', [
+  request('sync.start').extend({ cursors: z.record(uuidSchema, cursorSchema) }),
+  request('room.create').extend({
+    workspaceId: uuidSchema.optional(),
+    permissionMode: permissionModeSchema,
+    connectorIds: connectorIdsSchema,
+  }),
+  request('room.update').extend({
+    roomId: uuidSchema,
+    title: z.string().min(1).optional(),
+    pinned: z.boolean().optional(),
+    archived: z.boolean().optional(),
+    permissionMode: permissionModeSchema.optional(),
+    connectorIds: connectorIdsSchema.optional(),
+    model: z.string().min(1).optional(),
+  }),
+  request('room.history').extend({
+    roomId: uuidSchema,
+    beforeSeq: seqSchema,
+    limit: z.int().min(1).max(500),
+  }),
+  request('message.send').extend({
+    roomId: uuidSchema,
+    text: z.string(),
+    attachments: z.array(fileRefSchema),
+    delivery: z.enum(['next', 'now']),
+  }),
+  request('run.interrupt').extend({ roomId: uuidSchema, runId: uuidSchema }),
+  request('approval.respond').extend({
+    requestId: uuidSchema,
+    decision: z.enum(['allow', 'deny']),
+    note: z.string().optional(),
+  }),
+  request('question.respond').extend({
+    requestId: uuidSchema,
+    /** 질문 `id`마다 고른 항목이나 직접 쓴 글을 담습니다. */
+    answers: z.record(z.string(), z.array(z.string())),
+  }),
+  request('secret.respond').extend({
+    requestId: uuidSchema,
+    /** 저장하거나 기록하지 않습니다. 로그에는 `describeRequest`만 씁니다. */
+    response: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('values'), values: z.record(z.string(), z.string()) }),
+      z.object({ kind: z.literal('cancelled') }),
+    ]),
+  }),
+  request('browser.watch').extend({ roomId: uuidSchema, enabled: z.boolean() }),
+  request('file.read').extend({ blobId: uuidSchema, offset: z.int().nonnegative() }),
+]);
+export type PhoneRequest = z.infer<typeof phoneRequestSchema>;
+export type PhoneRequestType = PhoneRequest['type'];
+
+/** 로그에 남겨도 되는 정보만 꺼냅니다. 요청 내용은 넣지 않습니다. */
+export function describeRequest(value: PhoneRequest): { id: string; type: PhoneRequestType } {
+  return { id: value.id, type: value.type };
+}
+
+export const roomStatusSchema = z.enum([
+  'idle',
+  'queued',
+  'running',
+  'waiting',
+  'done',
+  'failed',
+  'interrupted',
+]);
+export type RoomStatus = z.infer<typeof roomStatusSchema>;
+
+export const roomSummarySchema = z.object({
+  id: uuidSchema,
+  title: z.string(),
+  status: roomStatusSchema,
+  /** 이 방의 마지막 순번입니다. 폰이 어디까지 받았는지 맞춰 보는 기준입니다. */
+  lastSeq: cursorSchema,
+  updatedAt: timestampSchema,
+  pinned: z.boolean(),
+  archived: z.boolean(),
+  permissionMode: permissionModeSchema,
+  connectorIds: connectorIdsSchema,
+  workspaceId: uuidSchema.optional(),
+  model: z.string().optional(),
+});
+export type RoomSummary = z.infer<typeof roomSummarySchema>;
+
+export const snapshotSchema = z.object({
+  rooms: z.array(roomSummarySchema),
+  workspaces: z.array(z.object({ id: uuidSchema, name: z.string() })),
+  connectors: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string(),
+      status: z.enum(['connected', 'disconnected', 'auth_required', 'error']),
+    }),
+  ),
+  pendingRequests: z.array(pendingRequestSchema),
+  pc: z.object({
+    name: z.string(),
+    claude: z.enum(['ready', 'login_required', 'usage_limited']),
+    browser: z.enum(['ready', 'unavailable']),
+  }),
+});
+export type Snapshot = z.infer<typeof snapshotSchema>;
+
+const ephemeralBase = z.object({ roomId: uuidSchema, runId: uuidSchema });
+
+/** 저장하지 않는 임시 상태입니다. 놓쳐도 저장된 이벤트로 최종 상태를 알 수 있어야 합니다. */
+export const ephemeralSchema = z.discriminatedUnion('kind', [
+  ephemeralBase.extend({ kind: z.literal('text.delta'), text: z.string() }),
+  ephemeralBase.extend({ kind: z.literal('browser.frame'), blobId: uuidSchema }),
+  ephemeralBase.extend({ kind: z.literal('activity'), label: z.string() }),
+]);
+export type Ephemeral = z.infer<typeof ephemeralSchema>;
+
+export const sha256HexSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const responseSchema = z.object({
+  type: z.literal('response'),
+  /** 요청의 `id`입니다. */
+  id: uuidSchema,
+  outcome: z.discriminatedUnion('ok', [
+    z.object({ ok: z.literal(true), result: z.unknown() }),
+    z.object({ ok: z.literal(false), error: appErrorSchema }),
+  ]),
+});
+export type Response = z.infer<typeof responseSchema>;
+
+/** `file.read`의 답입니다. 실패하면 대신 `response`로 오류를 보냅니다. */
+export const blobChunkSchema = z.object({
+  type: z.literal('blob.chunk'),
+  requestId: uuidSchema,
+  blobId: uuidSchema,
+  offset: z.int().nonnegative(),
+  totalSize: z.int().nonnegative(),
+  /** 파일 전체의 SHA-256입니다. 마지막 조각까지 받은 뒤 비교합니다. */
+  sha256: sha256HexSchema,
+  data: bytesSchema,
+});
+export type BlobChunk = z.infer<typeof blobChunkSchema>;
+
+/** PC가 폰에 보내는 메시지입니다. */
+export const pcMessageSchema = z.discriminatedUnion('type', [
+  responseSchema,
+  z.object({
+    type: z.literal('snapshot'),
+    /** `sync.start`의 답이면 그 요청의 `id`입니다. 이때의 `lastSeq`부터 이벤트를 이어 받습니다. */
+    syncId: uuidSchema.optional(),
+    snapshot: snapshotSchema,
+  }),
+  z.object({ type: z.literal('room.event'), event: receivedRoomEventSchema }),
+  // 새 버전의 임시 상태는 보여 주지 못해도 문제가 없으므로 모르는 것만 뺍니다.
+  z.object({ type: z.literal('ephemeral'), items: z.array(z.unknown()).transform(knownItems) }),
+  blobChunkSchema,
+]);
+export type PcMessage = z.infer<typeof pcMessageSchema>;
+
+function knownItems(items: unknown[]): Ephemeral[] {
+  return items.flatMap((item) => {
+    const parsed = ephemeralSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
