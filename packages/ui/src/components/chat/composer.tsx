@@ -123,7 +123,7 @@ export function Composer({
             onKeyDown={handleKeyDown}
             enterKeyHint={sendOnEnter ? 'send' : 'enter'}
             className={cn(
-              'field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[calc((44px-1lh)/2)] text-body outline-none placeholder:text-text-muted',
+              'field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[calc((44px-1lh)/2)] text-chat outline-none placeholder:text-text-muted',
               !onAttach && 'pl-3.5',
             )}
           />

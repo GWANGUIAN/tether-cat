@@ -59,7 +59,7 @@ export const Markdown = memo(function Markdown({
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col gap-3 text-body',
+        'flex min-w-0 flex-col gap-3 text-chat',
         streaming &&
           '[&>:last-child:is(p,h2,h3)]:after:motion-breathe [&>:last-child:is(p,h2,h3)]:after:ml-1.5 [&>:last-child:is(p,h2,h3)]:after:inline-block [&>:last-child:is(p,h2,h3)]:after:size-2 [&>:last-child:is(p,h2,h3)]:after:rounded-full [&>:last-child:is(p,h2,h3)]:after:bg-accent',
         className,

@@ -74,7 +74,7 @@ export function MessageBubble({
     <div className={cn('flex min-w-0 flex-col gap-1', isUser ? 'max-w-[85%] items-end' : 'w-full')}>
       <div
         className={cn(
-          'squircle min-w-0 rounded-card px-4 py-2.5',
+          'squircle min-w-0 rounded-card px-4 py-2.5 text-chat',
           isUser ? 'bg-user-bubble whitespace-pre-wrap' : 'max-w-full self-start bg-surface',
           isUnsent && 'bg-surface-strong',
           className,

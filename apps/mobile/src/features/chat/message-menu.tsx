@@ -86,7 +86,7 @@ function SelectableText({ from, text }: MenuTarget) {
   return (
     <div className="pb-4 select-text">
       {from === 'user' ? (
-        <p className="text-body whitespace-pre-wrap">{text}</p>
+        <p className="text-chat whitespace-pre-wrap">{text}</p>
       ) : (
         <Markdown labels={markdownLabels} onOpenLink={openLink}>
           {text}
