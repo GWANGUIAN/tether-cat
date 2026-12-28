@@ -1,0 +1,509 @@
+import { randomUUID } from 'node:crypto';
+import { AppErrorException, createAppError, reduceRoom, type RoomEvent } from '@tethercat/protocol';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { defineAgentTool } from '../agent/agent-tool.js';
+import type { Store } from '../ports/store.js';
+import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
+import { FakeClock } from '../testing/fake-clock.js';
+import { createMemoryStore } from '../testing/memory-store.js';
+import { INTERRUPT_GRACE_MS, RUN_TIMEOUT_MS } from './active-run.js';
+import { APPROVAL_TIMEOUT_MS } from './pending-approvals.js';
+import { RoomService } from './room-service.js';
+
+const MINUTE = 60_000;
+const hang: FakeScript = () => new Promise(() => {});
+/** 지시마다 1분씩 걸립니다. */
+const slowEcho: FakeScript = async (turn) => {
+  await turn.sleep(MINUTE);
+  await echoScript(turn);
+};
+
+const sent: string[] = [];
+const sendMail = defineAgentTool({
+  name: 'send_mail',
+  description: '메일을 보냅니다.',
+  inputSchema: z.object({ to: z.string() }),
+  kind: 'connector',
+  risk: 'send',
+  label: ({ to }) => `${to}에게 메일을 보내는 중`,
+  execute: async ({ to }) => {
+    sent.push(to);
+    return { text: '보냈습니다.' };
+  },
+});
+
+function setUp({
+  script = echoScript,
+  store = createMemoryStore(),
+}: { script?: FakeScript; store?: Store } = {}) {
+  sent.length = 0;
+  const clock = new FakeClock();
+  const runner = new FakeAgentRunner({ script, clock });
+  const published: RoomEvent[] = [];
+  const deltas: string[] = [];
+  const errors: unknown[] = [];
+  const folder = { find: async () => 'C:\\work' };
+  const service = new RoomService({
+    rooms: store.rooms,
+    runner,
+    clock,
+    tools: [sendMail],
+    findFolder: () => folder.find(),
+    onEvent: (event) => published.push(event),
+    onEphemeral: (item) => item.kind === 'text.delta' && deltas.push(item.text),
+    onError: (error) => errors.push(error),
+  });
+  const room = (id: string) => {
+    const found = store.rooms.get(id);
+    if (!found) throw new Error('방이 없습니다.');
+    return found;
+  };
+  const events = (id: string) => store.rooms.eventsAfter(id, 0, 1000);
+  return {
+    service,
+    store,
+    clock,
+    runner,
+    published,
+    deltas,
+    errors,
+    folder,
+    room,
+    events,
+    types: (id: string) => events(id).map((event) => event.type),
+    replies: (id: string) =>
+      events(id).flatMap((event) => (event.type === 'message.assistant' ? [event.markdown] : [])),
+    create: () => service.create({ permissionMode: 'ask', connectorIds: [] }).id,
+    send: (roomId: string, text: string, delivery: 'next' | 'now' = 'next') =>
+      service.send({ roomId, text, delivery, clientMessageId: randomUUID() }),
+    /** 폰이 이벤트로 계산한 상태가 PC에 저장된 상태와 같아야 합니다. */
+    statusOf: (roomId: string) => {
+      const { status } = room(roomId);
+      expect(reduceRoom(events(roomId)).status).toBe(status);
+      return status;
+    },
+  };
+}
+
+const finishedRun = (events: RoomEvent[]) =>
+  events.findLast((event) => event.type === 'run.finished');
+
+describe('실행', () => {
+  it('답변을 저장하고, 다음 메시지에서 같은 대화를 이어 갑니다', async () => {
+    const app = setUp();
+    const id = app.create();
+    await app.send(id, '하나');
+    expect(app.statusOf(id)).toBe('running');
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('done');
+    expect(app.types(id)).toEqual([
+      'message.user',
+      'run.started',
+      'message.assistant',
+      'run.finished',
+      'room.renamed',
+    ]);
+    expect(app.deltas.join('')).toBe('답변: 하나');
+    expect(app.published).toEqual(app.events(id));
+
+    await app.send(id, '둘');
+    await app.clock.advance(0);
+    expect(app.runner.requests[1]?.sessionId).toBe(app.room(id).sessionId);
+    expect(app.replies(id)).toEqual(['답변: 하나', '답변: 둘']);
+    expect(app.room(id).pendingInputs).toEqual([]);
+  });
+
+  it('실패하면 이유를 남기고, 전달되지 않은 지시는 다음 메시지와 함께 보냅니다', async () => {
+    const app = setUp();
+    const id = app.create();
+    app.folder.find = () =>
+      Promise.reject(new AppErrorException(createAppError('NOT_FOUND', '폴더 없음')));
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('failed');
+    expect(finishedRun(app.events(id))).toMatchObject({ error: { code: 'NOT_FOUND' } });
+
+    app.folder.find = async () => 'C:\\work';
+    await app.send(id, '둘');
+    await app.clock.advance(0);
+    expect(app.replies(id)).toEqual(['답변: 하나 / 둘']);
+    expect(app.errors).toEqual([]);
+  });
+
+  it('예상하지 못한 오류의 원래 문구는 방에 남기지 않습니다', async () => {
+    const app = setUp();
+    const id = app.create();
+    app.folder.find = () => Promise.reject(new Error('내부 정보'));
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    expect(finishedRun(app.events(id))).toMatchObject({ error: { code: 'INTERNAL' } });
+    expect(JSON.stringify(app.events(id))).not.toContain('내부 정보');
+    expect(app.errors).toHaveLength(1);
+  });
+
+  it('이전 대화를 잃어버렸으면 다음에는 새 대화로 시작합니다', async () => {
+    const app = setUp();
+    const id = app.create();
+    app.store.rooms.update(id, { sessionId: randomUUID() });
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('failed');
+    expect(app.room(id)).not.toHaveProperty('sessionId');
+    await app.send(id, '둘');
+    await app.clock.advance(0);
+    expect(app.replies(id)).toEqual(['답변: 하나 / 둘']);
+  });
+
+  it('이벤트를 저장하지 못하면 작업을 멈추고 실패로 끝냅니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        turn.emit({ type: 'step.started', stepId: '', kind: 'other', label: '깨진 이벤트' });
+        await turn.sleep(MINUTE);
+        await turn.say('끝');
+      },
+    });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('failed');
+    await app.clock.advance(MINUTE);
+    expect(app.replies(id)).toEqual([]);
+  });
+
+  it('너무 오래 걸리면 멈추고, 응답하지 않으면 강제로 끝냅니다', async () => {
+    const app = setUp({ script: hang });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(RUN_TIMEOUT_MS - 1);
+    expect(app.statusOf(id)).toBe('running');
+    await app.clock.advance(1);
+    expect(app.statusOf(id)).toBe('running');
+    await app.clock.advance(INTERRUPT_GRACE_MS);
+    expect(app.statusOf(id)).toBe('failed');
+    expect(finishedRun(app.events(id))).toMatchObject({ error: { code: 'RUN_TIMEOUT' } });
+  });
+
+  it('빈 메시지와 없는 방은 거부합니다', async () => {
+    const app = setUp();
+    await expect(app.send(app.create(), ' \n')).rejects.toThrow('INVALID_INPUT');
+    await expect(app.send(randomUUID(), '하나')).rejects.toThrow('NOT_FOUND');
+  });
+});
+
+describe('중간 지시', () => {
+  it('작업 중에 온 지시를 같은 실행에 반영합니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(MINUTE / 2);
+    await app.send(id, '둘');
+    expect(app.statusOf(id)).toBe('running');
+    expect(app.room(id).pendingInputs).toMatchObject([{ text: '둘' }]);
+    await app.clock.advance(2 * MINUTE);
+    expect(app.statusOf(id)).toBe('done');
+    expect(app.replies(id)).toEqual(['답변: 하나', '답변: 둘']);
+    expect(app.runner.requests).toHaveLength(1);
+    expect(app.room(id).pendingInputs).toEqual([]);
+  });
+
+  it('바로 반영할 지시는 하던 일을 끊습니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(MINUTE / 2);
+    await app.send(id, '둘', 'now');
+    await app.clock.advance(MINUTE);
+    expect(app.statusOf(id)).toBe('done');
+    expect(app.replies(id)).toEqual(['답변: 둘']);
+  });
+
+  it('폴더를 찾는 동안 온 지시도 함께 전달합니다', async () => {
+    const app = setUp();
+    const id = app.create();
+    const found = Promise.withResolvers<string>();
+    app.folder.find = () => found.promise;
+    await app.send(id, '하나');
+    await app.send(id, '둘');
+    found.resolve('C:\\work');
+    await app.clock.advance(0);
+    expect(app.replies(id)).toEqual(['답변: 하나 / 둘']);
+  });
+
+  it('마무리하는 중에 온 지시는 끝난 뒤 새로 실행합니다', async () => {
+    const app = setUp({ script: hang });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    const interrupted = app.service.interrupt(id);
+    app.runner.script = echoScript;
+    const sending = app.send(id, '둘');
+    await app.clock.advance(INTERRUPT_GRACE_MS);
+    await Promise.all([interrupted, sending]);
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('done');
+    expect(app.types(id).slice(0, 5)).toEqual([
+      'message.user',
+      'run.started',
+      'run.finished',
+      'message.user',
+      'run.started',
+    ]);
+  });
+});
+
+describe('중단', () => {
+  it('중단하고 같은 대화를 이어 가며, 반영되지 않은 지시를 잃지 않습니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(1);
+    await app.send(id, '둘');
+    await app.service.interrupt(id);
+    expect(app.statusOf(id)).toBe('interrupted');
+    expect(finishedRun(app.events(id))).not.toHaveProperty('error');
+
+    await app.send(id, '셋');
+    await app.clock.advance(MINUTE);
+    expect(app.replies(id)).toEqual(['답변: 둘 / 셋']);
+    expect(app.runner.requests[1]?.sessionId).toBe(app.room(id).sessionId);
+  });
+
+  it('이미 끝난 실행을 멈추려는 늦은 요청은 다음 실행을 멈추지 않습니다', async () => {
+    const app = setUp();
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    const oldRunId = finishedRun(app.events(id))?.runId;
+    app.runner.script = slowEcho;
+    await app.send(id, '둘');
+    await app.service.interrupt(id, oldRunId);
+    await app.clock.advance(MINUTE);
+    expect(app.statusOf(id)).toBe('done');
+  });
+});
+
+describe('동시 실행', () => {
+  it('두 방까지 함께 실행하고 나머지는 온 순서대로 기다립니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const [a, b, c, d] = [app.create(), app.create(), app.create(), app.create()];
+    for (const id of [a, b, c, d]) await app.send(id, `${id} 방`);
+    await app.send(c, '추가');
+    const statuses = () => [a, b, c, d].map((id) => app.room(id).status);
+    expect(statuses()).toEqual(['running', 'running', 'queued', 'queued']);
+    expect(app.statusOf(c)).toBe('queued');
+    await app.service.interrupt(d);
+    expect(app.statusOf(d)).toBe('interrupted');
+
+    await app.clock.advance(MINUTE);
+    expect(statuses()).toEqual(['done', 'done', 'running', 'interrupted']);
+    await app.clock.advance(MINUTE);
+    expect(app.replies(a)).toEqual([`답변: ${a} 방`]);
+    expect(app.replies(b)).toEqual([`답변: ${b} 방`]);
+    expect(app.replies(c)).toEqual([`답변: ${c} 방 / 추가`]);
+    expect(app.runner.requests).toHaveLength(3);
+  });
+
+  it('실패한 방의 자리도 다음 방이 씁니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        await turn.sleep(MINUTE);
+        throw new Error('실패');
+      },
+    });
+    const ids = [app.create(), app.create(), app.create()];
+    for (const id of ids) await app.send(id, '하나');
+    await app.clock.advance(2 * MINUTE);
+    for (const id of ids) expect(app.statusOf(id)).toBe('failed');
+  });
+});
+
+const mail: FakeScript = async (turn) => {
+  const { text } = await turn.useTool('send_mail', { to: 'a' });
+  await turn.say(text);
+};
+const requestIdOf = (events: RoomEvent[]) => {
+  const request = events.findLast((event) => event.type === 'approval.requested');
+  if (!request) throw new Error('승인 요청이 없습니다.');
+  return request.requestId;
+};
+
+describe('승인', () => {
+  it('기다리는 동안 실행하지 않고, 허용하면 한 번만 실행합니다', async () => {
+    const app = setUp({ script: mail });
+    const id = app.create();
+    await app.send(id, '보내줘');
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('waiting');
+    expect(sent).toEqual([]);
+    const requestId = requestIdOf(app.events(id));
+    app.service.respondToApproval(requestId, 'allow');
+    expect(app.statusOf(id)).toBe('running');
+    expect(() => app.service.respondToApproval(requestId, 'allow')).toThrow('REQUEST_EXPIRED');
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('done');
+    expect(sent).toEqual(['a']);
+  });
+
+  it('거절, 시간 초과, 중단이면 실행하지 않습니다', async () => {
+    const app = setUp({ script: mail });
+    const [denied, expired, stopped] = [app.create(), app.create(), app.create()];
+    await app.send(denied, '1');
+    await app.clock.advance(0);
+    app.service.respondToApproval(requestIdOf(app.events(denied)), 'deny');
+    await app.send(expired, '2');
+    await app.clock.advance(APPROVAL_TIMEOUT_MS);
+    await app.send(stopped, '3');
+    await app.clock.advance(0);
+    await app.service.interrupt(stopped);
+    expect(app.statusOf(denied)).toBe('done');
+    expect(app.statusOf(expired)).toBe('done');
+    expect(app.statusOf(stopped)).toBe('interrupted');
+    expect(sent).toEqual([]);
+    const outcomes = app.published.flatMap((event) =>
+      event.type === 'request.resolved' ? [event.outcome] : [],
+    );
+    expect(outcomes).toEqual(['denied', 'expired', 'cancelled']);
+  });
+
+  it('기다리는 도구를 새 지시로 끊으면 승인도 닫습니다', async () => {
+    const app = setUp({ script: mail });
+    const id = app.create();
+    await app.send(id, '보내줘');
+    await app.clock.advance(0);
+    app.runner.script = echoScript;
+    await app.send(id, '그만둬', 'now');
+    await app.clock.advance(0);
+    const requestIds = app
+      .events(id)
+      .flatMap((event) => (event.type === 'approval.requested' ? [event.requestId] : []));
+    expect(() => app.service.respondToApproval(requestIds[0] ?? '', 'allow')).toThrow(
+      'REQUEST_EXPIRED',
+    );
+    expect(app.published).toContainEqual(
+      expect.objectContaining({ type: 'request.resolved', outcome: 'cancelled' }),
+    );
+    expect(sent).toEqual([]);
+  });
+
+  it('기다리는 시간은 제한 시간에서 뺍니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        await turn.sleep(RUN_TIMEOUT_MS - 2 * MINUTE);
+        await turn.useTool('send_mail', { to: 'a' });
+        await turn.sleep(MINUTE);
+        await turn.say('끝');
+      },
+    });
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(RUN_TIMEOUT_MS - 2 * MINUTE + 5 * MINUTE);
+    app.service.respondToApproval(requestIdOf(app.events(id)), 'allow');
+    await app.clock.advance(MINUTE);
+    expect(app.statusOf(id)).toBe('done');
+  });
+});
+
+describe('앱 종료', () => {
+  it('갑자기 꺼지면 다시 켤 때 중단으로 정리하고 저절로 실행하지 않습니다', async () => {
+    const store = createMemoryStore();
+    const before = setUp({ script: hang, store });
+    const ids = [before.create(), before.create(), before.create()];
+    for (const id of ids) await before.send(id, '하나');
+    await before.clock.advance(0);
+
+    const after = setUp({ store });
+    after.service.recover();
+    await after.clock.advance(MINUTE);
+    for (const id of ids) {
+      expect(after.statusOf(id)).toBe('interrupted');
+      expect(finishedRun(after.events(id))).toMatchObject({ error: { action: 'retry' } });
+    }
+    expect(after.runner.requests).toEqual([]);
+    const [first] = ids;
+    if (first === undefined) throw new Error('방이 없습니다.');
+    const runs = Object.values(reduceRoom(after.events(first)).runs);
+    expect(runs).toMatchObject([{ status: 'interrupted' }]);
+
+    // 실행을 시작하지 못한 방의 지시도 다음 메시지와 함께 전달합니다.
+    const queued = ids[2] ?? '';
+    await after.send(queued, '둘');
+    await after.clock.advance(0);
+    expect(after.replies(queued)).toEqual(['답변: 하나 / 둘']);
+    after.service.recover();
+    expect(after.room(queued).status).toBe('done');
+  });
+
+  it('정상 종료하면 실행 중이거나 기다리는 작업을 모두 중단으로 남깁니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const ids = [app.create(), app.create(), app.create()];
+    for (const id of ids) await app.send(id, '하나');
+    await app.clock.advance(0);
+    await app.service.stop();
+    for (const id of ids) expect(app.statusOf(id)).toBe('interrupted');
+    await expect(app.send(ids[0] ?? '', '둘')).rejects.toThrow('PC_OFFLINE');
+    expect(app.runner.requests).toHaveLength(2);
+  });
+});
+
+describe('제목', () => {
+  it('에이전트가 정한 제목을 쓰고 따로 만들지 않습니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        turn.emit({ type: 'title', title: '제주 여행' });
+        await turn.say('네');
+      },
+    });
+    app.runner.createTitle = () => Promise.reject(new Error('부르면 안 됩니다.'));
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    expect(app.room(id)).toMatchObject({ title: '제주 여행', titleSource: 'auto' });
+    await app.send(id, '둘');
+    expect(app.runner.requests.map((request) => request.needsTitle)).toEqual([true, false]);
+    expect(app.errors).toEqual([]);
+  });
+
+  it('없으면 첫 메시지로 만들고, 만들지 못하면 그대로 둡니다', async () => {
+    const app = setUp();
+    const texts: string[] = [];
+    app.runner.createTitle = async (text) => {
+      texts.push(text);
+      return texts.length === 1 ? undefined : '인사';
+    };
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    expect(app.room(id)).toMatchObject({ title: '새 채팅', titleSource: 'default' });
+    await app.send(id, '둘');
+    await app.clock.advance(0);
+    expect(app.room(id)).toMatchObject({ title: '인사', titleSource: 'auto' });
+    expect(texts).toEqual(['하나', '하나']);
+    expect(app.statusOf(id)).toBe('done');
+  });
+
+  it('사용자가 바꾼 제목은 언제 바꿨든 덮어쓰지 않습니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        await turn.sleep(MINUTE);
+        turn.emit({ type: 'title', title: '자동' });
+      },
+    });
+    const [during, making] = [app.create(), app.create()];
+    await app.send(during, '하나');
+    app.service.update(during, { title: '내 제목' });
+    await app.clock.advance(MINUTE);
+    expect(app.room(during)).toMatchObject({ title: '내 제목', titleSource: 'user' });
+
+    app.runner.script = echoScript;
+    const created = Promise.withResolvers<string>();
+    app.runner.createTitle = () => created.promise;
+    await app.send(making, '하나');
+    await app.clock.advance(0);
+    app.service.update(making, { title: '내 제목', pinned: true });
+    created.resolve('자동');
+    await app.clock.advance(0);
+    expect(app.room(making)).toMatchObject({ title: '내 제목', titleSource: 'user', pinned: true });
+    expect(app.statusOf(making)).toBe('done');
+  });
+});

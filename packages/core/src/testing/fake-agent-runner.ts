@@ -1,0 +1,204 @@
+import { randomUUID } from 'node:crypto';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
+import type { AgentToolResult } from '../agent/agent-tool.js';
+import type {
+  AgentEvent,
+  AgentInput,
+  AgentRun,
+  AgentRunner,
+  AgentRunRequest,
+  AgentRunResult,
+} from '../ports/agent-runner.js';
+import { type Clock, systemClock } from '../ports/clock.js';
+
+/**
+ * 에이전트가 할 일입니다. 오류를 던지면 실패, `AppErrorException`이면 그 오류로 끝납니다.
+ * `turn`의 함수를 기다리는 동안 중단되면 저절로 멈춥니다. `signal`을 무시하는 Promise를 기다리면
+ * 응답하지 않는 작업을 흉내 낼 수 있습니다.
+ */
+export type FakeScript = (turn: FakeTurn) => Promise<void>;
+
+export interface FakeTurn {
+  readonly request: AgentRunRequest;
+  /** 이번에 받은 지시입니다. 도구를 쓰는 동안 온 `next` 지시도 뒤에 더해집니다. */
+  readonly inputs: readonly string[];
+  /** 이 대화에서 지금까지 받은 모든 지시입니다. */
+  readonly history: readonly string[];
+  readonly signal: AbortSignal;
+  emit(event: AgentEvent): void;
+  /** 글자 조각을 보낸 뒤 완성된 답변을 보냅니다. */
+  say(markdown: string): Promise<void>;
+  /** 승인이 필요하면 받은 뒤 도구를 실행하고, 단계의 시작과 끝을 알립니다. */
+  useTool(name: string, input: unknown): Promise<AgentToolResult>;
+  sleep(ms: number): Promise<void>;
+}
+
+/** 받은 지시를 그대로 답합니다. */
+export const echoScript: FakeScript = async (turn) => {
+  await turn.say(`답변: ${turn.inputs.join(' / ')}`);
+};
+
+/** 정해진 각본대로 움직이는 실행기입니다. Claude 없이 모든 흐름을 시험합니다. */
+export class FakeAgentRunner implements AgentRunner {
+  script: FakeScript;
+  readonly requests: AgentRunRequest[] = [];
+  createTitle: AgentRunner['createTitle'] = async () => '만든 제목';
+  readonly #clock: Clock;
+  readonly #sessions = new Map<string, string[]>();
+
+  constructor(options: { script?: FakeScript; clock?: Clock } = {}) {
+    this.script = options.script ?? echoScript;
+    this.#clock = options.clock ?? systemClock;
+  }
+
+  start(request: AgentRunRequest): AgentRun {
+    this.requests.push(request);
+    return new FakeRun(request, this.script, this.#clock, this.#sessions);
+  }
+}
+
+class FakeRun implements AgentRun {
+  readonly finished: Promise<AgentRunResult>;
+  accepting = true;
+  readonly #request: AgentRunRequest;
+  readonly #script: FakeScript;
+  readonly #clock: Clock;
+  readonly #sessions: Map<string, string[]>;
+  readonly #killed = Promise.withResolvers<AgentRunResult>();
+  #waiting: AgentInput[] = [];
+  #turn = new AbortController();
+  #interrupted = false;
+
+  constructor(
+    request: AgentRunRequest,
+    script: FakeScript,
+    clock: Clock,
+    sessions: Map<string, string[]>,
+  ) {
+    this.#request = request;
+    this.#script = script;
+    this.#clock = clock;
+    this.#sessions = sessions;
+    this.finished = Promise.race([this.#run(), this.#killed.promise]).finally(() => {
+      this.accepting = false;
+    });
+  }
+
+  send(input: AgentInput, delivery: 'next' | 'now'): void {
+    this.#waiting.push(input);
+    if (delivery === 'now') this.#turn.abort();
+  }
+
+  interrupt(): void {
+    this.accepting = false;
+    this.#interrupted = true;
+    this.#turn.abort();
+  }
+
+  kill(): void {
+    this.interrupt();
+    this.#killed.resolve({ status: 'interrupted' });
+  }
+
+  async #run(): Promise<AgentRunResult> {
+    // 이벤트는 `start`가 끝난 뒤에 보내야 합니다.
+    await Promise.resolve();
+    const { sessionId = randomUUID(), inputs, onEvent } = this.#request;
+    if (this.#request.sessionId !== undefined && !this.#sessions.has(sessionId)) {
+      return {
+        status: 'failed',
+        error: createAppError('RUN_FAILED', '이전 대화를 찾지 못했습니다.'),
+        sessionLost: true,
+      };
+    }
+    const history = this.#sessions.get(sessionId) ?? [];
+    this.#sessions.set(sessionId, history);
+    onEvent({ type: 'session', sessionId });
+
+    this.#waiting.unshift(...inputs);
+    while (this.#waiting.length > 0 && !this.#interrupted) {
+      this.#turn = new AbortController();
+      try {
+        await this.#script(this.#createTurn(history));
+      } catch (error) {
+        if (!this.#turn.signal.aborted) return failed(error);
+      }
+    }
+    return { status: this.#interrupted ? 'interrupted' : 'done' };
+  }
+
+  #createTurn(history: string[]): FakeTurn {
+    const { signal } = this.#turn;
+    const { onEvent, tools, requestApproval } = this.#request;
+    const inputs: string[] = [];
+    const receive = () => {
+      for (const input of this.#waiting.splice(0)) {
+        inputs.push(input.text);
+        history.push(input.text);
+        onEvent({ type: 'input.received', inputId: input.id });
+      }
+    };
+    receive();
+    const sleep = (ms: number) =>
+      untilAborted(
+        new Promise<void>((resolve) => {
+          this.#clock.schedule(ms, resolve);
+        }),
+        signal,
+      );
+    return {
+      request: this.#request,
+      inputs,
+      history,
+      signal,
+      emit: onEvent,
+      sleep,
+      say: async (markdown) => {
+        signal.throwIfAborted();
+        for (const text of markdown.match(/.{1,8}/gsu) ?? []) onEvent({ type: 'text.delta', text });
+        onEvent({ type: 'message', markdown });
+      },
+      useTool: async (name, input) => {
+        signal.throwIfAborted();
+        const tool = tools.find((candidate) => candidate.name === name);
+        if (!tool) throw new Error(`없는 도구입니다: ${name}`);
+        const stepId = randomUUID();
+        const title = tool.label(input);
+        onEvent({ type: 'step.started', stepId, kind: tool.kind, label: title });
+        const run = async (): Promise<AgentToolResult> => {
+          if (tool.risk !== 'none') {
+            const request = { risk: tool.risk, title, preview: { facts: [] }, signal };
+            const outcome = await requestApproval(request);
+            if (outcome !== 'allowed') return { text: `승인되지 않음: ${outcome}`, isError: true };
+          }
+          return tool.execute(input, { signal });
+        };
+        const result = await untilAborted(run(), signal).catch((error: unknown) => {
+          onEvent({ type: 'step.finished', stepId, status: 'failed' });
+          throw error;
+        });
+        onEvent({ type: 'step.finished', stepId, status: result.isError ? 'failed' : 'done' });
+        receive();
+        return result;
+      },
+    };
+  }
+}
+
+function failed(error: unknown): AgentRunResult {
+  return {
+    status: 'failed',
+    error:
+      error instanceof AppErrorException
+        ? error.appError
+        : createAppError('RUN_FAILED', '작업하지 못했습니다.'),
+  };
+}
+
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  const { promise, reject } = Promise.withResolvers<never>();
+  const onAbort = () => reject(new Error('aborted'));
+  if (signal.aborted) onAbort();
+  else signal.addEventListener('abort', onAbort, { once: true });
+  return Promise.race([work, promise]).finally(() => signal.removeEventListener('abort', onAbort));
+}

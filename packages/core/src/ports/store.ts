@@ -13,9 +13,17 @@ export interface Store {
   close(): void;
 }
 
+/** 아직 에이전트에 전달되지 않은 지시입니다. `id`는 `message.user` 이벤트의 `id`입니다. */
+export interface PendingInput {
+  id: string;
+  text: string;
+}
+
 export interface Room {
   id: string;
   title: string;
+  /** `user`면 자동 제목으로 덮어쓰지 않습니다. */
+  titleSource: 'default' | 'auto' | 'user';
   status: RoomStatus;
   /** 마지막 이벤트의 순번입니다. 이벤트가 없으면 0입니다. */
   lastSeq: number;
@@ -26,9 +34,20 @@ export interface Room {
   connectorIds: string[];
   workspaceId?: string;
   model?: string;
+  /** 이전 대화를 이어 갈 때 쓰는 에이전트의 세션입니다. */
+  sessionId?: string;
+  pendingInputs: PendingInput[];
 }
 
-export type NewRoom = Omit<Room, 'lastSeq' | 'status'>;
+export type NewRoom = Omit<
+  Room,
+  'lastSeq' | 'status' | 'titleSource' | 'sessionId' | 'pendingInputs'
+>;
+
+/** 순번은 이벤트를 더할 때만 바뀝니다. `sessionId`를 `null`로 주면 지웁니다. */
+export type RoomChanges = Partial<
+  Omit<Room, 'id' | 'lastSeq' | 'workspaceId' | 'sessionId'> & { sessionId: string | null }
+>;
 
 /** 종류마다 따로 뺍니다. 그냥 `Omit`을 쓰면 공통 필드만 남습니다. */
 type WithoutPosition<T> = T extends unknown ? Omit<T, 'roomId' | 'seq'> : never;
@@ -38,16 +57,15 @@ export type NewRoomEvent = WithoutPosition<RoomEvent>;
 export interface RoomStore {
   /** 최근에 바뀐 방부터 돌려줍니다. */
   list(): Room[];
+  get(roomId: string): Room | undefined;
   create(room: NewRoom): void;
+  /** 이벤트 없이 방의 정보만 바꿉니다. 없는 방이면 `NOT_FOUND`입니다. */
+  update(roomId: string, changes: RoomChanges): void;
   /**
-   * 이벤트를 순서대로 더하고 방의 순번, 상태, 시각을 함께 바꿉니다. 모두 저장되거나 하나도 저장되지
+   * 이벤트를 순서대로 더하고 방의 순번과 `changes`를 함께 바꿉니다. 모두 저장되거나 하나도 저장되지
    * 않습니다. 없는 방이면 `NOT_FOUND`입니다.
    */
-  append(
-    roomId: string,
-    events: readonly NewRoomEvent[],
-    changes: { status: RoomStatus; updatedAt: number },
-  ): RoomEvent[];
+  append(roomId: string, events: readonly NewRoomEvent[], changes: RoomChanges): RoomEvent[];
   /** `afterSeq`보다 큰 이벤트를 순번대로 `limit`개까지 돌려줍니다. */
   eventsAfter(roomId: string, afterSeq: number, limit: number): RoomEvent[];
 }

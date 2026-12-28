@@ -39,7 +39,11 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     attachments: z.array(fileRefSchema),
     delivery: z.enum(['next', 'now']),
   }),
-  request('run.interrupt').extend({ roomId: uuidSchema, runId: uuidSchema }),
+  request('run.interrupt').extend({
+    roomId: uuidSchema,
+    /** 이미 끝난 실행을 멈추려던 요청이 다음 실행을 멈추지 않게 합니다. 대기 중이면 아직 없습니다. */
+    runId: uuidSchema.optional(),
+  }),
   request('approval.respond').extend({
     requestId: uuidSchema,
     decision: z.enum(['allow', 'deny']),

@@ -52,4 +52,10 @@ export const migrations: readonly string[] = [
     outcome TEXT
   ) STRICT;
   `,
+  // 2: 에이전트 실행에 필요한 방 정보
+  `
+  ALTER TABLE rooms ADD COLUMN title_source TEXT NOT NULL DEFAULT 'default';
+  ALTER TABLE rooms ADD COLUMN session_id TEXT;
+  ALTER TABLE rooms ADD COLUMN pending_inputs TEXT NOT NULL DEFAULT '[]';
+  `,
 ];

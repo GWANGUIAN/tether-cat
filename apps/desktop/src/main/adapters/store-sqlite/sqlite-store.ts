@@ -1,5 +1,11 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import { type AppSettings, appSettingsSchema, type Room, type Store } from '@tethercat/core';
+import {
+  type AppSettings,
+  appSettingsSchema,
+  type Room,
+  type RoomChanges,
+  type Store,
+} from '@tethercat/core';
 import {
   AppErrorException,
   createAppError,
@@ -31,6 +37,7 @@ const roomRow = z
   .object({
     id: z.string(),
     title: z.string(),
+    title_source: z.enum(['default', 'auto', 'user']),
     status: roomStatusSchema,
     last_seq: z.int(),
     updated_at: z.int(),
@@ -40,10 +47,13 @@ const roomRow = z
     connector_ids: json.pipe(z.array(z.string())),
     workspace_id: z.string().nullable(),
     model: z.string().nullable(),
+    session_id: z.string().nullable(),
+    pending_inputs: json.pipe(z.array(z.object({ id: z.string(), text: z.string() }))),
   })
   .transform((row): Room => ({
     id: row.id,
     title: row.title,
+    titleSource: row.title_source,
     status: row.status,
     lastSeq: row.last_seq,
     updatedAt: row.updated_at,
@@ -53,6 +63,8 @@ const roomRow = z
     connectorIds: row.connector_ids,
     ...(row.workspace_id !== null && { workspaceId: row.workspace_id }),
     ...(row.model !== null && { model: row.model }),
+    ...(row.session_id !== null && { sessionId: row.session_id }),
+    pendingInputs: row.pending_inputs,
   }));
 
 const deviceRow = z
@@ -87,9 +99,11 @@ export function createSqliteStore(db: DatabaseSync): Store {
          permission_mode, connector_ids, workspace_id, model)
        VALUES (?, ?, 'idle', 0, ?, ?, ?, ?, ?, ?, ?)`,
     ),
-    lastSeq: db.prepare('SELECT last_seq FROM rooms WHERE id = ?'),
+    room: db.prepare('SELECT * FROM rooms WHERE id = ?'),
     updateRoom: db.prepare(
-      'UPDATE rooms SET last_seq = ?, status = ?, updated_at = ? WHERE id = ?',
+      `UPDATE rooms SET title = ?, title_source = ?, status = ?, last_seq = ?, updated_at = ?,
+         pinned = ?, archived = ?, permission_mode = ?, connector_ids = ?, model = ?,
+         session_id = ?, pending_inputs = ? WHERE id = ?`,
     ),
     insertEvent: db.prepare('INSERT INTO events (room_id, seq, body) VALUES (?, ?, ?)'),
     eventsAfter: db.prepare(
@@ -116,9 +130,41 @@ export function createSqliteStore(db: DatabaseSync): Store {
       Object.fromEntries(all(sql.settings.all(), settingRow).map(({ key, value }) => [key, value])),
     );
 
+  const readRoom = (roomId: string): Room | undefined => all(sql.room.all(roomId), roomRow)[0];
+
+  /** 트랜잭션 안에서 부릅니다. 바꾸기 전의 방을 돌려줍니다. */
+  const changeRoom = (roomId: string, changes: RoomChanges, addedEvents = 0): Room => {
+    const room = readRoom(roomId);
+    if (!room) {
+      throw new AppErrorException(createAppError('NOT_FOUND', '채팅방을 찾지 못했습니다.'));
+    }
+    const next = { ...room, ...changes };
+    sql.updateRoom.run(
+      next.title,
+      next.titleSource,
+      next.status,
+      room.lastSeq + addedEvents,
+      next.updatedAt,
+      Number(next.pinned),
+      Number(next.archived),
+      next.permissionMode,
+      JSON.stringify(next.connectorIds),
+      next.model ?? null,
+      next.sessionId ?? null,
+      JSON.stringify(next.pendingInputs),
+      roomId,
+    );
+    return room;
+  };
+
   return {
     rooms: {
       list: () => all(sql.rooms.all(), roomRow),
+      get: readRoom,
+      update: (roomId, changes) =>
+        transaction(db, () => {
+          changeRoom(roomId, changes);
+        }),
       create: (room) => {
         sql.insertRoom.run(
           room.id,
@@ -132,20 +178,15 @@ export function createSqliteStore(db: DatabaseSync): Store {
           room.model ?? null,
         );
       },
-      append: (roomId, drafts, { status, updatedAt }) =>
+      append: (roomId, drafts, changes) =>
         transaction(db, () => {
-          const row = sql.lastSeq.get(roomId);
-          if (!row) {
-            throw new AppErrorException(createAppError('NOT_FOUND', '채팅방을 찾지 못했습니다.'));
-          }
-          const { last_seq: lastSeq } = z.object({ last_seq: z.int() }).parse(row);
+          const { lastSeq } = changeRoom(roomId, changes, drafts.length);
           const events = drafts.map((draft, index) =>
             roomEventSchema.parse({ ...draft, roomId, seq: lastSeq + index + 1 }),
           );
           for (const event of events) {
             sql.insertEvent.run(roomId, event.seq, JSON.stringify(event));
           }
-          sql.updateRoom.run(lastSeq + events.length, status, updatedAt, roomId);
           return events;
         }),
       eventsAfter: (roomId, afterSeq, limit) =>

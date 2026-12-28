@@ -1,5 +1,5 @@
 import { AppErrorException, createAppError, roomEventSchema } from '@tethercat/protocol';
-import type { Device, Room, Store, Workspace } from '../ports/store.js';
+import type { Device, Room, RoomChanges, Store, Workspace } from '../ports/store.js';
 import { appSettingsSchema } from '../settings/app-settings.js';
 
 /** 메모리에 저장합니다. 돌려준 값을 바꿔도 저장된 값은 바뀌지 않습니다. */
@@ -10,25 +10,44 @@ export function createMemoryStore(): Store {
   const devices = new Map<string, Device>();
   let settings = appSettingsSchema.parse({});
 
+  const changeRoom = (roomId: string, { sessionId, ...changes }: RoomChanges): Room => {
+    const room = rooms.get(roomId);
+    if (!room) {
+      throw new AppErrorException(createAppError('NOT_FOUND', '채팅방을 찾지 못했습니다.'));
+    }
+    const next: Room = { ...room, ...structuredClone(changes) };
+    if (sessionId === null) delete next.sessionId;
+    else if (sessionId !== undefined) next.sessionId = sessionId;
+    return next;
+  };
+
   return {
     rooms: {
       list: () =>
         structuredClone([...rooms.values()].toSorted((a, b) => b.updatedAt - a.updatedAt)),
+      get: (roomId) => structuredClone(rooms.get(roomId)),
       create: (room) => {
-        rooms.set(room.id, structuredClone({ ...room, status: 'idle', lastSeq: 0 }));
+        rooms.set(
+          room.id,
+          structuredClone({
+            ...room,
+            status: 'idle',
+            titleSource: 'default',
+            pendingInputs: [],
+            lastSeq: 0,
+          }),
+        );
         events.set(room.id, []);
       },
+      update: (roomId, changes) => void rooms.set(roomId, changeRoom(roomId, changes)),
       append: (roomId, drafts, changes) => {
-        const room = rooms.get(roomId);
-        const saved = events.get(roomId);
-        if (!room || !saved) {
-          throw new AppErrorException(createAppError('NOT_FOUND', '채팅방을 찾지 못했습니다.'));
-        }
+        const room = changeRoom(roomId, changes);
+        const saved = events.get(roomId) ?? [];
         const added = drafts.map((draft, index) =>
           roomEventSchema.parse({ ...draft, roomId, seq: room.lastSeq + index + 1 }),
         );
         saved.push(...added);
-        rooms.set(roomId, { ...room, ...changes, lastSeq: room.lastSeq + added.length });
+        rooms.set(roomId, { ...room, lastSeq: room.lastSeq + added.length });
         return structuredClone(added);
       },
       eventsAfter: (roomId, afterSeq, limit) =>

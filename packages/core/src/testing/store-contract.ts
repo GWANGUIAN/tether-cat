@@ -14,6 +14,8 @@ const newRoom = (changes: Partial<NewRoom> = {}): NewRoom => ({
   ...changes,
 });
 
+const initial = { status: 'idle', titleSource: 'default', pendingInputs: [], lastSeq: 0 };
+
 const message = (markdown: string): NewRoomEvent => ({
   type: 'message.assistant',
   id: randomUUID(),
@@ -53,9 +55,32 @@ export function describeStore(name: string, open: () => Store): void {
       store.rooms.create(older);
       store.rooms.create(newer);
       expect(store.rooms.list()).toEqual([
-        { ...newer, status: 'idle', lastSeq: 0 },
-        { ...older, status: 'idle', lastSeq: 0 },
+        { ...newer, ...initial },
+        { ...older, ...initial },
       ]);
+      expect(store.rooms.get(older.id)).toEqual({ ...older, ...initial });
+      expect(store.rooms.get(randomUUID())).toBeUndefined();
+    });
+
+    it('방의 정보만 바꾸고, 주지 않은 항목은 그대로 둡니다', () => {
+      const room = newRoom();
+      store.rooms.create(room);
+      const pendingInputs = [{ id: randomUUID(), text: '아직 전달되지 않은 지시' }];
+      store.rooms.update(room.id, { title: '여행', titleSource: 'user', sessionId: 's1' });
+      store.rooms.update(room.id, { pinned: true, model: 'haiku', pendingInputs });
+      const changed = {
+        ...room,
+        ...initial,
+        title: '여행',
+        titleSource: 'user',
+        pinned: true,
+        model: 'haiku',
+        pendingInputs,
+      };
+      expect(store.rooms.get(room.id)).toEqual({ ...changed, sessionId: 's1' });
+      store.rooms.append(room.id, [], { sessionId: null });
+      expect(store.rooms.get(room.id)).toEqual(changed);
+      expect(() => store.rooms.update(randomUUID(), { pinned: true })).toThrow(AppErrorException);
     });
 
     it('이벤트에 방마다 1부터 빈 번호 없이 순번을 매기고 방의 상태를 함께 바꿉니다', () => {
