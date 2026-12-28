@@ -10,7 +10,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { ContextMenu } from 'radix-ui';
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '../../lib/cn.js';
 import { IconButton } from '../icon-button.js';
 import { menuItemClass, menuSurfaceClass } from '../menu-style.js';
@@ -78,6 +78,15 @@ export function Composer({
   const hasContent = value.trim() !== '' || attachments.length > 0;
   const canSend = hasContent && !isUploading;
 
+  const input = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const element = input.current;
+    // 내용에 맞춰 늘어나는 CSS(field-sizing)를 모르는 아이폰에서는 높이를 직접 맞춥니다.
+    if (element?.value !== value || CSS.supports('field-sizing', 'content')) return;
+    element.style.height = 'auto';
+    element.style.height = `${String(element.scrollHeight)}px`;
+  }, [value]);
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!sendOnEnter || event.key !== 'Enter' || event.shiftKey) return;
     // 한글을 조합하는 중의 Enter는 글자를 확정할 뿐입니다. 229는 조합 중임을 알리는 옛 방식입니다.
@@ -113,6 +122,7 @@ export function Composer({
             />
           )}
           <textarea
+            ref={input}
             rows={1}
             aria-label={labels.input}
             placeholder={labels.placeholder}

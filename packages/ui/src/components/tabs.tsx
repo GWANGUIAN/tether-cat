@@ -12,6 +12,8 @@ export function TabsList({ className, ...props }: ComponentPropsWithRef<typeof P
         'relative isolate flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-control bg-surface-strong p-1 [scrollbar-width:none] [anchor-scope:--active-tab]',
         'before:absolute before:-z-10 before:rounded-control before:bg-raised before:shadow-thumb before:[position-anchor:--active-tab]',
         'before:[top:anchor(top)] before:[left:anchor(left)] before:[width:anchor-size(width)] before:[height:anchor-size(height)]',
+        // 아이폰은 iOS 26부터 앵커를 지원합니다. 그 전에는 미끄러지지 않고 고른 탭만 칠합니다.
+        'not-supports-[anchor-name:--a]:before:hidden',
         'before:transition-[left,width] before:duration-240 motion-reduce:before:transition-none',
         className,
       )}
@@ -29,6 +31,7 @@ export function TabsTrigger({
       className={cn(
         'focus-ring min-h-11 flex-1 rounded-control px-4.5 py-1.5 text-label font-semibold whitespace-nowrap text-text-muted transition-colors -outline-offset-2',
         'hover:text-text data-[state=active]:text-text data-[state=active]:[anchor-name:--active-tab]',
+        'not-supports-[anchor-name:--a]:data-[state=active]:bg-raised not-supports-[anchor-name:--a]:data-[state=active]:shadow-thumb',
         'disabled:cursor-not-allowed disabled:opacity-40',
         className,
       )}

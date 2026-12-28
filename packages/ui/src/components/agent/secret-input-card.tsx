@@ -32,6 +32,8 @@ export interface SecretInputCardProps {
   /** 값은 이 호출로 한 번만 나갑니다. 받은 쪽도 저장하거나 기록하지 않습니다. */
   onSubmit: (values: Record<string, string>) => void;
   onCancel: () => void;
+  /** 이 기기에서 값을 받지 않을 때 넣습니다. 입력란 대신 다른 방법을 안내합니다. */
+  elsewhere?: { text: string; label: string; onSelect: () => void };
   className?: string;
 }
 
@@ -49,6 +51,7 @@ export function SecretInputCard({
   labels,
   onSubmit,
   onCancel,
+  elsewhere,
   className,
 }: SecretInputCardProps) {
   const inputs = useRef(new Map<string, HTMLInputElement>());
@@ -86,7 +89,20 @@ export function SecretInputCard({
       className={className}
     >
       <p className="text-label">{reason}</p>
-      {isOpen && (
+      {isOpen && elsewhere && (
+        <>
+          <p className="text-label text-text-muted">{elsewhere.text}</p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <Button variant="secondary" className="flex-1" disabled={isDisabled} onClick={onCancel}>
+              {labels.cancel}
+            </Button>
+            <Button className="flex-1" disabled={isDisabled} onClick={elsewhere.onSelect}>
+              {elsewhere.label}
+            </Button>
+          </div>
+        </>
+      )}
+      {isOpen && !elsewhere && (
         <form noValidate autoComplete="off" onSubmit={submit} className="flex flex-col gap-3">
           {fields.map((field) => (
             <SecretField
