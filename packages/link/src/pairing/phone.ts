@@ -177,7 +177,8 @@ function failure(...args: Parameters<typeof createAppError>): AppErrorException 
 
 function toAppError(cause: unknown): AppErrorException {
   if (cause instanceof AppErrorException) return cause;
-  if (cause instanceof TransportRejectedError) return new AppErrorException(cause.appError);
+  // 연결 창이 닫힌 뒤입니다. 해제된 기기라는 원래 문구는 처음 연결하는 사람에게 맞지 않습니다.
+  if (cause instanceof TransportRejectedError) return pairingError('expired');
   if (cause instanceof LinkSecurityError) {
     return failure('PAIRING_FAILED', 'PC를 안전하게 확인하지 못했습니다. 새로 만들어 주세요.');
   }

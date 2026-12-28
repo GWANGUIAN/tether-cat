@@ -1,0 +1,21 @@
+{
+  "name": "@tethercat/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "vitest run",
+    "lint": "oxlint --config ../.oxlintrc.json --type-aware --deny-warnings",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@tethercat/client": "workspace:*",
+    "@tethercat/core": "workspace:*",
+    "@tethercat/link": "workspace:*",
+    "@tethercat/protocol": "workspace:*",
+    "@tethercat/relay": "workspace:*",
+    "@types/node": "^24.19.5",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

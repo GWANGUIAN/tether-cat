@@ -8,6 +8,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { findBundledExecutable } from '@tethercat/agent/bundled-executable';
+import {
+  createDeviceIdentity,
+  findPcByCode,
+  pairWithCode,
+  pairWithQr,
+  parsePairingQr,
+  PhoneLink,
+  type PhoneLinkState,
+  RelayClient,
+} from '@tethercat/link';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 import { appDir } from '../scripts/vite-config.ts';
 
@@ -73,6 +83,92 @@ const text = (page: Page, value: string) =>
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: join(screenshots, `${name}.png`), animations: 'disabled' });
 const step = (message: string) => console.log(`✔ ${message}`);
+
+/** 화면에 보인 코드와 QR로 가짜 폰을 연결하고 해제합니다. */
+async function checkPhones(page: Page): Promise<void> {
+  const relayUrl = `ws://127.0.0.1:${String(RELAY_PORT)}`;
+  await page.getByRole('button', { name: '폰', exact: true }).click();
+  await text(page, '연결한 폰이 없어요');
+  await shot(page, '4-devices-empty');
+
+  await page.getByRole('button', { name: '폰 연결', exact: true }).click();
+  await page.getByRole('img', { name: '폰 연결 QR' }).waitFor();
+  await shot(page, '4-pairing-qr');
+  await page.getByRole('button', { name: '카메라 대신 코드로 연결' }).click();
+  const shownCode = page.getByLabel(/^연결 코드/);
+  await shownCode.waitFor();
+  await shot(page, '4-pairing-code');
+  const code = (await shownCode.textContent())?.replaceAll(/\D/g, '') ?? '';
+  const first = createDeviceIdentity('코드로 연결한 폰');
+  const pcDeviceId = await findPcByCode(relayUrl, code);
+  const { connect } = new RelayClient({ relayUrl, pcDeviceId, identity: first });
+  await pairWithCode({
+    identity: first,
+    code,
+    pcDeviceId,
+    connect,
+    confirmDigits: async ({ digits }) => {
+      await text(page, digits);
+      await shot(page, '4-pairing-digits');
+      await page.getByRole('button', { name: '같아요' }).click();
+      return true;
+    },
+  });
+  await text(page, '연결했어요');
+  await shot(page, '4-pairing-done');
+  await page.getByRole('button', { name: '닫기' }).click();
+  await text(page, '코드로 연결한 폰');
+  step('화면의 코드와 확인 숫자로 폰을 연결합니다');
+
+  // QR은 화면에서 읽는 대신, 화면이 받은 것과 같은 요청으로 내용을 가져옵니다.
+  const offer: unknown = await page.evaluate(
+    `window.tethercat.startPairing({ kind: 'qr' }).then((result) => result.value.value)`,
+  );
+  const qr = parsePairingQr(String(offer));
+  assert(qr);
+  const second = createDeviceIdentity('QR로 연결한 폰');
+  const relayClient = new RelayClient({ relayUrl, pcDeviceId, identity: second });
+  const pc = await pairWithQr({ identity: second, qr, connect: relayClient.connect });
+  await assert.rejects(pairWithQr({ identity: second, qr, connect: relayClient.connect }));
+
+  const states: PhoneLinkState[] = [];
+  const reached = async (check: (state: PhoneLinkState) => boolean) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (states.some(check)) return;
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+    }
+    throw new Error(`폰의 상태: ${JSON.stringify(states)}`);
+  };
+  const phone = new PhoneLink({
+    identity: second,
+    pc,
+    connect: relayClient.connect,
+    cursors: {},
+    onStateChange: (state) => states.push(state),
+    onSnapshot: () => {},
+    onEvent: () => {},
+    onEphemeral: () => {},
+    onRoomStart: () => {},
+    log: () => {},
+  });
+  phone.start();
+  await reached(({ status }) => status === 'online');
+  await text(page, '지금 접속해 있어요');
+  await shot(page, '4-devices');
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'QR로 연결한 폰' })
+    .getByRole('button', { name: '해제' })
+    .click();
+  await shot(page, '4-device-revoke');
+  await page.getByRole('alertdialog').getByRole('button', { name: '해제' }).click();
+  await reached((state) => state.status === 'failed' && state.error.code === 'PAIRING_FAILED');
+  await page.getByText('QR로 연결한 폰').waitFor({ state: 'detached' });
+  phone.stop();
+  step('QR은 한 번만 쓸 수 있고, 해제한 폰은 바로 끊깁니다');
+}
 
 let relay = await startRelay();
 let current: ElectronApplication | undefined;
@@ -141,6 +237,8 @@ try {
   relay = await startRelay();
   await text(page, '연결됨');
   step('중계 서버가 끊겼다 돌아오면 저절로 다시 연결합니다');
+
+  await checkPhones(page);
 
   const folder = join(root, '세금 문서');
   mkdirSync(folder);

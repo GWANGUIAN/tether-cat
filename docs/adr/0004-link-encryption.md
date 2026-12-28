@@ -75,6 +75,6 @@ JavaScript에서는 상수 시간 실행과 메모리에서 키 지우기를 보
 |---|---|
 | Node 24.18 | 테스트 벡터와 `link` 전체 테스트 통과 |
 | Chromium 161, `crypto.subtle` 제거 | 테스트 벡터와 `link` 전체 테스트 통과. 이 PC에서 X25519 약 0.14ms, 암호화 약 320MB/s |
-| 안드로이드 WebView | **확인 못 함.** 기기와 에뮬레이터 이미지가 없음. S08에서 확인 |
+| 안드로이드 WebView 159 (갤럭시 Z 플립6) | 실제 앱으로 PC와 페어링, 암호화 통신, 재연결을 확인(S08) |
 
 WebCrypto를 쓰지 않으므로 WebView의 X25519 지원 여부에는 영향을 받지 않습니다. `BigInt`와 `crypto.getRandomValues`만 필요합니다. 다만 저장소의 컴파일 대상이 ES2023이라 `toSorted` 같은 함수 때문에 WebView 110 이상이 필요합니다.

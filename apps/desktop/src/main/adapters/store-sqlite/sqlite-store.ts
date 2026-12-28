@@ -74,6 +74,8 @@ const deviceRow = z
     link_public_key: z.instanceof(Uint8Array),
     signing_public_key: z.instanceof(Uint8Array),
     paired_at: z.int(),
+    last_seen_at: z.int().nullable(),
+    revoked_at: z.int().nullable(),
   })
   .transform((row) => ({
     id: row.id,
@@ -81,6 +83,8 @@ const deviceRow = z
     linkPublicKey: row.link_public_key,
     signingPublicKey: row.signing_public_key,
     pairedAt: row.paired_at,
+    ...(row.last_seen_at !== null && { lastSeenAt: row.last_seen_at }),
+    ...(row.revoked_at !== null && { revokedAt: row.revoked_at }),
   }));
 
 const eventRow = z.object({ body: json.pipe(roomEventSchema) }).transform((row) => row.body);
@@ -119,7 +123,11 @@ export function createSqliteStore(db: DatabaseSync): Store {
     deleteWorkspace: db.prepare('DELETE FROM workspaces WHERE id = ?'),
     devices: db.prepare('SELECT * FROM devices ORDER BY paired_at'),
     device: db.prepare('SELECT * FROM devices WHERE id = ?'),
-    saveDevice: db.prepare('INSERT OR REPLACE INTO devices VALUES (?, ?, ?, ?, ?)'),
+    saveDevice: db.prepare(
+      `INSERT OR REPLACE INTO devices
+         (id, name, link_public_key, signing_public_key, paired_at, last_seen_at, revoked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ),
     deleteDevice: db.prepare('DELETE FROM devices WHERE id = ?'),
     settings: db.prepare('SELECT key, value FROM settings'),
     saveSetting: db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)'),
@@ -204,8 +212,16 @@ export function createSqliteStore(db: DatabaseSync): Store {
     devices: {
       list: () => all(sql.devices.all(), deviceRow),
       get: (id) => all(sql.device.all(id), deviceRow)[0],
-      save: ({ id, name, linkPublicKey, signingPublicKey, pairedAt }) => {
-        sql.saveDevice.run(id, name, linkPublicKey, signingPublicKey, pairedAt);
+      save: ({ id, name, linkPublicKey, signingPublicKey, pairedAt, lastSeenAt, revokedAt }) => {
+        sql.saveDevice.run(
+          id,
+          name,
+          linkPublicKey,
+          signingPublicKey,
+          pairedAt,
+          lastSeenAt ?? null,
+          revokedAt ?? null,
+        );
       },
       delete: (id) => {
         sql.deleteDevice.run(id);

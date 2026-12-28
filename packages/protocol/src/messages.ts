@@ -171,6 +171,14 @@ export const pcMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type PcMessage = z.infer<typeof pcMessageSchema>;
 
+/** `room.create`의 결과입니다. */
+export const roomCreateResultSchema = z.object({ roomId: uuidSchema });
+export type RoomCreateResult = z.infer<typeof roomCreateResultSchema>;
+
+/** `room.history`의 결과입니다. `beforeSeq` 바로 앞까지의 이벤트를 순번대로 담습니다. */
+export const roomHistoryResultSchema = z.object({ events: z.array(receivedRoomEventSchema) });
+export type RoomHistoryResult = z.infer<typeof roomHistoryResultSchema>;
+
 function knownItems(items: unknown[]): Ephemeral[] {
   return items.flatMap((item) => {
     const parsed = ephemeralSchema.safeParse(item);

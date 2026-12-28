@@ -7,11 +7,20 @@ import {
   type PcLinkOptions,
   registerPc,
   RelayClient,
+  type RelayClientOptions,
   type RequestLedger,
 } from '@tethercat/link';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import {
+  AppErrorException,
+  createAppError,
+  type Ephemeral,
+  type Snapshot,
+} from '@tethercat/protocol';
 import type { WriteLog } from '../diagnostic-log.js';
 import { loadIdentity, saveIdentity } from './device-identity.js';
+import { DeviceService } from './device-service.js';
+import { PairingService } from './pairing-service.js';
+import type { RelayConnection } from './relay-connection.js';
 import { normalizeRelayUrl } from './relay-url.js';
 
 export type RelayStatus =
@@ -28,24 +37,32 @@ export interface RelayServiceOptions {
   /** 테스트에서 네트워크 없이 시험할 때 바꿉니다. */
   network?: {
     registerPc: typeof registerPc;
-    createLink: (options: PcLinkOptions) => Pick<PcLink, 'start' | 'stop' | 'reconnectNow'>;
+    createClient: (options: RelayClientOptions) => RelayConnection['client'];
+    createLink: (options: PcLinkOptions) => RelayConnection['link'];
   };
 }
 
 /** PC를 중계 서버에 등록하고 연결을 유지합니다. */
 export class RelayService {
+  readonly pairing: PairingService;
+  readonly devices: DeviceService;
   readonly #options: RelayServiceOptions;
   readonly #network: NonNullable<RelayServiceOptions['network']>;
   #status: RelayStatus = 'unregistered';
-  #link: Pick<PcLink, 'start' | 'stop' | 'reconnectNow'> | undefined;
+  #connection: RelayConnection | undefined;
   #registering = false;
 
   constructor(options: RelayServiceOptions) {
     this.#options = options;
     this.#network = options.network ?? {
       registerPc,
+      createClient: (clientOptions) => new RelayClient(clientOptions),
       createLink: (linkOptions) => new PcLink(linkOptions),
     };
+    const { store, log, onChange } = options;
+    const connection = () => (this.#status === 'connected' ? this.#connection : undefined);
+    this.pairing = new PairingService({ connection, log, onChange });
+    this.devices = new DeviceService({ devices: store.devices, connection, log, onChange });
   }
 
   get state(): { status: RelayStatus; url: string | null } {
@@ -79,7 +96,11 @@ export class RelayService {
     try {
       const identity = await this.#ensureIdentity();
       await this.#network.registerPc(url, input.key, identity);
-      this.#options.store.settings.update({ relayUrl: url });
+      const { settings } = this.#options.store;
+      const { relayUrl } = settings.get();
+      // 폰은 이전 중계 서버로만 접속하므로 다시 연결해야 합니다.
+      if (relayUrl !== null && relayUrl !== url) this.devices.forgetAll();
+      settings.update({ relayUrl: url });
       this.#options.log('relay.registered', { deviceId: identity.deviceId });
       this.#open(url, identity);
     } finally {
@@ -90,13 +111,26 @@ export class RelayService {
   /** 기다리지 않고 바로 다시 연결합니다. 절전에서 깨어났을 때도 부릅니다. */
   async reconnect(): Promise<void> {
     // 거부된 연결은 끝난 상태라 처음부터 다시 시작해야 합니다.
-    if (this.#link && this.#status !== 'rejected') this.#link.reconnectNow();
+    if (this.#connection && this.#status !== 'rejected') this.#connection.link.reconnectNow();
     else await this.start();
   }
 
   stop(): void {
-    this.#link?.stop();
-    this.#link = undefined;
+    this.#connection?.link.stop();
+    this.#connection = undefined;
+  }
+
+  /** 이벤트를 저장한 뒤 부릅니다. */
+  notifyEvents(roomId: string): void {
+    this.#connection?.link.notifyEvents(roomId);
+  }
+
+  sendEphemeral(item: Ephemeral): void {
+    this.#connection?.link.sendEphemeral(item);
+  }
+
+  sendSnapshot(snapshot: Snapshot): void {
+    this.#connection?.link.sendSnapshot(snapshot);
   }
 
   /** 서버에 등록하기 전에 저장합니다. 순서가 바뀌면 등록만 되고 키를 잃을 수 있습니다. */
@@ -118,45 +152,42 @@ export class RelayService {
     } catch (error) {
       throw error instanceof SecretStoreError ? encryptionUnavailable() : error;
     }
+    this.devices.forgetAll();
     return identity;
   }
 
   #open(url: string, identity: DeviceIdentity): void {
     this.stop();
-    const { store, ledger, handler, log } = this.#options;
-    const client = new RelayClient({ relayUrl: url, pcDeviceId: identity.deviceId, identity });
+    const { ledger, handler, log } = this.#options;
+    const client = this.#network.createClient({
+      relayUrl: url,
+      pcDeviceId: identity.deviceId,
+      identity,
+    });
     const link = this.#network.createLink({
       identity,
       connect: client.connect,
       handler,
       ledger,
-      findPhone: (id) => {
-        const device = store.devices.get(id);
-        return device && { ...device, deviceId: device.id };
-      },
-      // 폰 연결 화면은 S08에서 만듭니다. 그 전에는 새 폰을 받지 않습니다.
-      confirmDigits: async () => false,
+      findPhone: (id) => this.devices.find(id),
+      confirmDigits: this.pairing.confirmDigits,
+      onPairingAttempt: this.pairing.finishAttempt,
       register: async (phone) => {
         // 중계 서버가 받아들인 뒤에 저장합니다. 순서가 바뀌면 저장된 폰이 접속하지 못합니다.
         await client.registerPhone(phone);
-        store.devices.save({
-          id: phone.deviceId,
-          name: phone.name,
-          linkPublicKey: phone.linkPublicKey,
-          signingPublicKey: phone.signingPublicKey,
-          pairedAt: Date.now(),
-        });
+        this.devices.add(phone);
       },
-      onPhoneChange: (deviceId, online) => log('phone.presence', { deviceId, online }),
+      onPhoneChange: (deviceId, online) => this.devices.setOnline(deviceId, online),
       onRelayChange: ({ connected, error }) => {
         // 이미 바꾼 이전 연결의 알림은 무시합니다.
-        if (this.#link !== link) return;
+        if (this.#connection?.link !== link) return;
         if (error) log('relay.rejected', { code: error.code });
         this.#setStatus(connected ? 'connected' : error ? 'rejected' : 'disconnected');
+        if (connected) void this.devices.finishRevoking();
       },
       log: ({ event, ...fields }) => log(event, fields),
     });
-    this.#link = link;
+    this.#connection = { url, client, link };
     this.#setStatus('connecting');
     link.start();
   }

@@ -153,6 +153,9 @@ export function describeStore(name: string, open: () => Store): void {
       store.devices.save(device);
       expect(store.devices.get(device.id)).toEqual(device);
       expect(store.devices.list()).toEqual([device]);
+      const changed = { ...device, lastSeenAt: 5, revokedAt: 6 };
+      store.devices.save(changed);
+      expect(store.devices.list()).toEqual([changed]);
       store.devices.delete(device.id);
       expect(store.devices.get(device.id)).toBeUndefined();
     });

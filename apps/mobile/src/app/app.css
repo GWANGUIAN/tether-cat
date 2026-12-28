@@ -1,0 +1,10 @@
+@import '@tethercat/ui/styles.css';
+
+@source '..';
+
+/* 채팅은 화면 높이에 맞추고 안쪽 영역만 스크롤합니다. */
+html,
+body,
+#root {
+  height: 100%;
+}

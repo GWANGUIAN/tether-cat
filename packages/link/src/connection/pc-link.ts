@@ -35,6 +35,7 @@ export interface PcLinkOptions extends Pick<PcPairingOptions, 'confirmDigits' | 
   findPhone: (deviceId: string) => PairedPhone | undefined;
   onPhoneChange: (deviceId: string, online: boolean) => void;
   onRelayChange: (state: { connected: boolean; error?: AppError }) => void;
+  onPairingAttempt?: PcPairingOptions['onAttempt'];
   log: LinkLog;
   clock?: Clock;
   random?: () => number;
@@ -83,6 +84,7 @@ export class PcLink {
       send: (frame) => this.#transport.send(frame),
       confirmDigits: options.confirmDigits,
       register: options.register,
+      ...(options.onPairingAttempt && { onAttempt: options.onPairingAttempt }),
     });
   }
 

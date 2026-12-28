@@ -12,8 +12,8 @@
 | [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 완료 | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
 | [S05](sessions/S05.md) | 중계 서버 | S04 | 완료 | [8](https://github.com/GWANGUIAN/tether-cat/pull/8) |
 | [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 완료 | [13](https://github.com/GWANGUIAN/tether-cat/pull/13) |
-| [S07](sessions/S07.md) | 에이전트 엔진 | S06 | PR | [14](https://github.com/GWANGUIAN/tether-cat/pull/14) |
-| [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 대기 | |
+| [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 완료 | [14](https://github.com/GWANGUIAN/tether-cat/pull/14) |
+| [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | PR | [15](https://github.com/GWANGUIAN/tether-cat/pull/15) |
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 대기 | |
 | [S10](sessions/S10.md) | 진행·결과 화면 | S09 | 대기 | |
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 대기 | |
@@ -38,13 +38,20 @@
 
 | 세션 | 항목 | 확인에 필요한 것 |
 |---|---|---|
-| S02 | 실제 폰의 WebView에서 시트 끌기, 부드러운 모서리, 탭 표시, 시스템 글자 크기 200% | 안드로이드 폰(S08) |
-| S03 | 실제 폰에서 보내기 버튼 길게 누르기, TalkBack의 스트리밍 답변 읽기, 200단계 타임라인 펼치기 | 안드로이드 폰(S08) |
-| S04 | 실제 안드로이드 WebView에서 `link` 동작. 대신 `crypto.subtle`을 없앤 Chromium에서 전체 테스트를 통과함 | 안드로이드 폰이나 에뮬레이터(S08) |
+| S03 | 실제 폰에서 TalkBack의 스트리밍 답변 읽기 | 폰에서 TalkBack을 켜고 직접 듣기 |
+| S08 | 시스템 설정에서 글자 크기를 가장 크게 했을 때. 대신 임시 빌드로 WebView 글자를 200%로 키워 확인함 | 폰의 글자 크기 변경 |
 
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S08 (2026-12-28)
+
+- 폰의 데이터는 `@tethercat/client`의 `SyncClient`가 모두 관리합니다. 화면은 `getState()`와 방별 `session`만 읽고, 보낼 글은 `client.outbox.add()`로 넣습니다. 직접 요청을 보내면 끊겼을 때 글이 사라집니다.
+- 폰의 저장 형식을 바꾸면 `client`의 형식 버전을 올립니다. 캐시만 다시 받고 미전송함과 작성 중인 글은 남습니다.
+- `reconnectNow()`를 부르기 **전에** 상태를 바꿉니다. 부른 뒤에 바꾸면 재연결이 재연결을 부릅니다(통합 테스트가 찾은 버그).
+- 실제 폰에서 로컬 중계 서버로 시험하려면 `vite build --mode device`로 빌드하고 `adb reverse`로 포트를 잇습니다. 일반 빌드는 CSP가 `ws://`를 막습니다.
+- 중계 서버는 한 IP의 PC 등록을 5분에 10번으로 제한합니다. `e2e`에서는 파일마다 PC를 하나만 등록합니다.
 
 ### S07 (2026-12-28)
 

@@ -3,8 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ClaudeAccount } from '@tethercat/agent';
 import { FakeAgentRunner } from '@tethercat/core/testing';
-import type { DeviceIdentity, PcLinkOptions } from '@tethercat/link';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import {
+  createDeviceIdentity,
+  type DeviceIdentity,
+  type PcLinkOptions,
+  RelayRequestError,
+} from '@tethercat/link';
+import { AppErrorException, createAppError, type Snapshot } from '@tethercat/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootstrap } from '../src/main/bootstrap.js';
 import { DiagnosticLog } from '../src/main/diagnostic-log.js';
@@ -16,6 +21,7 @@ import { FakeEncryption } from './fake-encryption.js';
 
 const RELAY_URL = 'wss://relay.example.com';
 const REGISTRATION_KEY = 'registration-key-for-test';
+const QR_TEXT = 'tethercat://pair?secret-for-test';
 
 let root: string;
 let running: ReturnType<typeof startApp> | undefined;
@@ -39,6 +45,14 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
   const states: AppState[] = [];
   const registered: DeviceIdentity[] = [];
   const links: PcLinkOptions[] = [];
+  const sent: Snapshot[] = [];
+  /** 중계 서버에 보낸 요청입니다. */
+  const relayCalls: string[] = [];
+  const network: { online: boolean; codeTaken: number } = { online: true, codeTaken: 0 };
+  const call = async (name: string) => {
+    relayCalls.push(name);
+    if (!network.online) throw new RelayRequestError('DISCONNECTED');
+  };
   const picked: { path: string | undefined } = { path: undefined };
   const claude: { account: ClaudeAccount } = { account: { signedIn: false } };
   let launchAtLogin = false;
@@ -81,9 +95,31 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
           }
           registered.push(identity);
         },
+        createClient: () => ({
+          connect: () => Promise.reject(new Error('쓰지 않습니다.')),
+          registerPhone: ({ deviceId }) => call(`register ${deviceId}`),
+          revokeDevice: (deviceId) => call(`revoke ${deviceId}`),
+          openPairing: async (code) => {
+            await call(`open ${code ?? 'qr'}`);
+            if (code !== undefined && network.codeTaken-- > 0) {
+              throw new RelayRequestError('CODE_UNAVAILABLE');
+            }
+          },
+          closePairing: () => call('close'),
+        }),
         createLink: (options) => {
           links.push(options);
+          let codes = 0;
           return {
+            notifyEvents: () => {},
+            sendEphemeral: () => {},
+            sendSnapshot: (snapshot) => sent.push(snapshot),
+            disconnectPhone: (id) => options.onPhoneChange(id, false),
+            pairing: {
+              createQr: () => ({ text: QR_TEXT, expiresAt: 1 }),
+              createCode: () => ({ code: `1234567${++codes}`, expiresAt: 1 }),
+              cancel: () => {},
+            },
             start: () => options.onRelayChange({ connected: true }),
             stop: () => {},
             reconnectNow: () => {},
@@ -99,6 +135,9 @@ function startApp(encryption = new FakeEncryption(), devTools = true) {
     states,
     registered,
     links,
+    sent,
+    relayCalls,
+    network,
     picked,
     claude,
     invoke: (method: IpcMethod, input?: unknown) =>
@@ -227,6 +266,124 @@ describe('중계 서버 등록', () => {
   });
 });
 
+describe('폰 연결', () => {
+  const phone = createDeviceIdentity('내 폰');
+  const paired = {
+    deviceId: phone.deviceId,
+    name: phone.name,
+    linkPublicKey: phone.linkKeys.publicKey,
+    signingPublicKey: phone.signingKeys.publicKey,
+  };
+  const startConnected = async () => {
+    const app = await restart();
+    await app.invoke('registerRelay', register);
+    const [link] = app.links;
+    if (!link) throw new Error('연결을 만들지 않았습니다.');
+    const pair = async () => {
+      await link.register(paired);
+      link.onPairingAttempt?.({ phone: paired, offer: 'used' });
+    };
+    return { app, link, pair };
+  };
+
+  it('QR의 내용은 요청한 화면에만 돌려주고 상태와 로그에 넣지 않습니다', async () => {
+    const { app, pair } = await startConnected();
+    expect(await app.invoke('startPairing', { kind: 'qr' })).toEqual({
+      ok: true,
+      value: { kind: 'qr', value: QR_TEXT, expiresAt: 1 },
+    });
+    expect((await app.state()).pairing).toEqual({ status: 'waiting' });
+    await pair();
+    expect(await app.state()).toMatchObject({
+      pairing: { status: 'ended', result: 'paired', phoneName: '내 폰' },
+      devices: [{ id: phone.deviceId, name: '내 폰', online: false, lastSeenAt: null }],
+    });
+    expect(app.relayCalls).toEqual(['open qr', `register ${phone.deviceId}`, 'close']);
+    const log = readFileSync(join(app.dataDir, 'logs', 'desktop.log'), 'utf8');
+    expect(JSON.stringify(app.states) + log).not.toContain('secret-for-test');
+  });
+
+  it('이미 쓰는 코드면 새 코드로 다시 엽니다', async () => {
+    const { app } = await startConnected();
+    app.network.codeTaken = 1;
+    expect(await app.invoke('startPairing', { kind: 'code' })).toMatchObject({
+      value: { value: '12345672' },
+    });
+    expect(app.relayCalls).toEqual(['open 12345671', 'open 12345672']);
+  });
+
+  it('화면에 보이던 숫자에 답했을 때만 연결을 허락합니다', async () => {
+    const { app, link } = await startConnected();
+    await app.invoke('startPairing', { kind: 'code' });
+    const answer = link.confirmDigits({ phoneName: '내 폰', digits: '123456' });
+    expect((await app.state()).pairing).toMatchObject({ status: 'confirm', digits: '123456' });
+    await app.invoke('answerPairing', { digits: '999999', matches: true });
+    expect((await app.state()).pairing).toMatchObject({ answered: false });
+    await app.invoke('answerPairing', { digits: '123456', matches: true });
+    await expect(answer).resolves.toBe(true);
+
+    const cancelled = link.confirmDigits({ phoneName: '내 폰', digits: '654321' });
+    await app.invoke('cancelPairing');
+    await expect(cancelled).resolves.toBe(false);
+    expect((await app.state()).pairing).toEqual({ status: 'idle' });
+  });
+
+  it('틀린 코드에는 계속 기다리고, 여러 번 틀리면 막습니다', async () => {
+    const { app, link } = await startConnected();
+    await app.invoke('startPairing', { kind: 'code' });
+    link.onPairingAttempt?.({ phone: undefined, offer: 'active' });
+    expect((await app.state()).pairing).toEqual({ status: 'waiting' });
+    link.onPairingAttempt?.({ phone: undefined, offer: 'too_many_failures' });
+    expect((await app.state()).pairing).toMatchObject({ result: 'too_many_failures' });
+    expect(app.relayCalls.at(-1)).toBe('close');
+  });
+
+  it('중계 서버에 연결되지 않으면 만들지 않습니다', async () => {
+    const app = await restart();
+    expect(await app.invoke('startPairing', { kind: 'qr' })).toMatchObject({
+      ok: false,
+      error: { code: 'PC_OFFLINE' },
+    });
+  });
+
+  it('해제한 폰은 바로 막고, 중계 서버에는 다시 접속했을 때라도 알립니다', async () => {
+    const { app, link, pair } = await startConnected();
+    await pair();
+    link.onPhoneChange(phone.deviceId, true);
+    expect((await app.state()).devices).toMatchObject([{ online: true }]);
+    expect(link.findPhone(phone.deviceId)).toMatchObject({ deviceId: phone.deviceId });
+
+    app.network.online = false;
+    await app.invoke('revokeDevice', { id: phone.deviceId });
+    expect((await app.state()).devices).toEqual([]);
+    expect(link.findPhone(phone.deviceId)).toBeUndefined();
+
+    const next = await restart();
+    await vi.waitFor(() => expect(next.relayCalls).toEqual([`revoke ${phone.deviceId}`]));
+    await vi.waitFor(() => expect(next.store.devices.list()).toEqual([]));
+  });
+
+  it('다른 중계 서버에 등록하면 이전 폰을 잊습니다', async () => {
+    const { app, pair } = await startConnected();
+    await pair();
+    await app.invoke('registerRelay', register);
+    expect((await app.state()).devices).toHaveLength(1);
+    await app.invoke('registerRelay', { ...register, url: 'wss://other.example.com' });
+    expect((await app.state()).devices).toEqual([]);
+  });
+
+  it('폰의 요청을 실행하고 바뀐 방 목록을 폰에 알립니다', async () => {
+    const { app, link } = await startConnected();
+    const created = await link.handler.execute(
+      { id: phone.deviceId, type: 'room.create', permissionMode: 'ask', connectorIds: [] },
+      { deviceId: phone.deviceId },
+    );
+    const [room] = app.store.rooms.list();
+    expect(created).toEqual({ roomId: room?.id });
+    await vi.waitFor(() => expect(app.sent.at(-1)?.rooms).toMatchObject([{ id: room?.id }]));
+  });
+});
+
 describe('폴더와 설정', () => {
   it('다시 켜도 남아 있고, 사라진 폴더는 표시합니다', async () => {
     const folder = join(root, '문서');
@@ -327,6 +484,9 @@ describe('IPC', () => {
     ['registerRelay', undefined],
     ['registerRelay', { url: RELAY_URL }],
     ['registerRelay', { ...register, extra: true }],
+    ['startPairing', { kind: 'nfc' }],
+    ['answerPairing', { matches: true }],
+    ['revokeDevice', { id: 'all' }],
     ['loginClaude', { mode: 'other' }],
     ['addWorkspace', { path: 'C:\\Windows' }],
     ['updateWorkspace', { id: '../../x', name: 'a' }],

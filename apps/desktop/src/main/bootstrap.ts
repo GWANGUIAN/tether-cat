@@ -3,11 +3,13 @@ import { homedir, hostname } from 'node:os';
 import { ClaudeAuth, type ClaudeCli, createClaudeCli, createClaudeRunner } from '@tethercat/agent';
 import {
   type AgentRunner,
+  createPhoneRequests,
   findRoomFolder,
   RoomService,
   systemClock,
   WorkspaceService,
 } from '@tethercat/core';
+import type { RoomEvent } from '@tethercat/protocol';
 import type { AppState } from '../shared/app-state.js';
 import { type Encryption, FileSecretStore } from './adapters/secrets-windows/file-secret-store.js';
 import { nodeFolderLookup } from './adapters/node-folder-lookup.js';
@@ -20,7 +22,6 @@ import { DevChat } from './dev/dev-chat.js';
 import type { DiagnosticLog } from './diagnostic-log.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import type { DataPaths } from './paths.js';
-import { createPhoneHandler } from './relay/phone-handler.js';
 import { RelayService, type RelayServiceOptions } from './relay/relay-service.js';
 import type { DesktopShell } from './shell/desktop-shell.js';
 import { StatePublisher } from './state-publisher.js';
@@ -71,7 +72,7 @@ export function bootstrap({
         account: account.status,
         login: login.phase === 'ended' ? login.result : login.phase,
       });
-      publisher.changed();
+      stateChanged();
     },
   });
 
@@ -102,6 +103,8 @@ export function bootstrap({
       }),
     onEvent: (event) => {
       devChat?.onEvent(event);
+      relay.notifyEvents(event.roomId);
+      if (changesRoomList(event)) snapshots.changed();
       if (event.type !== 'run.finished') return;
       const { roomId, runId, status, durationMs, stepCount, error } = event;
       log.write('run.finished', {
@@ -116,21 +119,42 @@ export function bootstrap({
         claude.refresh().catch((failure: unknown) => log.writeError('claude.failed', failure));
       }
     },
-    onEphemeral: (item) => devChat?.onEphemeral(item),
+    onEphemeral: (item) => {
+      devChat?.onEphemeral(item);
+      relay.sendEphemeral(item);
+    },
     onError: (error) => log.writeError('run.failed', error),
   });
   const devChat = devTools ? new DevChat(rooms, store.rooms) : undefined;
+
+  const phone = createPhoneRequests({
+    pcName,
+    store,
+    rooms,
+    isClaudeReady: () => claude.state.account.status === 'signed_in',
+  });
+  /** 방 목록과 PC 상태가 바뀔 때마다 연결된 폰에 알립니다. */
+  const snapshots = new StatePublisher(
+    phone.snapshot,
+    (snapshot) => relay.sendSnapshot(snapshot),
+    (error) => log.writeError('snapshot.failed', error),
+  );
 
   const relay = new RelayService({
     pcName,
     store,
     secrets: new FileSecretStore(paths.secrets, encryption),
     ledger: createSqliteRequestLedger(db),
-    handler: createPhoneHandler({
-      pcName,
-      store,
-      isClaudeReady: () => claude.state.account.status === 'signed_in',
-    }),
+    handler: {
+      ...phone,
+      execute: async (request) => {
+        try {
+          return await phone.execute(request);
+        } finally {
+          snapshots.changed();
+        }
+      },
+    },
     log: log.write,
     onChange: () => publisher.changed(),
     ...(overrides.network && { network: overrides.network }),
@@ -140,6 +164,8 @@ export function bootstrap({
     buildAppState({
       app: { version, pcName, devTools },
       relay: relay.state,
+      devices: relay.devices.list(),
+      pairing: relay.pairing.state,
       claude: claude.state,
       workspaces: await workspaces.list(),
       settings: store.settings.get(),
@@ -148,6 +174,10 @@ export function bootstrap({
   const publisher = new StatePublisher(readState, onState, (error) =>
     log.writeError('state.failed', error),
   );
+  const stateChanged = () => {
+    publisher.changed();
+    snapshots.changed();
+  };
 
   return {
     store,
@@ -164,7 +194,7 @@ export function bootstrap({
       devChat,
     }),
     /** 화면의 요청을 처리한 뒤 부릅니다. */
-    stateChanged: publisher.changed,
+    stateChanged,
     start: async (): Promise<void> => {
       // 폰이 연결되기 전에 지난번에 끝내지 못한 작업부터 정리합니다.
       rooms.recover();
@@ -172,12 +202,25 @@ export function bootstrap({
     },
     stop: async (): Promise<void> => {
       publisher.stop();
+      snapshots.stop();
       await rooms.stop();
       relay.stop();
       await claude.cancelLogin();
       store.close();
     },
   };
+}
+
+/** 폰의 방 목록에 보이는 것이 바뀌는 이벤트입니다. 단계마다 목록 전체를 보내지 않습니다. */
+function changesRoomList({ type }: RoomEvent): boolean {
+  return (
+    type === 'message.user' ||
+    type === 'run.started' ||
+    type === 'run.finished' ||
+    type === 'room.renamed' ||
+    type === 'request.resolved' ||
+    type.endsWith('.requested')
+  );
 }
 
 export type DesktopApp = ReturnType<typeof bootstrap>;

@@ -10,8 +10,11 @@ export interface Transport {
 
 export interface TransportHandlers {
   onFrame(frame: Frame): void;
-  /** 연결된 뒤 끊기면 한 번 부릅니다. `close()`를 직접 불렀을 때는 부르지 않아도 됩니다. */
-  onClose(): void;
+  /**
+   * 연결된 뒤 끊기면 한 번 부릅니다. `close()`를 직접 불렀을 때는 부르지 않아도 됩니다. 다시 시도해도
+   * 소용없는 이유로 끊겼으면 `TransportRejectedError`를 넘깁니다.
+   */
+  onClose(error?: Error): void;
 }
 
 /** 연결하지 못하면 거부합니다. 다시 시도해도 소용없으면 `TransportRejectedError`를 던집니다. */

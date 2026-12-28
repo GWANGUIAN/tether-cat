@@ -5,6 +5,8 @@ import type { AppState } from '../shared/app-state.js';
 interface StateSources {
   app: AppState['app'];
   relay: AppState['relay'];
+  devices: AppState['devices'];
+  pairing: AppState['pairing'];
   claude: ClaudeAuthState;
   workspaces: WorkspaceView[];
   settings: AppSettings;
@@ -12,10 +14,12 @@ interface StateSources {
 }
 
 export function buildAppState(sources: StateSources): AppState {
-  const { app, relay, claude, workspaces, settings, launchAtLogin } = sources;
+  const { app, relay, devices, pairing, claude, workspaces, settings, launchAtLogin } = sources;
   return {
     app,
     relay,
+    devices,
+    pairing,
     claude,
     workspaces: workspaces.map(({ id, name, path, permissionMode, missing }) => ({
       id,

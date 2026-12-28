@@ -5,3 +5,6 @@ pnpm-lock.yaml
 dist/
 release/
 .turbo/
+# cap sync가 웹 파일과 설정을 복사해 넣는 곳입니다.
+apps/mobile/android/app/src/main/assets/
+apps/mobile/android/capacitor-cordova-android-plugins/

@@ -26,6 +26,35 @@ export const appStateSchema = z.object({
     ]),
     url: z.string().nullable(),
   }),
+  /** 연결한 폰입니다. 해제한 폰은 없습니다. */
+  devices: z.array(
+    z.object({
+      id: uuidSchema,
+      name: z.string(),
+      pairedAt: z.int(),
+      /** 연결한 뒤 한 번도 접속하지 않았으면 `null`입니다. */
+      lastSeenAt: z.int().nullable(),
+      online: z.boolean(),
+    }),
+  ),
+  /** 폰 연결 화면의 진행 상태입니다. QR의 내용과 코드는 비밀 값이라 넣지 않습니다. */
+  pairing: z.discriminatedUnion('status', [
+    z.object({ status: z.literal('idle') }),
+    z.object({ status: z.literal('waiting') }),
+    /** 코드로 연결할 때 폰의 숫자와 같은지 사용자가 확인해야 합니다. */
+    z.object({
+      status: z.literal('confirm'),
+      phoneName: z.string(),
+      digits: z.string(),
+      /** PC에서는 답했고 폰의 답을 기다립니다. */
+      answered: z.boolean(),
+    }),
+    z.object({
+      status: z.literal('ended'),
+      result: z.enum(['paired', 'failed', 'expired', 'too_many_failures']),
+      phoneName: z.string().optional(),
+    }),
+  ]),
   claude: z.object({
     account: z.object({
       status: z.enum(['checking', 'signed_out', 'signed_in', 'unavailable']),

@@ -4,6 +4,7 @@ import {
   createAppError,
   emptyRoomState,
   type Ephemeral,
+  type PendingRequest,
   type PermissionMode,
   reduceRoom,
   type RoomEvent,
@@ -63,12 +64,17 @@ export class RoomService {
   readonly #active = new Map<string, ActiveRun>();
   /** 자리가 나기를 기다리는 방입니다. 먼저 온 순서입니다. */
   readonly #queue: string[] = [];
+  /** 답을 기다리는 요청입니다. 기다리는 작업이 메모리에만 있으므로 함께 메모리에 둡니다. */
+  readonly #pending = new Map<string, PendingRequest>();
   #stopped = false;
 
   constructor(options: RoomServiceOptions) {
     this.#options = options;
     this.#rooms = options.rooms;
-    this.#log = new RoomLog(options.rooms, options.clock, options.onEvent);
+    this.#log = new RoomLog(options.rooms, options.clock, (event) => {
+      this.#trackPending(event);
+      options.onEvent(event);
+    });
   }
 
   /** 앱이 갑자기 꺼져 남은 작업을 중단된 것으로 정리합니다. 저절로 다시 실행하지 않습니다. */
@@ -156,6 +162,11 @@ export class RoomService {
     this.#finishWithoutRun(roomId, {});
   }
 
+  /** 사용자의 답을 기다리는 요청입니다. 먼저 온 순서입니다. */
+  pendingRequests(): PendingRequest[] {
+    return [...this.#pending.values()];
+  }
+
   /** 이미 처리했거나 기다리지 않는 요청이면 `REQUEST_EXPIRED`입니다. */
   respondToApproval(requestId: string, decision: 'allow' | 'deny'): void {
     const outcome = decision === 'allow' ? 'allowed' : 'denied';
@@ -172,6 +183,18 @@ export class RoomService {
     const running = [...this.#active.values()];
     for (const run of running) run.stop('shutdown');
     await Promise.all(running.map((run) => run.finished));
+  }
+
+  #trackPending(event: RoomEvent): void {
+    if (
+      event.type === 'approval.requested' ||
+      event.type === 'question.requested' ||
+      event.type === 'secret.requested'
+    ) {
+      this.#pending.set(event.requestId, event);
+    } else if (event.type === 'request.resolved') {
+      this.#pending.delete(event.requestId);
+    }
   }
 
   #startNext(): void {

@@ -6,6 +6,11 @@ export {
   defineAgentTool,
 } from './agent/agent-tool.js';
 export { checkPeerVersion, type PeerVersionResult } from './check-peer-version.js';
+export {
+  createPhoneRequests,
+  type ExecutablePhoneRequest,
+  type PhoneRequestsOptions,
+} from './phone/phone-requests.js';
 export type {
   AgentEvent,
   AgentInput,

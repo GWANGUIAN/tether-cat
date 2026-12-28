@@ -22,7 +22,7 @@ const testCode = [
 
 /** 플랫폼에 묶인 모듈입니다. Node 내장 모듈은 `dependencyTypes: ['core']`로 따로 찾습니다. */
 const platform = external(
-  'electron|@electron|@capacitor|@capacitor-community|react-native|cloudflare:workers',
+  'electron|@electron|@capacitor|@capacitor-community|@aparajita|react-native|cloudflare:workers',
 );
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -152,6 +152,16 @@ export default {
       severity: 'error',
       from: { path: '^(packages|apps)/', pathNot: ['^packages/browser/', ...testCode] },
       to: { path: external('playwright[^/]*|@playwright') },
+    },
+    {
+      name: 'capacitor-only-in-mobile-platform',
+      comment: 'Capacitor 플러그인은 폰 앱의 platform 폴더에서만 씁니다.',
+      severity: 'error',
+      from: {
+        path: '^(packages|apps|e2e)/',
+        pathNot: ['^apps/mobile/src/platform/', '^apps/mobile/capacitor\\.config\\.ts$'],
+      },
+      to: { path: external('@capacitor|@capacitor-community|@aparajita') },
     },
     {
       name: 'relay-only-uses-relay-entries',

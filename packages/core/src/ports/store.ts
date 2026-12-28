@@ -96,6 +96,10 @@ export interface Device {
   linkPublicKey: Uint8Array;
   signingPublicKey: Uint8Array;
   pairedAt: number;
+  /** 마지막으로 연결돼 있던 시각입니다. 연결한 적이 없으면 없습니다. */
+  lastSeenAt?: number;
+  /** 해제했지만 중계 서버에는 아직 알리지 못했습니다. 이 폰의 연결은 받지 않습니다. */
+  revokedAt?: number;
 }
 
 export interface DeviceStore {

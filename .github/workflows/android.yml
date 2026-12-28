@@ -1,0 +1,51 @@
+name: Android
+
+# 폰 앱에 들어가는 코드가 바뀔 때만 빌드합니다. 서명한 릴리스는 S18에서 만듭니다.
+on:
+  pull_request:
+    paths: &paths
+      - apps/mobile/**
+      - packages/protocol/**
+      - packages/link/**
+      - packages/client/**
+      - packages/ui/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - .node-version
+      - .github/workflows/android.yml
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 러너에 설치된 JDK 25를 씁니다. 개발 PC의 Android Studio와 같은 버전입니다.
+      - run: echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+      # 캐시 키가 저장소의 Gradle 파일로만 정해지도록 node_modules를 설치하기 전에 실행합니다.
+      # 여기서는 서명 키와 비밀번호를 쓰지 않으므로 캐시에도 들어가지 않습니다.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tethercat/mobile android:debug

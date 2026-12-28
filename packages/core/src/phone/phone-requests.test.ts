@@ -1,0 +1,163 @@
+import { randomUUID } from 'node:crypto';
+import {
+  AppErrorException,
+  roomCreateResultSchema,
+  roomHistoryResultSchema,
+  snapshotSchema,
+} from '@tethercat/protocol';
+import { expect, it } from 'vitest';
+import { z } from 'zod';
+import { defineAgentTool } from '../agent/agent-tool.js';
+import { RoomService } from '../rooms/room-service.js';
+import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
+import { FakeClock } from '../testing/fake-clock.js';
+import { createMemoryStore } from '../testing/memory-store.js';
+import { createPhoneRequests, type ExecutablePhoneRequest } from './phone-requests.js';
+
+const deleteFile = defineAgentTool({
+  name: 'delete_file',
+  description: '파일을 지웁니다.',
+  inputSchema: z.object({}),
+  kind: 'file',
+  risk: 'delete',
+  label: () => '파일을 지우는 중',
+  execute: async () => ({ text: '지웠습니다.' }),
+});
+
+function setUp(script: FakeScript = echoScript) {
+  const store = createMemoryStore();
+  const clock = new FakeClock();
+  const rooms = new RoomService({
+    rooms: store.rooms,
+    runner: new FakeAgentRunner({ script, clock }),
+    clock,
+    tools: [deleteFile],
+    findFolder: async () => 'C:\\work',
+    onEvent: () => {},
+    onEphemeral: () => {},
+    onError: () => {},
+  });
+  const phone = createPhoneRequests({ pcName: 'PC', store, rooms, isClaudeReady: () => true });
+  const create = async () =>
+    roomCreateResultSchema.parse(
+      await phone.execute({
+        id: randomUUID(),
+        type: 'room.create',
+        permissionMode: 'ask',
+        connectorIds: [],
+      }),
+    ).roomId;
+  const send = async (roomId: string, text: string) => {
+    const id = randomUUID();
+    await phone.execute({
+      id,
+      type: 'message.send',
+      roomId,
+      text,
+      attachments: [],
+      delivery: 'next',
+    });
+    await clock.advance(0);
+    return id;
+  };
+  return { store, phone, create, send, clock };
+}
+
+const codeOf = async (work: Promise<unknown>) => {
+  const error = await work.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  return error instanceof AppErrorException ? error.appError.code : error;
+};
+
+it('방을 만들어 실행하고, 폰이 자신의 메시지를 요청 ID로 알아보게 합니다', async () => {
+  const { phone, store, create, send } = setUp();
+  const roomId = await create();
+  const requestId = await send(roomId, '안녕');
+  expect(store.rooms.eventsAfter(roomId, 0, 1)).toMatchObject([
+    { type: 'message.user', text: '안녕', clientMessageId: requestId },
+  ]);
+  const snapshot = await phone.snapshot();
+  expect(snapshotSchema.strict().parse(snapshot).rooms).toMatchObject([
+    { id: roomId, title: '만든 제목', status: 'done', lastSeq: 5 },
+  ]);
+  expect(JSON.stringify(snapshot)).not.toMatch(/sessionId|pendingInputs|titleSource/);
+});
+
+it('이전 기록은 요청한 순번 바로 앞까지 이어서 줍니다', async () => {
+  const { phone, create, send } = setUp();
+  const roomId = await create();
+  await send(roomId, '하나');
+  const seqs = async (beforeSeq: number, limit: number) =>
+    roomHistoryResultSchema
+      .parse(
+        await phone.execute({ id: randomUUID(), type: 'room.history', roomId, beforeSeq, limit }),
+      )
+      .events.map(({ seq }) => seq);
+  expect(await seqs(6, 2)).toEqual([4, 5]);
+  expect(await seqs(4, 500)).toEqual([1, 2, 3]);
+  expect(await seqs(1, 50)).toEqual([]);
+});
+
+it('기다리는 승인을 상태에 넣고, 답하면 뺍니다', async () => {
+  const { phone, create, send, clock } = setUp(async (turn) => {
+    await turn.useTool('delete_file', {});
+  });
+  const roomId = await create();
+  await send(roomId, '지워 줘');
+  const [request] = (await phone.snapshot()).pendingRequests;
+  expect(request).toMatchObject({ type: 'approval.requested', roomId, risk: 'delete' });
+  const answer: ExecutablePhoneRequest = {
+    id: randomUUID(),
+    type: 'approval.respond',
+    requestId: request?.requestId ?? '',
+    decision: 'deny',
+  };
+  await phone.execute(answer);
+  await clock.advance(0);
+  expect((await phone.snapshot()).pendingRequests).toEqual([]);
+  expect(await codeOf(phone.execute(answer))).toBe('REQUEST_EXPIRED');
+});
+
+it('중단하면 기다리던 승인도 상태에서 사라집니다', async () => {
+  const { phone, create, send, clock } = setUp(async (turn) => {
+    await turn.useTool('delete_file', {});
+  });
+  const roomId = await create();
+  await send(roomId, '지워 줘');
+  const stopping = phone.execute({ id: randomUUID(), type: 'run.interrupt', roomId });
+  await clock.advance(0);
+  await stopping;
+  expect((await phone.snapshot()).pendingRequests).toEqual([]);
+});
+
+it('없는 방과 폴더, 아직 만들지 않은 기능을 오류로 알립니다', async () => {
+  const { phone, create } = setUp();
+  const id = randomUUID();
+  const missing = randomUUID();
+  expect(
+    await codeOf(phone.execute({ id, type: 'room.update', roomId: missing, pinned: true })),
+  ).toBe('NOT_FOUND');
+  expect(
+    await codeOf(
+      phone.execute({ id, type: 'room.history', roomId: missing, beforeSeq: 5, limit: 1 }),
+    ),
+  ).toBe('NOT_FOUND');
+  expect(
+    await codeOf(
+      phone.execute({
+        id,
+        type: 'room.create',
+        workspaceId: missing,
+        permissionMode: 'ask',
+        connectorIds: [],
+      }),
+    ),
+  ).toBe('NOT_FOUND');
+  expect(
+    await codeOf(
+      phone.execute({ id, type: 'browser.watch', roomId: await create(), enabled: true }),
+    ),
+  ).toBe('INTERNAL');
+});

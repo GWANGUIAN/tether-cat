@@ -1,0 +1,144 @@
+import { createPhoneRequests, type Device, RoomService, systemClock } from '@tethercat/core';
+import { createMemoryStore, FakeAgentRunner } from '@tethercat/core/testing';
+import { createDeviceIdentity, PcLink, registerPc, RelayClient } from '@tethercat/link';
+import { MemoryRequestLedger } from '@tethercat/link/testing';
+import { REGISTRATION_KEY } from './relay-process.js';
+
+/**
+ * PC에 남아 있는 것입니다. PC 앱을 껐다 켜도 그대로입니다. 중계 서버가 등록 횟수를 제한하므로
+ * 시험 파일마다 한 번만 만듭니다.
+ */
+export async function installPc(relayUrl: string) {
+  const identity = createDeviceIdentity('시험 PC');
+  await registerPc(relayUrl, REGISTRATION_KEY, identity);
+  return {
+    relayUrl,
+    identity,
+    store: createMemoryStore(),
+    ledger: new MemoryRequestLedger(),
+    // Claude의 대화 기록도 디스크에 남아 다시 켠 뒤에 이어집니다.
+    runner: new FakeAgentRunner(),
+  };
+}
+
+export type PcInstallation = Awaited<ReturnType<typeof installPc>>;
+
+/** `core`의 규칙과 가짜 실행기를 실제 중계 서버에 연결합니다. */
+export async function startPc({ relayUrl, identity, store, ledger, runner }: PcInstallation) {
+  const relay = new RelayClient({ relayUrl, pcDeviceId: identity.deviceId, identity });
+  const connected = Promise.withResolvers<void>();
+  /** 시험이 바꿔 가며 확인 숫자에 답합니다. */
+  const screen = { confirmDigits: async (_digits: string) => true };
+  /** 시간을 앞당겨 QR 만료를 시험합니다. */
+  const clock = { ...systemClock, skewMs: 0, now: () => Date.now() + clock.skewMs };
+
+  const rooms: RoomService = new RoomService({
+    rooms: store.rooms,
+    runner,
+    clock: systemClock,
+    tools: [],
+    findFolder: async () => '/',
+    onEvent: ({ roomId }) => {
+      link.notifyEvents(roomId);
+      void publish();
+    },
+    onEphemeral: (item) => link.sendEphemeral(item),
+    onError: (error) => {
+      throw error;
+    },
+  });
+  const phone = createPhoneRequests({
+    pcName: identity.name,
+    store,
+    rooms,
+    isClaudeReady: () => true,
+  });
+  const publish = async () => link.sendSnapshot(await phone.snapshot());
+
+  const link: PcLink = new PcLink({
+    identity,
+    connect: relay.connect,
+    ledger,
+    clock,
+    handler: {
+      ...phone,
+      execute: async (request) => {
+        const result = await phone.execute(request);
+        await publish();
+        return result;
+      },
+    },
+    findPhone: (id) => {
+      const device = store.devices.get(id);
+      return device?.revokedAt === undefined ? toPhone(device) : undefined;
+    },
+    confirmDigits: ({ digits }) => screen.confirmDigits(digits),
+    register: async (paired) => {
+      await relay.registerPhone(paired);
+      const { deviceId: id, name, linkPublicKey, signingPublicKey } = paired;
+      store.devices.save({ id, name, linkPublicKey, signingPublicKey, pairedAt: Date.now() });
+    },
+    onPhoneChange: () => {},
+    onRelayChange: ({ connected: isConnected, error }) => {
+      if (isConnected) connected.resolve();
+      else if (error) connected.reject(new Error(error.message));
+    },
+    log: () => {},
+  });
+  let stopped = false;
+  rooms.recover();
+  link.start();
+  await connected.promise;
+
+  return {
+    identity,
+    store,
+    rooms,
+    runner,
+    screen,
+    clock,
+    /** 새 방을 만들어 메시지를 보내고, 작업이 끝날 때까지 기다리지 않습니다. */
+    say: async (text: string, roomId?: string) => {
+      const target = roomId ?? rooms.create({ permissionMode: 'ask', connectorIds: [] }).id;
+      await rooms.send({
+        roomId: target,
+        text,
+        delivery: 'next',
+        clientMessageId: crypto.randomUUID(),
+      });
+      return target;
+    },
+    createQr: async () => {
+      await relay.openPairing();
+      return link.pairing.createQr(relayUrl).text;
+    },
+    createCode: async () => {
+      const { code } = link.pairing.createCode();
+      await relay.openPairing(code);
+      return code;
+    },
+    revoke: async (deviceId: string) => {
+      await relay.revokeDevice(deviceId);
+      store.devices.delete(deviceId);
+      link.disconnectPhone(deviceId);
+    },
+    get stopped() {
+      return stopped;
+    },
+    stop: async () => {
+      stopped = true;
+      await rooms.stop();
+      link.stop();
+    },
+  };
+}
+
+export type TestPc = Awaited<ReturnType<typeof startPc>>;
+
+const toPhone = (device: Device | undefined) =>
+  device && {
+    deviceId: device.id,
+    name: device.name,
+    linkPublicKey: device.linkPublicKey,
+    signingPublicKey: device.signingPublicKey,
+  };

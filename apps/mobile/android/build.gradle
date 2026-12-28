@@ -1,0 +1,37 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.4.1'
+        // S15에서 푸시를 추가할 때 씁니다. `google-services.json`이 없으면 적용하지 않습니다.
+        classpath 'com.google.gms:google-services:4.5.0'
+    }
+}
+
+apply from: 'variables.gradle'
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+// QR 스캐너 플러그인은 JDK 21을 따로 요구합니다. 하나 더 설치하지 않고 Gradle을 실행한 JDK로
+// 컴파일하되, 결과물은 플러그인이 정한 Java 21용으로 만듭니다.
+project(':capacitor-barcode-scanner') {
+    afterEvaluate {
+        java.toolchain.languageVersion = JavaLanguageVersion.of(JavaVersion.current().majorVersion)
+        tasks.configureEach {
+            if (it.hasProperty('compilerOptions') && it.compilerOptions.hasProperty('jvmTarget')) {
+                compilerOptions.jvmTarget = compilerOptions.jvmTarget.get().class.JVM_21
+            }
+        }
+    }
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

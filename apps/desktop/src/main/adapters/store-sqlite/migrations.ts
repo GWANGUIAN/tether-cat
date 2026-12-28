@@ -58,4 +58,9 @@ export const migrations: readonly string[] = [
   ALTER TABLE rooms ADD COLUMN session_id TEXT;
   ALTER TABLE rooms ADD COLUMN pending_inputs TEXT NOT NULL DEFAULT '[]';
   `,
+  // 3: 폰의 마지막 접속과 해제
+  `
+  ALTER TABLE devices ADD COLUMN last_seen_at INTEGER;
+  ALTER TABLE devices ADD COLUMN revoked_at INTEGER;
+  `,
 ];
