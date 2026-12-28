@@ -103,6 +103,29 @@ export default {
       },
     },
     {
+      name: 'adapters-have-no-electron',
+      comment:
+        'agent, browser, connectors는 Electron 없이 시험합니다. 필요한 위치와 값은 PC 앱이 넘깁니다.',
+      severity: 'error',
+      from: { path: '^packages/(agent|browser|connectors)/' },
+      to: { path: external('electron|@electron') },
+    },
+    {
+      name: 'desktop-renderer-is-isolated',
+      comment:
+        'PC 앱의 화면은 Node와 Electron을 쓸 수 없습니다. main과는 shared의 IPC로만 이어집니다.',
+      severity: 'error',
+      from: { path: '^apps/desktop/src/renderer/' },
+      to: { path: ['^apps/desktop/src/(main|preload)/', external('electron|@electron')] },
+    },
+    {
+      name: 'desktop-renderer-has-no-node-builtins',
+      comment: 'PC 앱의 화면은 Node 내장 모듈을 쓰지 않습니다.',
+      severity: 'error',
+      from: { path: '^apps/desktop/src/renderer/' },
+      to: { dependencyTypes: ['core'] },
+    },
+    {
       name: 'protocol-link-client-run-anywhere',
       comment: 'protocol, link, client는 Node, WebView, Workers에서 모두 동작해야 합니다.',
       severity: 'error',

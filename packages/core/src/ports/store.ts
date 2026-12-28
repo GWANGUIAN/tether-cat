@@ -1,0 +1,94 @@
+import type { PermissionMode, RoomEvent, RoomStatus } from '@tethercat/protocol';
+import type { AppSettings } from '../settings/app-settings.js';
+
+/**
+ * 방, 이벤트, 폴더, 기기, 설정을 저장합니다. 로그인 값, 토큰, 키는 `SecretStore`에만 둡니다.
+ * 앱 하나만 쓰는 로컬 저장소라 동기 방식입니다. 덕분에 여러 저장을 나누는 틈이 없습니다.
+ */
+export interface Store {
+  readonly rooms: RoomStore;
+  readonly workspaces: WorkspaceStore;
+  readonly devices: DeviceStore;
+  readonly settings: SettingsStore;
+  close(): void;
+}
+
+export interface Room {
+  id: string;
+  title: string;
+  status: RoomStatus;
+  /** 마지막 이벤트의 순번입니다. 이벤트가 없으면 0입니다. */
+  lastSeq: number;
+  updatedAt: number;
+  pinned: boolean;
+  archived: boolean;
+  permissionMode: PermissionMode;
+  connectorIds: string[];
+  workspaceId?: string;
+  model?: string;
+}
+
+export type NewRoom = Omit<Room, 'lastSeq' | 'status'>;
+
+/** 종류마다 따로 뺍니다. 그냥 `Omit`을 쓰면 공통 필드만 남습니다. */
+type WithoutPosition<T> = T extends unknown ? Omit<T, 'roomId' | 'seq'> : never;
+/** 방과 순번은 저장할 때 정합니다. */
+export type NewRoomEvent = WithoutPosition<RoomEvent>;
+
+export interface RoomStore {
+  /** 최근에 바뀐 방부터 돌려줍니다. */
+  list(): Room[];
+  create(room: NewRoom): void;
+  /**
+   * 이벤트를 순서대로 더하고 방의 순번, 상태, 시각을 함께 바꿉니다. 모두 저장되거나 하나도 저장되지
+   * 않습니다. 없는 방이면 `NOT_FOUND`입니다.
+   */
+  append(
+    roomId: string,
+    events: readonly NewRoomEvent[],
+    changes: { status: RoomStatus; updatedAt: number },
+  ): RoomEvent[];
+  /** `afterSeq`보다 큰 이벤트를 순번대로 `limit`개까지 돌려줍니다. */
+  eventsAfter(roomId: string, afterSeq: number, limit: number): RoomEvent[];
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  /** 링크를 모두 푼 실제 경로 */
+  path: string;
+  /** 이 폴더로 방을 만들 때의 기본 권한 */
+  permissionMode: PermissionMode;
+  createdAt: number;
+}
+
+export interface WorkspaceStore {
+  /** 추가한 순서대로 돌려줍니다. */
+  list(): Workspace[];
+  /** 같은 `id`가 있으면 바꿉니다. */
+  save(workspace: Workspace): void;
+  /** 이 폴더를 쓰던 방은 남고 폴더 연결만 풀립니다. */
+  delete(id: string): void;
+}
+
+/** 등록한 폰입니다. 공개 키만 있어 비밀 값이 아닙니다. */
+export interface Device {
+  id: string;
+  name: string;
+  linkPublicKey: Uint8Array;
+  signingPublicKey: Uint8Array;
+  pairedAt: number;
+}
+
+export interface DeviceStore {
+  list(): Device[];
+  get(id: string): Device | undefined;
+  save(device: Device): void;
+  delete(id: string): void;
+}
+
+export interface SettingsStore {
+  /** 저장하지 않은 항목은 기본값입니다. */
+  get(): AppSettings;
+  update(changes: Partial<AppSettings>): AppSettings;
+}

@@ -21,6 +21,10 @@
       "cache": false,
       "persistent": true
     },
+    "package": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "release:staging": {
       "dependsOn": ["^build"],
       "cache": false,

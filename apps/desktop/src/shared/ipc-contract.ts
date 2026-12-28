@@ -1,0 +1,65 @@
+import { type AppError, permissionModeSchema, uuidSchema } from '@tethercat/protocol';
+import { z } from 'zod';
+import { type AppState, appStateSchema, themeSchema } from './app-state.js';
+
+const none = z.undefined();
+
+/** renderer가 부를 수 있는 기능 전부입니다. main은 입력과 출력을 이 형식으로 검증합니다. */
+export const ipcContract = {
+  getState: { input: none, output: appStateSchema },
+  registerRelay: {
+    // 등록 키는 저장하거나 기록하지 않습니다.
+    input: z.strictObject({
+      url: z.string().trim().min(1).max(300),
+      key: z.string().trim().min(1).max(300),
+    }),
+    output: none,
+  },
+  reconnectRelay: { input: none, output: none },
+  /** 진행 중이면 끝내고 새로 시작합니다. */
+  loginClaude: { input: z.strictObject({ mode: z.enum(['browser', 'console']) }), output: none },
+  cancelClaudeLogin: { input: none, output: none },
+  logoutClaude: { input: none, output: none },
+  refreshClaude: { input: none, output: none },
+  /** 폴더 선택 창은 main이 엽니다. renderer가 경로를 정하지 못하게 하려는 것입니다. */
+  addWorkspace: { input: none, output: z.object({ added: z.boolean() }) },
+  updateWorkspace: {
+    input: z.strictObject({
+      id: uuidSchema,
+      name: z.string().trim().min(1).max(60).optional(),
+      permissionMode: permissionModeSchema.optional(),
+    }),
+    output: none,
+  },
+  removeWorkspace: { input: z.strictObject({ id: uuidSchema }), output: none },
+  updateSettings: {
+    input: z.strictObject({
+      theme: themeSchema.optional(),
+      launchAtLogin: z.boolean().optional(),
+    }),
+    output: none,
+  },
+  finishOnboardingStep: {
+    input: z.strictObject({ step: z.enum(['workspace', 'phone']) }),
+    output: none,
+  },
+  readLog: { input: none, output: z.object({ lines: z.array(z.string()) }) },
+  openLogFolder: { input: none, output: none },
+} as const;
+
+export type IpcMethod = keyof typeof ipcContract;
+type Input<M extends IpcMethod> = z.input<(typeof ipcContract)[M]['input']>;
+type Output<M extends IpcMethod> = z.output<(typeof ipcContract)[M]['output']>;
+
+/** Electron은 던진 오류의 종류를 지우므로 결과에 담아 보냅니다. */
+export type IpcResult<T = unknown> = { ok: true; value: T } | { ok: false; error: AppError };
+
+type IpcFunction<M extends IpcMethod> = (
+  ...args: undefined extends Input<M> ? [] : [input: Input<M>]
+) => Promise<IpcResult<Output<M>>>;
+
+/** preload가 `window.tethercat`으로 공개하는 함수입니다. */
+export type DesktopApi = { [M in IpcMethod]: IpcFunction<M> } & {
+  /** 돌려받은 함수로 그만 받습니다. */
+  onState(listener: (state: AppState) => void): () => void;
+};

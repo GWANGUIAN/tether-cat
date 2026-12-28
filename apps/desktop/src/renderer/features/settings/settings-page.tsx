@@ -1,0 +1,104 @@
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  List,
+  ListItem,
+  Select,
+  Switch,
+} from '@tethercat/ui';
+import { type ReactNode, useState } from 'react';
+import type { AppState } from '../../../shared/app-state.js';
+import { desktop, unwrap, useAction } from '../../lib/desktop.js';
+import { RelayForm } from '../relay/index.js';
+import { DiagnosticLogDialog } from './diagnostic-log-dialog.js';
+
+type Settings = AppState['settings'];
+
+const themeOptions = [
+  { value: 'system', label: 'Windows 설정 따르기' },
+  { value: 'light', label: '밝게' },
+  { value: 'dark', label: '어둡게' },
+] satisfies { value: Settings['theme']; label: string }[];
+
+export function SettingsPage({ state }: { state: AppState }) {
+  const { theme, launchAtLogin } = state.settings;
+  const update = useAction((changes: { theme?: Settings['theme']; launchAtLogin?: boolean }) =>
+    unwrap(desktop.updateSettings(changes)),
+  );
+  return (
+    <>
+      <Section title="일반">
+        <Select
+          label="화면 테마"
+          options={themeOptions}
+          value={theme}
+          onValueChange={(value) => {
+            const selected = themeOptions.find((option) => option.value === value);
+            if (selected) update.run({ theme: selected.value });
+          }}
+        />
+        <Switch
+          label="Windows를 시작할 때 자동 실행"
+          description={
+            launchAtLogin === null
+              ? '설치한 앱에서만 켤 수 있습니다.'
+              : '창을 띄우지 않고 트레이에서 시작합니다.'
+          }
+          checked={launchAtLogin === true}
+          disabled={launchAtLogin === null}
+          onCheckedChange={(checked) => update.run({ launchAtLogin: checked })}
+        />
+      </Section>
+      <Section title="중계 서버">
+        <List variant="card">
+          <ListItem
+            title={state.relay.url === null ? '등록하지 않음' : new URL(state.relay.url).host}
+            description="폰과 이 PC를 이어 주는 서버"
+            trailing={<RegisterDialog url={state.relay.url} />}
+          />
+        </List>
+      </Section>
+      <Section title="진단">
+        <List variant="card">
+          <ListItem
+            title="진단 로그"
+            description="문제가 생겼을 때 원인을 찾는 기록입니다. 대화 내용과 로그인 정보는 없습니다."
+            trailing={<DiagnosticLogDialog />}
+          />
+          <ListItem title="버전" meta={state.app.version} />
+        </List>
+      </Section>
+    </>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-label font-semibold text-text-muted">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function RegisterDialog({ url }: { url: string | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="secondary" size="sm">
+          다시 등록
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        title="중계 서버에 등록"
+        description="서버 주소가 바뀌었을 때만 다시 등록하면 됩니다."
+        closeLabel="닫기"
+      >
+        <RelayForm url={url} submitLabel="등록" onRegistered={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}

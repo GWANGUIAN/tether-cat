@@ -1,0 +1,135 @@
+import { CloudIcon, SparkleIcon } from '@phosphor-icons/react';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogTrigger,
+  Avatar,
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  List,
+  ListItem,
+  Mascot,
+  type TileStatus,
+  type Tone,
+} from '@tethercat/ui';
+import { type ReactNode, useState } from 'react';
+import type { AppState } from '../../../shared/app-state.js';
+import { desktop, unwrap, useAction } from '../../lib/desktop.js';
+import { ClaudeLogin, claudeSummary } from '../claude/index.js';
+import { RelayForm, relaySummary } from '../relay/index.js';
+
+const toneByStatus: Record<TileStatus, Tone> = {
+  connected: 'success',
+  disconnected: 'neutral',
+  attention: 'accent',
+};
+
+export function StatusPage({ state }: { state: AppState }) {
+  const relay = relaySummary(state.relay);
+  const claude = claudeSummary(state.claude);
+  const isReady = relay.status === 'connected' && claude.status === 'connected';
+  const needsLogin = state.claude.account.status !== 'signed_in';
+
+  return (
+    <>
+      <section className="squircle flex items-center gap-5 rounded-card bg-surface px-6 py-5">
+        <Mascot pose={isReady ? 'hello' : 'waiting'} size={96} />
+        <div>
+          <p className="text-title font-bold">{isReady ? '준비됐어요' : '확인할 것이 있어요'}</p>
+          <p className="text-label text-text-muted">{state.app.pcName}</p>
+        </div>
+      </section>
+      <List variant="card" aria-label="연결 상태">
+        <StatusRow
+          icon={<CloudIcon weight="fill" />}
+          title="중계 서버"
+          summary={relay}
+          action={<RelayAction relay={state.relay} />}
+        />
+        <StatusRow
+          icon={<SparkleIcon weight="fill" />}
+          title="Claude"
+          summary={claude}
+          action={state.claude.account.status === 'signed_in' && <LogoutButton />}
+        />
+      </List>
+      {needsLogin && <ClaudeLogin claude={state.claude} />}
+    </>
+  );
+}
+
+function StatusRow({
+  icon,
+  title,
+  summary,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  summary: { status: TileStatus; label: string; detail: string };
+  action: ReactNode;
+}) {
+  return (
+    <ListItem
+      title={title}
+      leading={<Avatar alt="" tone="primary" fallback={icon} />}
+      description={
+        <span className="flex flex-col items-start gap-1">
+          <span>{summary.detail}</span>
+          <Badge aria-live="polite" tone={toneByStatus[summary.status]} dot>
+            {summary.label}
+          </Badge>
+        </span>
+      }
+      trailing={action}
+    />
+  );
+}
+
+function RelayAction({ relay }: { relay: AppState['relay'] }) {
+  const [open, setOpen] = useState(false);
+  const reconnect = useAction(() => unwrap(desktop.reconnectRelay()));
+  if (relay.status === 'disconnected') {
+    return (
+      <Button variant="secondary" size="sm" loading={reconnect.pending} onClick={reconnect.run}>
+        지금 다시 연결
+      </Button>
+    );
+  }
+  if (relay.status === 'connected' || relay.status === 'connecting') return null;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="secondary" size="sm">
+          등록
+        </Button>
+      </DialogTrigger>
+      <DialogContent title="중계 서버에 등록" closeLabel="닫기">
+        <RelayForm url={relay.url} submitLabel="등록" onRegistered={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LogoutButton() {
+  const logout = useAction(() => unwrap(desktop.logoutClaude()));
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="secondary" size="sm" loading={logout.pending}>
+          로그아웃
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent
+        title="Claude에서 로그아웃할까요?"
+        description="다시 로그인할 때까지 폰에서 작업을 시킬 수 없습니다. 이 PC의 다른 Claude 앱에는 영향이 없습니다."
+        cancelLabel="취소"
+        actionLabel="로그아웃"
+        onAction={logout.run}
+      />
+    </AlertDialog>
+  );
+}

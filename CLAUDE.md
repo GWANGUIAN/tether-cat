@@ -62,6 +62,8 @@
 | `pnpm check` | 형식, lint, 의존 방향, 타입, 단위 테스트. PR 전에 반드시 통과 |
 | `pnpm dev:desktop`, `dev:mobile`, `dev:relay`, `dev:ui` | 개발 실행 |
 | `pnpm build` | 전체 빌드 |
+| `pnpm dist:desktop` | PC 설치 파일을 `apps/desktop/release/`에 만듦 |
+| `pnpm --filter @tethercat/desktop test:app` | 실제 Electron으로 PC 앱 확인. PC 앱을 고치면 PR 전에 실행 |
 | `pnpm e2e` | 가짜 실행기를 쓰는 통합 테스트 |
 | `pnpm e2e:claude` | 실제 Claude 테스트. Pro 한도를 쓰므로 꼭 필요할 때만 실행 |
 

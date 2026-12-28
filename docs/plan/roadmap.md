@@ -8,10 +8,10 @@
 |---|---|---|---|---|
 | [S01](sessions/S01.md) | 기반 | - | 완료 | [1](https://github.com/GWANGUIAN/tether-cat/pull/1) |
 | [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | 완료 | [4](https://github.com/GWANGUIAN/tether-cat/pull/4) |
-| [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | PR | [12](https://github.com/GWANGUIAN/tether-cat/pull/12) |
+| [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | 완료 | [12](https://github.com/GWANGUIAN/tether-cat/pull/12) |
 | [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 완료 | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
 | [S05](sessions/S05.md) | 중계 서버 | S04 | 완료 | [8](https://github.com/GWANGUIAN/tether-cat/pull/8) |
-| [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 대기 | |
+| [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | PR | [13](https://github.com/GWANGUIAN/tether-cat/pull/13) |
 | [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 대기 | |
 | [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 대기 | |
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 대기 | |
@@ -45,6 +45,14 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S06 (2026-12-28)
+
+- 폰 요청을 처리하는 `relay/phone-handler.ts`는 아직 오류로만 답합니다(S07). `relay-service.ts`의 `confirmDigits`는 항상 `false`라 새 폰을 받지 않습니다(S08).
+- Claude 하위 프로세스는 `agent`의 환경 격리와 앱이 넘긴 `CLAUDE_CONFIG_DIR`를 함께 써야 앱의 로그인을 찾습니다. 로그인 출력은 받거나 기록하지 않습니다([ADR 0005](../adr/0005-desktop-app.md)).
+- DB 구조를 바꾸면 이미 배포한 마이그레이션을 고치지 말고 새 버전을 추가합니다. 설치본의 데이터는 `~/.tethercat`, 개발 실행은 `~/.tethercat-dev`에 있습니다.
+- main에서 최상위 `await app.whenReady()`를 쓰면 앱이 멈춥니다. `.then()`을 씁니다.
+- 설치본에는 `node_modules`가 없습니다. asar 밖에 둘 의존성은 `scripts/package.ts`에서 따로 넣습니다. S12의 `playwright-core`도 같습니다.
 
 ### S03 (2026-12-28)
 
