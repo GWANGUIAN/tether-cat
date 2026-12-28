@@ -58,3 +58,4 @@ pnpm exec wrangler tail --env staging --profile default
 ```
 
 `wrangler tail`은 저장되는 로그와 달리 요청 주소와 접속 IP도 화면에 보여 줍니다. 출력을 파일로 남기지 않습니다.
+
