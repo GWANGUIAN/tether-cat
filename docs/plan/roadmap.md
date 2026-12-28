@@ -19,11 +19,11 @@
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 완료 | [22](https://github.com/GWANGUIAN/tether-cat/pull/22) |
 | [S11b](sessions/S11b.md) | PC 앱 마무리·앱 이름 | S11 | 완료 | [23](https://github.com/GWANGUIAN/tether-cat/pull/23) |
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 완료 | [25](https://github.com/GWANGUIAN/tether-cat/pull/25) |
-| [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | PR | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
+| [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 완료* | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 대기 | |
-| [S13](sessions/S13.md) | 연동 기반·구글 | S11 | PR | [29](https://github.com/GWANGUIAN/tether-cat/pull/29) |
+| [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 완료* | [29](https://github.com/GWANGUIAN/tether-cat/pull/29) |
 | [S14](sessions/S14.md) | 연동 확장 | S13 | 대기 | |
-| [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 대기 | |
+| [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | PR | |
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 대기 | |
 | [S17](sessions/S17.md) | 자동화 | S15, S16 | 대기 | |
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 대기 | |
@@ -44,6 +44,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S15:** 아래는 아직 확인하지 못했습니다. 안드로이드 실기기와 실제 FCM으로 최근 앱에서 지운 상태와 화면이 꺼진 상태의 수신, 승인 카드로 이동해 작업 계속, 보고 있는 방의 알림 없음, 공유한 글, 권한 거부, 잠긴 상태의 알림·공유 진입을 확인했습니다. PC는 시험용 실행기를 썼습니다(2026-12-29).
+  - 아이폰 실기기 전체: 홈 화면 앱을 닫고 화면을 끈 상태의 수신과 이동, 알림 거부와 Safari 탭의 안내, 아이콘의 개수, 패스키 잠금. 시험할 아이폰(iOS 18.4 이상)과 배포된 staging이 필요합니다.
+  - 안드로이드에서 지문이나 기기 암호로 잠금을 실제로 푸는 것: 본인이 직접 해야 합니다. 인증 창이 뜨는 것과 취소하면 잠긴 채인 것까지 확인했습니다.
+  - 잠금 화면에서 알림 누르기, 설치한 PC 앱과 실제 Claude로 알림 받기
 - **S13:** 아래는 아직 확인하지 못했습니다. Gmail 검색, Calendar 조회, Drive 검색, 승인을 거절하면 보내지 않음, 승인하면 본인에게 시험 메일이 발송됨은 실제 계정으로, 나머지는 가짜 MCP·로그인 서버와 `e2e`로 확인했습니다(2026-12-29).
   - 실제 폰에서 연결하고 승인하기: PC 앱과 폰 앱을 새로 설치해야 합니다.
   - 구글에 직접 로그인하는 방식: Google Cloud 클라이언트가 필요합니다.
@@ -61,6 +65,14 @@
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
 
+### S15 (2026-12-29)
+
+- 프로토콜은 `4.0`이라 PC 앱과 폰 앱을 **둘 다** 새로 설치합니다. S12c도 `4.0`과 ADR 번호를 썼으므로 나중에 병합하는 쪽이 `5.0`으로 올립니다.
+- 중계 서버는 푸시의 비밀 값이 없으면 배포되지 않습니다. 환경마다 `run setup`을 먼저 실행합니다([relay.md](../relay.md)).
+- S12c는 내 정보의 전체 값을 보거나 고칠 때 `features/app-lock`의 확인을 부릅니다. 아직 부르는 곳이 없습니다([ADR 0015](../adr/0015-push-and-app-lock.md)).
+- 새 작업 결과(S17의 자동화 등)를 알리려면 `core`의 `Notifier`에 종류를 더하고, 문구는 안드로이드 `strings.xml`과 중계 서버에 둡니다. 내용은 넣지 않습니다.
+- 새 worktree에서 안드로이드를 빌드할 때는 `google-services.json`을 복사하고 `ANDROID_HOME`을 정합니다. 앞의 것이 없으면 알림이 빠진 앱이 조용히 만들어집니다.
+
 ### S13 (2026-12-29)
 
 - 연동을 더할 때는 `packages/connectors/src/catalog/`에 항목 하나만 넣습니다. 도구 이름과 입력은 공식 문서로 확인하고, 승인 화면이 할 일을 다 보여 주지 못하는 입력은 `refuse`로 막습니다([ADR 0013](../adr/0013-connectors.md)).
@@ -69,7 +81,7 @@
 - 가짜 MCP·로그인 서버는 `@tethercat/connectors/testing`의 `FakeService`입니다.
 - 내 정보(S12c)의 항목 이름을 연동 승인 카드에 보이려면 `inspect-call.ts`의 `describeInput`에서 합니다.
 
-### S12b (진행 중, 2026-12-29)
+### S12b (2026-12-29)
 
 - 아이폰 웹 앱은 `apps/mobile`을 `vite.web.config.ts`로 따로 빌드합니다. 폰 기능을 더하면 `platform/web/web.ts`도 함께 만듭니다([ADR 0012](../adr/0012-iphone-web-app.md)).
 - 아이폰 통합 테스트는 `pnpm --filter @tethercat/e2e e2e:web`이며 CI에서 돌지 않습니다. WebKit의 `setOffline`은 WebSocket을 막지 않아 시험이 중계 연결을 직접 끊습니다.
