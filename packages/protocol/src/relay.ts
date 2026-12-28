@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bytesSchema, deviceIdSchema, uuidSchema } from './ids.js';
+import { bytesSchema, type DeviceId, deviceIdSchema, uuidSchema } from './ids.js';
 
 /**
  * 중계 서버가 보는 형식입니다. 채팅 내용의 형식은 여기서 import하지 않습니다.
@@ -64,6 +64,54 @@ export function decodeFrame(bytes: Uint8Array): Frame | undefined {
 }
 
 const hexString = (bytes: number) => z.string().regex(new RegExp(`^[0-9a-f]{${bytes * 2}}$`));
+const signingPublicKeySchema = hexString(32);
+
+/** PC 화면에 보이는 8자리 코드입니다. 중계 서버는 PC를 찾는 데만 씁니다. */
+export const pairingCodeSchema = z.string().regex(/^\d{8}$/);
+
+/** 중계 서버가 폰을 새로 받아 주는 시간입니다. `link`의 연결 제안 유효 시간과 같습니다. */
+export const PAIRING_WINDOW_MS = 5 * 60_000;
+
+/**
+ * 살아 있는지 확인하는 문자열입니다. 서버는 Durable Object를 깨우지 않고 답하므로 사용량에
+ * 포함되지 않습니다.
+ */
+export const RELAY_PING = 'ping';
+export const RELAY_PONG = 'pong';
+
+export const relayErrorCodeSchema = z.enum([
+  'UNAUTHORIZED',
+  'NOT_REGISTERED',
+  'PEER_OFFLINE',
+  'RATE_LIMITED',
+  'INVALID_MESSAGE',
+  'REPLACED',
+  /** 다른 PC가 같은 코드를 쓰고 있습니다. 새 코드를 만들어야 합니다. */
+  'CODE_UNAVAILABLE',
+  'DEVICE_LIMIT',
+]);
+export type RelayErrorCode = z.infer<typeof relayErrorCodeSchema>;
+
+/** PC → 중계 서버. `id`가 같은 `ack`나 `error`로 답합니다. */
+const relayRequestSchemas = [
+  z.object({
+    type: z.literal('device.register'),
+    id: uuidSchema,
+    deviceId: deviceIdSchema,
+    publicKey: signingPublicKeySchema,
+  }),
+  /** 폰을 해제하고 연결을 바로 끊습니다. PC 자신의 ID면 등록 정보를 모두 지웁니다. */
+  z.object({ type: z.literal('device.revoke'), id: uuidSchema, deviceId: deviceIdSchema }),
+  /** 등록되지 않은 폰이 잠시 PC에 닿게 합니다. 코드 연결일 때만 `code`를 넣습니다. */
+  z.object({
+    type: z.literal('pairing.open'),
+    id: uuidSchema,
+    code: pairingCodeSchema.optional(),
+  }),
+  z.object({ type: z.literal('pairing.close'), id: uuidSchema }),
+] as const;
+export const relayRequestSchema = z.discriminatedUnion('type', relayRequestSchemas);
+export type RelayRequest = z.infer<typeof relayRequestSchema>;
 
 export const relayMessageSchema = z.discriminatedUnion('type', [
   /** 중계 서버 → 기기. 연결할 때마다 새로 만든 임의 값 */
@@ -73,7 +121,10 @@ export const relayMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('auth.proof'),
     deviceId: deviceIdSchema,
     signature: hexString(64),
+    /** 아직 등록되지 않은 폰만 넣습니다. 등록된 기기는 저장된 키로 확인합니다. */
+    publicKey: signingPublicKeySchema.optional(),
   }),
+  z.object({ type: z.literal('auth.ok') }),
   z.object({ type: z.literal('presence'), deviceId: deviceIdSchema, online: z.boolean() }),
   /** 내용 없이 종류와 임의의 식별자만 보냅니다. */
   z.object({
@@ -82,19 +133,25 @@ export const relayMessageSchema = z.discriminatedUnion('type', [
     kind: z.enum(['attention', 'done']),
     ref: uuidSchema,
   }),
-  z.object({
-    type: z.literal('error'),
-    code: z.enum([
-      'UNAUTHORIZED',
-      'NOT_REGISTERED',
-      'PEER_OFFLINE',
-      'RATE_LIMITED',
-      'INVALID_MESSAGE',
-      'REPLACED',
-    ]),
-  }),
+  ...relayRequestSchemas,
+  z.object({ type: z.literal('ack'), id: uuidSchema }),
+  z.object({ type: z.literal('error'), code: relayErrorCodeSchema, id: uuidSchema.optional() }),
 ]);
 export type RelayMessage = z.infer<typeof relayMessageSchema>;
+
+/** `POST /v1/pcs`. 등록 키는 본문이 아니라 `Authorization: Bearer` 헤더에 넣습니다. */
+export const registerPcRequestSchema = z.object({
+  deviceId: deviceIdSchema,
+  publicKey: signingPublicKeySchema,
+});
+/** `POST /v1/pairing/lookup` */
+export const pairingLookupRequestSchema = z.object({ code: pairingCodeSchema });
+export const pairingLookupResponseSchema = z.object({ pcDeviceId: deviceIdSchema });
+
+/** 기기가 WebSocket으로 접속하는 경로입니다. */
+export const connectPath = (pcDeviceId: DeviceId) => `/v1/pcs/${pcDeviceId}/connect`;
+export const REGISTER_PC_PATH = '/v1/pcs';
+export const PAIRING_LOOKUP_PATH = '/v1/pairing/lookup';
 
 function uuidToBytes(uuid: string): Uint8Array {
   const hex = uuid.replaceAll('-', '');

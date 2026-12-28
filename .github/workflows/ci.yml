@@ -18,25 +18,48 @@ jobs:
     timeout-minutes: 15
     env:
       TURBO_TELEMETRY_DISABLED: '1'
-      # PR에서는 바뀐 패키지와 그 패키지를 쓰는 쪽만, main에서는 전체를 검사합니다.
-      TURBO_FLAGS: ${{ github.event_name == 'pull_request' && '--affected' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # 다시 실행할 때마다 새 키로 저장하고, 가장 최근 결과를 복원합니다.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
+          key: turbo-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ github.run_id }}-
+            turbo-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-      # 스토리의 상호작용, 접근성, 잘림 검사를 실제 브라우저에서 실행합니다.
-      - run: pnpm --filter @tethercat/storybook exec playwright install --with-deps --only-shell chromium
-      - run: pnpm check $TURBO_FLAGS
-      - run: pnpm build $TURBO_FLAGS
+      # 브라우저 테스트가 모두 캐시에 있으면 받지 않습니다. 알 수 없으면 받습니다.
+      - name: Check whether browser tests will run
+        id: chromium
+        run: |
+          pnpm exec turbo run test --dry=json > "$RUNNER_TEMP/turbo-test.json" || true
+          echo "needed=$(node scripts/needs-chromium.mjs < "$RUNNER_TEMP/turbo-test.json")" >> "$GITHUB_OUTPUT"
+      # 스토리의 상호작용, 접근성, 잘림 검사와 link 테스트를 실제 브라우저에서 실행합니다.
+      - if: steps.chromium.outputs.needed != 'false'
+        run: pnpm --filter @tethercat/storybook exec playwright install --with-deps --only-shell chromium
+      # 바뀌지 않은 작업은 캐시로 건너뜁니다. --affected는 루트의 .oxlintrc.json 변경을 놓쳐 쓰지 않습니다.
+      - run: pnpm check
+      - run: pnpm build
+      # 검사가 실패해도 성공한 작업의 결과는 저장합니다. 실패한 작업은 Turborepo가 저장하지 않습니다.
+      - if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  deploy-relay-staging:
+    needs: check
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/deploy-relay.yml
+    with:
+      environment: staging
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -1,0 +1,29 @@
+{
+  "name": "@tethercat/relay",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --var REGISTRATION_KEY:local-development-key",
+    "build": "wrangler deploy --dry-run --env staging --outdir dist",
+    "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
+    "typecheck": "tsc && tsc -p test",
+    "test": "vitest run",
+    "smoke": "node test/smoke.ts",
+    "setup": "node scripts/setup.mjs",
+    "release:staging": "wrangler deploy --env staging",
+    "release:production": "wrangler deploy --env production"
+  },
+  "dependencies": {
+    "@tethercat/link": "workspace:*",
+    "@tethercat/protocol": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@types/node": "^24.19.5",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "4.177.0"
+  }
+}

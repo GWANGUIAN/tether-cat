@@ -1,0 +1,60 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 이름 있는 환경은 바인딩을 물려받지 않아 환경마다 다시 적습니다.
+  // --env 없이 배포해도 staging과 production을 건드리지 않도록 이름을 다르게 둡니다.
+  "name": "tethercat-relay-dev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-15",
+  // default 프로필의 계정입니다. 고정해 두면 다른 계정의 로그인으로는 배포되지 않습니다.
+  "account_id": "6e1ecb4ee421927fb6f2c0b50c9dba84",
+  "send_metrics": false,
+  "workers_dev": true,
+  "preview_urls": false,
+  // 요청 주소와 헤더가 담기는 호출 로그는 끄고 src/log.ts가 남긴 것만 저장합니다.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Pairing"] }],
+  "dev": { "port": 8787 },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "HUB", "class_name": "Hub" },
+      { "name": "PAIRING", "class_name": "Pairing" },
+    ],
+  },
+  "ratelimits": [
+    { "name": "IP_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+  ],
+  "version_metadata": { "binding": "VERSION" },
+  "secrets": { "required": ["REGISTRATION_KEY"] },
+
+  "env": {
+    "staging": {
+      "name": "tethercat-relay-staging",
+      "durable_objects": {
+        "bindings": [
+          { "name": "HUB", "class_name": "Hub" },
+          { "name": "PAIRING", "class_name": "Pairing" },
+        ],
+      },
+      "ratelimits": [
+        { "name": "IP_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+      ],
+      "version_metadata": { "binding": "VERSION" },
+      "secrets": { "required": ["REGISTRATION_KEY"] },
+    },
+    "production": {
+      "name": "tethercat-relay",
+      "durable_objects": {
+        "bindings": [
+          { "name": "HUB", "class_name": "Hub" },
+          { "name": "PAIRING", "class_name": "Pairing" },
+        ],
+      },
+      "ratelimits": [
+        { "name": "IP_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
+      ],
+      "version_metadata": { "binding": "VERSION" },
+      "secrets": { "required": ["REGISTRATION_KEY"] },
+    },
+  },
+}

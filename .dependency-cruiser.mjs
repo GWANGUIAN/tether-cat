@@ -13,10 +13,17 @@ const anyInternal = '^(@tethercat/|packages/|apps/|e2e/)';
 const apps = '^@tethercat/(desktop|mobile|relay|storybook)(/|$)';
 
 /** 배포하지 않는 코드입니다. testing 진입점은 테스트에서만 쓰입니다. */
-const testCode = ['\\.(test|spec|stories)\\.tsx?$', '^packages/[^/]+/src/testing/', '^e2e/'];
+const testCode = [
+  '\\.(test|spec|stories)\\.tsx?$',
+  '^packages/[^/]+/src/testing/',
+  '^apps/[^/]+/test/',
+  '^e2e/',
+];
 
 /** 플랫폼에 묶인 모듈입니다. Node 내장 모듈은 `dependencyTypes: ['core']`로 따로 찾습니다. */
-const platform = external('electron|@electron|@capacitor|@capacitor-community|react-native');
+const platform = external(
+  'electron|@electron|@capacitor|@capacitor-community|react-native|cloudflare:workers',
+);
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 export default {
@@ -127,7 +134,8 @@ export default {
       name: 'relay-only-uses-relay-entries',
       comment: '중계 서버는 protocol/relay와 link/device-auth만 씁니다.',
       severity: 'error',
-      from: { path: '^apps/relay/' },
+      // 테스트는 폰과 PC 역할을 하므로 link 전체를 씁니다.
+      from: { path: '^apps/relay/', pathNot: '^apps/relay/test/' },
       to: {
         path: anyInternal,
         pathNot: [
@@ -208,14 +216,15 @@ export default {
       comment: 'package.json에 없는 패키지나 exports로 공개하지 않은 내부 경로입니다.',
       severity: 'error',
       from: {},
-      to: { couldNotResolve: true },
+      // Workers 런타임에 들어 있는 모듈이라 설치된 파일이 없습니다.
+      to: { couldNotResolve: true, pathNot: '^cloudflare:' },
     },
   ],
   options: {
     // 검사 대상은 glob 대신 폴더(`.`)로 넘깁니다. glob은 이 설정을 적용하기 전에 node_modules의
     // 링크까지 따라가서, 패키지끼리 순환 선언되면 검사가 끝나지 않습니다.
     // exclude를 쓰면 그쪽으로 향하는 위반까지 가려지므로 doNotFollow만 씁니다.
-    doNotFollow: { path: ['node_modules', '^poc/', '(^|/)(dist|\\.turbo)/'] },
+    doNotFollow: { path: ['node_modules', '^poc/', '(^|/)(dist|\\.turbo|\\.wrangler)/'] },
     // import type도 의존으로 봅니다.
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.base.json' },

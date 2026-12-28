@@ -9,8 +9,8 @@
 | [S01](sessions/S01.md) | 기반 | - | 완료 | [1](https://github.com/GWANGUIAN/tether-cat/pull/1) |
 | [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | 완료 | [4](https://github.com/GWANGUIAN/tether-cat/pull/4) |
 | [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | 대기 | |
-| [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | PR | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
-| [S05](sessions/S05.md) | 중계 서버 | S04 | 대기 | |
+| [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 완료 | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
+| [S05](sessions/S05.md) | 중계 서버 | S04 | PR | [8](https://github.com/GWANGUIAN/tether-cat/pull/8) |
 | [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 대기 | |
 | [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 대기 | |
 | [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 대기 | |
@@ -40,10 +40,19 @@
 |---|---|---|
 | S02 | 실제 폰의 WebView에서 시트 끌기, 부드러운 모서리, 탭 표시, 시스템 글자 크기 200% | 안드로이드 폰(S08) |
 | S04 | 실제 안드로이드 WebView에서 `link` 동작. 대신 `crypto.subtle`을 없앤 Chromium에서 전체 테스트를 통과함 | 안드로이드 폰이나 에뮬레이터(S08) |
+| S05 | GitHub Actions로 staging 배포 | GitHub Secrets의 `CLOUDFLARE_API_TOKEN` 등록 후 `main`에 병합 |
 
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S05 (2026-12-28)
+
+- 앱은 `link`의 `RelayClient`를 만들어 `connect`를 `PcLink`나 `PhoneLink`에 넘깁니다. PC의 `register`에서는 **`registerPhone()`이 끝난 뒤** 폰을 저장합니다. 순서가 바뀌면 연결된 폰이 접속하지 못합니다.
+- QR이나 코드를 보이기 전에 `openPairing()`을, 끝나거나 취소하면 `closePairing()`을 부릅니다. 부르지 않으면 새 폰이 PC에 닿지 못합니다. 기기 해제는 `revokeDevice()`와 `PcLink.disconnectPhone()`을 둘 다 부릅니다.
+- 같은 기기 ID로 PC 앱을 두 개 켜면 서로 연결을 계속 끊습니다. S06에서 앱이 하나만 실행되게 합니다.
+- S08의 `e2e`는 `pnpm dev:relay`처럼 서버를 띄우고 등록 키 `local-development-key`를 씁니다. `apps/relay/test/support/scenario.ts`에 PC와 폰 역할의 예가 있습니다.
+- production은 아직 배포하지 않았습니다. 배포, 되돌리기, 주소는 [relay.md](../relay.md)에 있습니다.
 
 ### S04 (2026-12-28)
 

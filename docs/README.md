@@ -10,6 +10,7 @@
 | [plan/architecture.md](plan/architecture.md) | 코드 구조, 데이터 흐름, 보안, 테스트 |
 | [plan/contracts.md](plan/contracts.md) | 메시지, 이벤트, 응답 카드, 오류 코드 |
 | [plan/design.md](plan/design.md) | 화면, 컴포넌트, 디자인 토큰 |
+| [relay.md](relay.md) | 중계 서버를 배포하거나 되돌릴 때 |
 | `plan/sessions/` | 세션별 작업과 완료 기준 |
 | `adr/` | 되돌리기 어려운 기술 결정과 이유 |
 
