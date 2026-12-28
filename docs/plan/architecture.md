@@ -24,7 +24,10 @@ apps/
   desktop/src/
     main/          시작과 조립만 담당 (bootstrap.ts)
       adapters/    store-sqlite/ secrets-windows/. Electron이나 이 앱에만 필요한 구현
-      ipc/         renderer와 주고받는 API. 채널마다 zod 스키마
+      ipc/         renderer의 요청을 검증하고 담당 서비스로 넘김
+      relay/       중계 서버 등록과 연결
+      shell/       창, 트레이, 폴더 선택처럼 Electron과 닿는 부분
+    shared/        IPC 규격(zod)과 화면 상태. main과 renderer가 함께 씀
     preload/       필요한 함수만 노출
     renderer/      features/{onboarding,status,devices,workspaces,connectors,settings}
   mobile/src/
@@ -58,6 +61,7 @@ docs/adr/          기술 결정 기록
 - 배포되는 코드에서 `@anthropic-ai/*`는 `agent`만, Playwright는 `browser`만 import합니다. 테스트 코드는 예외입니다.
 - `relay`는 `protocol/relay`와 `link`의 기기 인증 진입점만 씁니다. 채팅 내용의 형식을 몰라야 합니다.
 - `*/testing` 진입점은 테스트와 `e2e`에서만 import합니다.
+- `agent`, `browser`, `connectors`는 Electron을 쓰지 않습니다. PC 앱의 renderer는 Node, Electron, main을 import하지 않습니다.
 - 앱은 패키지를 사용할 수 있지만 다른 앱을 참조할 수 없습니다.
 - 순환 의존과 패키지 내부 경로 import를 금지합니다. 공개 API는 `package.json`의 `exports`로 정합니다.
 
@@ -181,7 +185,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 **보관**
 - PC: 토큰과 기기 키는 `safeStorage`로 암호화합니다. 채팅 DB는 사용자 폴더에 저장하며 같은 Windows 계정의 다른 프로그램은 읽을 수 있습니다.
 - 폰: 기기 키는 Android Keystore로 보호하고, 백업 대상에서 제외합니다.
-- 데이터 위치는 `%USERPROFILE%\.tethercat`입니다. `%APPDATA%`는 PoC에서 가상화 문제가 있었습니다.
+- 데이터 위치는 `%USERPROFILE%\.tethercat`입니다. 개발 실행은 `.tethercat-dev`를 씁니다. `%APPDATA%`는 PoC에서 가상화 문제가 있었습니다.
 
 **로그인 값:** [PoC의 비밀번호가 지나는 길](../../poc/docs/architecture.md)을 유지합니다. 폰에서 받은 값을 PC가 직접 입력하고 Claude에는 "채웠습니다"만 알립니다.
 
@@ -215,6 +219,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 | 규격 | 모든 `AgentRunner`·`Store` 구현이 같은 테스트를 통과 | PR마다 |
 | 통합 | `e2e`에서 가짜 실행기를 쓰는 `core` + 로컬 중계 서버 + `client` | PR마다 |
 | 화면 | Storybook 상호작용, 접근성, 라이트·다크 | PR마다 |
+| PC 앱 | `test:app`이 실제 Electron과 로컬 중계 서버로 최초 설정, 끊김, 재시작을 확인 | 직접 실행 |
 | 설치본 | Electron 실행, Android 빌드 | 관련 파일 변경 시 |
 | 실제 Claude | 핵심 시나리오 몇 개 | 직접 실행 |
 
