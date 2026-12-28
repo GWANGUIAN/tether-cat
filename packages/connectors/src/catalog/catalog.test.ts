@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { inspectCall } from '../policy/inspect-call.js';
+import { atlassian } from './atlassian.js';
+import { cloudflare } from './cloudflare.js';
+import { github } from './github.js';
 import { catalog } from './index.js';
+import { stripe } from './stripe.js';
+import { supabase } from './supabase.js';
 import { gmail } from './gmail.js';
 import { googleCalendar } from './google-calendar.js';
 import { googleDrive } from './google-drive.js';
+import type { CatalogEntry } from './types.js';
 
 const risk = (tool: string, input: object = {}) => inspectCall(gmail, tool, input).risk;
 const inspectDrive = (tool: string, input: object) => inspectCall(googleDrive, tool, input);
@@ -28,6 +34,82 @@ describe('연동 목록', () => {
     );
     expect(untitled).toEqual([]);
   });
+
+  it('15개 이상이고 모두 공식 문서 주소와 확인한 날짜가 있다', () => {
+    expect(catalog.length).toBeGreaterThanOrEqual(15);
+    for (const { source } of catalog) {
+      expect(source.url).toMatch(/^https:\/\//);
+      expect(source.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('켜 둔 도구와 꺼 둔 도구가 겹치지 않는다', () => {
+    const both = catalog.flatMap(({ tools, off = [] }) =>
+      off === 'unlisted' ? [] : off.filter((name) => Object.hasOwn(tools, name)),
+    );
+    expect(both).toEqual([]);
+  });
+
+  it('이름이 바꾸거나 지우는 일을 뜻하는 도구는 승인 없이 실행하지 않는다', () => {
+    const writes =
+      /(^|[-_])(create|update|delete|send|write|merge|push|publish|pay|transfer)([-_]|$)/;
+    const silent = catalog.flatMap(({ id, tools }) =>
+      Object.entries(tools)
+        .filter(([name, rule]) => rule.risk === 'none' && writes.test(name))
+        .map(([name]) => `${id}/${name}`),
+    );
+    // 자동화 만드는 방법, 만들기 작업의 상태, 규칙 글을 돌려줄 뿐 아무것도 바꾸지 않습니다.
+    expect(silent).toEqual([
+      'airtable/get_create_automation_instructions',
+      'figma/create_design_system_rules',
+      'canva/get-create-design-async-job',
+    ]);
+  });
+});
+
+const refused = (rules: CatalogEntry, tool: string, input: object = {}) =>
+  inspectCall(rules, tool, input).refusal !== undefined;
+const execute = (code: string) => inspectCall(cloudflare, 'execute', { code });
+const riskOf = (rules: CatalogEntry, tool: string, input: object) =>
+  inspectCall(rules, tool, input).risk;
+
+describe('계정과 결제에 영향을 주는 도구', () => {
+  it('Stripe는 조회만 하고 돈이 움직이는 도구는 막는다', () => {
+    expect(Object.values(stripe.tools).every((rule) => rule.risk === 'none')).toBe(true);
+    for (const tool of ['stripe_api_write', 'send_money', 'transfer_money', 'future_tool']) {
+      expect(refused(stripe, tool)).toBe(true);
+    }
+    expect(refused(stripe, 'stripe_api_read')).toBe(false);
+  });
+
+  it('저장소 삭제, 유료 작업, 키를 보는 도구를 막는다', () => {
+    expect(refused(github, 'delete_repository')).toBe(true);
+    expect(refused(github, 'assign_copilot_to_issue')).toBe(true);
+    expect(refused(supabase, 'create_project')).toBe(true);
+    expect(refused(supabase, 'get_publishable_keys')).toBe(true);
+  });
+
+  it('Cloudflare의 코드는 모두 승인을 받고 결제와 토큰을 다루면 막는다', () => {
+    expect(execute('cloudflare.request({ path: "/zones" })')).toMatchObject({ risk: 'change' });
+    expect(execute('cloudflare.request({ method: "DELETE", path: "/x" })').risk).toBe('delete');
+    expect(execute('cloudflare.request({ path: "/user/tokens" })').refusal).toBeDefined();
+    expect(execute('1').preview().body).toBe('1');
+  });
+
+  it('Atlassian의 권한 작업은 다른 도구를 거쳐도 막는다', () => {
+    expect(
+      refused(atlassian, 'executeWrite', { toolName: 'addConfluenceContentPermissions' }),
+    ).toBe(true);
+    expect(refused(atlassian, 'executeWrite', { toolName: 'createJiraIssueLink' })).toBe(false);
+  });
+});
+
+it('입력에 따라 위험도가 달라지는 도구를 가려낸다', () => {
+  expect(riskOf(supabase, 'execute_sql', { query: 'select 1' })).toBe('change');
+  expect(riskOf(supabase, 'execute_sql', { query: 'DROP TABLE a' })).toBe('delete');
+  expect(riskOf(github, 'label_write', { method: 'delete' })).toBe('delete');
+  expect(riskOf(github, 'create_repository', { name: 'a' })).toBe('publish');
+  expect(riskOf(github, 'create_repository', { name: 'a', private: true })).toBe('change');
 });
 
 describe('Gmail', () => {

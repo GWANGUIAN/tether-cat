@@ -356,6 +356,12 @@ try {
   await page.getByLabel('클라이언트 ID').waitFor();
   await shot(page, '4-connector-detail');
   await page.getByRole('button', { name: '닫기' }).click();
+  // 등록이 필요한 서비스가 여럿일 때 그 서비스의 양식이 떠야 합니다.
+  await page.getByRole('button', { name: /^GitHub/ }).click();
+  await page.getByRole('button', { name: '직접 로그인해서 연결 (준비 필요)' }).click();
+  await page.getByText('New OAuth App', { exact: false }).waitFor();
+  await shot(page, '4-connector-register');
+  await page.getByRole('button', { name: '닫기' }).click();
   await page.getByRole('button', { name: '직접 추가' }).click();
   await page.getByLabel('이 PC에서 실행').click();
   await page.getByLabel('이름', { exact: true }).fill('내 도구');

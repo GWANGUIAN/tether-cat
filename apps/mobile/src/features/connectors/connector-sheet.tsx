@@ -4,7 +4,7 @@ import { Button, ConnectorDetail, Sheet, SheetContent, useToast } from '@tetherc
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
-import { tileState } from './tile-state.js';
+import { tileState, unverifiedNote } from './tile-state.js';
 
 export interface ConnectorSheetProps {
   client: SyncClient;
@@ -52,6 +52,7 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
   return (
     <ConnectorDetail
       {...tileState(connector)}
+      note={connector.unverified ? unverifiedNote : undefined}
       description={description}
       account={account}
       problem={problem}

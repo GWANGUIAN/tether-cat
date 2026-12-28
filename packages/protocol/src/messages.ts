@@ -153,6 +153,8 @@ export const connectorSummarySchema = z.object({
   /** 사람이 읽는 분류입니다. 예: "메일" */
   category: z.string().optional(),
   recommended: z.boolean().optional(),
+  /** 공식 문서만 확인했고 실제 계정으로는 연결해 보지 않았습니다. */
+  unverified: z.boolean().optional(),
   /** 연결한 계정입니다. 알 수 없으면 없습니다. */
   account: z.string().optional(),
   /** PC의 브라우저에서 로그인을 기다리고 있습니다. */

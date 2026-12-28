@@ -57,6 +57,8 @@ interface Activity {
 
 export interface ManualClientView extends ManualClient {
   isRegistered: boolean;
+  /** 이 앱으로 로그인하는 연동입니다. */
+  connectorIds: string[];
 }
 
 /** 연동의 목록, 연결, 해제와 작업에 줄 도구를 맡습니다. 토큰은 `GrantKeeper`만 다룹니다. */
@@ -98,6 +100,9 @@ export class ConnectorService implements ConnectorPort {
     return this.#manualClients().map((client) => ({
       ...client,
       isRegistered: this.#clients.has(client.group),
+      connectorIds: this.#catalog
+        .filter(({ methods }) => methods.some((method) => clientOf(method)?.group === client.group))
+        .map(({ id }) => id),
     }));
   }
 
@@ -263,7 +268,10 @@ export class ConnectorService implements ConnectorPort {
   ): Promise<Omit<SavedConnector, 'id'>> {
     switch (method.kind) {
       case 'claude-ai':
-        return { method: 'claude-ai', claude: await this.#findClaude(entry, method.host) };
+        return {
+          method: 'claude-ai',
+          claude: await this.#findClaude(entry, new URL(method.url).host),
+        };
       case 'local': {
         const connection = await connectServer(method);
         await connection.close();

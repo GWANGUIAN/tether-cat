@@ -38,8 +38,8 @@ export interface ManualClient {
 }
 
 export type ConnectionMethod =
-  /** claude.ai에 이미 연결한 커넥터입니다. 주소의 호스트로 찾습니다. */
-  | { kind: 'claude-ai'; host: string }
+  /** claude.ai에 이미 연결한 커넥터입니다. `url`의 호스트가 같은 것을 찾습니다. */
+  | { kind: 'claude-ai'; url: string }
   /** 공식 원격 MCP입니다. `oauth`가 없으면 서버가 로그인을 요구할 때만 로그인합니다. */
   | { kind: 'remote-mcp'; url: string; oauth?: OAuthSetup }
   /** 공식 API를 감싼 앱의 도구입니다. 토큰은 `origins`에만 보냅니다. */
@@ -64,10 +64,17 @@ export interface CatalogEntry {
   abilities: { read: readonly string[]; ask: readonly string[] };
   /** 도구마다의 규칙입니다. 여기에 없는 도구는 늘 승인을 받습니다. */
   tools: Readonly<Record<string, ToolRule>>;
+  /**
+   * 연결해도 쓰지 않는 도구입니다. 계정, 권한, 결제, 비밀 키에 영향을 주는 도구를 넣습니다.
+   * `unlisted`면 `tools`에 없는 도구를 모두 끕니다.
+   */
+  off?: readonly string[] | 'unlisted';
   fields?: FieldLabels;
   /** 길어서 승인 화면의 본문에 보일 입력입니다. */
   bodyFields?: readonly string[];
   help: readonly string[];
   /** 주소와 도구를 확인한 공식 문서와 날짜입니다. */
   source: { url: string; checkedAt: string };
+  /** 실제 계정으로 연결해 본 날짜입니다. 없으면 화면에 "확인 전"으로 보입니다. */
+  verifiedAt?: string;
 }

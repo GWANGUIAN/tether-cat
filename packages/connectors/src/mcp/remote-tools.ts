@@ -2,7 +2,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { type AgentTool, visibleText } from '@tethercat/core';
 import { AppErrorException } from '@tethercat/protocol';
 import { z } from 'zod';
-import { type ConnectorRules, inspectCall } from '../policy/inspect-call.js';
+import { type ConnectorRules, inspectCall, isOff } from '../policy/inspect-call.js';
 import type { ServerConnection } from './connect-server.js';
 
 const MAX_TOOLS = 200;
@@ -26,6 +26,7 @@ export function toAgentTools(
         TOOL_NAME.test(name) &&
         `${key}_${name}`.length <= MAX_NAME &&
         !seen.has(name) &&
+        !isOff(rules, name) &&
         JSON.stringify(inputSchema).length <= MAX_SCHEMA;
       seen.add(name);
       return isUsable;

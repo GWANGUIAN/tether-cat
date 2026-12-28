@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { ClientForm } from './client-form.js';
-import { tileState } from './tile-state.js';
+import { tileState, unverifiedNote } from './tile-state.js';
 
 export interface ConnectorDialogProps {
   connector: ConnectorSummary;
@@ -41,13 +41,14 @@ export function ConnectorDialog({
     await unwrap(desktop.removeConnector({ id }));
     onClose();
   });
-  const client = clients.find(({ registered }) => !registered);
+  const client = clients.find(({ connectorIds }) => connectorIds.includes(id));
   const isConnected = status === 'connected';
 
   return (
     <DialogContent title={name} closeLabel="닫기">
       <ConnectorDetail
         {...tileState(connector)}
+        note={connector.unverified ? unverifiedNote : undefined}
         description={description}
         account={account}
         problem={problem}
@@ -98,6 +99,15 @@ export function ConnectorDialog({
               </Button>
             ),
           )
+        )}
+        {client?.registered && !connecting && !isConnected && (
+          <Button
+            variant="ghost"
+            aria-expanded={isRegistering}
+            onClick={() => setIsRegistering(!isRegistering)}
+          >
+            등록한 값 바꾸기
+          </Button>
         )}
         {customTarget !== undefined && (
           <Button variant="ghost" loading={remove.pending} onClick={remove.run}>

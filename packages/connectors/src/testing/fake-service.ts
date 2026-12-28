@@ -22,6 +22,10 @@ export interface FakeServiceOptions {
   requiresLogin?: boolean;
   /** 토큰의 수명(초)입니다. */
   expiresIn?: number;
+  /** 로그인할 때 요청하라고 알리는 권한입니다. */
+  scopes?: string[];
+  /** 토큰을 받을 때 앱을 확인하는 방법입니다. */
+  authMethods?: string[];
 }
 
 /** 로그인과 MCP를 함께 제공하는 가짜 서비스입니다. 실제 HTTP로 이 PC에서만 엽니다. */
@@ -89,7 +93,11 @@ export class FakeService {
       response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     switch (url.pathname) {
       case '/.well-known/oauth-protected-resource/mcp':
-        json({ resource: this.url, authorization_servers: [this.origin] });
+        json({
+          resource: this.url,
+          authorization_servers: [this.origin],
+          scopes_supported: this.#options.scopes,
+        });
         return;
       case '/.well-known/oauth-authorization-server':
         json({
@@ -100,11 +108,21 @@ export class FakeService {
           revocation_endpoint: `${this.origin}/revoke`,
           response_types_supported: ['code'],
           code_challenge_methods_supported: ['S256'],
-          token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
+          token_endpoint_auth_methods_supported: this.#options.authMethods ?? [
+            'none',
+            'client_secret_post',
+          ],
         });
         return;
       case '/register':
-        json({ ...parseObject(await read(request)), client_id: `client-${randomUUID()}` }, 201);
+        json(
+          {
+            ...parseObject(await read(request)),
+            client_id: `client-${randomUUID()}`,
+            ...(this.#options.authMethods && { client_secret: 'issued-secret' }),
+          },
+          201,
+        );
         return;
       case '/authorize':
         this.#authorize(url.searchParams, response);

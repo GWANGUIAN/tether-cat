@@ -38,7 +38,8 @@ function Tile({
   action,
   leading,
   detail,
-}: TileProps & { leading: ReactNode; detail: ReactNode }) {
+  note,
+}: TileProps & { leading: ReactNode; detail: ReactNode; note?: string | undefined }) {
   return (
     <ListItem
       title={name}
@@ -46,9 +47,12 @@ function Tile({
       description={
         <span className="flex flex-col items-start gap-1">
           {detail !== undefined && <span>{detail}</span>}
-          <Badge tone={tileTones[status]} dot>
-            {statusLabel}
-          </Badge>
+          <span className="flex flex-wrap gap-1">
+            <Badge tone={tileTones[status]} dot>
+              {statusLabel}
+            </Badge>
+            {note !== undefined && <Badge>{note}</Badge>}
+          </span>
         </span>
       }
       {...(onSelect && { onSelect })}
@@ -61,6 +65,8 @@ export interface ConnectorTileProps extends TileProps {
   description?: string;
   /** 앱에 포함된 로고 주소입니다. */
   logo?: string;
+  /** 상태 옆에 보일 짧은 말입니다. 예: "확인 전" */
+  note?: string | undefined;
 }
 
 export function ConnectorTile({ description, logo, ...props }: ConnectorTileProps) {

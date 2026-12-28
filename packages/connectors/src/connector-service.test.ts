@@ -5,6 +5,7 @@ import {
 } from '@tethercat/core';
 import { AppErrorException } from '@tethercat/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { catalog } from './catalog/index.js';
 import type { CatalogEntry } from './catalog/types.js';
 import { ConnectorService } from './connector-service.js';
 import { FakeService, type FakeTool, memorySecrets, memorySettings } from './testing/index.js';
@@ -132,6 +133,24 @@ describe('로그인', () => {
     expect(forged).toBe(400);
   });
 
+  it('비밀번호 없는 등록을 받지 않는 서버에서는 받은 비밀번호로 로그인하고, 알려 준 권한을 요청한다', async () => {
+    const strict = await FakeService.start({
+      tools,
+      scopes: ['notes:read'],
+      authMethods: ['client_secret_post'],
+    });
+    try {
+      const { connect } = await setUp([
+        entryFor(strict.url, { methods: [{ kind: 'remote-mcp', url: strict.url, oauth: {} }] }),
+      ]);
+      expect(await connect()).toMatchObject({ status: 'connected' });
+      expect(strict.authorizeRequests[0]?.get('scope')).toBe('notes:read');
+      expect(strict.tokenRequests[0]?.get('client_secret')).toBe('issued-secret');
+    } finally {
+      await strict.close();
+    }
+  });
+
   it('직접 등록한 앱이 있어야 하는 방식은 등록하기 전에 막는다', async () => {
     const client = { group: 'sample', name: '샘플 앱', help: [] };
     const { service, connect, stateOf, secrets } = await setUp([
@@ -142,6 +161,7 @@ describe('로그인', () => {
       }),
     ]);
     expect(stateOf('sample')?.methods?.[0]?.ready).toBe(false);
+    expect(service.clients()).toMatchObject([{ group: 'sample', connectorIds: ['sample'] }]);
     await expect(service.connect('sample')).rejects.toBeInstanceOf(AppErrorException);
 
     await service.setClient('sample', { id: 'my-client', secret: 'my-secret' });
@@ -236,7 +256,79 @@ describe('권한', () => {
   });
 });
 
+describe('꺼 둔 도구', () => {
+  it('직접 연결하면 에이전트에게 보이지 않는다', async () => {
+    const { connect, open } = await setUp([entryFor(remote.url, { off: ['post'] })]);
+    await connect();
+    const { tools: found } = await open('sample');
+    expect(found.map(({ name }) => name)).toEqual(['sample_find', 'sample_mystery']);
+  });
+
+  it('`unlisted`면 목록에 없는 도구를 모두 끈다', async () => {
+    const { connect, open } = await setUp([entryFor(remote.url, { off: 'unlisted' })]);
+    await connect();
+    const { tools: found } = await open('sample');
+    expect(found.map(({ name }) => name)).toEqual(['sample_find', 'sample_post']);
+  });
+
+  it('claude.ai 커넥터에서는 부르면 거부한다', async () => {
+    const url = 'https://mail.example.com/mcp';
+    const { connect, open, list } = await setUp([
+      entryFor(remote.url, { methods: [{ kind: 'claude-ai', url }], off: 'unlisted' }),
+    ]);
+    list.mockResolvedValue([{ id: 'mcpsrv_1', url, name: '메일', status: 'connected' }]);
+    await connect();
+    const { hosted } = await open('sample');
+    expect(hosted[0]?.inspect('mystery', {}).refusal).toBeDefined();
+    expect(hosted[0]?.inspect('find', {}).refusal).toBeUndefined();
+  });
+});
+
 describe('목록', () => {
+  it('목록의 연동과 직접 추가한 연동을 20개 넘게 연결해도 켠 것만 전달한다', async () => {
+    const claudeOnly = 'canva';
+    const url = 'https://mcp.canva.com/mcp';
+    const { service, connect, open, list, settings, stateOf } = await setUp(
+      catalog.map((entry) =>
+        entry.id === claudeOnly
+          ? entry
+          : { ...entry, methods: [{ kind: 'remote-mcp', url: remote.url, oauth: {} }] },
+      ),
+    );
+    list.mockResolvedValue([{ id: 'mcpsrv_1', url, name: 'Canva', status: 'connected' }]);
+    for (const { id } of catalog) expect((await connect(id))?.status).toBe('connected');
+    for (const name of ['하나', '둘']) {
+      const id = await service.addCustom({ name, target: { kind: 'remote', url: remote.url } });
+      await vi.waitFor(() => expect(stateOf(id)?.status).toBe('connected'), 10_000);
+    }
+    expect(settings.get().connectors.length).toBeGreaterThanOrEqual(20);
+
+    const session = await open('notion', 'slack');
+    const owners = new Set(session.tools.map(({ name }) => name.split('_')[0]));
+    expect(owners).toEqual(new Set(['notion', 'slack']));
+    expect(session.hosted).toEqual([]);
+    expect(session.unavailable).toEqual([]);
+    const onlyHosted = await open(claudeOnly);
+    expect(onlyHosted.tools).toEqual([]);
+    expect(onlyHosted.hosted.map(({ key }) => key)).toEqual([claudeOnly]);
+    const none = await open();
+    expect([none.tools, none.hosted, none.unavailable]).toEqual([[], [], []]);
+  }, 60_000);
+
+  it('실제 계정으로 확인하지 않은 항목만 표시하고, 직접 추가한 연동에는 붙이지 않는다', async () => {
+    const { service, stateOf } = await setUp([
+      entryFor(remote.url),
+      entryFor(remote.url, { id: 'checked', verifiedAt: '2026-12-29' }),
+    ]);
+    const id = await service.addCustom({
+      name: '내 서버',
+      target: { kind: 'remote', url: remote.url },
+    });
+    expect(stateOf('sample')?.unverified).toBe(true);
+    expect(stateOf('checked')?.unverified).toBeUndefined();
+    expect(stateOf(id)?.unverified).toBeUndefined();
+  });
+
   it('항목을 더하는 것만으로 화면과 도구에 나타나고, 켜지 않은 연동은 부르지 않는다', async () => {
     const added = entryFor(remote.url, { id: 'added', name: '새 연동' });
     const { connect, open, service } = await setUp([entryFor(remote.url), added]);
@@ -285,7 +377,7 @@ describe('해제', () => {
 });
 
 describe('claude.ai 커넥터', () => {
-  const methods = [{ kind: 'claude-ai' as const, host: 'mail.example.com' }];
+  const methods = [{ kind: 'claude-ai' as const, url: 'https://mail.example.com/mcp' }];
   const found = {
     id: 'mcpsrv_1',
     url: 'https://mail.example.com/mcp',

@@ -97,6 +97,8 @@ export const appStateSchema = z.object({
         name: z.string(),
         help: z.array(z.string()),
         registered: z.boolean(),
+        /** 이 앱으로 로그인하는 연동입니다. */
+        connectorIds: z.array(z.string()),
       }),
     ),
   }),
