@@ -30,7 +30,29 @@ type Frame = {
 - `ct`가 비어 있으면 "이 세션을 더 쓸 수 없으니 다시 연결하라"는 알림입니다. PC 앱이 다시 켜져 키가 없을 때도 보내야 하므로 인증하지 않습니다. 위조해도 연결을 끊는 것 이상은 할 수 없습니다.
 - 살아 있는지 확인하는 신호와 큰 메시지 나누기는 암호문 안에서 `link`가 처리합니다. 메시지 하나는 최대 8MB입니다.
 
-중계 서버 자체 메시지는 `auth.challenge`, `auth.proof`, `presence`, `push.request`, `error`뿐입니다. `push.request`에는 종류(`attention`/`done`)와 임의의 식별자만 넣습니다.
+**중계 서버 자체 메시지**
+
+| 종류 | 방향 | 내용 |
+|---|---|---|
+| `auth.challenge` → `auth.proof` → `auth.ok` | 양쪽 | 접속할 때마다 새 임의 값에 서명. 등록되지 않은 폰만 공개 키를 함께 보냄 |
+| `presence` | 서버 → 기기 | PC에는 폰의, 폰에는 PC의 접속 상태. PC가 다시 접속하면 이미 접속 중이었어도 다시 보냄 |
+| `device.register`, `device.revoke` | PC → 서버 | 폰 등록과 해제. 해제하면 바로 끊음. PC 자신의 ID를 해제하면 등록 정보를 모두 지움 |
+| `pairing.open`, `pairing.close` | PC → 서버 | 등록되지 않은 폰이 PC에 닿을 수 있는 5분짜리 창. 코드 연결이면 `code`를 넣음 |
+| `ack`, `error` | 서버 → 기기 | PC 요청의 답에는 같은 `id`가 있음. `id`가 없는 `error`는 `PEER_OFFLINE`을 빼고 모두 연결을 끊음 |
+| `push.request` | PC → 서버 | 종류(`attention`/`done`)와 임의의 식별자만. S15 전까지는 거부 |
+
+- 앱은 이 규격을 직접 다루지 않고 `link`의 `RelayClient`, `registerPc`, `findPcByCode`를 씁니다.
+- 등록되지 않은 폰(손님)은 창이 열린 동안 PC하고만, 작은 봉투만 주고받습니다. 창을 닫으면 바로 끊깁니다.
+- 살아 있는지는 문자열 `ping`/`pong`으로 확인합니다. 서버가 잠든 채로 답해 사용량이 들지 않습니다.
+
+**HTTP**
+
+| 주소 | 내용 |
+|---|---|
+| `GET /health` | 상태와 배포된 버전 ID |
+| `POST /v1/pcs` | PC 최초 등록. 등록 키는 `Authorization` 헤더에 넣음 |
+| `POST /v1/pairing/lookup` | 8자리 코드로 PC 찾기. 코드마다 5번, IP마다 5분에 10번 |
+| `GET /v1/pcs/<PC ID>/connect` | WebSocket 접속 |
 
 ## 2. 폰 → PC 요청
 

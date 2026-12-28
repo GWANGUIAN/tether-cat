@@ -19,17 +19,22 @@
 1. Cloudflare 대시보드에서 `default` 프로필에 해당하는 계정에 로그인합니다.
 2. Workers 화면을 한 번 열어 `workers.dev` 주소가 만들어져 있는지 확인합니다.
 3. GitHub Actions용 API 토큰을 만듭니다. "Edit Cloudflare Workers" 템플릿에서 시작하고 **이 계정만** 선택합니다. 사용하지 않는 권한은 뺍니다.
-4. S01에서 저장소를 만든 뒤 아래 명령을 실행합니다. 입력 창이 나오면 값을 붙여 넣습니다.
+4. 아래 명령을 실행합니다. 입력 창이 나오면 값을 붙여 넣습니다.
 
 ```powershell
 gh secret set CLOUDFLARE_API_TOKEN --repo GWANGUIAN/tether-cat
 ```
 
-```powershell
-gh secret set CLOUDFLARE_ACCOUNT_ID --repo GWANGUIAN/tether-cat
-```
+계정 ID는 `apps/relay/wrangler.jsonc`에 있어 등록하지 않아도 됩니다. 토큰이 없으면 `main`의 staging 배포만 실패하고 검사는 그대로 실행됩니다.
 
-S05에서 만든 등록 키의 저장 위치는 이곳에 추가됩니다. S06의 최초 설정에서 한 번 입력합니다.
+**PC 등록 키:** S06의 최초 설정에서 한 번 입력합니다. 채팅에 붙여 넣지 마세요.
+
+| 환경 | 파일 |
+|---|---|
+| staging | `%USERPROFILE%\.tethercat\setup\relay-staging-registration-key.txt` |
+| production | `%USERPROFILE%\.tethercat\setup\relay-production-registration-key.txt` (처음 배포할 때 생김) |
+
+production의 첫 배포 방법은 [relay.md](../relay.md)에 있습니다.
 
 ## 폰 (S08 전)
 

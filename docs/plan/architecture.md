@@ -23,7 +23,7 @@ PC 앱 (Electron main)
 apps/
   desktop/src/
     main/          시작과 조립만 담당 (bootstrap.ts)
-      adapters/    store-sqlite/ secrets-windows/ link-transport/. Electron이나 이 앱에만 필요한 구현
+      adapters/    store-sqlite/ secrets-windows/. Electron이나 이 앱에만 필요한 구현
       ipc/         renderer와 주고받는 API. 채널마다 zod 스키마
     preload/       필요한 함수만 노출
     renderer/      features/{onboarding,status,devices,workspaces,connectors,settings}
@@ -35,7 +35,7 @@ apps/
   storybook/
 packages/
   protocol/        메시지·이벤트·카드 스키마, reduceRoom. 중계 서버는 ./relay 진입점만 사용
-  link/            페어링, 암호화, 재연결
+  link/            페어링, 암호화, 재연결, 중계 서버 접속(RelayClient)
   core/            채팅방·실행·승인 규칙, 포트, 도구 정의(AgentTool), 폰 요청 처리
   client/          폰의 동기화, 캐시, 미전송함. React와 Capacitor를 모름
   agent/           Agent SDK 실행기, Claude 로그인, 환경 격리
@@ -176,7 +176,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 **연결 후**
 - 기기의 고정 키로 서로 확인하고, 연결할 때마다 새 임시 키를 교환합니다. 직접 암호 규격을 만들지 않고 Noise 패턴과 검증된 라이브러리를 씁니다. 선택과 이유는 [ADR 0004](../adr/0004-link-encryption.md)에 있습니다.
 - 메시지 번호로 재전송과 순서 변경을 막습니다.
-- 중계 서버가 볼 수 있는 것은 기기 ID, 공개 키, 접속 시간, 메시지 크기, 푸시 토큰입니다.
+- 중계 서버가 볼 수 있는 것은 기기 ID, 서명용 공개 키, 접속 시간과 IP, 메시지 크기, 8자리 코드, 푸시 토큰입니다. 이 중 저장하는 것은 기기 ID, 서명용 공개 키, 5분짜리 코드와 IP별 횟수입니다.
 
 **보관**
 - PC: 토큰과 기기 키는 `safeStorage`로 암호화합니다. 채팅 DB는 사용자 폴더에 저장하며 같은 Windows 계정의 다른 프로그램은 읽을 수 있습니다.
@@ -190,6 +190,16 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 ## 중계 서버 사용량
 
 [Durable Objects 무료 한도](https://developers.cloudflare.com/durable-objects/platform/pricing/)는 하루 요청 10만 건, SQLite 쓰기 10만 행입니다(2026-12-28 확인).
+
+**하루 사용량 추정** (폰 1대로 2시간 접속하고 그중 1시간은 답변이 계속 스트리밍되는 경우)
+
+| 항목 | 추정 | 한도 |
+|---|---|---|
+| 요청 | 받은 메시지 약 45,000개 ÷ 20 + 접속 수십 번 = 약 2,300건 | 10만 건 |
+| 실행 시간 | 깨어 있는 2시간 약 920GB-초. 24시간 내내 깨어 있어도 약 11,000GB-초 | 13,000GB-초 |
+| 쓰기 | 기기 등록과 연결 창에서만 발생. 수십 행 | 10만 행 |
+
+보내는 메시지와 `ping`은 세지 않습니다. 한도를 넘으면 다음 날 00:00 UTC까지 요청이 실패합니다. 20:1 비율이 무료 요금제에도 적용된다는 설명은 문서에 분명하지 않습니다. 적용되지 않으면 위의 예는 한도의 절반 정도입니다.
 
 - 유휴 연결에는 WebSocket Hibernation을 사용합니다.
 - 스트리밍 조각은 약 80ms 단위로 묶습니다.
@@ -217,8 +227,8 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 | 대상 | 현재 | 할 일 |
 |---|---|---|
 | pnpm 저장소 | 잠금 파일 기준으로 재사용. 설치 2~6초 | 그대로 둠 |
-| Turborepo 결과 | 이전 실행의 결과를 재사용 | lint 설정을 전체 공통 입력에서 빼기, 실패한 실행의 성공한 작업도 저장 (S05) |
-| Chromium | 매번 받음. 15~34초 | Storybook 테스트가 캐시에 있으면 설치하지 않기 (S05) |
+| Turborepo 결과 | 이전 실행의 결과를 재사용. 검사가 실패해도 성공한 작업은 저장 | 그대로 둠 |
+| Chromium | 브라우저 테스트(`playwright`를 쓰는 패키지)가 실제로 실행될 때만 받음. 15~34초 | 그대로 둠 |
 | Gradle | 아직 없음 | S08에서 추가 |
 
 - **입력은 정확하게:** 작업 결과에 영향을 주는 파일, 환경 변수, 다른 앱은 그 작업의 `inputs`, `env`, `dependsOn`에 적습니다. `globalDependencies`에는 정말 모든 작업에 영향을 주는 것만 둡니다. 빠뜨리면 실행해야 할 테스트를 건너뛰므로, 애매하면 다시 실행되는 쪽을 고릅니다.
