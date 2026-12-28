@@ -43,6 +43,16 @@ describe('상태', () => {
     await expect.element(page.getByText('생각하고 있어요')).not.toBeInTheDocument();
   });
 
+  it('공백뿐인 답변은 빈 말풍선으로 보이지 않습니다', async () => {
+    const { pc, roomId } = await openChat();
+    const runId = pc.startRun(roomId);
+    const blank = createId();
+    pc.write(roomId, runId, blank, 0, '\n\n');
+    pc.write(roomId, runId, createId(), 0, '진짜 답변');
+    await expect.element(page.getByText('진짜 답변')).toBeVisible();
+    expect(document.querySelector(`[data-row="${blank}"]`)).toBeNull();
+  });
+
   it('짧은 끊김은 알리지 않고, 이어지면 얇은 안내만 보이며 쓰던 답변은 남깁니다', async () => {
     const { pc, roomId } = await openChat();
     const runId = pc.startRun(roomId);

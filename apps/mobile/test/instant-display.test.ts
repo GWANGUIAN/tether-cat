@@ -108,6 +108,21 @@ describe('즉시 표시', () => {
     expect(shown()).not.toContain('무엇을 도와드릴까요? 폰에서');
   });
 
+  it('끊김 안내가 나타나고 사라져도 방 목록이 밀리지 않습니다', async () => {
+    const pc = new FakePc();
+    pc.addRoom({ title: '회의록', count: 2 });
+    await reopened(pc);
+    const room = page.getByRole('button', { name: '회의록' });
+    await expect.element(room).toBeVisible();
+    const top = () => room.element().getBoundingClientRect().top;
+    const before = top();
+    await expect.element(page.getByText('PC와 연결하는 중')).toBeVisible();
+    expect(top()).toBe(before);
+    pc.connect();
+    await expect.element(page.getByText('PC와 연결하는 중')).not.toBeInTheDocument();
+    expect(top()).toBe(before);
+  });
+
   it('저장된 "작업 중"은 확인하기 전까지 그대로 믿지 않습니다', async () => {
     const pc = new FakePc();
     const roomId = pc.addRoom({ title: '회의록', count: 2 });

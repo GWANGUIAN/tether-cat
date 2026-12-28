@@ -59,10 +59,11 @@ type Frame = {
 | 종류 | 주요 필드 |
 |---|---|
 | `sync.start` | `cursors: { [roomId]: seq }`. `snapshot`으로 답함 |
-| `room.create` | `workspaceId?`, `permissionMode`, `connectorIds` |
+| `room.create` | `roomId`(폰이 정함), `workspaceId?`, `permissionMode`, `connectorIds`, `model?`. 이미 있는 방이면 새로 만들지 않음 |
 | `room.update` | `roomId`, `title?`, `pinned?`, `archived?`, `permissionMode?`, `connectorIds?`, `model?` |
 | `room.history` | `roomId`, `beforeSeq`, `limit` |
 | `message.send` | `roomId`, `text`, `attachments`, `delivery: 'next' \| 'now'` |
+| `message.cancel` | `roomId`, `messageId`. 에이전트가 아직 읽지 않은 지시만 취소 |
 | `run.interrupt` | `roomId`, `runId?`. 아직 시작하지 않은 대기 중인 작업은 `runId` 없이 중단 |
 | `approval.respond` | `requestId`, `decision: 'allow' \| 'deny'`, `note?` |
 | `question.respond` | `requestId`, `answers: { [questionId]: string[] }` |
@@ -82,10 +83,12 @@ type Frame = {
 | `response` | 요청 `id`와 성공 결과 또는 `AppError` |
 | `snapshot` | 방 목록, 폴더, 연동 상태, 대기 중인 요청, PC 상태. `sync.start`의 답이면 `syncId`가 있음 |
 | `room.event` | 저장되는 `RoomEvent` |
-| `ephemeral` | `text.delta`, `browser.frame`, `activity`를 약 80ms 단위로 묶은 `items`. 저장하지 않음 |
+| `ephemeral` | `text.delta`(`messageId`, `offset`, `text`), `browser.frame`, `activity`를 약 80ms 단위로 묶은 `items`. 저장하지 않음 |
 | `blob.chunk` | 이미지와 파일 조각. 마지막에 SHA-256으로 확인. 실패하면 대신 `response`로 오류를 보냄 |
 
 **이어받기**
+- `text.delta`의 `messageId`는 완성된 `message.assistant`의 `id`와 같습니다. 답변을 쓰는 중에 다시 연결되면 `offset` 0부터 다시 보냅니다.
+- 방 요약의 `lastMessage`는 목록에 보일 마지막 글의 앞부분입니다.
 - 방 요약에는 `lastSeq`가 있습니다. 폰이 아는 방은 `cursors` 다음부터, 모르는 방은 `lastSeq` 다음부터 이벤트를 보냅니다. 그 이전 기록은 `room.history`로 받습니다.
 - 폰은 모르는 방의 시작 순번(`onRoomStart`)도 저장합니다. 저장하지 않으면 첫 이벤트를 받기 전에 앱이 다시 켜졌을 때 이벤트가 빠집니다.
 - `cursors`가 `lastSeq`보다 크면 PC의 기록이 이전으로 돌아간 것입니다. 폰은 그 방의 저장된 이벤트를 버립니다.
@@ -99,6 +102,8 @@ type Frame = {
 | 종류 | 주요 필드 |
 |---|---|
 | `message.user` | `text`, `attachments`, `clientMessageId` |
+| `message.received` | `messageId`. 에이전트가 지시를 읽음 |
+| `message.cancelled` | `messageId`. 읽기 전에 사용자가 취소함 |
 | `message.assistant` | `markdown` |
 | `run.started` | `trigger: 'user' \| 'schedule'` |
 | `run.finished` | `status: 'done' \| 'failed' \| 'interrupted'`, `durationMs`, `stepCount`, `error?` |

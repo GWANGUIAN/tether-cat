@@ -7,7 +7,7 @@ import {
 } from '@tethercat/protocol';
 import type { ReadingPosition } from '../storage/local-store.js';
 import { Observable } from './observable.js';
-import type { StreamingAnswer } from './streaming-answers.js';
+import { type StreamingAnswer, withoutBlank } from './streaming-answers.js';
 
 export interface RoomView {
   /** `loading`이면 아직 보여 줄 내용이 없습니다. 빈 채팅방이라는 뜻이 아닙니다. */
@@ -113,7 +113,8 @@ export class RoomSession {
     this.#publish(next, streaming);
   }
 
-  setStreaming(streaming: readonly StreamingAnswer[]): void {
+  setStreaming(answers: readonly StreamingAnswer[]): void {
+    const streaming = withoutBlank(answers);
     const view = this.#view.get();
     if (view.streaming !== streaming) this.#view.set({ ...view, streaming });
   }
@@ -132,7 +133,7 @@ export class RoomSession {
       status: this.#events.length > 0 || !hasOlder ? 'ready' : 'loading',
       room,
       hasOlder,
-      streaming,
+      streaming: withoutBlank(streaming),
     });
   }
 }

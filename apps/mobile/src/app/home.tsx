@@ -75,11 +75,12 @@ export function Home({ client, pcName, onUnpair }: HomeProps) {
           room && 'invisible absolute inset-x-0 top-0',
         )}
       >
-        <ConnectionBanner summary={connection} />
+        {/* 안내가 나타나도 목록이 밀리지 않게 자리를 비워 둡니다. */}
+        <div className="min-h-10">
+          <ConnectionBanner summary={connection} />
+        </div>
         <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-          <h1 className="pt-6 pb-4 text-display font-bold">
-            {tabs.find(({ id }) => id === tab)?.name}
-          </h1>
+          <h1 className="pb-4 text-display font-bold">{tabs.find(({ id }) => id === tab)?.name}</h1>
           {tab === 'rooms' && (
             <RoomsPage client={client} onOpen={openRoom} onNewChat={openNewChat} />
           )}

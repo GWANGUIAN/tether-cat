@@ -34,3 +34,10 @@ export function settleAnswers(
     (event.type === 'run.finished' && event.runId === runId);
   return answers.some(isSettled) ? answers.filter((answer) => !isSettled(answer)) : answers;
 }
+
+/** 공백뿐인 글은 PC가 저장하지 않으므로 빈 말풍선으로 보이지 않게 뺍니다. */
+export function withoutBlank(answers: readonly StreamingAnswer[]): readonly StreamingAnswer[] {
+  return answers.some(isBlank) ? answers.filter((answer) => !isBlank(answer)) : answers;
+}
+
+const isBlank = ({ text }: StreamingAnswer) => text.trim() === '';

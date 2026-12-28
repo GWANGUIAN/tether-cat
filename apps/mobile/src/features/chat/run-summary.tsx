@@ -35,7 +35,7 @@ function ProgressCard({ run, isOnline }: Pick<RunSummaryProps, 'run' | 'isOnline
     <RunCard
       state={isUnknown ? 'interrupted' : isRunning ? 'running' : 'done'}
       stateLabel={isUnknown ? '확인하는 중' : isRunning ? '작업 중' : '완료'}
-      title={current?.label ?? '작업했어요'}
+      title={(isRunning ? current?.label : undefined) ?? '작업했어요'}
       elapsed={isUnknown ? '연결되면 알 수 있어요' : formatDuration(elapsed)}
       steps={`${run.steps.length}단계`}
     />
