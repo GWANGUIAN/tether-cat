@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type BrowserContext, type Browser, devices, type Page, webkit } from 'playwright';
-import { afterAll, afterEach, beforeAll, expect, inject, it, onTestFailed } from 'vitest';
+import { afterEach, beforeAll, expect, inject, it, onTestFailed } from 'vitest';
 import { installPc, type PcInstallation, startPc, type TestPc } from '../support/pc.js';
 
 const relayUrl = inject('relayUrl');
@@ -15,22 +15,23 @@ let context: BrowserContext | undefined;
 /** 켜면 중계 서버로 새로 여는 연결을 바로 끊습니다. */
 let isAirplaneMode = false;
 
+// 준비가 모두 끝났을 때만 정리합니다. 브라우저가 없을 때 그 오류만 보이게 합니다.
 beforeAll(async () => {
   mkdirSync(screenshots, { recursive: true });
   browser = await webkit.launch();
   installation = await installPc(relayUrl);
   pc = await startPc(installation);
+  return async () => {
+    await pc.stop();
+    await browser.close();
+    rmSync(installation.root, { recursive: true, force: true });
+  };
 });
 afterEach(async () => {
   await context?.close();
   context = undefined;
   isAirplaneMode = false;
   for (const { id } of pc.store.devices.list()) await pc.revoke(id);
-});
-afterAll(async () => {
-  await pc.stop();
-  await browser.close();
-  rmSync(installation.root, { recursive: true, force: true });
 });
 
 /** 홈 화면에서 연 것처럼 보이게 합니다. 실제 아이폰의 홈 화면 앱은 아닙니다. */
