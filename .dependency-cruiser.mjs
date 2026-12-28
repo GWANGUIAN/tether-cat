@@ -1,4 +1,5 @@
-// 의존 규칙입니다. 이유는 docs/adr/0001-monorepo-and-boundaries.md에 있습니다.
+// 의존 규칙입니다. 이유는 docs/adr/의 0001, 0002, 0004에 있습니다.
+// 규칙을 바꾸면 scripts/check-deps-rules.mjs에 위반 예시도 추가합니다.
 // 설치하지 않은 모듈은 경로가 아니라 import한 이름 그대로 `to.path`와 비교됩니다.
 
 /** 내부 패키지를 이름으로 import했을 때와 파일 경로로 풀렸을 때를 모두 찾습니다. */
@@ -7,7 +8,15 @@ const internal = (names) => `^(@tethercat/|packages/)(${names})(/|$)`;
 /** 외부 모듈을 설치 여부와 관계없이 찾습니다. */
 const external = (names) => `(^|node_modules/)(${names})(/|$)`;
 
-const anyInternal = '^(@tethercat/|packages/|apps/)';
+const anyInternal = '^(@tethercat/|packages/|apps/|e2e/)';
+
+const apps = '^@tethercat/(desktop|mobile|relay|storybook)(/|$)';
+
+/** 배포하지 않는 코드입니다. testing 진입점은 테스트에서만 쓰입니다. */
+const testCode = ['\\.(test|spec|stories)\\.tsx?$', '^packages/[^/]+/src/testing/', '^e2e/'];
+
+/** 플랫폼에 묶인 모듈입니다. Node 내장 모듈은 `dependencyTypes: ['core']`로 따로 찾습니다. */
+const platform = external('electron|@electron|@capacitor|@capacitor-community|react-native');
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 export default {
@@ -20,18 +29,35 @@ export default {
       to: { path: anyInternal, pathNot: '^(@tethercat|packages)/$1(/|$)' },
     },
     {
-      name: 'middle-packages-only-use-protocol',
-      comment: 'link, core, connectors는 protocol에만 의존합니다.',
+      name: 'link-and-core-only-use-protocol',
+      comment: 'link와 core는 protocol에만 의존합니다.',
       severity: 'error',
-      from: { path: '^packages/(link|core|connectors)/' },
+      from: { path: '^packages/(link|core)/' },
       to: { path: anyInternal, pathNot: ['^(@tethercat|packages)/$1(/|$)', internal('protocol')] },
     },
     {
+      name: 'client-only-uses-protocol-and-link',
+      comment: 'client는 protocol과 link에만 의존합니다.',
+      severity: 'error',
+      from: { path: '^packages/client/' },
+      to: { path: anyInternal, pathNot: internal('client|protocol|link') },
+    },
+    {
+      name: 'adapters-only-use-protocol-and-core',
+      comment: 'agent, browser, connectors는 protocol과 core에만 의존하고 서로 참조하지 않습니다.',
+      severity: 'error',
+      from: { path: '^packages/(agent|browser|connectors)/' },
+      to: {
+        path: anyInternal,
+        pathNot: ['^(@tethercat|packages)/$1(/|$)', internal('protocol|core')],
+      },
+    },
+    {
       name: 'packages-do-not-use-apps',
-      comment: '패키지는 앱을 참조하지 않습니다.',
+      comment: '패키지는 앱과 통합 테스트를 참조하지 않습니다.',
       severity: 'error',
       from: { path: '^packages/' },
-      to: { path: ['^apps/', '^@tethercat/(desktop|mobile|relay|storybook)(/|$)'] },
+      to: { path: ['^apps/', '^e2e/', apps] },
     },
     {
       name: 'apps-do-not-use-other-apps',
@@ -39,16 +65,23 @@ export default {
       severity: 'error',
       from: { path: '^apps/([^/]+)/' },
       to: {
-        path: ['^apps/', '^@tethercat/(desktop|mobile|relay|storybook)(/|$)'],
+        path: ['^apps/', '^e2e/', apps],
         pathNot: '^apps/$1/',
       },
+    },
+    {
+      name: 'e2e-does-not-import-apps',
+      comment: '통합 테스트는 앱을 import하지 않고 실행만 합니다.',
+      severity: 'error',
+      from: { path: '^e2e/' },
+      to: { path: ['^apps/', apps] },
     },
     {
       name: 'no-relative-import-across-packages',
       comment: '다른 패키지는 상대 경로가 아니라 @tethercat/* 이름으로 import합니다.',
       severity: 'error',
-      from: { path: '^((?:packages|apps)/[^/]+)/' },
-      to: { path: '^(packages|apps)/', pathNot: '^$1/', dependencyTypes: ['local'] },
+      from: { path: '^((?:packages|apps)/[^/]+|e2e)/' },
+      to: { path: '^(packages|apps|e2e)/', pathNot: '^$1/', dependencyTypes: ['local'] },
     },
     {
       name: 'core-has-no-platform-deps',
@@ -60,6 +93,86 @@ export default {
           external('electron|@electron|@anthropic-ai|playwright[^/]*|@playwright'),
           external('better-sqlite3|sqlite3?|node:sqlite'),
         ],
+      },
+    },
+    {
+      name: 'protocol-link-client-run-anywhere',
+      comment: 'protocol, link, client는 Node, WebView, Workers에서 모두 동작해야 합니다.',
+      severity: 'error',
+      from: { path: '^packages/(protocol|link|client)/src/', pathNot: '\\.test\\.ts$' },
+      to: { path: platform },
+    },
+    {
+      name: 'protocol-link-client-have-no-node-builtins',
+      comment: 'protocol, link, client는 Node 내장 모듈을 쓰지 않습니다.',
+      severity: 'error',
+      from: { path: '^packages/(protocol|link|client)/src/', pathNot: '\\.test\\.ts$' },
+      to: { dependencyTypes: ['core'] },
+    },
+    {
+      name: 'claude-sdk-only-in-agent',
+      comment: '배포되는 코드에서 @anthropic-ai/*는 packages/agent만 씁니다.',
+      severity: 'error',
+      from: { path: '^(packages|apps)/', pathNot: ['^packages/agent/', ...testCode] },
+      to: { path: external('@anthropic-ai') },
+    },
+    {
+      name: 'playwright-only-in-browser',
+      comment: '배포되는 코드에서 Playwright는 packages/browser만 씁니다.',
+      severity: 'error',
+      from: { path: '^(packages|apps)/', pathNot: ['^packages/browser/', ...testCode] },
+      to: { path: external('playwright[^/]*|@playwright') },
+    },
+    {
+      name: 'relay-only-uses-relay-entries',
+      comment: '중계 서버는 protocol/relay와 link/device-auth만 씁니다.',
+      severity: 'error',
+      from: { path: '^apps/relay/' },
+      to: {
+        path: anyInternal,
+        pathNot: [
+          '^apps/relay/',
+          '^@tethercat/(protocol/relay|link/device-auth)$',
+          '^packages/protocol/(src|dist)/relay\\.(ts|js|d\\.ts)$',
+          '^packages/link/(src|dist)/device-auth\\.(ts|js|d\\.ts)$',
+        ],
+      },
+    },
+    {
+      name: 'relay-entry-does-not-reach-chat-schemas',
+      comment: 'protocol/relay는 채팅 내용의 형식을 포함하지 않습니다.',
+      severity: 'error',
+      from: { path: '^packages/protocol/src/relay\\.ts$' },
+      to: {
+        path: '^packages/protocol/src/',
+        pathNot: '^packages/protocol/src/(relay|ids|version)\\.ts$',
+        reachable: true,
+      },
+    },
+    {
+      name: 'device-auth-does-not-reach-encryption',
+      comment: 'link/device-auth는 암호화 전체를 포함하지 않습니다.',
+      severity: 'error',
+      from: { path: '^packages/link/src/device-auth\\.ts$' },
+      to: {
+        path: ['^packages/link/src/(?!device-auth\\.ts$|bytes\\.ts$)', external('salty-crypto')],
+        reachable: true,
+      },
+    },
+    {
+      name: 'noise-library-only-in-link-crypto',
+      comment: 'Noise 라이브러리는 packages/link/src/crypto/에서만 씁니다(ADR 0004).',
+      severity: 'error',
+      from: { path: '^(packages|apps|e2e)/', pathNot: '^packages/link/src/crypto/' },
+      to: { path: external('salty-crypto') },
+    },
+    {
+      name: 'testing-entries-only-in-tests',
+      comment: '*/testing 진입점은 테스트와 e2e에서만 씁니다.',
+      severity: 'error',
+      from: { path: '^(packages|apps)/', pathNot: testCode },
+      to: {
+        path: ['^@tethercat/[^/]+/testing(/|$)', '^packages/[^/]+/(src|dist)/testing(/|\\.)'],
       },
     },
     {
