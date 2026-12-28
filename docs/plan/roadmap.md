@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | [S01](sessions/S01.md) | 기반 | - | 완료 | [1](https://github.com/GWANGUIAN/tether-cat/pull/1) |
 | [S02](sessions/S02.md) | 디자인 시스템 1 | S01 | 완료 | [4](https://github.com/GWANGUIAN/tether-cat/pull/4) |
-| [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | 대기 | |
+| [S03](sessions/S03.md) | 디자인 시스템 2 | S02 | PR | |
 | [S04](sessions/S04.md) | 프로토콜·암호화 | S01 | 완료 | [5](https://github.com/GWANGUIAN/tether-cat/pull/5) |
 | [S05](sessions/S05.md) | 중계 서버 | S04 | 완료 | [8](https://github.com/GWANGUIAN/tether-cat/pull/8) |
 | [S06](sessions/S06.md) | PC 앱 기반 | S03, S05 | 대기 | |
@@ -39,11 +39,20 @@
 | 세션 | 항목 | 확인에 필요한 것 |
 |---|---|---|
 | S02 | 실제 폰의 WebView에서 시트 끌기, 부드러운 모서리, 탭 표시, 시스템 글자 크기 200% | 안드로이드 폰(S08) |
+| S03 | 실제 폰에서 보내기 버튼 길게 누르기, TalkBack의 스트리밍 답변 읽기, 200단계 타임라인 펼치기 | 안드로이드 폰(S08) |
 | S04 | 실제 안드로이드 WebView에서 `link` 동작. 대신 `crypto.subtle`을 없앤 Chromium에서 전체 테스트를 통과함 | 안드로이드 폰이나 에뮬레이터(S08) |
 
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S03 (2026-12-28)
+
+- `ui`는 `protocol`을 모릅니다. 카드의 `highlightRow`는 `highlight={{ row, label }}`로, 요청의 상태와 남은 시간은 `state`와 `statusText`로 앱이 바꿔 넘깁니다. 문구도 모두 앱이 넘깁니다. 예는 `apps/storybook/src/labels.ts`에 있습니다.
+- `SecretInputCard`의 `onSubmit` 값은 한 번만 나오고 입력란은 바로 비워집니다. 받은 값을 React 상태, 스토리의 `fn()`, 로그에 넣지 않습니다.
+- `Markdown`은 `memo`입니다. `labels`, `copy`, `onOpenLink`를 그릴 때마다 새로 만들면 스트리밍 중에 모든 답변을 다시 그립니다(S09).
+- 실제 폰의 길게 누르기와 TalkBack은 확인하지 못했습니다. `Composer`의 "지금 바로 반영"을 S08에서 확인합니다.
+- `Specimen`에 세로로 쌓을 때는 `flex-nowrap`을 함께 씁니다. 빠뜨리면 폰 폭에서 내용이 넘칩니다.
 
 ### S05 (2026-12-28)
 
