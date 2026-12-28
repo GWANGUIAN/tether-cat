@@ -36,7 +36,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const column = 'flex-col items-stretch';
+const column = 'flex-col flex-nowrap items-stretch';
 const face = new URL('@tethercat/ui/assets/cat/face-96.webp', import.meta.url).href;
 
 export const Avatars: Story = {

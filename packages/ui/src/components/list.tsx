@@ -99,7 +99,12 @@ export function ListItem({
           </span>
         )}
       </div>
-      {trailing !== undefined && <span className="relative z-1 flex shrink-0">{trailing}</span>}
+      {trailing !== undefined && (
+        // 버튼이 없는 표시를 눌러도 항목이 눌리게 합니다.
+        <span className="pointer-events-none relative z-1 flex shrink-0 has-[button,a,input]:pointer-events-auto">
+          {trailing}
+        </span>
+      )}
       {chevron && (
         <CaretRightIcon weight="bold" aria-hidden className="size-4 shrink-0 text-text-muted" />
       )}

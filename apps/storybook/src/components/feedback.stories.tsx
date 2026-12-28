@@ -26,7 +26,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const column = 'flex-col items-stretch';
+const column = 'flex-col flex-nowrap items-stretch';
 const badges: [Tone, string][] = [
   ['neutral', '대기'],
   ['primary', '작업 중'],
