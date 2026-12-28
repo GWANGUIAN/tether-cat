@@ -13,10 +13,11 @@ export const describeConnectors = (
     id,
     target: target.kind === 'remote' ? target.url : describeCommand(target),
   })),
-  clients: connectors.clients().map(({ group, name, help, isRegistered }) => ({
+  clients: connectors.clients().map(({ group, name, help, isRegistered, connectorIds }) => ({
     group,
     name,
     help: [...help],
     registered: isRegistered,
+    connectorIds,
   })),
 });

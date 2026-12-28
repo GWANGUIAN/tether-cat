@@ -41,6 +41,7 @@ export const Tiles: Story = {
             name="노션"
             status="disconnected"
             statusLabel="연결 안 됨"
+            note="확인 전"
             onSelect={fn()}
           />
         </List>

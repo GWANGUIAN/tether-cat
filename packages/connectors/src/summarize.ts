@@ -21,7 +21,7 @@ const methodText: Record<EntryMethod['kind'], { name: string; description: strin
 
 /** 화면에 보일 정보입니다. 토큰, 주소, 실행 명령은 넣지 않습니다. */
 export function summarize(
-  { id, name, category, description, recommended, methods, abilities, help }: Entry,
+  { id, name, category, description, recommended, methods, abilities, help, ...entry }: Entry,
   { saved, isConnecting, problem, isReady }: ConnectorState,
 ): ConnectorSummary {
   const permissions = [
@@ -35,6 +35,8 @@ export function summarize(
     description,
     category,
     ...(recommended && { recommended }),
+    // 사용자가 추가한 연동은 확인하는 대상이 아닙니다.
+    ...(entry.source && entry.verifiedAt === undefined && { unverified: true }),
     ...(saved?.account !== undefined && { account: saved.account }),
     ...(isConnecting && { connecting: true }),
     ...(problem !== undefined && { problem }),

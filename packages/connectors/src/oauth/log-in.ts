@@ -5,7 +5,7 @@ import {
   registerClient,
   startAuthorization,
 } from '@modelcontextprotocol/sdk/client/auth.js';
-import { OAuthMetadataSchema } from '@modelcontextprotocol/sdk/shared/auth.js';
+import { type OAuthMetadata, OAuthMetadataSchema } from '@modelcontextprotocol/sdk/shared/auth.js';
 import type { OAuthSetup } from '../catalog/types.js';
 import { LoginError, openCallbackServer } from './callback-server.js';
 import { accountOf, type Grant, type OAuthClient, withTokens } from './grant.js';
@@ -32,13 +32,13 @@ export async function logIn({
   signal,
 }: LogInOptions): Promise<{ grant: Grant; account?: string }> {
   const fetchFn = createSecureFetch(resource);
-  const { issuer, metadata, resourceId } = await discover(resource, setup, fetchFn);
+  const { issuer, metadata, resourceId, scopes } = await discover(resource, setup, fetchFn);
   const callback = await openCallbackServer(() => metadata?.issuer ?? issuer, {
     timeoutMs: LOGIN_TIMEOUT_MS,
     signal,
   });
   try {
-    const scope = setup.scopes?.join(' ');
+    const scope = (setup.scopes ?? scopes)?.join(' ');
     const client: OAuthClient =
       manualClient ??
       (await registerClient(issuer, {
@@ -48,7 +48,7 @@ export async function logIn({
           redirect_uris: [callback.redirectUrl],
           grant_types: ['authorization_code', 'refresh_token'],
           response_types: ['code'],
-          token_endpoint_auth_method: 'none',
+          token_endpoint_auth_method: chooseAuthMethod(metadata),
           ...(scope !== undefined && { scope }),
         },
         fetchFn,
@@ -99,6 +99,16 @@ export async function logIn({
   }
 }
 
+/** 비밀번호 없는 등록이 먼저입니다. 받지 않는 서버(예: Supabase)는 서버가 만든 비밀번호를 씁니다. */
+const chooseAuthMethod = (metadata: OAuthMetadata | undefined) => {
+  const supported = metadata?.token_endpoint_auth_methods_supported ?? ['none'];
+  return (
+    ['none', 'client_secret_post', 'client_secret_basic'].find((method) =>
+      supported.includes(method),
+    ) ?? 'none'
+  );
+};
+
 async function discover(
   resource: URL,
   { issuer: pinned }: OAuthSetup,
@@ -106,7 +116,12 @@ async function discover(
 ) {
   if (pinned !== undefined) {
     const found = await discoverAuthorizationServerMetadata(pinned, { fetchFn });
-    return { issuer: pinned, metadata: OAuthMetadataSchema.parse(found), resourceId: undefined };
+    return {
+      issuer: pinned,
+      metadata: OAuthMetadataSchema.parse(found),
+      resourceId: undefined,
+      scopes: undefined,
+    };
   }
   const info = await discoverOAuthServerInfo(resource, { fetchFn });
   const advertised = info.resourceMetadata?.resource;
@@ -120,5 +135,7 @@ async function discover(
       ? OAuthMetadataSchema.parse(info.authorizationServerMetadata)
       : undefined,
     resourceId: advertised,
+    // 서버가 요청하라고 알려 준 권한입니다. 목록에 정한 것이 있으면 그것만 요청합니다.
+    scopes: info.resourceMetadata?.scopes_supported,
   };
 }

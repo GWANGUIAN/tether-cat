@@ -3,6 +3,8 @@ import type { CatalogEntry, ConnectionMethod } from './catalog/types.js';
 
 /** 목록의 연동과 사용자가 추가한 연동을 같은 방법으로 다룹니다. */
 export interface Entry extends Omit<CatalogEntry, 'methods' | 'source'> {
+  /** 사용자가 추가한 연동에는 없습니다. */
+  source?: CatalogEntry['source'];
   methods: readonly EntryMethod[];
 }
 

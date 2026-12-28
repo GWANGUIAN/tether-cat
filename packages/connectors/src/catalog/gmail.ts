@@ -121,4 +121,5 @@ export const gmail: CatalogEntry = {
     url: 'https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server',
     checkedAt: GOOGLE_CHECKED_AT,
   },
+  verifiedAt: '2026-12-29',
 };
