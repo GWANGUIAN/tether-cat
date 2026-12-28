@@ -218,7 +218,9 @@ class RelayConnection implements Transport {
     }
     // 상대가 없으면 `link`가 응답 없음으로 알아냅니다. 나머지 오류 뒤에는 서버가 연결을 끊습니다.
     if (code === 'PEER_OFFLINE') return;
-    const rejected = code === 'UNAUTHORIZED' || code === 'NOT_REGISTERED';
+    // 폰은 거부되면 저장한 대화를 지웁니다. `UNAUTHORIZED`는 네트워크가 느려 인증이 늦어져도 오므로
+    // 해제로 보지 않고 다시 시도합니다.
+    const rejected = code === 'NOT_REGISTERED';
     this.#end({
       error: rejected
         ? new TransportRejectedError(
@@ -247,7 +249,7 @@ class RelayConnection implements Transport {
     this.#socket.close();
     for (const settle of this.#requests.values()) settle(new RelayRequestError('DISCONNECTED'));
     if (!wasOpen) this.#rejectOpened(error ?? new Error('relay unreachable'));
-    else if (notify) this.#handlers.onClose();
+    else if (notify) this.#handlers.onClose(error);
   }
 }
 

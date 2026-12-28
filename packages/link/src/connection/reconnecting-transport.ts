@@ -80,8 +80,8 @@ export class ReconnectingTransport {
       onFrame: (frame) => {
         if (isCurrent()) onFrame(frame);
       },
-      onClose: () => {
-        if (isCurrent()) this.fail();
+      onClose: (error) => {
+        if (isCurrent()) this.#handleFailure(error);
       },
     }).then(
       (transport) => {
@@ -94,15 +94,18 @@ export class ReconnectingTransport {
         onOpen();
       },
       (error: unknown) => {
-        if (!isCurrent()) return;
-        if (error instanceof TransportRejectedError) {
-          this.stop();
-          this.#options.onRejected(error.appError);
-        } else {
-          this.fail();
-        }
+        if (isCurrent()) this.#handleFailure(error);
       },
     );
+  }
+
+  #handleFailure(error: unknown): void {
+    if (error instanceof TransportRejectedError) {
+      this.stop();
+      this.#options.onRejected(error.appError);
+    } else {
+      this.fail();
+    }
   }
 
   #scheduleRetry(): void {

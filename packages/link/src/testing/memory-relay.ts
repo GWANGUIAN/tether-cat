@@ -67,11 +67,11 @@ export class MemoryRelay {
   }
 
   /** 기기의 연결을 끊습니다. 가던 봉투는 사라집니다. */
-  disconnect(deviceId: string): void {
+  disconnect(deviceId: string, error?: Error): void {
     const connection = this.#connections.get(deviceId);
     if (!connection?.open) return;
     connection.open = false;
-    connection.handlers.onClose();
+    connection.handlers.onClose(error);
   }
 
   /** 끊는 데 그치지 않고 다시 연결할 수도 없게 합니다. */

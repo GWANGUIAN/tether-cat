@@ -12,7 +12,9 @@ export {
   type PairedPhone,
 } from './identity.js';
 export type { LinkLog, LinkLogEntry } from './log.js';
-export { type PairingQr, parsePairingQr } from './pairing/offer.js';
+export { bytesToHex, hexBytes } from './bytes.js';
+export { type OfferStatus, type PairingQr, parsePairingQr } from './pairing/offer.js';
+export type { PairingAttempt } from './pairing/pc.js';
 export {
   type CodePairingOptions,
   pairWithCode,

@@ -1,0 +1,135 @@
+import {
+  AppErrorException,
+  createAppError,
+  type PhoneRequest,
+  type RoomCreateResult,
+  type RoomEvent,
+  type RoomHistoryResult,
+  type RoomSummary,
+  type Snapshot,
+} from '@tethercat/protocol';
+import type { Room, Store } from '../ports/store.js';
+import type { RoomService } from '../rooms/room-service.js';
+
+export interface PhoneRequestsOptions {
+  pcName: string;
+  store: Pick<Store, 'rooms' | 'workspaces'>;
+  rooms: RoomService;
+  isClaudeReady: () => boolean;
+}
+
+/** 이어받기와 파일 조각은 `link`가 처리하고, 나머지 요청만 넘깁니다. */
+export type ExecutablePhoneRequest = Exclude<PhoneRequest, { type: 'sync.start' | 'file.read' }>;
+
+/** 폰의 요청을 실행하고 폰이 볼 상태를 만듭니다. `link`의 `PcLinkHandler`로 그대로 쓸 수 있습니다. */
+export function createPhoneRequests({ pcName, store, rooms, isClaudeReady }: PhoneRequestsOptions) {
+  const history = (
+    roomId: string,
+    beforeSeq: number,
+    limit: number,
+  ): RoomHistoryResult & { events: RoomEvent[] } => {
+    requireRoom(store, roomId);
+    // 순번에는 빈 번호가 없으므로 개수로 시작 위치를 정합니다.
+    const count = Math.min(limit, beforeSeq - 1);
+    if (count === 0) return { events: [] };
+    return { events: store.rooms.eventsAfter(roomId, beforeSeq - 1 - count, count) };
+  };
+
+  return {
+    execute: async (request: ExecutablePhoneRequest): Promise<unknown> => {
+      switch (request.type) {
+        case 'room.create': {
+          const { workspaceId, permissionMode, connectorIds } = request;
+          if (
+            workspaceId !== undefined &&
+            !store.workspaces.list().some(({ id }) => id === workspaceId)
+          ) {
+            throw failure('NOT_FOUND', '폴더를 찾지 못했습니다. PC에서 폴더를 확인해 주세요.');
+          }
+          const { id: roomId } = rooms.create({
+            permissionMode,
+            connectorIds,
+            ...(workspaceId !== undefined && { workspaceId }),
+          });
+          return { roomId } satisfies RoomCreateResult;
+        }
+        case 'room.update': {
+          const { roomId, title, pinned, archived, permissionMode, connectorIds, model } = request;
+          rooms.update(roomId, {
+            ...(title !== undefined && { title }),
+            ...(pinned !== undefined && { pinned }),
+            ...(archived !== undefined && { archived }),
+            ...(permissionMode !== undefined && { permissionMode }),
+            ...(connectorIds !== undefined && { connectorIds }),
+            ...(model !== undefined && { model }),
+          });
+          return null;
+        }
+        case 'room.history':
+          return history(request.roomId, request.beforeSeq, request.limit);
+        case 'message.send': {
+          const { id, roomId, text, delivery, attachments } = request;
+          if (attachments.length > 0) throw unsupported();
+          // 폰은 요청의 `id`로 자신이 보낸 메시지를 알아봅니다.
+          await rooms.send({ roomId, text, delivery, clientMessageId: id });
+          return null;
+        }
+        case 'run.interrupt':
+          await rooms.interrupt(request.roomId, request.runId);
+          return null;
+        case 'approval.respond':
+          rooms.respondToApproval(request.requestId, request.decision);
+          return null;
+        case 'question.respond':
+        case 'secret.respond':
+        case 'browser.watch':
+          throw unsupported();
+      }
+    },
+    snapshot: async (): Promise<Snapshot> => ({
+      rooms: store.rooms.list().map(toSummary),
+      workspaces: store.workspaces.list().map(({ id, name }) => ({ id, name })),
+      connectors: [],
+      pendingRequests: rooms.pendingRequests(),
+      pc: {
+        name: pcName,
+        claude: isClaudeReady() ? 'ready' : 'login_required',
+        browser: 'unavailable',
+      },
+    }),
+    eventsAfter: async (roomId: string, afterSeq: number, limit: number) =>
+      store.rooms.eventsAfter(roomId, afterSeq, limit),
+    // 폰에 보낼 파일은 S10에서 만듭니다.
+    readBlob: async (): Promise<never> => {
+      throw failure('NOT_FOUND', '파일을 찾지 못했습니다.');
+    },
+  };
+}
+
+/** 세션 ID나 전달되지 않은 지시처럼 PC에서만 쓰는 값은 넣지 않습니다. */
+function toSummary(room: Room): RoomSummary {
+  const { id, title, status, lastSeq, updatedAt, pinned, archived, permissionMode } = room;
+  return {
+    id,
+    title,
+    status,
+    lastSeq,
+    updatedAt,
+    pinned,
+    archived,
+    permissionMode,
+    connectorIds: room.connectorIds,
+    ...(room.workspaceId !== undefined && { workspaceId: room.workspaceId }),
+    ...(room.model !== undefined && { model: room.model }),
+  };
+}
+
+function requireRoom(store: PhoneRequestsOptions['store'], roomId: string): void {
+  if (!store.rooms.get(roomId)) throw failure('NOT_FOUND', '채팅방을 찾지 못했습니다.');
+}
+
+const unsupported = () => failure('INTERNAL', '이 PC 앱에서는 아직 쓸 수 없는 기능입니다.');
+
+function failure(...args: Parameters<typeof createAppError>): AppErrorException {
+  return new AppErrorException(createAppError(...args));
+}

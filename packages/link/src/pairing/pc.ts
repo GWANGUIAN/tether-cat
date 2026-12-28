@@ -18,7 +18,7 @@ import {
   phoneDecisionSchema,
   phoneHelloSchema,
 } from './messages.js';
-import { encodePairingQr, PairingOffer } from './offer.js';
+import { encodePairingQr, type OfferStatus, PairingOffer } from './offer.js';
 
 const STEP_TIMEOUT_MS = 10_000;
 const DECISION_TIMEOUT_MS = 2 * 60_000;
@@ -34,6 +34,15 @@ export interface PcPairingOptions {
   confirmDigits: (request: { phoneName: string; digits: string }) => Promise<boolean>;
   /** 저장이 끝난 뒤에 폰에 완료를 알립니다. */
   register: (phone: PairedPhone) => Promise<void>;
+  /** 폰 하나와의 연결 과정이 끝날 때마다 부릅니다. `offer`가 `active`면 같은 제안을 더 쓸 수 있습니다. */
+  onAttempt?: (attempt: PairingAttempt) => void;
+}
+
+export interface PairingAttempt {
+  /** 연결했으면 폰의 정보이고, 실패했으면 `undefined`입니다. */
+  phone: PairedPhone | undefined;
+  /** 이 시도가 끝난 뒤 제안의 상태입니다. */
+  offer: OfferStatus;
 }
 
 /** PC 쪽의 연결 과정입니다. 제안은 한 번에 하나이며 새로 만들면 이전 것은 취소됩니다. */
@@ -109,10 +118,12 @@ export class PcPairing {
     );
     this.#exchanges.set(first.sid, exchange);
     exchange.deliver(first);
+    let paired: PairedPhone | undefined;
     try {
       const phone = await this.#authenticate(offer, exchange);
       await this.#options.register(phone);
       exchange.send({ type: 'paired' });
+      paired = phone;
       log({ event: 'pairing.completed', deviceId: phone.deviceId });
     } catch (error) {
       if (error instanceof RejectedError) {
@@ -124,6 +135,7 @@ export class PcPairing {
     } finally {
       this.#exchanges.delete(first.sid);
     }
+    this.#options.onAttempt?.({ phone: paired, offer: offer.status });
   }
 
   async #authenticate(offer: PairingOffer, exchange: PairingExchange): Promise<PairedPhone> {

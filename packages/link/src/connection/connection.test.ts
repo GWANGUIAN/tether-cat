@@ -677,6 +677,19 @@ describe('재연결', () => {
     expect(phone.state).toEqual({ status: 'failed', error });
     expect(result).toEqual({ code: 'PERMISSION_DENIED' });
   });
+
+  it('연결된 뒤에 거부당해도 다시 시도하지 않는다', async () => {
+    const error = createAppError('PERMISSION_DENIED', '해제된 기기입니다.');
+    const w = world();
+    w.createPc();
+    const phone = w.createPhone();
+    await w.clock.advance(1_000);
+    expect(phone.state.status).toBe('online');
+    w.relay.disconnect(phoneId, new TransportRejectedError(error));
+    expect(phone.state).toEqual({ status: 'failed', error });
+    await w.clock.advance(600_000);
+    expect(w.relay.isConnected(phoneId)).toBe(false);
+  });
 });
 
 describe('스트리밍', () => {
