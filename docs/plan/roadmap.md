@@ -15,7 +15,7 @@
 | [S07](sessions/S07.md) | 에이전트 엔진 | S06 | 완료 | [14](https://github.com/GWANGUIAN/tether-cat/pull/14) |
 | [S08](sessions/S08.md) | 앱 기반·페어링 | S05, S07 | 완료 | [15](https://github.com/GWANGUIAN/tether-cat/pull/15) |
 | [S09](sessions/S09.md) | 채팅 핵심 → **M1 외부망 채팅** | S08 | 완료 | [16](https://github.com/GWANGUIAN/tether-cat/pull/16) |
-| [S10](sessions/S10.md) | 진행·결과 화면 | S09 | PR | |
+| [S10](sessions/S10.md) | 진행·결과 화면 | S09 | PR | [19](https://github.com/GWANGUIAN/tether-cat/pull/19) |
 | [S11](sessions/S11.md) | 승인·폴더 작업 | S10 | 대기 | |
 | [S12](sessions/S12.md) | 브라우저 작업 → **M2 PoC 시나리오** | S11 | 대기 | |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 대기 | |
