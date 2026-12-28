@@ -284,7 +284,9 @@ export class SyncClient {
   async #loadCache(): Promise<Cache> {
     const { store } = this.#options;
     try {
-      return await readCache(store);
+      const cache = await readCache(store);
+      if (cache) return cache;
+      // 처음 연결했습니다. 비울 것은 없고 형식 버전만 적습니다.
     } catch (error) {
       this.#log('cache.reset', error);
     }

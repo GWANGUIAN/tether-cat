@@ -2,6 +2,7 @@ import {
   createDeviceIdentity,
   createId,
   type ExecutableRequest,
+  type LinkLog,
   PcLink,
   PhoneLink,
   TransportRejectedError,
@@ -16,6 +17,7 @@ import {
 } from '@tethercat/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryLocalStore } from '../testing/memory-local-store.js';
+import { CACHE_VERSION } from './cache-reader.js';
 import { MAX_ROOM_EVENTS } from './cache-writer.js';
 import { MESSAGE_EXPIRY_MS } from './outbox.js';
 import type { RoomSession } from './room-session.js';
@@ -143,6 +145,7 @@ function world() {
   const store = createMemoryLocalStore();
   const pc = new FakePc(relay, clock);
   const onRevoked = vi.fn<() => void>();
+  const log = vi.fn<LinkLog>();
   const behavior = { rejected: false };
   /** 연결의 시간은 그대로 두고 메시지만 오래된 것으로 만듭니다. */
   const skew = { ms: 0 };
@@ -152,7 +155,7 @@ function world() {
     const client = new SyncClient({
       store,
       onRevoked,
-      log: () => {},
+      log,
       now: () => clock.now() + skew.ms,
       openLink: (events) =>
         new PhoneLink({
@@ -174,7 +177,7 @@ function world() {
   };
   const setOnline = (online: boolean) => relay.setReachable(phoneId, online);
   const savedSeqs = (roomId: string) => [...(store.data.events.get(roomId)?.keys() ?? [])];
-  return { behavior, clock, onRevoked, openApp, pc, relay, savedSeqs, setOnline, skew, store };
+  return { behavior, clock, log, onRevoked, openApp, pc, relay, savedSeqs, setOnline, skew, store };
 }
 
 const range = (from: number, to: number) =>
@@ -353,8 +356,18 @@ describe('이벤트 이어 받기', () => {
 });
 
 describe('저장소의 고장', () => {
+  it('처음 켠 빈 저장소는 손상으로 보지 않고 형식 버전만 적습니다', async () => {
+    const { clock, log, openApp, pc, store } = world();
+    pc.addRoom(1);
+    const client = await openApp();
+    await clock.advance(1000);
+    expect(store.data.version).toBe(CACHE_VERSION);
+    expect(log).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'cache.reset' }));
+    await client.stop();
+  });
+
   it('형식 버전이 다르면 캐시만 비우고 다시 받습니다', async () => {
-    const { clock, openApp, pc, savedSeqs, setOnline, store } = world();
+    const { clock, log, openApp, pc, savedSeqs, setOnline, store } = world();
     const roomId = pc.addRoom(3);
     const first = await openApp();
     await clock.advance(1000);
@@ -366,6 +379,9 @@ describe('저장소의 고장', () => {
     store.data.version = '예전 형식';
 
     const client = await openApp();
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'cache.reset', reason: 'DamagedCacheError' }),
+    );
     expect(client.getState().snapshot).toBeUndefined();
     expect(client.outbox.getMessages()).toMatchObject([{ text: '보내지 못한 글' }]);
     expect(await client.readDraft(roomId)).toBe('쓰다 만 글');
