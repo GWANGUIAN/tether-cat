@@ -61,6 +61,8 @@ export const macos: Platform = {
   claudeFile: 'claude',
   login: { browser: startBrowserLogin, console: startTerminalLogin },
   prepareEnvironment: useShellPath,
+  // Apple 칩용만 배포합니다.
+  ...(process.arch === 'arm64' && { releaseFile: 'macos' as const }),
   closeOnlyHides: true,
   messages: {
     encryptionUnavailable:

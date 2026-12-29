@@ -27,6 +27,7 @@ const releaseKey = (version: string) => `releases/${version}/release.json`;
 
 const CONTENT_TYPES: Record<ReleasePlatform, string> = {
   windows: 'application/octet-stream',
+  macos: 'application/x-apple-diskimage',
   android: 'application/vnd.android.package-archive',
 };
 
@@ -47,6 +48,7 @@ export const installerRoutes: Record<
 > = {
   [INSTALLERS_PATH]: readInstallers,
   [`${INSTALLERS_PATH}/windows`]: (_, env) => downloadInstaller(env, 'windows'),
+  [`${INSTALLERS_PATH}/macos`]: (_, env) => downloadInstaller(env, 'macos'),
   [`${INSTALLERS_PATH}/android`]: (_, env) => downloadInstaller(env, 'android'),
 };
 
@@ -146,8 +148,8 @@ async function authorize(
 }
 
 async function sendFile(env: Env, release: Release, platform: ReleasePlatform): Promise<Response> {
-  const { name } = release.files[platform];
-  const file = await env.RELEASES.get(`releases/${release.version}/${name}`);
+  const name = release.files[platform]?.name;
+  const file = name && (await env.RELEASES.get(`releases/${release.version}/${name}`));
   if (!file) return failure(404, 'NOT_FOUND', CORS_HEADERS);
   return new Response(file.body, {
     headers: {

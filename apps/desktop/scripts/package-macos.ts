@@ -1,4 +1,4 @@
-// 개인용 맥 설치 파일입니다. 이 맥의 칩에 맞는 것만 만듭니다.
+// 맥 설치 파일입니다. 이 맥의 칩에 맞는 것만 만들며, 배포는 Apple 칩용만 합니다.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -39,7 +39,7 @@ export function macosPackage(): PackagePlan {
     mac: {
       icon: join(distDir, 'assets/icon-mac.png'),
       category: 'public.app-category.productivity',
-      // 이 맥에서 만든 앱이라는 표시만 합니다. Apple 칩은 서명이 전혀 없는 앱을 실행하지 않습니다.
+      // Apple의 인증서 없이 표시만 합니다(ad-hoc). Apple 칩은 서명이 전혀 없는 앱을 실행하지 않습니다.
       identity: '-',
       hardenedRuntime: false,
       gatekeeperAssess: false,

@@ -3,12 +3,19 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { UpdateClient } from '@tethercat/link';
 import type { Release } from '@tethercat/protocol/relay';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { UpdateService } from './update-service.js';
+import { UpdateService, type UpdateServiceOptions } from './update-service.js';
 
 const installer = Buffer.from('new version installer');
 const idle = { running: 0, queued: 0, approvals: 0, paused: false };
+
+type DownloadRequest = UpdateClient['downloadRequest'];
+interface SetUpOptions {
+  releaseFile?: UpdateServiceOptions['releaseFile'] | 'none';
+  hasMacos?: boolean;
+}
 
 let dir: string;
 let server: Server;
@@ -26,7 +33,7 @@ afterEach(() => {
   rmSync(join(dir, '..'), { recursive: true, force: true });
 });
 
-function setUp(version = '1.1.0', { isSupported = true } = {}) {
+function setUp(version = '1.1.0', { releaseFile = 'windows', hasMacos = true }: SetUpOptions = {}) {
   const file = {
     name: 'TetherCat-Setup.exe',
     size: installer.length,
@@ -37,28 +44,29 @@ function setUp(version = '1.1.0', { isSupported = true } = {}) {
     protocolVersion: '7.0',
     releasedAt: 1,
     notes: '바뀐 점',
-    files: { windows: file, android: file },
+    files: { windows: file, android: file, ...(hasMacos && { macos: file }) },
   };
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('주소가 없습니다.');
   const work = { ...idle };
   const calls: string[] = [];
+  const downloadRequest = vi.fn<DownloadRequest>(() => ({
+    url: `http://127.0.0.1:${String(address.port)}/`,
+    body: '{}',
+  }));
   const readRelease = vi.fn<() => Promise<Release | undefined>>(async () => release);
   const updates = new UpdateService({
-    releaseFile: isSupported ? 'windows' : undefined,
+    releaseFile: releaseFile === 'none' ? undefined : releaseFile,
     version: '1.0.0',
     dir,
-    client: () => ({
-      readRelease,
-      downloadRequest: () => ({ url: `http://127.0.0.1:${String(address.port)}/`, body: '{}' }),
-    }),
+    client: () => ({ readRelease, downloadRequest }),
     rooms: { work: () => work },
     shell: { installUpdate: (path) => void calls.push(readFileSync(path, 'utf8')) },
     backUp: () => void calls.push('backup'),
     log: { write: () => {}, writeError: () => {} },
     onChange: () => {},
   });
-  return { updates, work, calls, readRelease };
+  return { updates, work, calls, readRelease, downloadRequest };
 }
 
 describe('PC 업데이트', () => {
@@ -73,13 +81,29 @@ describe('PC 업데이트', () => {
   });
 
   it('설치 파일이 없는 운영체제에서는 다른 운영체제의 파일을 받지 않습니다', async () => {
-    const { updates, calls, readRelease } = setUp('1.1.0', { isSupported: false });
+    const { updates, calls, readRelease } = setUp('1.1.0', { releaseFile: 'none' });
     await updates.check();
     await updates.download();
     await updates.install();
     expect(updates.state).toEqual({ status: 'unsupported' });
     expect(readRelease).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
+  });
+
+  it('맥에서는 맥용 파일을 받습니다', async () => {
+    const { updates, downloadRequest } = setUp('1.1.0', { releaseFile: 'macos' });
+    await updates.check();
+    await updates.download();
+    expect(updates.state.status).toBe('ready');
+    expect(downloadRequest).toHaveBeenCalledWith('macos', '1.1.0');
+  });
+
+  it('이 운영체제의 파일이 없는 버전은 알리거나 받지 않습니다', async () => {
+    const { updates, downloadRequest } = setUp('1.1.0', { releaseFile: 'macos', hasMacos: false });
+    await updates.check();
+    expect(updates.state).toEqual({ status: 'current' });
+    await updates.download();
+    expect(downloadRequest).not.toHaveBeenCalled();
   });
 
   it.each(['1.0.0', '0.9.9'])('%s처럼 같거나 이전 버전이면 받지 않습니다', async (version) => {

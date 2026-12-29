@@ -17,6 +17,7 @@ import { REGISTRATION_KEY, SITE_URL, startRelay, type TestRelay } from './suppor
 
 const { secretKey, publicKey } = createDeviceIdentity('서명 키').signingKeys;
 const windowsFile = Buffer.from('windows installer');
+const macosFile = Buffer.from('macos disk image');
 const androidFile = Buffer.from('android package');
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
@@ -27,6 +28,7 @@ const release: Release = {
   notes: '바뀐 점',
   files: {
     windows: { name: 'app.exe', size: windowsFile.length, sha256: sha256(windowsFile) },
+    macos: { name: 'app.dmg', size: macosFile.length, sha256: sha256(macosFile) },
     android: { name: 'app.apk', size: androidFile.length, sha256: sha256(androidFile) },
   },
 };
@@ -39,6 +41,7 @@ beforeEach(async () => {
   await relay.setClockOffset(0);
   const signed = JSON.stringify(signRelease(release, secretKey));
   await relay.putFile('releases/1.2.0/app.exe', windowsFile);
+  await relay.putFile('releases/1.2.0/app.dmg', macosFile);
   await relay.putFile('releases/1.2.0/app.apk', androidFile);
   await relay.putFile('releases/1.2.0/release.json', signed);
   await relay.putFile('latest.json', signed);
@@ -71,6 +74,7 @@ describe('새 버전 확인과 내려받기', () => {
     expect(await phone.readRelease()).toEqual(release);
     for (const [client, platform, file] of [
       [pc, 'windows', windowsFile],
+      [pc, 'macos', macosFile],
       [phone, 'android', androidFile],
     ] as const) {
       const { url, body } = client.downloadRequest(platform, '1.2.0');
@@ -156,23 +160,41 @@ describe('설치 안내 화면의 다운로드', () => {
     });
     for (const [platform, file] of [
       ['windows', windowsFile],
+      ['macos', macosFile],
       ['android', androidFile],
     ] as const) {
       const download = await getInstaller(`/${platform}`);
       expect(download.status).toBe(200);
       expect(download.headers.get('content-disposition')).toBe(
-        `attachment; filename="${release.files[platform].name}"`,
+        `attachment; filename="${release.files[platform]?.name}"`,
       );
       expect(Buffer.from(await download.arrayBuffer())).toEqual(file);
     }
   });
 
   it('발표한 버전이 없거나 모르는 주소면 받을 수 없다', async () => {
-    expect((await getInstaller('/macos')).status).toBe(404);
+    expect((await getInstaller('/linux')).status).toBe(404);
     expect((await getInstaller('/windows/1.2.0')).status).toBe(404);
     await relay.deleteFile('latest.json');
-    for (const path of ['', '/windows', '/android'])
+    for (const path of ['', '/windows', '/macos', '/android'])
       expect((await getInstaller(path)).status).toBe(404);
+  });
+});
+
+describe('맥용 파일이 없던 버전', () => {
+  it('나머지 파일은 그대로 주고 맥용만 없다고 답한다', async () => {
+    const { windows, android } = release.files;
+    const signed = signRelease({ ...release, files: { windows, android } }, secretKey);
+    await relay.putFile('releases/1.2.0/release.json', JSON.stringify(signed));
+    await relay.putFile('latest.json', JSON.stringify(signed));
+    const latest = installersResponseSchema.parse(await (await getInstaller()).json());
+    expect(latest.files).toEqual({ windows, android });
+    expect((await getInstaller('/windows')).status).toBe(200);
+    expect((await getInstaller('/macos')).status).toBe(404);
+    const { pc } = await connectDevices();
+    expect((await pc.readRelease())?.files.macos).toBeUndefined();
+    const { url, body } = pc.downloadRequest('macos', '1.2.0');
+    expect((await post(url, body)).status).toBe(404);
   });
 });
 

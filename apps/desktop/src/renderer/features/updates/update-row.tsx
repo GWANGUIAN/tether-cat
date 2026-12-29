@@ -11,7 +11,7 @@ export function UpdateRow({ app, update }: Pick<AppState, 'app' | 'update'>) {
   const action = {
     unsupported: undefined,
     available: { label: '받기', ...download },
-    ready: { label: '다시 시작하고 설치', ...install },
+    ready: { label: platformWords[app.platform].installUpdate.label, ...install },
     downloading: undefined,
     idle: { label: '업데이트 확인', ...check },
     checking: { label: '업데이트 확인', run: check.run, pending: true },
@@ -66,7 +66,7 @@ function Description({ app, update }: Pick<AppState, 'app' | 'update'>) {
         <span className="flex flex-col gap-1">
           <span>
             {update.status === 'ready'
-              ? `${update.version}을 설치할 준비가 됐습니다. 하던 작업이 끝난 뒤에 눌러 주세요.`
+              ? `${update.version}을 설치할 준비가 됐습니다. ${platformWords[app.platform].installUpdate.hint}`
               : `새 버전 ${update.version}이 있습니다.`}
           </span>
           <span className="whitespace-pre-line">{update.notes}</span>
