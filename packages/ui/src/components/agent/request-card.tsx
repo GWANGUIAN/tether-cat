@@ -32,7 +32,7 @@ export function RequestCard({
         <span
           aria-hidden
           className={cn(
-            'squircle grid size-11 shrink-0 place-items-center rounded-md [&>svg]:size-6',
+            'squircle grid size-11 shrink-0 place-items-center rounded-md [&>svg]:size-6 compact:size-9 compact:rounded-sm compact:[&>svg]:size-5',
             softToneClass[tone],
           )}
         >

@@ -4,9 +4,9 @@ import { buttonVariantClass, type ButtonVariant, type ControlSize } from '../lib
 import { Spinner } from './spinner.js';
 
 const sizeClass: Record<ControlSize, string> = {
-  sm: 'hit-area min-h-9 px-3.5 py-1.5 text-label gap-1.5 [--icon:18px]',
-  md: 'min-h-11 px-5 py-2 text-label gap-2 [--icon:20px]',
-  lg: 'min-h-13 px-6 py-2.5 text-body gap-2 [--icon:22px]',
+  sm: 'hit-area min-h-9 px-3.5 py-1.5 text-label gap-1.5 [--icon:18px] compact:min-h-8 compact:px-3 compact:py-1 compact:[--icon:16px] compact:after:hidden',
+  md: 'min-h-11 px-5 py-2 text-label gap-2 [--icon:20px] compact:min-h-9 compact:px-4 compact:py-1.5 compact:[--icon:18px]',
+  lg: 'min-h-13 px-6 py-2.5 text-body gap-2 [--icon:22px] compact:min-h-11 compact:px-5 compact:py-2 compact:text-label',
 };
 
 export interface ButtonProps extends ComponentPropsWithRef<'button'> {

@@ -3,8 +3,8 @@ import { cn } from '../lib/cn.js';
 import { buttonVariantClass, type ButtonVariant, type ControlSize } from '../lib/variants.js';
 
 const sizeClass: Record<ControlSize, string> = {
-  sm: 'hit-area size-9 [&>svg]:size-5',
-  md: 'size-11 [&>svg]:size-5.5',
+  sm: 'hit-area size-9 [&>svg]:size-5 compact:size-8 compact:[&>svg]:size-4.5 compact:after:hidden',
+  md: 'size-11 [&>svg]:size-5.5 compact:size-9 compact:[&>svg]:size-5',
   lg: 'size-13 [&>svg]:size-6',
 };
 

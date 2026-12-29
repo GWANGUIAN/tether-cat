@@ -25,6 +25,7 @@ export * from './components/chat/markdown.js';
 export * from './components/chat/mascot-status.js';
 export * from './components/chat/message.js';
 export * from './components/chat/room-list-item.js';
+export * from './components/chat/room-row.js';
 export * from './components/chat/scroll-to-bottom.js';
 export * from './components/accordion.js';
 export * from './components/alert-dialog.js';

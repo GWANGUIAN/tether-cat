@@ -78,6 +78,8 @@ const preview: Preview = {
         phoneSmall: { name: '작은 폰 360', styles: { width: '360px', height: '740px' } },
         phone: { name: '폰 412', styles: { width: '412px', height: '892px' } },
         foldable: { name: '폴더블 768', styles: { width: '768px', height: '840px' } },
+        window: { name: 'PC 창 1200', styles: { width: '1200px', height: '800px' } },
+        windowSmall: { name: '작은 PC 창 720', styles: { width: '720px', height: '520px' } },
       },
     },
   },

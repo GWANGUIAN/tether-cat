@@ -17,6 +17,11 @@
   color-scheme: dark;
 }
 
+/* 화면을 가까이에서 보는 PC에서는 보조 글과 버튼의 글자를 조금 줄입니다. */
+[data-density='compact'] {
+  --text-label: 0.875rem;
+}
+
 @theme static {
   --color-*: initial;
   --color-transparent: transparent;

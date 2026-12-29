@@ -1,5 +1,6 @@
 import {
   ArrowUpIcon,
+  CaretUpIcon,
   CloudSlashIcon,
   FileIcon,
   InfoIcon,
@@ -12,6 +13,12 @@ import {
 import { ContextMenu } from 'radix-ui';
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '../../lib/cn.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../dropdown-menu.js';
 import { IconButton } from '../icon-button.js';
 import { menuItemClass, menuSurfaceClass } from '../menu-style.js';
 import { Spinner } from '../spinner.js';
@@ -32,6 +39,8 @@ export interface ComposerLabels {
   send: string;
   /** 실행 중에 길게 누르면 나오는 선택지입니다. 예: "지금 바로 반영" */
   sendNow: string;
+  /** 있으면 실행 중에 보내기 옆에 선택지를 여는 버튼이 보입니다. 길게 누르기 어려운 PC에서 씁니다. */
+  sendOptions?: string;
   stop: string;
   stopping: string;
   startVoice: string;
@@ -135,7 +144,7 @@ export function Composer({
             onKeyDown={handleKeyDown}
             enterKeyHint={sendOnEnter ? 'send' : 'enter'}
             className={cn(
-              'field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[calc((44px-1lh)/2)] text-chat outline-none placeholder:text-text-muted',
+              'field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[calc((44px-1lh)/2)] text-chat outline-none placeholder:text-text-muted compact:min-h-9 compact:py-[calc((36px-1lh)/2)]',
               !onAttach && 'pl-3.5',
             )}
           />
@@ -175,7 +184,28 @@ function MainButton({
     );
   }
   if (hasContent) {
-    return <SendButton canSend={canSend} onSend={onSend} run={run} labels={labels} />;
+    return (
+      <>
+        {run && labels.sendOptions !== undefined && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label={labels.sendOptions}
+                icon={<CaretUpIcon weight="bold" />}
+                className="hover:bg-text/8"
+                disabled={!canSend}
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top">
+              <DropdownMenuItem icon={<LightningIcon />} onSelect={run.onSendNow}>
+                {labels.sendNow}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        <SendButton canSend={canSend} onSend={onSend} run={run} labels={labels} />
+      </>
+    );
   }
   if (run) {
     return (
