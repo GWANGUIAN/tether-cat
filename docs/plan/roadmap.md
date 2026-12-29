@@ -27,8 +27,8 @@
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 완료* | [33](https://github.com/GWANGUIAN/tether-cat/pull/33) |
 | [S17](sessions/S17.md) | 자동화 | S15, S16 | 완료* | [35](https://github.com/GWANGUIAN/tether-cat/pull/35) |
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 완료* | [36](https://github.com/GWANGUIAN/tether-cat/pull/36) |
-| [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | PR | [38](https://github.com/GWANGUIAN/tether-cat/pull/38) |
-| [S20](sessions/S20.md) | 저장소 공개 | S19 | 대기 | |
+| [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 완료* | [38](https://github.com/GWANGUIAN/tether-cat/pull/38) |
+| [S20](sessions/S20.md) | 저장소 공개 | S19 | PR | |
 | [S21](sessions/S21.md) | macOS 앱 | S20 | 대기 | |
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 대기 | |
 | [S23](sessions/S23.md) | PC 채팅 | S22 | 대기 | |
@@ -45,6 +45,12 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S20:** 저장소가 아직 비공개라 아래는 공개한 뒤에 확인합니다. 순서는 [직접 할 일](manual-tasks.md#저장소-공개-s20)에 있습니다.
+  - `node scripts/protect-repo.mjs --apply` 실행과 모든 항목 통과. 스크립트의 적용 부분은 비공개 저장소에서 실행할 수 없어 시험하지 못했습니다.
+  - 비밀 값을 `deploy` 환경으로 옮긴 뒤 staging 배포와 `v*` 태그 배포, production 승인 단계
+  - 검사가 실패한 PR의 병합 차단, 로그인하지 않은 브라우저에서 커밋의 메일과 Release 확인
+  - GitHub Actions에서 `macOS`를 직접 실행하고 요금이 0인지 확인
+  - 전용 비밀 값 검색 도구(gitleaks)로는 검사하지 않았습니다. 직접 만든 규칙으로 전체 커밋, PR 글, 로그를 검사했습니다.
 - **S19:** 아래는 아직 확인하지 못했습니다. 폭 320~1920px과 폰 가로 화면, 움직임 줄이기, 스크립트 끔, 글자 200%, 기기별 버튼, 언어 이동, 자동 접근성 검사는 Chromium으로 확인했습니다. 안드로이드 실기기(Chrome)에서 스크롤 프레임 간격은 중앙값 16.6ms, 95% 16.7ms였고 영상은 201프레임 중 1프레임이 빠졌습니다. 모바일 Lighthouse는 성능 98(한국어)·99(영어), 접근성 100, LCP 2.4초 이하, CLS 0입니다(2026-12-29). 실기기 측정은 제목 글꼴을 바꾸기 전 값입니다.
   - PC의 QR을 폰 카메라로 찍어 열기: 주소가 `https://tethercat.app/`이라 production에 배포한 뒤에 확인합니다. README 맨 위의 링크도 그때부터 새 화면을 엽니다.
   - 실제 아이폰의 화면과 버튼, 화면 낭독기(TalkBack, VoiceOver)로 직접 듣기
@@ -88,6 +94,13 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S20 (2026-12-29)
+
+- 저장소가 공개되면 커밋, PR, Actions 로그를 누구나 봅니다. PC 경로, 개인정보, 시험 결과 원본을 올리지 않습니다. 이 PC의 저장소에는 `noreply` 메일을 설정했고, 새로 받은 곳(맥북)에서는 다시 설정합니다.
+- 비밀 값을 쓰는 작업은 `environment: deploy`가 있어야 합니다. Actions 결과물, GitHub Release, 큰 실행 환경은 `pnpm check:workflows`가 막습니다. S22의 맥 설치 파일도 R2로만 올립니다.
+- 배포용 비밀 값은 저장소가 아니라 `deploy` 환경에 등록합니다(`--env deploy`). 이유는 [ADR 0020](../adr/0020-public-repo.md)에 있습니다.
+- `.github/workflows/macos.yml`은 실행 환경만 시험합니다. S21에서 맥 앱 검사로 바꿉니다.
 
 ### S19 (2026-12-29)
 
@@ -262,7 +275,6 @@
 
 - 새 패키지는 `packages/protocol`을 본떠 만들고 `exports`의 `@tethercat/source` 조건을 빠뜨리지 않습니다. 의존 검사가 이 조건으로 소스를 찾습니다.
 - 검사 명령을 바꾸면 일부러 규칙을 어겨 종료 코드를 확인합니다. pnpm의 묶음 실행이 실패를 숨긴 적이 있습니다([ADR 0001](../adr/0001-monorepo-and-boundaries.md)).
-- 현재 GitHub 요금제에서는 비공개 저장소의 브랜치 보호를 쓸 수 없습니다. CI가 실패해도 병합이 막히지 않으니 직접 확인하고 병합합니다.
 - `protocol`의 버전 확인과 `core`의 `checkPeerVersion`은 뼈대 검증용 최소 코드입니다. S04에서 규격에 맞게 바꿔도 됩니다.
 
 ### 계획 세션 (2026-12-28)

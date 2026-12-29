@@ -1,0 +1,27 @@
+name: macOS
+
+# 표준 macOS 실행 환경이 동작하는지 직접 실행해 봅니다. macOS 앱 검사는 S21에서 더합니다.
+# large, xlarge 같은 큰 실행 환경은 공개 저장소에서도 요금이 붙으므로 쓰지 않습니다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run typecheck test --filter=@tethercat/protocol
