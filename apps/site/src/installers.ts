@@ -1,7 +1,7 @@
 import { relayUrl } from './deployment.js';
 
 /**
- * 다운로드 버튼에 최신 버전과 크기를 붙입니다. 버전을 확인하지 못하면 눌러도 받을 수 없으므로 버튼을
+ * 다운로드 버튼에 최신 버전과 크기를 붙입니다. 받을 파일을 확인하지 못하면 눌러도 받을 수 없으므로 버튼을
  * 숨기고 알립니다. 이 주소가 없는 이전 중계 서버의 답은 CORS에 막혀 네트워크 오류와 구별되지 않습니다.
  */
 export async function showInstallers(): Promise<void> {
@@ -15,12 +15,9 @@ export async function showInstallers(): Promise<void> {
     const platform = button.dataset['download'] ?? '';
     const info = document.querySelector<HTMLElement>(`[data-download-info="${platform}"]`);
     if (!info) continue;
-    if (latest === undefined) {
-      button.hidden = true;
-      info.textContent = info.dataset['unavailable'] ?? '';
-    } else {
-      info.textContent = describe(latest, platform);
-    }
+    const description = describe(latest, platform);
+    button.hidden = description === undefined;
+    info.textContent = description ?? info.dataset['unavailable'] ?? '';
   }
 }
 
@@ -35,11 +32,11 @@ async function readLatest(url: string): Promise<unknown> {
   }
 }
 
-/** 형식이 다르면 빈 글입니다. */
-function describe(latest: unknown, platform: string): string {
+/** 최신 버전에 이 운영체제의 파일이 없거나 형식이 다르면 `undefined`입니다. */
+function describe(latest: unknown, platform: string): string | undefined {
   const version = property(latest, 'version');
   const size = property(property(property(latest, 'files'), platform), 'size');
-  if (typeof version !== 'string' || typeof size !== 'number') return '';
+  if (typeof version !== 'string' || typeof size !== 'number') return undefined;
   return `${version} · ${String(Math.ceil(size / 1024 / 1024))}MB`;
 }
 

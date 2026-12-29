@@ -82,9 +82,9 @@ flowchart LR
 | 기기 | 필요한 버전 | 시작하는 방법 |
 | :-- | :-- | :-- |
 | **Windows PC** | Windows 11 | [설치 페이지](https://tethercat.app/ko/install/#windows)에서 설치 파일을 받아 실행합니다. PC를 등록할 때 등록 키가 필요합니다. |
+| **맥** | macOS 13 이상, Apple 칩(M1 이상) | [설치 페이지](https://tethercat.app/ko/install/#macos)에서 DMG를 받아 설치하고, 처음 열 때 시스템 설정에서 허용합니다. 등록 키가 필요합니다. |
 | **안드로이드** | Android 8 이상 | [설치 페이지](https://tethercat.app/ko/install/#android)나 PC 앱의 ‘폰 연결’에 나온 QR로 APK를 받습니다. |
 | **아이폰, 아이패드** | iOS 18.4 이상 | Safari에서 [웹 앱](https://app.tethercat.app/)을 열어 홈 화면에 추가합니다. |
-| **macOS** | 지원 예정 | |
 
 <br>
 
@@ -99,14 +99,14 @@ pnpm check                          # 형식, lint, 타입, 단위 테스트
 pnpm build                          # 전체 빌드
 ```
 
-앱과 중계 서버를 실행하는 명령은 [CLAUDE.md](CLAUDE.md#명령)에 있습니다.
+PC 앱은 Windows와 맥에서 개발할 수 있습니다. `pnpm dist:desktop`은 실행한 운영체제의 설치 파일을 만듭니다. 앱과 중계 서버를 실행하는 명령은 [CLAUDE.md](CLAUDE.md#명령)에 있습니다.
 
 <details>
 <summary><b>폴더 구조</b></summary>
 
 | 위치 | 내용 |
 | :-- | :-- |
-| `apps/desktop` | Windows PC 앱 (Electron) |
+| `apps/desktop` | Windows와 맥의 PC 앱 (Electron) |
 | `apps/mobile` | 안드로이드 앱과 아이폰 웹 앱 |
 | `apps/relay` | 폰과 PC를 잇는 중계 서버 |
 | `apps/site` | 랜딩 페이지와 설치 안내 |

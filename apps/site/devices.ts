@@ -1,13 +1,13 @@
 /**
  * 지원 기기입니다. 첫 화면의 목록을 이 데이터로 만듭니다.
- * 글은 `views/ko.json`, `views/en.json`의 키입니다. `button`이 없으면 지원 예정으로 보입니다.
+ * 글은 `views/ko.json`, `views/en.json`의 키입니다.
  */
 interface SupportedDevice {
   id: string;
   name: string;
-  version?: string;
-  description?: string;
-  button?: { label: string; opensWebApp?: boolean };
+  version: string;
+  description: string;
+  button: { label: string; opensWebApp?: boolean };
 }
 
 const groups: { name: string; devices: SupportedDevice[] }[] = [
@@ -21,7 +21,13 @@ const groups: { name: string; devices: SupportedDevice[] }[] = [
         description: 'this-is-the-app-that-does',
         button: { label: 'install-on-windows' },
       },
-      { id: 'macos', name: 'macos' },
+      {
+        id: 'macos',
+        name: 'mac',
+        version: 'macos-13-apple-silicon',
+        description: 'mac-does-the-work',
+        button: { label: 'get-the-mac-app' },
+      },
     ],
   },
   {
@@ -45,17 +51,11 @@ const groups: { name: string; devices: SupportedDevice[] }[] = [
   },
 ];
 
-const paragraph = (name: string, key: string | undefined) =>
-  key === undefined ? '' : `<p class="${name}">{{${key}}}</p>`;
-
 function deviceRow({ id, name, version, description, button }: SupportedDevice): string {
-  const link = button?.opensWebApp
+  const link = button.opensWebApp
     ? 'data-web href="https://app.tethercat.app/"'
     : `href="/{{lang}}/install/#${id}"`;
-  const action = button
-    ? `<a class="btn soft" ${link}>{{${button.label}}}</a>`
-    : paragraph('badge', 'planned');
-  return `<article data-device="${id}"><h4>{{${name}}}</h4>${paragraph('ver', version)}${paragraph('desc', description)}${action}</article>`;
+  return `<article data-device="${id}"><h4>{{${name}}}</h4><p class="ver">{{${version}}}</p><p class="desc">{{${description}}}</p><a class="btn soft" ${link}>{{${button.label}}}</a></article>`;
 }
 
 /** PC와 모바일로 나눈 목록입니다. */
