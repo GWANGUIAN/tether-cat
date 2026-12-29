@@ -33,7 +33,7 @@
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 완료* | [48](https://github.com/GWANGUIAN/tether-cat/pull/48), [49](https://github.com/GWANGUIAN/tether-cat/pull/49) |
 | [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 완료* | [51](https://github.com/GWANGUIAN/tether-cat/pull/51) |
 | [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 완료* | [53](https://github.com/GWANGUIAN/tether-cat/pull/53), [54](https://github.com/GWANGUIAN/tether-cat/pull/54) |
-| [S24](sessions/S24.md) | 연동 바로 연결 | S23 | PR | |
+| [S24](sessions/S24.md) | 연동 바로 연결 | S23 | PR | [57](https://github.com/GWANGUIAN/tether-cat/pull/57) |
 | [S24b](sessions/S24b.md) | 폰에서 직접 로그인·GitHub | S24 | 대기 | |
 
 ## 진행 방법
