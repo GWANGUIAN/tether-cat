@@ -112,4 +112,33 @@ export const migrations: readonly string[] = [
   `
   ALTER TABLE rooms ADD COLUMN folder_id TEXT;
   `,
+  // 9: 자주 쓰는 지시, 예약과 그 실행 기록. 같은 회차는 두 번 기록할 수 없습니다.
+  `
+  CREATE TABLE templates (
+    id TEXT PRIMARY KEY,
+    body TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE schedules (
+    id TEXT PRIMARY KEY,
+    body TEXT NOT NULL,
+    enabled INTEGER NOT NULL,
+    next_run_at INTEGER,
+    failures INTEGER NOT NULL,
+    stopped INTEGER NOT NULL,
+    room_id TEXT,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE schedule_runs (
+    id TEXT PRIMARY KEY,
+    schedule_id TEXT NOT NULL REFERENCES schedules (id) ON DELETE CASCADE,
+    due_at INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    manual INTEGER NOT NULL,
+    message TEXT,
+    room_id TEXT,
+    UNIQUE (schedule_id, due_at)
+  ) STRICT;
+  `,
 ];

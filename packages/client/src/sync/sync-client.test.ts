@@ -113,6 +113,8 @@ class FakePc {
       workspaces: [],
       connectors: [],
       pendingRequests: [],
+      templates: [],
+      schedules: [],
       pc: { name: '내 PC', claude: 'ready', browser: 'ready' },
     };
   }
@@ -639,6 +641,22 @@ describe('대화 나누기', () => {
     await clock.advance(1000);
     expect(client.reads.getUnread()).toEqual({ [newRoomId]: 1 });
   });
+});
+
+it('폰에 최근 대화만 있어도 처음부터 모두 Markdown으로 내보냅니다', async () => {
+  const { clock, openApp, pc } = world();
+  const roomId = pc.addRoom(450);
+  pc.add(roomId, { type: 'message.user', id: createId(), text: '마지막 질문' });
+  const client = await openApp();
+  await clock.advance(1000);
+  const exporting = client.exportRoom(roomId, 'Asia/Seoul');
+  await clock.advance(5000);
+  const { title, text } = await exporting;
+  expect(title).toBe('방 0');
+  expect(text.match(/^답변 \d+$/gmu)).toEqual(
+    Array.from({ length: 450 }, (_, index) => `답변 ${index + 1}`),
+  );
+  expect(text.endsWith('마지막 질문\n')).toBe(true);
 });
 
 describe('쓰고 있는 답변', () => {

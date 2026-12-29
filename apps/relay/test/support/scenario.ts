@@ -46,6 +46,8 @@ export async function startPc({ relayUrl, registrationKey }: ScenarioOptions) {
         workspaces: [],
         connectors: [],
         pendingRequests: [],
+        templates: [],
+        schedules: [],
         pc: { name: identity.name, claude: 'ready', browser: 'ready' },
       }),
       currentAnswers: () => [],

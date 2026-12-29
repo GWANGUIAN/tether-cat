@@ -36,6 +36,8 @@ export const riskSchema = z.enum([
   'personal',
   /** 외부 서비스의 내용을 바꿉니다. 3.1 이하의 폰은 `unknown`으로 봅니다. */
   'change',
+  /** 정해진 시각마다 혼자 시작하는 작업을 만듭니다. */
+  'schedule',
   'unknown',
 ]);
 export type Risk = z.infer<typeof riskSchema>;

@@ -27,6 +27,7 @@ const risks: Record<ApprovalRequest['risk'], { label: string; allow: string }> =
   publish: { label: '게시', allow: '게시하기' },
   personal: { label: '내 정보 사용', allow: '허용하기' },
   change: { label: '연동 내용 변경', allow: '바꾸기' },
+  schedule: { label: '예약', allow: '예약하기' },
   unknown: { label: '확인이 필요한 작업', allow: '실행하기' },
 };
 

@@ -6,6 +6,7 @@ import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { z } from 'zod';
 import type { AppState } from '../../shared/app-state.js';
 import { ipcContract, type IpcMethod } from '../../shared/ipc-contract.js';
+import type { BackupService } from '../backup/backup-service.js';
 import { describeCommand, splitCommand } from '../connectors/local-command.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import type { DevChat } from '../dev/dev-chat.js';
@@ -21,6 +22,7 @@ export interface IpcServices {
   connectors: ConnectorService;
   relay: RelayService;
   claude: ClaudeAuth;
+  backup: BackupService;
   log: DiagnosticLog;
   shell: DesktopShell;
   actions: AppActions;
@@ -54,6 +56,7 @@ export function createIpcHandlers({
   connectors,
   relay,
   claude,
+  backup,
   log,
   shell,
   actions,
@@ -109,15 +112,19 @@ export function createIpcHandlers({
       workspaces.remove(id);
       return undefined;
     }),
-    updateSettings: handle(ipcContract.updateSettings, ({ theme, closeAction, launchAtLogin }) => {
-      if (theme !== undefined) {
-        store.settings.update({ theme });
-        shell.applyTheme(theme);
-      }
-      if (closeAction !== undefined) store.settings.update({ closeAction });
-      if (launchAtLogin !== undefined) shell.setLaunchAtLogin(launchAtLogin);
-      return undefined;
-    }),
+    updateSettings: handle(
+      ipcContract.updateSettings,
+      ({ theme, closeAction, launchAtLogin, keepAwakeForSchedules }) => {
+        if (theme !== undefined) {
+          store.settings.update({ theme });
+          shell.applyTheme(theme);
+        }
+        if (closeAction !== undefined) store.settings.update({ closeAction });
+        if (keepAwakeForSchedules !== undefined) store.settings.update({ keepAwakeForSchedules });
+        if (launchAtLogin !== undefined) shell.setLaunchAtLogin(launchAtLogin);
+        return undefined;
+      },
+    ),
     blockSite: handle(ipcContract.blockSite, ({ site: text }) => {
       const site = parseSite(text);
       if (site === undefined) {
@@ -172,6 +179,12 @@ export function createIpcHandlers({
       store.settings.update(
         step === 'workspace' ? { workspaceStepDone: true } : { onboardingDone: true },
       );
+      return undefined;
+    }),
+    createBackup: handle(ipcContract.createBackup, ({ password }) => backup.create(password)),
+    restoreBackup: handle(ipcContract.restoreBackup, ({ password }) => backup.restore(password)),
+    dismissRestoreNotice: handle(ipcContract.dismissRestoreNotice, () => {
+      store.settings.update({ restoreNotice: false });
       return undefined;
     }),
     readLog: handle(ipcContract.readLog, () => ({ lines: log.readRecent(LOG_LINES) })),

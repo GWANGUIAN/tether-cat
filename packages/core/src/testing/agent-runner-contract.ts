@@ -38,6 +38,7 @@ export function describeAgentRunner(
       ...(model !== undefined && { model }),
       tools: [],
       needsTitle: false,
+      trigger: 'user',
       onEvent: (event) => events.push(event),
       permissionMode: 'ask',
       authorize: async ({ risk }) => ({ outcome: risk === 'none' ? 'allowed' : 'cancelled' }),

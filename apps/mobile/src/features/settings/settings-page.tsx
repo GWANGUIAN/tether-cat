@@ -1,4 +1,4 @@
-import { IdentificationCardIcon } from '@phosphor-icons/react';
+import { ClockIcon, IdentificationCardIcon, NotePencilIcon } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
 import {
   AlertDialog,
@@ -42,10 +42,20 @@ export interface SettingsPageProps {
   pcName: string;
   lock: AppLock;
   connection: ConnectionSummary;
+  onOpenSchedules: () => void;
+  onOpenTemplates: () => void;
   onUnpair: () => void;
 }
 
-export function SettingsPage({ client, pcName, lock, connection, onUnpair }: SettingsPageProps) {
+export function SettingsPage({
+  client,
+  pcName,
+  lock,
+  connection,
+  onOpenSchedules,
+  onOpenTemplates,
+  onUnpair,
+}: SettingsPageProps) {
   const [theme, setTheme] = useTheme();
   const secretInput = useSecretInput();
   const { onShare, dictation } = usePlatform();
@@ -82,6 +92,22 @@ export function SettingsPage({ client, pcName, lock, connection, onUnpair }: Set
           />
         </AlertDialog>
       </section>
+      <List variant="card" aria-label="자동화">
+        <ListItem
+          title="예약"
+          description="정한 시각에 PC가 혼자 시작해요"
+          leading={<ClockIcon aria-hidden className="size-6" />}
+          chevron
+          onSelect={onOpenSchedules}
+        />
+        <ListItem
+          title="자주 쓰는 지시"
+          description="입력창에서 골라 써요"
+          leading={<NotePencilIcon aria-hidden className="size-6" />}
+          chevron
+          onSelect={onOpenTemplates}
+        />
+      </List>
       <NotificationSettings />
       <LockSettings lock={lock} />
       <List variant="card" aria-label="개인 정보">

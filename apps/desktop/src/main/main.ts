@@ -4,6 +4,7 @@ import { app, dialog, Notification, powerMonitor, safeStorage, shell as system }
 import { appNameFor } from '../shared/app-name.js';
 import { STATE_CHANNEL } from '../shared/ipc-channels.js';
 import { NewerDatabaseError } from './adapters/store-sqlite/database.js';
+import { RestoreError } from './backup/restore-backup.js';
 import { bootstrap, type DesktopApp } from './bootstrap.js';
 import { DiagnosticLog } from './diagnostic-log.js';
 import { registerIpc } from './ipc/register-ipc.js';
@@ -107,6 +108,7 @@ async function run(log: DiagnosticLog): Promise<void> {
   // 창이 없어도 트레이에서 계속 동작합니다.
   app.on('window-all-closed', () => {});
   powerMonitor.on('resume', () => {
+    desktop.schedules.wake();
     desktop.relay.reconnect().catch((error: unknown) => log.writeError('relay.failed', error));
   });
 
@@ -182,7 +184,11 @@ function stopBeforeQuit(desktop: DesktopApp, log: DiagnosticLog): void {
 }
 
 function startFailureMessage(error: unknown): string {
-  return error instanceof NewerDatabaseError
-    ? '저장된 데이터가 이 버전보다 새 버전입니다. 최신 버전을 설치해 주세요.'
-    : `자세한 내용은 진단 로그에 있습니다.\n${paths.logs}`;
+  if (error instanceof NewerDatabaseError) {
+    return '저장된 데이터가 이 버전보다 새 버전입니다. 최신 버전을 설치해 주세요.';
+  }
+  if (error instanceof RestoreError) {
+    return `백업으로 되돌리는 일을 끝내지 못했습니다. 열려 있는 파일을 닫거나 PC를 다시 시작한 뒤 앱을 켜면 이어서 합니다.\n${paths.root}`;
+  }
+  return `자세한 내용은 진단 로그에 있습니다.\n${paths.logs}`;
 }

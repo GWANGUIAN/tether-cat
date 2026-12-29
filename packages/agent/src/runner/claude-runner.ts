@@ -235,6 +235,7 @@ class ClaudeRun implements AgentRun {
           },
           canBrowse: this.#request.tools.some(({ name }) => name.startsWith('browser_')),
           myInfoItems: this.#request.myInfoItems,
+          trigger: this.#request.trigger,
         }),
         snapshot: false,
       },

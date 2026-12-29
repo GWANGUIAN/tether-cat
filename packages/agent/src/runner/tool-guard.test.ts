@@ -102,6 +102,7 @@ async function start(
     folder,
     tools,
     needsTitle: false,
+    trigger: 'user',
     permissionMode: mode,
     onEvent: (event) => events.push(event),
     authorize,

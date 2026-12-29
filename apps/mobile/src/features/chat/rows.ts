@@ -218,12 +218,12 @@ export const findPendingRequest = (items: readonly TimelineItem[]) =>
 export const isAnswer = ({ kind }: TimelineItem): boolean =>
   kind === 'assistant' || kind === 'card';
 
-/** 답변만 하고 끝난 작업에는 과정을 보이지 않습니다. */
+/** 답변만 하고 끝난 작업에는 과정을 보이지 않습니다. 예약한 작업은 그렇다고 표시합니다. */
 export const isRunShown = (run: RunState): boolean =>
   countSteps(run) > 0 ||
   run.status === 'failed' ||
   run.status === 'interrupted' ||
-  (run.status === 'running' && run.plan.length > 0);
+  (run.status === 'running' ? run.plan.length > 0 : run.trigger === 'schedule');
 
 /** 기록을 중간부터 받아도 끝난 작업의 전체 단계 수는 압니다. */
 export const countSteps = ({ steps, stepCount = 0 }: RunState): number =>

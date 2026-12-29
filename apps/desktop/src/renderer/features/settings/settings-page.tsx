@@ -12,11 +12,15 @@ import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { RelayForm } from '../relay/index.js';
+import { BackupRows } from './backup-rows.js';
 import { BlockedSites } from './blocked-sites.js';
 import { DiagnosticLogDialog } from './diagnostic-log-dialog.js';
 
 type Settings = AppState['settings'];
-type Changes = Partial<Pick<Settings, 'theme' | 'closeAction'>> & { launchAtLogin?: boolean };
+type Changes = Partial<Pick<Settings, 'theme' | 'closeAction'>> & {
+  launchAtLogin?: boolean;
+  keepAwakeForSchedules?: boolean;
+};
 
 const themeOptions = [
   { value: 'system', label: 'Windows 설정 따르기' },
@@ -31,7 +35,7 @@ const closeOptions = [
 ] satisfies { value: Settings['closeAction']; label: string }[];
 
 export function SettingsPage({ state }: { state: AppState }) {
-  const { theme, closeAction, launchAtLogin } = state.settings;
+  const { theme, closeAction, launchAtLogin, keepAwakeForSchedules } = state.settings;
   const update = useAction((changes: Changes) => unwrap(desktop.updateSettings(changes)));
   return (
     <>
@@ -66,6 +70,12 @@ export function SettingsPage({ state }: { state: AppState }) {
           disabled={launchAtLogin === null}
           onCheckedChange={(checked) => update.run({ launchAtLogin: checked })}
         />
+        <Switch
+          label="예약을 위해 절전하지 않기"
+          description="켜 둔 예약이 있으면 PC가 저절로 절전하지 않아 전기를 더 씁니다. 꺼 두면 절전 중에 지난 예약은 PC를 켰을 때 알려 드립니다. 작업하는 동안에는 이 설정과 상관없이 절전하지 않습니다."
+          checked={keepAwakeForSchedules}
+          onCheckedChange={(checked) => update.run({ keepAwakeForSchedules: checked })}
+        />
       </Section>
       <Section title="중계 서버">
         <List variant="card">
@@ -78,6 +88,9 @@ export function SettingsPage({ state }: { state: AppState }) {
       </Section>
       <Section title="브라우저">
         <BlockedSites sites={state.settings.blockedSites} />
+      </Section>
+      <Section title="백업">
+        <BackupRows />
       </Section>
       <Section title="진단">
         <List variant="card">

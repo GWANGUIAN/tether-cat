@@ -10,6 +10,8 @@ function setUp(work = idle) {
   const { settings } = createMemoryStore();
   const shell = {
     pickFolder: vi.fn<DesktopShell['pickFolder']>(),
+    pickBackupTarget: vi.fn<DesktopShell['pickBackupTarget']>(),
+    pickBackup: vi.fn<DesktopShell['pickBackup']>(),
     openFolder: vi.fn<DesktopShell['openFolder']>(),
     openUrl: vi.fn<(url: string) => Promise<void>>(),
     applyTheme: vi.fn<DesktopShell['applyTheme']>(),
@@ -17,6 +19,7 @@ function setUp(work = idle) {
     setLaunchAtLogin: vi.fn<DesktopShell['setLaunchAtLogin']>(),
     confirm: vi.fn<DesktopShell['confirm']>(async () => true),
     chooseCloseAction: vi.fn<DesktopShell['chooseCloseAction']>(async () => undefined),
+    setKeepAwake: vi.fn<DesktopShell['setKeepAwake']>(),
     hideWindow: vi.fn<DesktopShell['hideWindow']>(),
     notifyHidden: vi.fn<DesktopShell['notifyHidden']>(),
     quit: vi.fn<DesktopShell['quit']>(),

@@ -74,6 +74,8 @@ export interface AgentRunRequest {
   permissionMode: PermissionMode;
   /** 제목이 필요하면 `title` 이벤트를 보냅니다. */
   needsTitle: boolean;
+  /** `schedule`이면 사용자가 보고 있지 않을 때 저절로 시작했습니다. 안내에만 씁니다. */
+  trigger: 'user' | 'schedule';
   onEvent: (event: AgentEvent) => void;
   /**
    * 도구를 부를 때마다 실행하기 직전에 부릅니다. 읽기도 예외가 아닙니다. `allowed`가 아니면 실행하지

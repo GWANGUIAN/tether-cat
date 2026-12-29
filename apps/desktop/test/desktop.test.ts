@@ -1,197 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ClaudeAccount } from '@tethercat/agent';
-import { FakeAgentRunner, FakeBrowser } from '@tethercat/core/testing';
-import {
-  createDeviceIdentity,
-  type DeviceIdentity,
-  type ExecutableRequest,
-  type PcLinkOptions,
-  RelayRequestError,
-} from '@tethercat/link';
-import { AppErrorException, createAppError, type Snapshot } from '@tethercat/protocol';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootstrap } from '../src/main/bootstrap.js';
-import { DiagnosticLog } from '../src/main/diagnostic-log.js';
-import { dispatch } from '../src/main/ipc/dispatch.js';
-import { type AppState, appStateSchema } from '../src/shared/app-state.js';
+import { createDeviceIdentity, type ExecutableRequest } from '@tethercat/link';
+import { AppErrorException } from '@tethercat/protocol';
+import { describe, expect, it, vi } from 'vitest';
 import { devChatViewSchema } from '../src/shared/dev-chat.js';
 import type { IpcMethod } from '../src/shared/ipc-contract.js';
 import { FakeEncryption } from './fake-encryption.js';
-
-const RELAY_URL = 'wss://relay.example.com';
-const REGISTRATION_KEY = 'registration-key-for-test';
-const QR_TEXT = 'tethercat://pair?secret-for-test';
-
-let root: string;
-let running: ReturnType<typeof startApp> | undefined;
-
-/** 밖의 것(Electron, 네트워크, Claude)만 가짜로 바꾼 PC 앱입니다. */
-function startApp(encryption = new FakeEncryption(), devTools = true) {
-  const runner = new FakeAgentRunner();
-  const browser = new FakeBrowser();
-  const dataDir = join(root, 'data');
-  const paths = {
-    root: dataDir,
-    database: join(dataDir, 'tethercat.db'),
-    backups: join(dataDir, 'backups'),
-    secrets: join(dataDir, 'secrets'),
-    windowState: join(dataDir, 'window.json'),
-    logs: join(dataDir, 'logs'),
-    claude: join(dataDir, 'claude'),
-    rooms: join(dataDir, 'rooms'),
-    blobs: join(dataDir, 'blobs'),
-    browser: join(dataDir, 'browser'),
-    downloads: join(dataDir, 'downloads'),
-    changes: join(dataDir, 'changes'),
-    scratch: join(dataDir, 'scratch'),
-    electron: join(dataDir, 'electron'),
-  };
-  const log = new DiagnosticLog(paths.logs);
-  const states: AppState[] = [];
-  const registered: DeviceIdentity[] = [];
-  const links: PcLinkOptions[] = [];
-  const sent: Snapshot[] = [];
-  /** 중계 서버에 보낸 요청입니다. */
-  const relayCalls: string[] = [];
-  const pushes: unknown[] = [];
-  const network: { online: boolean; codeTaken: number } = { online: true, codeTaken: 0 };
-  const call = async (name: string) => {
-    relayCalls.push(name);
-    if (!network.online) throw new RelayRequestError('DISCONNECTED');
-  };
-  const picked: { path: string | undefined } = { path: undefined };
-  const claude: { account: ClaudeAccount } = { account: { signedIn: false } };
-  let launchAtLogin = false;
-  const windowCalls: string[] = [];
-  /** PC에 띄운 확인 창입니다. 첫 번째는 거절합니다. */
-  const confirmed: string[] = [];
-
-  const app = bootstrap({
-    appName: '테더캣',
-    version: '0.0.0',
-    devTools,
-    paths,
-    log,
-    claudeExecutable: 'unused',
-    encryption,
-    shell: {
-      pickFolder: async () => picked.path,
-      openFolder: async () => {},
-      openUrl: async () => {},
-      applyTheme: () => {},
-      launchAtLogin: () => launchAtLogin,
-      setLaunchAtLogin: (enabled) => {
-        launchAtLogin = enabled;
-      },
-      confirm: async ({ detail }) => {
-        confirmed.push(detail);
-        return confirmed.length > 1;
-      },
-      chooseCloseAction: async () => undefined,
-      hideWindow: () => void windowCalls.push('hide'),
-      notifyHidden: () => {},
-      quit: () => {},
-      restart: () => {},
-    },
-    onState: (state) => states.push(state),
-    overrides: {
-      agentRunner: runner,
-      browser: Object.assign(browser, { stop: async () => {} }),
-      claudeCli: {
-        readAccount: async () => claude.account,
-        startLogin: () => {
-          claude.account = { signedIn: true, email: 'me@example.com', plan: 'pro' };
-          return { finished: Promise.resolve(true), cancel: () => {} };
-        },
-        logout: async () => {
-          claude.account = { signedIn: false };
-        },
-      },
-      claudeConnectors: {
-        list: async () => [
-          {
-            id: 'c1',
-            url: 'https://gmailmcp.googleapis.com/mcp/v1',
-            name: 'Gmail',
-            status: 'connected',
-          },
-        ],
-      },
-      network: {
-        registerPc: async (_url, key, identity) => {
-          if (key !== REGISTRATION_KEY) {
-            throw new AppErrorException(
-              createAppError('INVALID_INPUT', '등록 키가 맞지 않습니다.'),
-            );
-          }
-          registered.push(identity);
-        },
-        createClient: () => ({
-          connect: () => Promise.reject(new Error('쓰지 않습니다.')),
-          registerPhone: ({ deviceId }) => call(`register ${deviceId}`),
-          revokeDevice: (deviceId) => call(`revoke ${deviceId}`),
-          openPairing: async (code) => {
-            await call(`open ${code ?? 'qr'}`);
-            if (code !== undefined && network.codeTaken-- > 0) {
-              throw new RelayRequestError('CODE_UNAVAILABLE');
-            }
-          },
-          closePairing: () => call('close'),
-          requestPush: async (...push) => void pushes.push(push),
-        }),
-        createLink: (options) => {
-          links.push(options);
-          let codes = 0;
-          return {
-            notifyEvents: () => {},
-            sendEphemeral: () => {},
-            sendSnapshot: (snapshot) => sent.push(snapshot),
-            disconnectPhone: (id) => options.onPhoneChange(id, false),
-            pairing: {
-              createQr: () => ({ text: QR_TEXT, expiresAt: 1 }),
-              createCode: () => ({ code: `1234567${++codes}`, expiresAt: 1 }),
-              cancel: () => {},
-            },
-            start: () => options.onRelayChange({ connected: true }),
-            stop: () => {},
-            reconnectNow: () => {},
-          };
-        },
-      },
-    },
-  });
-  return {
-    ...app,
-    dataDir,
-    runner,
-    browser,
-    states,
-    registered,
-    links,
-    sent,
-    relayCalls,
-    pushes,
-    network,
-    picked,
-    claude,
-    windowCalls,
-    confirmed,
-    invoke: (method: IpcMethod, input?: unknown) =>
-      dispatch(method, app.handlers[method], input, log),
-    state: async () => appStateSchema.parse(await app.handlers.getState(undefined)),
-  };
-}
+import { QR_TEXT, register, REGISTRATION_KEY, RELAY_URL, useTestApp } from './test-app.js';
 
 type PhoneRequestInput = ExecutableRequest extends infer R
   ? R extends ExecutableRequest
@@ -199,27 +15,7 @@ type PhoneRequestInput = ExecutableRequest extends infer R
     : never
   : never;
 
-async function restart(encryption?: FakeEncryption, devTools?: boolean) {
-  await running?.stop();
-  running = startApp(encryption, devTools);
-  await running.start();
-  return running;
-}
-
-beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-app-')));
-  const windows = join(root, 'windows');
-  mkdirSync(join(windows, 'System32'), { recursive: true });
-  vi.stubEnv('SystemRoot', windows);
-});
-afterEach(async () => {
-  await running?.stop();
-  running = undefined;
-  vi.unstubAllEnvs();
-  rmSync(root, { recursive: true, force: true });
-});
-
-const register = { url: RELAY_URL, key: REGISTRATION_KEY };
+const { inRoot, restart, startWithPhone } = useTestApp();
 
 describe('최초 설정', () => {
   it('중간에 꺼도 끝낸 단계부터 이어집니다', async () => {
@@ -270,7 +66,7 @@ describe('중계 서버 등록', () => {
   it('암호화를 쓸 수 없으면 서버에 등록하지 않습니다', async () => {
     const encryption = new FakeEncryption();
     encryption.available = false;
-    const app = await restart(encryption);
+    const app = await restart({ encryption });
     expect(await app.invoke('registerRelay', register)).toMatchObject({ ok: false });
     expect(app.registered).toEqual([]);
   });
@@ -280,7 +76,7 @@ describe('중계 서버 등록', () => {
     await app.invoke('registerRelay', register);
     const encryption = new FakeEncryption();
     encryption.broken = true;
-    const next = await restart(encryption);
+    const next = await restart({ encryption });
     expect((await next.state()).relay.status).toBe('locked');
     await next.invoke('registerRelay', register);
     expect(next.registered[0]?.deviceId).not.toBe(app.registered[0]?.deviceId);
@@ -537,17 +333,6 @@ describe('폰 연결', () => {
   });
 });
 
-/** 폰의 요청을 바로 넣을 수 있는 PC 앱입니다. */
-const startWithPhone = async () => {
-  const app = await restart();
-  await app.invoke('registerRelay', register);
-  const link = app.links.at(-1);
-  if (!link) throw new Error('연결을 만들지 않았습니다.');
-  const execute = (request: ExecutableRequest) =>
-    link.handler.execute(request, { deviceId: 'phone' });
-  return { app, execute };
-};
-
 describe('내 정보', () => {
   it('폰에서 저장한 값은 다시 켜도 남고, 파일에는 암호화한 것만 있습니다', async () => {
     const values = { name: '홍길동', phone: '+821012345678', birthDate: '1990-05-17' };
@@ -635,7 +420,7 @@ describe('폴더와 설정', () => {
   });
 
   it('다시 켜도 남아 있고, 사라진 폴더는 표시합니다', async () => {
-    const folder = join(root, '문서');
+    const folder = inRoot('문서');
     mkdirSync(folder);
     let app = await restart();
     app.picked.path = folder;
@@ -660,7 +445,7 @@ describe('폴더와 설정', () => {
   it('금지된 폴더와 취소한 선택은 등록하지 않습니다', async () => {
     const app = await restart();
     expect(await app.invoke('addWorkspace')).toEqual({ ok: true, value: { added: false } });
-    for (const path of [app.dataDir, join(root, 'windows', 'System32')]) {
+    for (const path of [app.dataDir, inRoot('windows', 'System32')]) {
       app.picked.path = path;
       expect(await app.invoke('addWorkspace')).toMatchObject({
         ok: false,
@@ -673,7 +458,7 @@ describe('폴더와 설정', () => {
 
 describe('작업 실행', () => {
   it('폴더마다 실행하고, 다시 켜도 대화를 이어 갑니다', async () => {
-    const folder = join(root, '문서');
+    const folder = inRoot('문서');
     mkdirSync(folder);
     let app = await restart();
     app.picked.path = folder;
@@ -722,7 +507,7 @@ describe('작업 실행', () => {
   });
 
   it('폰에서 방을 지우면 그 방의 기록만 지우고 등록한 폴더의 파일은 남깁니다', async () => {
-    const folder = join(root, '문서');
+    const folder = inRoot('문서');
     mkdirSync(folder);
     const app = await restart();
     await app.invoke('registerRelay', register);
@@ -770,7 +555,7 @@ describe('작업 실행', () => {
   });
 
   it('설치한 앱에서는 개발용 요청을 거부합니다', async () => {
-    const app = await restart(undefined, false);
+    const app = await restart({ devTools: false });
     expect((await app.state()).app.devTools).toBe(false);
     expect(await app.invoke('devChat', { action: 'read' })).toMatchObject({
       ok: false,

@@ -119,6 +119,58 @@ it('PC 앱을 껐다 켜도 다시 페어링하지 않고 이어지며, 그동�
   await client.stop();
 });
 
+it('폰에서 만든 예약은 앱을 껐다 켠 뒤에도 제시각에 한 번 실행하고, 보내기는 폰에서 승인해야 합니다', async () => {
+  const sent: string[] = [];
+  pc.runner.script = async (turn) => {
+    const { isError } = await turn.useTool('create_schedule', {
+      name: '저녁 정리',
+      instruction: turn.inputs.join(),
+      repeat: 'daily',
+      time: '19:00',
+    });
+    if (isError !== true) sent.push(turn.inputs.join());
+  };
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const id = crypto.randomUUID();
+  await client.saveSchedule({
+    id,
+    name: '아침 일정',
+    prompt: '일정 알려 줘',
+    timing: { kind: 'daily', time: (new Date().getUTCHours() * 60 + 720) % 1440 },
+    timeZone: 'UTC',
+    connectorIds: [],
+    permissionMode: 'auto_edit',
+    missed: 'skip',
+  });
+  const summary = () => client.getState().snapshot?.schedules.find((item) => item.id === id);
+  await until(() => summary()?.enabled === true);
+  const due = summary()?.nextRunAt ?? 0;
+  await pc.stop();
+  pc = await startPc(installation);
+  pc.clock.skewMs = due - Date.now() + 1000;
+  pc.schedules.wake();
+  pc.schedules.wake();
+
+  await until(() => client.getState().snapshot?.pendingRequests.length === 1);
+  const [request] = client.getState().snapshot?.pendingRequests ?? [];
+  expect(request).toMatchObject({ type: 'approval.requested', risk: 'schedule' });
+  expect(pc.store.schedules.list()).toHaveLength(1);
+  expect(summary()?.lastRun).toMatchObject({ status: 'running', dueAt: due });
+  await client.respondToApproval(request?.requestId ?? '', { decision: 'allow' });
+  await until(() => summary()?.lastRun?.status === 'done');
+  expect(sent).toEqual(['일정 알려 줘']);
+  expect(client.getState().snapshot?.schedules.map(({ name }) => name)).toContain('저녁 정리');
+  expect(await client.readScheduleHistory(id)).toMatchObject([{ status: 'done', manual: false }]);
+
+  const exported = await client.exportRoom(summary()?.roomId ?? '', 'Asia/Seoul');
+  expect(exported.text).toContain('일정 알려 줘');
+  pc.runner.script = echoScript;
+  await Promise.all(pc.store.schedules.list().map((item) => client.deleteSchedule(item.id)));
+  await until(() => client.getState().snapshot?.schedules.length === 0);
+  await client.stop();
+});
+
 it('찾은 답변에서 대화를 나눈 뒤 원래 방을 지워도, 나눈 방은 이어 갈 수 있습니다', async () => {
   const roomId = await pc.say('첫 회의');
   await until(roomIsIdle(roomId));

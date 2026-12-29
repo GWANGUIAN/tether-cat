@@ -1,4 +1,4 @@
-import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import {
   type AppSettings,
   appSettingsSchema,
@@ -20,10 +20,10 @@ import {
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { transaction } from './database.js';
+import { all, flag, json } from './rows.js';
+import { createScheduleStore } from './schedule-store.js';
 import { toIndexText, toMatchQuery } from './search-index.js';
-
-const flag = z.int().transform((value) => value !== 0);
-const json = z.string().transform((value): unknown => JSON.parse(value));
+import { createTemplateStore } from './template-store.js';
 
 const workspaceRow = z
   .object({
@@ -45,11 +45,13 @@ const pendingInput = z
     text: z.string(),
     images: z.array(z.string()).optional(),
     files: z.array(z.string()).optional(),
+    scheduled: z.literal(true).optional(),
   })
-  .transform(({ images, files, ...input }) => ({
+  .transform(({ images, files, scheduled, ...input }) => ({
     ...input,
     ...(images && { images }),
     ...(files && { files }),
+    ...(scheduled && { scheduled }),
   }));
 
 const roomRow = z
@@ -118,11 +120,6 @@ const eventRow = z.object({ body: json.pipe(roomEventSchema) }).transform((row) 
 const refRow = z.object({ room_id: z.string() }).transform((row) => row.room_id);
 const blobRow = z.object({ blob_id: uuidSchema }).transform((row) => row.blob_id);
 const settingRow = z.object({ key: z.string(), value: json });
-
-/** DB에서 읽은 값도 밖에서 들어온 값이므로 형식을 확인합니다. */
-function all<T>(rows: Record<string, SQLOutputValue>[], schema: z.ZodType<T>): T[] {
-  return rows.map((row) => schema.parse(row));
-}
 
 export function createSqliteStore(db: DatabaseSync): Store {
   const sql = {
@@ -305,6 +302,8 @@ export function createSqliteStore(db: DatabaseSync): Store {
         sql.deleteDevice.run(id);
       },
     },
+    schedules: createScheduleStore(db),
+    templates: createTemplateStore(db),
     settings: {
       get: readSettings,
       update: (changes) =>

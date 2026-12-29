@@ -30,6 +30,7 @@ describe('로그인하지 않은 실행', () => {
       folder: root,
       tools: [],
       needsTitle: true,
+      trigger: 'user',
       onEvent: (event) => events.push(event),
       permissionMode: 'ask',
       authorize: async () => ({ outcome: 'cancelled' }),

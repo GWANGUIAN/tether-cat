@@ -3,8 +3,18 @@ import {
   createAppError,
   type RoomEvent,
   roomEventSchema,
+  type Template,
 } from '@tethercat/protocol';
-import type { Device, Room, RoomChanges, Store, Workspace } from '../ports/store.js';
+import {
+  type Device,
+  MAX_SCHEDULE_RUNS,
+  type Room,
+  type RoomChanges,
+  type Schedule,
+  type Store,
+  type StoredScheduleRun,
+  type Workspace,
+} from '../ports/store.js';
 import { isMessage, searchableText, toSearchWords } from '../rooms/message-search.js';
 import { appSettingsSchema } from '../settings/app-settings.js';
 
@@ -14,6 +24,10 @@ export function createMemoryStore(): Store {
   const events = new Map<string, ReturnType<Store['rooms']['eventsAfter']>>();
   const workspaces = new Map<string, Workspace>();
   const devices = new Map<string, Device>();
+  const schedules = new Map<string, Schedule>();
+  const templates = new Map<string, Template>();
+  /** 최근 것이 앞입니다. */
+  let scheduleRuns: StoredScheduleRun[] = [];
   let settings = appSettingsSchema.parse({});
 
   const changeRoom = (roomId: string, { sessionId, ...changes }: RoomChanges): Room => {
@@ -108,6 +122,40 @@ export function createMemoryStore(): Store {
       get: (id) => structuredClone(devices.get(id)),
       save: (device) => void devices.set(device.id, structuredClone(device)),
       delete: (id) => void devices.delete(id),
+    },
+    schedules: {
+      list: () => structuredClone([...schedules.values()]),
+      get: (id) => structuredClone(schedules.get(id)),
+      save: (schedule) => void schedules.set(schedule.id, structuredClone(schedule)),
+      delete: (id) => {
+        schedules.delete(id);
+        scheduleRuns = scheduleRuns.filter(({ scheduleId }) => scheduleId !== id);
+      },
+      claim: (run, nextRunAt) => {
+        const schedule = schedules.get(run.scheduleId);
+        if (!schedule) return false;
+        const { nextRunAt: _, ...rest } = schedule;
+        schedules.set(schedule.id, { ...rest, ...(nextRunAt !== undefined && { nextRunAt }) });
+        const own = scheduleRuns.filter(({ scheduleId }) => scheduleId === run.scheduleId);
+        if (own.some(({ dueAt }) => dueAt === run.dueAt)) return false;
+        const kept = new Set(own.slice(0, MAX_SCHEDULE_RUNS - 1));
+        const others = scheduleRuns.filter(
+          (other) => other.scheduleId !== run.scheduleId || kept.has(other),
+        );
+        scheduleRuns = [structuredClone(run), ...others];
+        return true;
+      },
+      updateRun: (id, changes) => {
+        scheduleRuns = scheduleRuns.map((run) => (run.id === id ? { ...run, ...changes } : run));
+      },
+      runs: (id, limit) =>
+        structuredClone(scheduleRuns.filter(({ scheduleId }) => scheduleId === id).slice(0, limit)),
+      openRuns: () => structuredClone(scheduleRuns.filter(({ status }) => status === 'running')),
+    },
+    templates: {
+      list: () => structuredClone([...templates.values()]),
+      save: (template) => void templates.set(template.id, structuredClone(template)),
+      delete: (id) => void templates.delete(id),
     },
     settings: {
       get: () => ({ ...settings }),

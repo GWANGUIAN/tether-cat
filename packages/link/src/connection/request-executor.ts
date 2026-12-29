@@ -16,6 +16,7 @@ const repeatableTypes: ReadonlySet<PhoneRequest['type']> = new Set([
   'notification.open',
   'my_info.read',
   'file.write',
+  'schedule.history',
 ]);
 
 /** 같은 요청을 여러 번 받아도 한 번만 실행하고 같은 결과를 돌려줍니다. */

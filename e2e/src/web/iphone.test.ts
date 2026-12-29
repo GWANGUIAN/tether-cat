@@ -284,6 +284,72 @@ it('내 정보를 등록하고 고치고 지우며, PC를 다시 켜도 남고 �
   expect((await pc.myInfo.read()).values).toEqual({});
 });
 
+it('예약과 자주 쓰는 지시를 만들고 쓰며, 대화를 내보낼 수 있습니다', async () => {
+  const page = await openPage();
+  await pair(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('설정').click();
+  await shot(page, '9-settings-automation');
+  await button('예약').click();
+  await shot(page, '9-schedules-empty');
+  await button('예약 만들기').first().click();
+  await page.getByRole('textbox', { name: '이름' }).fill('주간 보고');
+  await page.getByRole('textbox', { name: '할 일' }).fill('이번 주에 한 일을 정리해 줘');
+  await page.getByRole('combobox', { name: '반복' }).click();
+  await page.getByRole('option', { name: '매주' }).click();
+  await button('금요일').click();
+  await page.getByLabel('시각').fill('17:30');
+  await shot(page, '9-schedule-form');
+  await page.getByText(/다음 실행/).scrollIntoViewIfNeeded();
+  await shot(page, '9-schedule-forecast');
+  await button('저장').click();
+  await button('주간 보고').click();
+  await button('지금 실행').click();
+  await button('결과 채팅 열기').waitFor();
+  await shot(page, '9-schedule');
+  await button('실행 기록').click();
+  await page.getByText('직접 실행').waitFor();
+  await shot(page, '9-schedule-history');
+  await button('닫기').click();
+  await shot(page, '9-schedules');
+  await button('주간 보고').click();
+  await button('결과 채팅 열기').click();
+  await answered(page, '이번 주에 한 일을 정리해 줘');
+  await page.getByText('예약한 작업').waitFor();
+  await shot(page, '9-schedule-result');
+  await button('더 보기').click();
+  await button('대화 내보내기').click();
+  await button('저장하거나 공유').waitFor();
+  await shot(page, '9-export');
+  await button('닫기').click();
+  await button('뒤로').click();
+  await button('예약 닫기').click();
+
+  await button('자주 쓰는 지시').click();
+  await button('지시 만들기').first().click();
+  await page.getByRole('textbox', { name: '이름' }).fill('날씨');
+  await page.getByRole('textbox', { name: '내용' }).fill('{도시} 날씨 알려 줘');
+  await shot(page, '9-template-form');
+  await button('저장').click();
+  await button('날씨').waitFor();
+  await button('자주 쓰는 지시 닫기').click();
+  await button('채팅').click();
+  await button('새 채팅').first().click();
+  await button('파일 첨부').click();
+  await shot(page, '9-attach');
+  await button('자주 쓰는 지시').click();
+  await button('날씨').click();
+  await page.getByRole('textbox', { name: '도시' }).fill('부산');
+  await shot(page, '9-template-blanks');
+  await button('입력창에 넣기').click();
+  await button('보내기').click();
+  await answered(page, '부산 날씨 알려 줘');
+  expect(pc.store.templates.list()).toMatchObject([{ name: '날씨' }]);
+  expect(pc.store.schedules.list()).toMatchObject([
+    { name: '주간 보고', timing: { kind: 'weekly', days: [1, 5], time: 1050 } },
+  ]);
+});
+
 it('다른 출처의 스크립트를 실행하지 않습니다', async () => {
   const page = await openPage();
   const outcome = await page.evaluate(

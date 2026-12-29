@@ -5,6 +5,9 @@ export const themeSchema = z.enum(['system', 'light', 'dark']);
 
 export const closeActionSchema = z.enum(['ask', 'tray', 'quit']);
 
+/** 백업 파일은 밖으로 옮길 수 있어 암호를 이보다 짧게 정하지 못하게 합니다. */
+export const MIN_BACKUP_PASSWORD = 8;
+
 /** main이 열 수 있는 화면입니다. */
 export type PageId = 'status' | 'devices' | 'workspaces' | 'connectors' | 'settings';
 
@@ -102,6 +105,8 @@ export const appStateSchema = z.object({
       }),
     ),
   }),
+  /** 백업에서 되돌린 뒤 다시 해야 하는 일을 안내합니다. */
+  restoreNotice: z.boolean(),
   /** 지금 하고 있는 일의 수입니다. */
   work: z.object({
     running: z.int(),
@@ -116,6 +121,8 @@ export const appStateSchema = z.object({
     closeAction: closeActionSchema,
     /** 개발 실행처럼 자동 실행을 등록할 수 없으면 `null`입니다. */
     launchAtLogin: z.boolean().nullable(),
+    /** 켜 둔 예약이 있는 동안 PC가 절전하지 않게 합니다. */
+    keepAwakeForSchedules: z.boolean(),
     /** 작업에 쓰는 브라우저가 열지 않는 사이트입니다. */
     blockedSites: z.array(z.string()),
   }),

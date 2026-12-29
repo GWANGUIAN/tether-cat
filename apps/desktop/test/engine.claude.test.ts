@@ -66,6 +66,8 @@ async function startApp() {
     encryption: new FakeEncryption(),
     shell: {
       pickFolder: async () => workspace,
+      pickBackupTarget: async () => undefined,
+      pickBackup: async () => undefined,
       openFolder: async () => {},
       openUrl: async () => {},
       applyTheme: () => {},
@@ -73,6 +75,7 @@ async function startApp() {
       setLaunchAtLogin: () => {},
       confirm: async () => true,
       chooseCloseAction: async () => undefined,
+      setKeepAwake: () => {},
       hideWindow: () => {},
       notifyHidden: () => {},
       quit: () => {},

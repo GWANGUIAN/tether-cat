@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type AppError,
   AppErrorException,
   createAppError,
   emptyRoomState,
@@ -47,6 +48,7 @@ export interface RoomServiceOptions {
   runner: AgentRunner;
   clock: Clock;
   tools: readonly AgentTool[];
+  roomTools?: ActiveRunDeps['roomTools'];
   /** 결과로 보여 줄 파일을 보관합니다. */
   blobs: BlobStore;
   /** 작업이 바꾼 파일의 원래 내용을 보관합니다. */
@@ -99,6 +101,8 @@ export interface OutgoingMessage {
   attachments?: readonly FileRef[];
   clientMessageId: string;
   delivery: 'next' | 'now';
+  /** 예약이 보냅니다. 지난 회차의 대화가 쌓여 한도를 더 쓰지 않게 새 대화로 시작합니다. */
+  scheduled?: true;
 }
 
 /** 지금 하고 있는 일의 수입니다. */
@@ -240,7 +244,7 @@ export class RoomService {
     const existing = this.#rooms.get(newRoomId);
     if (existing) return existing;
     const { sessionId, ...source } = this.#require(roomId);
-    if (this.#active.has(roomId) || this.#queue.includes(roomId)) {
+    if (this.isBusy(roomId)) {
       throw failure('INVALID_INPUT', '작업이 끝난 뒤에 나눌 수 있습니다.');
     }
     const events = this.#eventsUntil(roomId, messageId);
@@ -332,6 +336,16 @@ export class RoomService {
     this.#rooms.delete(roomId);
   }
 
+  /** 작업 중이거나 순서를 기다리고 있습니다. */
+  isBusy(roomId: string): boolean {
+    return this.#active.has(roomId) || this.#queue.includes(roomId);
+  }
+
+  /** 실행하지 못한 일을 대화에 남깁니다. 알림을 켠 폰에는 실패로 알립니다. */
+  recordFailure(roomId: string, error: AppError): void {
+    this.#finishWithoutRun(roomId, { status: 'failed', error });
+  }
+
   /** 작업 중이면 그 작업에 반영하고, 아니면 새로 실행합니다. 저장한 뒤에 끝납니다. */
   async send(message: OutgoingMessage): Promise<void> {
     const { roomId } = message;
@@ -353,6 +367,7 @@ export class RoomService {
     attachments = [],
     clientMessageId,
     delivery,
+    scheduled,
   }: OutgoingMessage): Promise<void> {
     if (text.trim() === '' && attachments.length === 0)
       throw failure('INVALID_INPUT', '보낼 내용을 입력해 주세요.');
@@ -361,9 +376,15 @@ export class RoomService {
       attachments.length === 0
         ? undefined
         : await this.#attachments.receive(await this.#options.findFolder(room), attachments);
-    const input = { id: randomUUID(), text, ...received?.content };
+    const input = {
+      id: randomUUID(),
+      text,
+      ...received?.content,
+      ...(scheduled && { scheduled }),
+    };
     let loaded: AgentInput;
     let active: ActiveRun | undefined;
+    let endedSession: string | undefined;
     try {
       loaded = await this.#attachments.load(input);
       active = this.#active.get(roomId);
@@ -375,6 +396,10 @@ export class RoomService {
       if (this.#stopped) {
         // 폰은 `PC_OFFLINE`이면 같은 ID로 다시 보내는데, PC는 그 ID의 결과를 이미 기록했습니다.
         throw failure('RUN_FAILED', 'PC 앱이 꺼지고 있어 받지 못했습니다. 다시 보내 주세요.');
+      }
+      if (scheduled && !active) {
+        this.#cancelScheduled(roomId);
+        endedSession = this.#require(roomId).sessionId;
       }
       this.#log.append(
         roomId,
@@ -390,6 +415,7 @@ export class RoomService {
           // 보관한 방에서 다시 일을 시키면 승인 요청을 놓치지 않게 목록으로 꺼냅니다.
           archived: false,
           ...(!active && { status: 'queued' }),
+          ...(endedSession !== undefined && { sessionId: null }),
         },
       );
     } catch (error) {
@@ -401,6 +427,17 @@ export class RoomService {
       if (!this.#queue.includes(roomId)) this.#queue.push(roomId);
       this.#startNext();
     }
+    if (endedSession !== undefined) {
+      // 남아도 다시 쓰이지 않으므로 실패해도 새 작업은 그대로 합니다.
+      await this.#options.runner.deleteSession(endedSession).catch(this.#options.onError);
+    }
+  }
+
+  /** 지난 회차에 전달하지 못한 지시가 이번 회차와 함께 두 번 전달되지 않게 합니다. */
+  #cancelScheduled(roomId: string): void {
+    for (const { id, scheduled } of this.#require(roomId).pendingInputs) {
+      if (scheduled) this.cancelMessage(roomId, id);
+    }
   }
 
   /** 실행이 끝났는데도 에이전트가 읽지 못한 지시를 뺍니다. 다음 메시지와 함께 전달되지 않습니다. */
@@ -408,7 +445,7 @@ export class RoomService {
     const { pendingInputs } = this.#require(roomId);
     const isPending = pendingInputs.some(({ id }) => id === messageId);
     // SDK에는 이미 넘긴 지시를 하나씩 빼는 방법이 없습니다(ADR 0006).
-    if (!isPending || this.#active.has(roomId) || this.#queue.includes(roomId)) {
+    if (!isPending || this.isBusy(roomId)) {
       throw failure('REQUEST_EXPIRED', '이미 전달돼 취소할 수 없습니다.');
     }
     this.#log.append(
@@ -481,15 +518,14 @@ export class RoomService {
     { runId, paths, overwrite }: UndoFilesOptions,
   ): Promise<UndoResult> {
     const room = this.#require(roomId);
-    const isBusy = () => this.#active.has(roomId) || this.#queue.includes(roomId);
-    if (isBusy()) throw failure('INVALID_INPUT', '작업이 끝난 뒤에 되돌릴 수 있습니다.');
+    if (this.isBusy(roomId)) throw failure('INVALID_INPUT', '작업이 끝난 뒤에 되돌릴 수 있습니다.');
     const changed = this.#replay(roomId).items.find(
       (item) => item.kind === 'files' && item.runId === runId,
     );
     // 다른 방의 작업은 되돌릴 수 없습니다.
     if (!changed) throw failure('NOT_FOUND', '바뀐 파일의 기록을 찾지 못했습니다.');
     const folder = await this.#options.findFolder(room);
-    if (isBusy()) throw failure('INVALID_INPUT', '작업이 끝난 뒤에 되돌릴 수 있습니다.');
+    if (this.isBusy(roomId)) throw failure('INVALID_INPUT', '작업이 끝난 뒤에 되돌릴 수 있습니다.');
     return this.#options.changes.undo({ runId, folder, paths, overwrite }, (undone) => {
       this.#log.append(roomId, { type: 'files.undone', runId, paths: undone });
     });
@@ -607,12 +643,14 @@ export class RoomService {
       runId = randomUUID(),
       startedAt,
       stepCount = 0,
+      status = 'interrupted',
       error,
     }: {
       runId?: string;
       startedAt?: number;
       stepCount?: number;
-      error?: ReturnType<typeof createAppError>;
+      status?: 'interrupted' | 'failed';
+      error?: AppError;
     },
   ): void {
     const { updatedAt } = this.#require(roomId);
@@ -621,13 +659,13 @@ export class RoomService {
       {
         type: 'run.finished',
         runId,
-        status: 'interrupted',
+        status,
         // 언제 꺼졌는지는 모르므로 마지막 기록까지의 시간으로 봅니다.
         durationMs: Math.max(0, updatedAt - (startedAt ?? updatedAt)),
         stepCount,
         ...(error && { error }),
       },
-      { status: 'interrupted' },
+      { status },
     );
   }
 
