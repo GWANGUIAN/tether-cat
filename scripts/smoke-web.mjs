@@ -81,20 +81,33 @@ async function waitForBuild({ name, url, dir }) {
   fail(`${name}이 빌드한 화면으로 응답하지 않습니다.`);
 }
 
+/** 도메인을 처음 연결한 직후에는 헤더 없이 응답할 수 있어, 맞을 때까지 최대 1분 동안 다시 확인합니다. */
 async function checkHeaders({ name, url, permissions }) {
-  const { headers } = await fetch(url);
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const response = await fetch(url, { cache: 'no-store' }).catch(() => undefined);
+    const problem = response ? headerProblem(response.headers, permissions) : '응답하지 않습니다.';
+    if (problem === undefined) return;
+    if (Date.now() > deadline) fail(`${name}: ${problem}`);
+    await sleep(2000);
+  }
+}
+
+/** 맞으면 `undefined`, 다르면 그 이유입니다. */
+function headerProblem(headers, permissions) {
   const policy = headers.get('content-security-policy') ?? '';
   for (const rule of [`script-src 'self'`, `default-src 'none'`, `frame-ancestors 'none'`]) {
     if (!policy.split(';').some((part) => part.trim() === rule)) {
-      fail(`${name}의 CSP 헤더에 "${rule}"이 없습니다: ${policy}`);
+      return `CSP 헤더에 "${rule}"이 없습니다: ${policy}`;
     }
   }
   if (headers.get('x-content-type-options') !== 'nosniff') {
-    fail(`${name}에 X-Content-Type-Options 헤더가 없습니다.`);
+    return 'X-Content-Type-Options 헤더가 없습니다.';
   }
   if (!headers.get('permissions-policy')?.includes(permissions)) {
-    fail(`${name}의 Permissions-Policy에 "${permissions}"가 없습니다.`);
+    return `Permissions-Policy에 "${permissions}"가 없습니다.`;
   }
+  return undefined;
 }
 
 /** 다른 출처의 스크립트를 불러오지 않습니다. 인라인 스크립트는 CSP가 막지만 넣지도 않습니다. */
