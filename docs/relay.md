@@ -1,11 +1,13 @@
 # 중계 서버 운영
 
+언제 무엇을 배포하는지와 버전, 태그 규칙은 [release.md](release.md)에 있습니다. 이 문서는 서버 설정, 동작 확인, 되돌리기를 다룹니다.
+
 코드는 `apps/relay`, 메시지 규격은 [contracts.md](plan/contracts.md)의 "바깥 봉투"에 있습니다.
 
 | 환경 | Worker | 주소 | 배포 시점 |
 |---|---|---|---|
 | staging | `tethercat-relay-staging` | `wss://tethercat-relay-staging.bbaa3218.workers.dev` | `main`에 병합할 때 자동 |
-| production | `tethercat-relay` | `wss://relay.tethercat.app` (아직 배포하지 않음) | `v*` 태그를 올릴 때([앱 배포](#앱-배포)). 급하면 GitHub Actions의 `Deploy relay`를 직접 실행 |
+| production | `tethercat-relay` | `wss://relay.tethercat.app` (2026-12-29에 처음 배포) | `v*` 태그를 올릴 때([앱 배포](release.md#앱-배포)). 급하면 GitHub Actions의 `Deploy relay`를 직접 실행 |
 
 production은 `workers.dev` 주소를 끄고 `relay.tethercat.app`만 씁니다. PC 앱과 폰 앱의 기본 주소도 이 주소입니다. 이미 설정한 PC는 저장된 주소를 그대로 쓰므로, 옮길 때는 아래 "기기를 새 주소로 옮기기"를 따릅니다.
 
@@ -32,7 +34,7 @@ pnpm exec wrangler r2 bucket create tethercat-releases --profile default
 | 환경 | 버킷 |
 |---|---|
 | staging | `tethercat-releases-staging` (2026-12-29에 만듦) |
-| production | `tethercat-releases` (아직 만들지 않음) |
+| production | `tethercat-releases` (2026-12-29에 만듦) |
 
 **S15 이전에 만든 환경도 이 명령을 한 번 더 실행해야 합니다.** 푸시의 비밀 값(`FCM_SERVICE_ACCOUNT`, `VAPID_PRIVATE_KEY`)이 없으면 자동 배포가 실패합니다.
 
@@ -48,7 +50,7 @@ pnpm smoke https://tethercat-relay-staging.bbaa3218.workers.dev --key-file "$HOM
 
 **PC 앱에서 중계 주소를 바꾸면 연결된 폰을 모두 잊습니다.** 대화는 PC에 남고 폰은 다시 받습니다. 한 번에 최종 주소로 옮깁니다.
 
-1. production 중계 서버를 처음 배포합니다. 위의 "새 환경 만들기"의 `pnpm run setup production`입니다.
+1. production 중계 서버가 배포돼 있어야 합니다(2026-12-29에 마침).
 2. `https://relay.tethercat.app`으로 "동작 확인"을 실행합니다. 등록 키 파일은 `relay-production-registration-key.txt`입니다.
 3. 폰에 아직 보내지 못한 메시지가 없는지 확인합니다. 연결을 지우면 함께 지워집니다.
 4. PC 앱의 중계 서버 설정에서 주소를 `wss://relay.tethercat.app`으로 바꾸고 production 등록 키를 입력합니다.
@@ -57,12 +59,12 @@ pnpm smoke https://tethercat-relay-staging.bbaa3218.workers.dev --key-file "$HOM
 
 staging은 그대로 두고 시험에만 씁니다.
 
-## 아이폰 웹 앱과 설치 안내 화면
+## 아이폰 웹 앱과 랜딩 페이지
 
-| 환경 | 웹 앱 | 설치 안내 | 배포 시점 |
+| 환경 | 웹 앱 | 랜딩 페이지 | 배포 시점 |
 |---|---|---|---|
 | staging | `https://tethercat-app-staging.bbaa3218.workers.dev` | `https://tethercat-site-staging.bbaa3218.workers.dev` | `main`에 병합할 때 자동 |
-| production | `https://app.tethercat.app` | `https://tethercat.app` | `v*` 태그를 올릴 때. 급하면 GitHub Actions의 `Deploy web`을 직접 실행 |
+| production | `https://app.tethercat.app` | `https://tethercat.app` | **웹 앱은 `v*` 태그, 랜딩 페이지는 `main`에 병합할 때** 자동. 급하면 GitHub Actions의 `Deploy web`을 직접 실행하고 배포할 화면을 고름 |
 
 서버 코드 없이 빌드한 파일만 올립니다. 비밀 값이 필요 없어 "새 환경 만들기"는 없습니다. 직접 배포할 때는 저장소 루트에서 `pnpm build`를 한 뒤 실행합니다.
 
@@ -71,23 +73,13 @@ pnpm --filter @tethercat/mobile release:staging --profile default
 pnpm --filter @tethercat/site release:staging --profile default
 ```
 
-배포한 파일이 빌드한 것과 같은지, 헤더와 manifest가 맞는지 확인합니다. 자동 배포는 이 확인까지 실행합니다.
+배포한 파일이 빌드한 것과 같은지, 헤더와 manifest가 맞는지 확인합니다. 자동 배포는 이 확인까지 실행합니다. 하나만 확인하려면 `--app`이나 `--site` 하나만 줍니다.
 
 ```powershell
 pnpm smoke:web --app https://tethercat-app-staging.bbaa3218.workers.dev/ --site https://tethercat-site-staging.bbaa3218.workers.dev/
 ```
 
 되돌릴 때는 아래와 같은 명령을 각 앱의 폴더(`apps/mobile`, `apps/site`)에서 실행합니다. 아이폰은 새 버전을 받아 두었다가 쉬고 있을 때 바꾸므로, 되돌린 버전도 다음에 앱을 열 때 적용됩니다.
-
-## 앱 배포
-
-PC 앱과 폰 앱은 버전이 같고 함께 배포합니다. 처음 배포하기 전에 [직접 할 일](plan/manual-tasks.md#배포-s18-전)의 키 백업과 등록을 마칩니다.
-
-1. `apps/desktop/package.json`과 `apps/mobile/package.json`의 버전을 함께 올리고, [CHANGELOG.md](../CHANGELOG.md)에 바뀐 점을 적어 `main`에 병합합니다.
-2. 연습하려면 GitHub Actions에서 `Release`를 직접 실행합니다. staging에 같은 과정으로 배포하고 알립니다.
-3. 병합한 커밋에 `v1.0.0` 같은 태그를 만들어 올립니다. production에 배포됩니다.
-
-`Release`는 검사, 앱 빌드와 R2 업로드, 중계 서버, 웹 화면, 발표 순서로 실행합니다. **실패하면 앱에는 새 버전이 보이지 않습니다.** 원인을 고친 뒤 실패한 작업만 다시 실행하거나, 코드를 고쳤으면 버전을 올려 새 태그를 만듭니다. 이미 알린 버전은 다시 올릴 수 없습니다. 최근 3개 버전만 남습니다.
 
 ## 앱을 이전 버전으로 되돌리기
 
