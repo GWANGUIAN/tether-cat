@@ -29,4 +29,6 @@ export interface DesktopLook {
   /** 다시 켤 때 넘길 인자입니다. 로그인할 때 켠 표시는 빼서 창이 뜨게 합니다. */
   relaunchArgs(): string[];
   openFolderPermissions(): Promise<void>;
+  /** 앱을 정리한 뒤에 부릅니다. 확인을 마친 설치 파일을 열고, 열지 못하면 `false`입니다. */
+  startInstaller(installer: string): Promise<boolean>;
 }

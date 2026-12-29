@@ -11,7 +11,7 @@ const hex = (bytes: number) => z.string().regex(new RegExp(`^[0-9a-f]{${String(b
 /** 안드로이드의 `versionCode`로 바꿀 수 있어야 해서 뒤의 두 자리는 99까지입니다. */
 export const appVersionSchema = z.string().regex(/^\d{1,3}\.\d{1,2}\.\d{1,2}$/);
 
-export const releasePlatformSchema = z.enum(['windows', 'android']);
+export const releasePlatformSchema = z.enum(['windows', 'macos', 'android']);
 export type ReleasePlatform = z.infer<typeof releasePlatformSchema>;
 
 export const releaseFileSchema = z.object({
@@ -21,13 +21,20 @@ export const releaseFileSchema = z.object({
 });
 export type ReleaseFile = z.infer<typeof releaseFileSchema>;
 
+/** 1.0.0에는 맥용 파일이 없습니다. 그 버전의 정보도 읽을 수 있어야 합니다. */
+const releaseFilesSchema = z.object({
+  windows: releaseFileSchema,
+  macos: releaseFileSchema.optional(),
+  android: releaseFileSchema,
+});
+
 export const releaseSchema = z.object({
   version: appVersionSchema,
   protocolVersion: protocolVersionSchema,
   releasedAt: z.int().nonnegative(),
   /** 사용자에게 보일 바뀐 점입니다. */
   notes: z.string().max(4000),
-  files: z.object({ windows: releaseFileSchema, android: releaseFileSchema }),
+  files: releaseFilesSchema,
 });
 export type Release = z.infer<typeof releaseSchema>;
 
@@ -76,11 +83,11 @@ export const installRequestSchema = z.object({ token: installTokenSchema });
 
 /**
  * `GET /v1/installers`. 설치 안내 화면이 등록하지 않은 사람에게 보여 줄 최신 버전입니다.
- * 뒤에 `/windows`나 `/android`를 붙이면 그 설치 파일을 받습니다.
+ * 뒤에 `/windows`, `/macos`, `/android`를 붙이면 그 설치 파일을 받습니다.
  */
 export const INSTALLERS_PATH = '/v1/installers';
 export const installersResponseSchema = z.object({
   version: appVersionSchema,
-  files: z.object({ windows: releaseFileSchema, android: releaseFileSchema }),
+  files: releaseFilesSchema,
 });
 export type InstallersResponse = z.infer<typeof installersResponseSchema>;

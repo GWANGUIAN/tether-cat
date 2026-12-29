@@ -1,9 +1,9 @@
 // 설치 파일을 비공개 R2에 올리고 새 버전을 알립니다. `.github/workflows/release.yml`이 씁니다.
 // 사용법: node scripts/release.ts <local|staging|production> <명령>
 //   begin <버전>                      올리기 시작했다고 적습니다. 이미 알린 버전은 거부합니다.
-//   upload <버전> <windows|android> <파일>   파일을 올리고 크기와 해시를 출력합니다.
+//   upload <버전> <windows|macos|android> <파일>   파일을 올리고 크기와 해시를 출력합니다.
 //   announce <버전> <바뀐 점 파일>     올린 파일을 다시 받아 확인하고, 서명해 알립니다. 오래된 버전은 지웁니다.
-//     환경 변수: WINDOWS_SHA256, ANDROID_SHA256(빌드한 곳에서 잰 해시), UPDATE_SIGNING_KEY
+//     환경 변수: WINDOWS_SHA256, MACOS_SHA256, ANDROID_SHA256(빌드한 곳에서 잰 해시), UPDATE_SIGNING_KEY
 // `latest.json`을 마지막에 쓰므로 중간에 실패하면 앱은 새 버전을 모릅니다.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -35,6 +35,8 @@ const KEPT_VERSIONS = 3;
 const MAX_FILE_BYTES = 300 * 1024 * 1024;
 const FILE_NAMES = {
   windows: (value: string) => `TetherCat-Setup-${value}.exe`,
+  // Apple 칩용만 배포합니다.
+  macos: (value: string) => `TetherCat-${value}-arm64.dmg`,
   android: (value: string) => `TetherCat-${value}.apk`,
 };
 const BUCKETS = {
@@ -103,6 +105,7 @@ function announce(notesPath: string): void {
     notes: readFileSync(notesPath, 'utf8').trim(),
     files: {
       windows: describe('windows', process.env['WINDOWS_SHA256']),
+      macos: describe('macos', process.env['MACOS_SHA256']),
       android: describe('android', process.env['ANDROID_SHA256']),
     },
   };
@@ -141,7 +144,7 @@ function describe(platform: ReleasePlatform, expected: string | undefined): Rele
 
 function removeVersion(old: string): void {
   // `release.json`부터 지워야 파일이 없는 버전을 내려받게 하지 않습니다.
-  const names = ['release.json', FILE_NAMES.windows(old), FILE_NAMES.android(old)];
+  const names = ['release.json', ...Object.values(FILE_NAMES).map((nameOf) => nameOf(old))];
   for (const name of names) r2(['delete', `${bucket}/releases/${old}/${name}`]);
   console.log(`${old}을 지웠습니다.`);
 }

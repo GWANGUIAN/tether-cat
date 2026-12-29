@@ -19,7 +19,7 @@ export interface Platform {
   login: LoginLauncher;
   /** 앱을 켠 방법 때문에 빠진 환경 변수를 채웁니다. */
   prepareEnvironment(): Promise<void>;
-  /** 배포한 설치 파일의 종류입니다. 없으면 앱 안에서 업데이트하지 않습니다. */
+  /** 배포한 설치 파일의 종류입니다. 이 컴퓨터에 맞는 파일을 배포하지 않으면 없고, 업데이트를 확인하지 않습니다. */
   releaseFile?: keyof Release['files'];
   /** 창을 닫으면 묻지 않고 숨깁니다. 아니면 닫을 때 할 일을 설정에서 고릅니다. */
   closeOnlyHides: boolean;
