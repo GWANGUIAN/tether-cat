@@ -252,6 +252,17 @@ h3 {
   display: grid;
   gap: 20px;
 }
+.mac-app {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  margin-top: clamp(48px, 7vw, 88px);
+  text-align: center;
+}
+.mac-app img {
+  width: min(100%, 960px);
+  filter: drop-shadow(0 24px 40px rgb(30 58 138/0.18));
+}
 .scenes {
   background: #f8fafc;
   padding-block: clamp(80px, 10cqw, 140px);
@@ -376,14 +387,6 @@ article {
   margin-top: 12px;
 }
 .ver {
-  font-size: 0.95rem;
-}
-.badge {
-  justify-self: start;
-  background: #eef2f7;
-  border-radius: 20px;
-  padding: 4px 14px;
-  font-weight: 600;
   font-size: 0.95rem;
 }
 .end {
@@ -826,14 +829,9 @@ summary {
   color: var(--primary);
   font-weight: 700;
 }
-.planned {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-block: 18px;
-}
 @media (min-width: 768px) {
-  #windows {
+  #windows,
+  #macos {
     grid-template-columns: 260px 1fr;
     gap: 32px;
   }
