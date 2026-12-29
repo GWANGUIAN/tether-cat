@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+    # 문서만 바뀌면 배포할 것이 없습니다. 문서의 형식은 PR에서 검사합니다.
+    paths-ignore: ['**/*.md']
 
 permissions:
   contents: read

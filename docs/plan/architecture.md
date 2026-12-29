@@ -219,7 +219,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 
 ## PC 채팅
 
-S23에서 PC 앱에 채팅을 더합니다. 폰과 PC는 같은 화면 코드와 `SyncClient`를 쓰고, 연결만 다릅니다.
+S22b에서 폰의 채팅 화면 중 함께 쓸 부분을 `packages/chat`으로 나누고, S23에서 PC 앱에 채팅을 더합니다. 폰과 PC는 같은 화면 코드와 `SyncClient`를 쓰고, 연결만 다릅니다.
 
 ```
 폰 화면 ┐                       ┌ PhoneLink → 중계 서버 → PcLink ┐
@@ -227,7 +227,7 @@ S23에서 PC 앱에 채팅을 더합니다. 폰과 PC는 같은 화면 코드와
 PC 화면 ┘                       └ IPC용 ClientLink ──────────────┘
 ```
 
-- **`packages/chat`:** 메시지 목록, 카드, 승인처럼 양쪽이 함께 쓰는 React 화면입니다. `protocol`, `client`, `ui`에만 의존하고 Capacitor와 Electron을 모릅니다. 링크 열기, 복사, 파일 저장은 앱이 넘깁니다.
+- **`packages/chat`:** 메시지 목록, 카드, 승인처럼 양쪽이 함께 쓰는 React 화면입니다. `protocol`, `client`, `ui`에만 의존하고 Capacitor와 Electron을 모릅니다. 링크 열기, 복사, 파일 저장은 앱이 넘깁니다. 시트, 옆 패널, 뒤로 가기, 단축키처럼 조작이 다른 것은 각 앱에 둡니다. 나누는 기준은 [S22b](sessions/S22b.md#나누는-기준)에 있습니다.
 - **중계 서버를 거치지 않음:** PC 화면은 main과 IPC로 바로 이어져 인터넷이 끊겨도 대화를 볼 수 있습니다.
 - **다시 저장하지 않음:** 원본이 같은 PC의 SQLite에 있으므로 PC 화면은 대화를 캐시하지 않습니다. 작성 중인 글과 읽은 위치만 보관합니다.
 
