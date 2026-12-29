@@ -28,10 +28,10 @@
 1. Cloudflare 대시보드에서 `default` 프로필에 해당하는 계정에 로그인합니다.
 2. Workers 화면을 한 번 열어 `workers.dev` 주소가 만들어져 있는지 확인합니다.
 3. GitHub Actions용 API 토큰을 만듭니다. "Edit Cloudflare Workers" 템플릿에서 시작하고 **이 계정만** 선택합니다. 사용하지 않는 권한은 뺍니다.
-4. 아래 명령을 실행합니다. 입력 창이 나오면 값을 붙여 넣습니다. 저장소를 공개한 뒤에는 끝에 `--env deploy`를 붙입니다.
+4. 아래 명령을 실행합니다. 입력 창이 나오면 값을 붙여 넣습니다. `--env deploy`를 빼면 모든 워크플로에 열리므로 꼭 붙입니다.
 
 ```powershell
-gh secret set CLOUDFLARE_API_TOKEN --repo GWANGUIAN/tether-cat
+gh secret set CLOUDFLARE_API_TOKEN --repo GWANGUIAN/tether-cat --env deploy
 ```
 
 계정 ID는 `apps/relay/wrangler.jsonc`에 있어 등록하지 않아도 됩니다. 토큰이 없으면 `main`의 staging 배포만 실패하고 검사는 그대로 실행됩니다.
@@ -132,22 +132,22 @@ R2는 활성화돼 있습니다(2026-12-29 확인). **값을 채팅에 붙여 �
 **3. GitHub Secrets 등록:** PowerShell 7에서 저장소 폴더를 열고 하나씩 실행합니다.
 
 ```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.tethercat\signing\android-release.jks")) | gh secret set ANDROID_KEYSTORE_BASE64 --repo GWANGUIAN/tether-cat
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.tethercat\signing\android-release.jks")) | gh secret set ANDROID_KEYSTORE_BASE64 --repo GWANGUIAN/tether-cat --env deploy
 ```
 
 ```powershell
-Get-Content -Raw "$HOME\.tethercat\signing\android.properties" | gh secret set ANDROID_SIGNING_PROPERTIES --repo GWANGUIAN/tether-cat
+Get-Content -Raw "$HOME\.tethercat\signing\android.properties" | gh secret set ANDROID_SIGNING_PROPERTIES --repo GWANGUIAN/tether-cat --env deploy
 ```
 
 ```powershell
-Get-Content -Raw "$HOME\.tethercat\signing\update-key.txt" | gh secret set UPDATE_SIGNING_KEY --repo GWANGUIAN/tether-cat
+Get-Content -Raw "$HOME\.tethercat\signing\update-key.txt" | gh secret set UPDATE_SIGNING_KEY --repo GWANGUIAN/tether-cat --env deploy
 ```
 
 ```powershell
-Get-Content -Raw "apps\mobile\android\app\google-services.json" | gh secret set GOOGLE_SERVICES_JSON --repo GWANGUIAN/tether-cat
+Get-Content -Raw "apps\mobile\android\app\google-services.json" | gh secret set GOOGLE_SERVICES_JSON --repo GWANGUIAN/tether-cat --env deploy
 ```
 
-`gh secret list --repo GWANGUIAN/tether-cat`에 네 이름과 `CLOUDFLARE_API_TOKEN`이 보이면 됩니다.
+`gh secret list --repo GWANGUIAN/tether-cat --env deploy`에 네 이름과 `CLOUDFLARE_API_TOKEN`이 보이면 됩니다.
 
 **4. GitHub 계정의 2단계 인증**이 켜져 있는지 확인합니다. 이 계정을 빼앗기면 가짜 업데이트를 만들 수 있습니다.
 
@@ -161,6 +161,8 @@ node scripts/watch-app.mjs
 
 ## 저장소 공개 (S20)
 
+2026-12-29에 마쳤습니다. 토큰을 바꾸거나 설정을 다시 확인할 때 참고합니다.
+
 1. GitHub 설정의 **Emails**에서 이메일 비공개와 이메일이 드러나는 푸시 차단을 켭니다. 미리 해 두어도 됩니다. 차단을 켜면 git의 이메일을 `noreply` 주소로 바꿔야 푸시할 수 있습니다.
 2. S20 PR을 병합하고 `main`의 CI와 staging 배포가 통과했는지 봅니다.
 3. [남는 위험](../adr/0020-public-repo.md#남는-위험)을 읽고 저장소의 Settings → General → Danger Zone에서 직접 공개로 바꿉니다. **공개한 내용은 되돌릴 수 없습니다.**
@@ -170,7 +172,7 @@ node scripts/watch-app.mjs
 node scripts/protect-repo.mjs --apply
 ```
 
-5. 비밀 값을 `deploy` 환경에 다시 등록합니다. [배포](#배포-s18-전)의 3번 명령 끝에 `--env deploy`를 붙여 하나씩 실행합니다. Cloudflare 토큰은 아래 명령을 실행하고 값을 붙여 넣습니다. 값을 보관해 두지 않았으면 Cloudflare에서 토큰을 **Roll**해 새 값을 씁니다. 이전 값은 바로 못 쓰게 됩니다.
+5. 비밀 값을 `deploy` 환경에 다시 등록합니다. [배포](#배포-s18-전)의 3번 명령을 하나씩 실행합니다. Cloudflare 토큰은 아래 명령을 실행하고 값을 붙여 넣습니다. 값을 보관해 두지 않았으면 Cloudflare에서 토큰을 **Roll**해 새 값을 씁니다. 이전 값은 바로 못 쓰게 됩니다.
 
 ```powershell
 gh secret set CLOUDFLARE_API_TOKEN --repo GWANGUIAN/tether-cat --env deploy
