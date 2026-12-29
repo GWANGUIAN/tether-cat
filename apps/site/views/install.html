@@ -1,0 +1,53 @@
+<header class="top wrap">
+  <a class="brand" href="/{{lang}}/"
+    ><img src="/landing/face-256.webp" width="256" height="256" alt="" />{{tethercat}}</a
+  ><a class="lang" data-language href="/{{other}}/install/">{{language}}</a>
+</header>
+
+<main class="wrap install">
+  <h1>{{how-to-install}}</h1>
+  <p class="lead">{{choose}}</p>
+  <nav class="device-actions">{{device-menu}}</nav>
+  <article id="windows">
+    <h2>{{windows-pc}}</h2>
+    <p>{{windows-11}}</p>
+    <p>{{private-installer}}</p>
+  </article>
+  <article id="android">
+    <h2>{{android}}</h2>
+    <p>{{scan-the-qr-code-in-the}}</p>
+    <p>{{android-steps}}</p>
+    <button hidden class="btn" id="download">{{get-apk}}</button>
+    <p
+      aria-live="polite"
+      id="status"
+      data-expired="{{expired}}"
+      data-unavailable="{{unavailable}}"
+      data-network="{{network}}"
+      data-downloading="{{downloading}}"
+      data-downloaded="{{downloaded}}"
+    ></p>
+    <p>{{after-download}}</p>
+  </article>
+  <article id="ios">
+    <h2>{{iphone-and-ipad}}</h2>
+    <p>{{ios-18-4-or-later}}</p>
+    <div hidden id="in-app">
+      <p>{{in-app}}</p>
+      <a hidden>{{open-safari}}</a>
+    </div>
+    <p>{{ios-steps}}</p>
+    <a data-web class="btn" href="https://app.tethercat.app/">{{open-the-web-app}}</a>
+  </article>
+  <article>
+    <h2>macOS</h2>
+    <p>{{planned}}</p>
+  </article>
+</main>
+<footer class="wrap">
+  <p>{{a-personal-project-built-for-its}}</p>
+  <p>{{claude-is-a-trademark-of-anthropic}}</p>
+  <a class="github" href="https://github.com/GWANGUIAN/tether-cat" aria-label="{{github}}"
+    ><img width="24" height="24" src="/landing/github.svg" alt=""
+  /></a>
+</footer>

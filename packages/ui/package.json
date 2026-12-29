@@ -12,6 +12,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./device": {
+      "@tethercat/source": "./src/lib/device.ts",
+      "types": "./dist/lib/device.d.ts",
+      "default": "./dist/lib/device.js"
+    },
     "./styles.css": "./src/styles/index.css",
     "./assets/*": "./assets/*"
   },

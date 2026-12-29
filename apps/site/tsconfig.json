@@ -8,5 +8,5 @@
     "moduleResolution": "bundler",
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "*.config.ts"]
+  "include": ["src", "scripts", "*.ts"]
 }

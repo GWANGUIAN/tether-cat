@@ -26,8 +26,8 @@
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 완료* | [31](https://github.com/GWANGUIAN/tether-cat/pull/31) |
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 완료* | [33](https://github.com/GWANGUIAN/tether-cat/pull/33) |
 | [S17](sessions/S17.md) | 자동화 | S15, S16 | 완료* | [35](https://github.com/GWANGUIAN/tether-cat/pull/35) |
-| [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | PR | [36](https://github.com/GWANGUIAN/tether-cat/pull/36) |
-| [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 대기 | |
+| [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 완료* | [36](https://github.com/GWANGUIAN/tether-cat/pull/36) |
+| [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | PR | |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | 대기 | |
 | [S21](sessions/S21.md) | macOS 앱 | S20 | 대기 | |
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 대기 | |
@@ -44,6 +44,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S19:** 아래는 아직 확인하지 못했습니다. 폭 320~1920px과 폰 가로 화면, 움직임 줄이기, 스크립트 끔, 글자 200%, 기기별 버튼, 언어 이동, 자동 접근성 검사는 Chromium으로 확인했습니다. 안드로이드 실기기(Chrome)에서 스크롤 프레임 간격은 중앙값 16.6ms, 95% 16.7ms였고 영상은 201프레임 중 1프레임이 빠졌습니다. 모바일 Lighthouse는 성능 98(한국어)·100(영어), 접근성 100, LCP 2.3초 이하, CLS 0입니다(2026-12-29).
+  - PC의 QR을 폰 카메라로 찍어 열기: 주소가 `https://tethercat.app/`이라 production에 배포한 뒤에 확인합니다. README 맨 위의 링크도 그때부터 새 화면을 엽니다.
+  - 실제 아이폰의 화면과 버튼, 화면 낭독기(TalkBack, VoiceOver)로 직접 듣기
+  - 배포한 중계 서버에서 일회용 링크로 APK 받기: 링크 없음과 만료 화면만 확인했습니다.
 - **S18:** 아래는 아직 확인하지 못했습니다. 로컬 중계 서버와 R2에서 설치 파일의 업로드·발표·보관 개수, 일회용 링크(재사용·만료·링크 없음), 등록되지 않은 기기 거부를 확인했습니다. 안드로이드 실기기(디버그 앱)에서 변조한 APK 거부, 정상 APK의 해시·서명 확인, 설치 허용 화면, `adb`로 새 버전을 설치한 뒤의 연결과 대화 유지를 확인했습니다(2026-12-29).
   - 태그로 하는 배포 전체: `release.yml`은 한 번도 실행하지 않았습니다. 키 백업, GitHub Secrets, production 준비가 먼저입니다([직접 할 일](manual-tasks.md#배포-s18-전)).
   - 설치한 PC 앱이 실제로 새 버전으로 바뀌는 것: 쓰고 있는 앱을 덮어쓰므로 시험하지 않았습니다. 확인과 거부 규칙은 단위 테스트로 확인했습니다.
@@ -84,6 +88,14 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S19 (2026-12-29)
+
+- 랜딩 페이지는 React 없이 `apps/site/pages.ts`가 언어별 HTML을 만듭니다. 문구는 `views/ko.json`과 `en.json`, 지원 기기와 버튼은 `devices.ts`에서 고칩니다(S22). 설치 순서는 `views/install.html`에 있습니다.
+- 문구에 새 글자가 들어가면 빌드가 멈춥니다. `pnpm --filter @tethercat/site font`로 글꼴을 다시 만듭니다.
+- 고양이 꼬리와 케이블은 같은 상자의 폭(`cqw`)으로 배치합니다. 한쪽만 `vw`로 바꾸면 스크롤바가 있는 창에서 어긋납니다.
+- 시연 영상은 USB 폰의 디버그 앱에서 `pnpm --filter @tethercat/e2e exec vitest run --config vitest.demo.config.ts`로 다시 찍습니다. 새로 찍으면 모든 장면을 사용자에게 확인받습니다.
+- production에 올리기 전에 staging 주소로 사용자에게 확인받습니다.
 
 ### S18 (2026-12-29)
 

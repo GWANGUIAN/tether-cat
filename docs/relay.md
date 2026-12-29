@@ -57,9 +57,9 @@ pnpm smoke https://tethercat-relay-staging.bbaa3218.workers.dev --key-file "$HOM
 
 staging은 그대로 두고 시험에만 씁니다.
 
-## 아이폰 웹 앱과 설치 안내 화면
+## 아이폰 웹 앱과 랜딩 페이지
 
-| 환경 | 웹 앱 | 설치 안내 | 배포 시점 |
+| 환경 | 웹 앱 | 랜딩 페이지 | 배포 시점 |
 |---|---|---|---|
 | staging | `https://tethercat-app-staging.bbaa3218.workers.dev` | `https://tethercat-site-staging.bbaa3218.workers.dev` | `main`에 병합할 때 자동 |
 | production | `https://app.tethercat.app` | `https://tethercat.app` | `v*` 태그를 올릴 때. 급하면 GitHub Actions의 `Deploy web`을 직접 실행 |
