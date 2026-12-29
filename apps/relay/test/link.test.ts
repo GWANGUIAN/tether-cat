@@ -1,15 +1,9 @@
-import {
-  createDeviceIdentity,
-  createId,
-  findPcByCode,
-  registerPc,
-  RelayClient,
-} from '@tethercat/link';
+import { createId, findPcByCode, RelayClient } from '@tethercat/link';
 import { bytesToHex } from '@tethercat/link/device-auth';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectPc } from './support/connect.ts';
 import { openPhone, pairPhone, startPc } from './support/scenario.ts';
-import { REGISTRATION_KEY, startRelay, type TestRelay } from './support/server.ts';
+import { startRelay, type TestRelay } from './support/server.ts';
 
 let relay: TestRelay;
 beforeAll(async () => {
@@ -17,7 +11,7 @@ beforeAll(async () => {
 });
 afterAll(() => relay.close());
 
-const scenario = () => ({ relayUrl: relay.relayUrl, registrationKey: REGISTRATION_KEY });
+const scenario = () => ({ relayUrl: relay.relayUrl });
 
 describe('암호화된 연결', () => {
   it.each(['qr', 'code'] as const)('%s로 연결하고 메시지를 왕복한다', async (method) => {
@@ -71,7 +65,6 @@ describe('암호화된 연결', () => {
     expect(logs).toContain('device.connected');
     const secrets = [
       'plaintext-canary',
-      REGISTRATION_KEY,
       code,
       ...[pc.identity, paired.identity].flatMap(({ linkKeys, signingKeys }) =>
         [linkKeys.secretKey, linkKeys.publicKey, signingKeys.secretKey].map(bytesToHex),
@@ -102,11 +95,7 @@ describe('RelayClient', () => {
     await expect(client.openPairing()).rejects.toMatchObject({ code: 'DISCONNECTED' });
   });
 
-  it('틀린 등록 키와 없는 코드를 사용자에게 보일 오류로 바꾼다', async () => {
-    const identity = createDeviceIdentity('PC');
-    await expect(registerPc(relay.relayUrl, 'wrong', identity)).rejects.toMatchObject({
-      appError: { code: 'INVALID_INPUT' },
-    });
+  it('없는 코드를 사용자에게 보일 오류로 바꾼다', async () => {
     await expect(findPcByCode(relay.relayUrl, '00000000')).rejects.toMatchObject({
       appError: { code: 'PAIRING_FAILED' },
     });

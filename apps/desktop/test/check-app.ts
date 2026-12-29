@@ -23,7 +23,6 @@ import { _electron, type ElectronApplication, type Page } from 'playwright-core'
 import { appDir } from '../scripts/vite-config.ts';
 
 const RELAY_PORT = 8799;
-const RELAY_KEY = 'local-development-key';
 
 const electronPath: unknown = createRequire(import.meta.url)('electron');
 assert(typeof electronPath === 'string');
@@ -294,7 +293,7 @@ async function checkBackup(app: ElectronApplication, page: Page, file: string): 
   await page.getByRole('button', { name: '저장할 곳 고르기' }).click();
   await text(page, '백업을 저장했습니다.');
   const content = readFileSync(file, 'latin1');
-  assert(!content.includes('SQLite format') && !content.includes(RELAY_KEY));
+  assert(!content.includes('SQLite format'));
   step('설정에서 암호로 잠근 백업을 저장합니다');
 }
 
@@ -303,7 +302,7 @@ async function checkRestore(file: string, message: string): Promise<void> {
   const folder = join(root, 'restored');
   let { app, page } = await launch(folder);
   current = app;
-  await page.getByLabel('등록 키').waitFor();
+  await page.getByLabel('중계 서버 주소').waitFor();
   await app.close();
   finishOnboarding(folder);
   ({ app, page } = await launch(folder));
@@ -355,7 +354,7 @@ let current: ElectronApplication | undefined;
 try {
   let { app, page } = await launch();
   current = app;
-  await page.getByLabel('등록 키').waitFor();
+  await page.getByLabel('중계 서버 주소').waitFor();
 
   const isolation = await page.evaluate(() => ({
     require: typeof Reflect.get(globalThis, 'require'),
@@ -383,13 +382,9 @@ try {
 
   await shot(page, '1-relay');
   await page.getByLabel('중계 서버 주소').fill(`ws://127.0.0.1:${String(RELAY_PORT)}`);
-  await page.getByLabel('등록 키').fill('wrong-key');
-  await page.getByRole('button', { name: '등록하고 계속' }).click();
-  await text(page, '등록 키가 맞지 않습니다.');
-  await page.getByLabel('등록 키').fill(RELAY_KEY);
   await page.getByRole('button', { name: '등록하고 계속' }).click();
   await page.getByRole('button', { name: 'Claude로 로그인' }).waitFor();
-  step('틀린 등록 키를 거부하고 맞는 키로 등록합니다');
+  step('주소만으로 PC를 등록합니다');
 
   await shot(page, '2-claude');
   await page.getByRole('button', { name: 'Claude로 로그인' }).click();
@@ -562,9 +557,9 @@ try {
   assert.match(log, /app\.stopped/);
   for (const name of readdirSync(dataDir).filter((file) => /\.(db|db-wal)$/.test(file))) {
     const content = readFileSync(join(dataDir, name), 'latin1') + log;
-    assert(!content.includes(RELAY_KEY) && !/oauth\/authorize|sk-ant/.test(content));
+    assert(!/oauth\/authorize|sk-ant/.test(content));
   }
-  step('로그와 DB에 등록 키와 로그인 주소가 없습니다');
+  step('로그와 DB에 로그인 주소가 없습니다');
 } finally {
   await current?.close();
   stopTree(relay);

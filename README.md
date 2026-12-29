@@ -81,7 +81,7 @@ flowchart LR
 
 | 기기 | 필요한 버전 | 시작하는 방법 |
 | :-- | :-- | :-- |
-| **Windows PC** | Windows 11 | [설치 페이지](https://tethercat.app/ko/install/#windows)에서 설치 파일을 받아 실행합니다. PC를 등록할 때 등록 키가 필요합니다. |
+| **Windows PC** | Windows 11 | [설치 페이지](https://tethercat.app/ko/install/#windows)에서 설치 파일을 받아 실행합니다. |
 | **안드로이드** | Android 8 이상 | [설치 페이지](https://tethercat.app/ko/install/#android)나 PC 앱의 ‘폰 연결’에 나온 QR로 APK를 받습니다. |
 | **아이폰, 아이패드** | iOS 18.4 이상 | Safari에서 [웹 앱](https://app.tethercat.app/)을 열어 홈 화면에 추가합니다. |
 | **macOS** | 지원 예정 | |

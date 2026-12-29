@@ -17,13 +17,13 @@ production은 `workers.dev` 주소를 끄고 `relay.tethercat.app`만 씁니다.
 
 ## 새 환경 만들기
 
-없는 Worker에는 비밀 값을 먼저 넣을 수 없어, 처음 한 번은 자동 배포 대신 이 명령을 씁니다. 등록 키와 웹 푸시 키를 만들어 `%USERPROFILE%\.tethercat\setup\`의 `relay-<환경>-registration-key.txt`와 `relay-<환경>-vapid-key.json`에 저장하고, 같은 폴더의 `firebase-service-account.json`과 함께 Worker에 넣으면서 배포합니다. 값은 출력하지 않습니다. **production은 이 명령을 먼저 실행해야 자동 배포가 됩니다.**
+없는 Worker에는 비밀 값을 먼저 넣을 수 없어, 처음 한 번은 자동 배포 대신 이 명령을 씁니다. 웹 푸시 키를 만들어 `%USERPROFILE%\.tethercat\setup\`의 `relay-<환경>-vapid-key.json`에 저장하고, 같은 폴더의 `firebase-service-account.json`과 함께 Worker에 넣으면서 배포합니다. 값은 출력하지 않습니다. **production은 이 명령을 먼저 실행해야 자동 배포가 됩니다.**
 
 ```powershell
 pnpm run setup production
 ```
 
-등록 키를 바꾸려면 파일을 지우고 다시 실행합니다. 이미 등록한 PC와 폰에는 영향이 없습니다. 웹 푸시 키를 바꾸면 아이폰은 앱을 다시 열 때까지 알림을 받지 못합니다.
+웹 푸시 키를 바꾸려면 파일을 지우고 다시 실행합니다. 바꾸면 아이폰은 앱을 다시 열 때까지 알림을 받지 못합니다.
 
 설치 파일을 두는 R2 버킷도 배포하기 전에 있어야 합니다. **공개 주소(`r2.dev`)나 도메인을 연결하지 않습니다.** 발표하지 않은 버전과 이전 버전까지 누구나 받을 수 있게 됩니다. 최신 버전은 중계 서버의 `/v1/installers`가 공개합니다.
 
@@ -40,10 +40,10 @@ pnpm exec wrangler r2 bucket create tethercat-releases --profile default
 
 ## 동작 확인
 
-등록 키 파일을 주면 PC와 폰을 새로 연결해 암호화된 메시지를 왕복하고 등록 정보를 지웁니다. `--idle 40`을 더하면 40초 쉰 뒤 같은 연결로 다시 왕복합니다.
+`--round-trip`을 주면 PC와 폰을 새로 연결해 암호화된 메시지를 왕복하고 등록 정보를 지웁니다. `--idle 40`을 더하면 40초 쉰 뒤 같은 연결로 다시 왕복합니다.
 
 ```powershell
-pnpm smoke https://tethercat-relay-staging.bbaa3218.workers.dev --key-file "$HOME\.tethercat\setup\relay-staging-registration-key.txt"
+pnpm smoke https://tethercat-relay-staging.bbaa3218.workers.dev --round-trip
 ```
 
 ## 기기를 새 주소로 옮기기
@@ -51,9 +51,9 @@ pnpm smoke https://tethercat-relay-staging.bbaa3218.workers.dev --key-file "$HOM
 **PC 앱에서 중계 주소를 바꾸면 연결된 폰을 모두 잊습니다.** 대화는 PC에 남고 폰은 다시 받습니다. 한 번에 최종 주소로 옮깁니다.
 
 1. production 중계 서버가 배포돼 있어야 합니다(2026-12-29에 마침).
-2. `https://relay.tethercat.app`으로 "동작 확인"을 실행합니다. 등록 키 파일은 `relay-production-registration-key.txt`입니다.
+2. `https://relay.tethercat.app`으로 "동작 확인"을 실행합니다.
 3. 폰에 아직 보내지 못한 메시지가 없는지 확인합니다. 연결을 지우면 함께 지워집니다.
-4. PC 앱의 중계 서버 설정에서 주소를 `wss://relay.tethercat.app`으로 바꾸고 production 등록 키를 입력합니다.
+4. PC 앱의 중계 서버 설정에서 주소를 `wss://relay.tethercat.app`으로 바꿉니다.
 5. 각 폰의 설정에서 "이 폰에서 연결 지우기"를 누르고, PC 앱의 기기 추가 화면의 QR로 다시 연결합니다.
 6. 폰에서 이전 대화가 보이고 새 지시에 답이 오는지 확인합니다.
 

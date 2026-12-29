@@ -8,9 +8,6 @@ declare module 'vitest' {
   }
 }
 
-/** `apps/relay`의 `dev` 명령에 적힌 로컬 전용 등록 키입니다. */
-export const REGISTRATION_KEY = 'local-development-key';
-
 /** 로컬 중계 서버를 켜고, 모든 시험이 끝나면 끕니다. */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const { port, stop } = await startWorker({

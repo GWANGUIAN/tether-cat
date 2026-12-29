@@ -11,20 +11,13 @@ import { bytesToHex } from '../bytes.js';
 import type { DeviceIdentity } from '../identity.js';
 import { get, post } from './http.js';
 
-/** PC를 중계 서버에 처음 등록합니다. 같은 키로 다시 불러도 됩니다. 등록 키는 저장하지 않습니다. */
-export async function registerPc(
-  relayUrl: string,
-  registrationKey: string,
-  identity: DeviceIdentity,
-): Promise<void> {
-  const { status } = await post(
-    relayUrl,
-    REGISTER_PC_PATH,
-    { deviceId: identity.deviceId, publicKey: bytesToHex(identity.signingKeys.publicKey) },
-    { Authorization: `Bearer ${registrationKey}` },
-  );
+/** PC를 중계 서버에 처음 등록합니다. 같은 키로 다시 불러도 됩니다. */
+export async function registerPc(relayUrl: string, identity: DeviceIdentity): Promise<void> {
+  const { status } = await post(relayUrl, REGISTER_PC_PATH, {
+    deviceId: identity.deviceId,
+    publicKey: bytesToHex(identity.signingKeys.publicKey),
+  });
   if (status === 204) return;
-  if (status === 401) throw failure('INVALID_INPUT', '등록 키가 맞지 않습니다.');
   if (status === 429) throw busy();
   throw failure('INTERNAL', '중계 서버에 PC를 등록하지 못했습니다.');
 }

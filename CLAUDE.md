@@ -1,6 +1,6 @@
 # TetherCat
 
-폰에서 채팅으로 지시하면 내 PC의 Claude 에이전트가 작업하고 결과를 폰에 보여 주는 **본인 전용** 앱입니다. 문서 목차는 [docs/README.md](docs/README.md)에 있습니다.
+폰에서 채팅으로 지시하면 내 PC의 Claude 에이전트가 작업하고 결과를 폰에 보여 주는 앱입니다. 폰과 PC는 한 사람이 쓰며, 앱은 누구나 받아 쓸 수 있습니다([ADR 0021](docs/adr/0021-public-installers.md)). 문서 목차는 [docs/README.md](docs/README.md)에 있습니다.
 
 ## 세션 절차
 

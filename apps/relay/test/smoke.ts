@@ -1,8 +1,7 @@
 // 배포한 중계 서버가 동작하는지 확인합니다. 실패하면 종료 코드가 1입니다.
-// 사용법: node test/smoke.ts <https 주소> [--version <버전 ID>] [--key-file <등록 키 파일>] [--idle <초>]
-//   등록 키가 있으면 PC와 폰을 새로 연결해 암호화된 메시지를 왕복하고, 끝나면 등록 정보를 지웁니다.
+// 사용법: node test/smoke.ts <https 주소> [--version <버전 ID>] [--round-trip] [--idle <초>]
+//   --round-trip을 주면 PC와 폰을 새로 연결해 암호화된 메시지를 왕복하고, 끝나면 등록 정보를 지웁니다.
 //   --idle은 그동안 아무것도 보내지 않은 뒤 같은 연결로 다시 왕복합니다.
-import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { createId } from '@tethercat/link';
@@ -14,7 +13,7 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     version: { type: 'string' },
-    'key-file': { type: 'string' },
+    'round-trip': { type: 'boolean', default: false },
     idle: { type: 'string', default: '0' },
   },
 });
@@ -38,10 +37,7 @@ const lookup = await fetch(httpUrl + PAIRING_LOOKUP_PATH, {
 if (lookup.status !== 404) throw new Error(`없는 코드의 응답이 다릅니다: ${lookup.status}`);
 console.log('✔ 없는 코드 거부');
 
-const keyFile = values['key-file'];
-if (keyFile !== undefined) {
-  await roundTrip((await readFile(keyFile, 'utf8')).trim(), Number(values.idle) * 1000);
-}
+if (values['round-trip']) await roundTrip(Number(values.idle) * 1000);
 
 /** 배포 직후에는 이전 버전이 잠시 답할 수 있어 기다립니다. */
 async function waitForVersion(expected: string | undefined): Promise<void> {
@@ -54,8 +50,8 @@ async function waitForVersion(expected: string | undefined): Promise<void> {
   throw new Error('새 버전이 응답하지 않습니다.');
 }
 
-async function roundTrip(registrationKey: string, idleMs: number): Promise<void> {
-  const pc = await startPc({ relayUrl, registrationKey });
+async function roundTrip(idleMs: number): Promise<void> {
+  const pc = await startPc({ relayUrl });
   try {
     for (const method of ['code', 'qr'] as const) {
       const phone = openPhone(relayUrl, await pairPhone(relayUrl, pc, method));

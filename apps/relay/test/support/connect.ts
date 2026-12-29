@@ -2,14 +2,14 @@ import { createDeviceIdentity, createId, registerPc } from '@tethercat/link';
 import { bytesToHex } from '@tethercat/link/device-auth';
 import { expect } from 'vitest';
 import { RawDevice } from './raw-device.ts';
-import { REGISTRATION_KEY, type TestRelay } from './server.ts';
+import { type TestRelay } from './server.ts';
 
 export const error = (code: string) => ({ type: 'error', code });
 
 /** 등록하고 접속한 PC입니다. */
 export async function connectPc(relay: TestRelay) {
   const identity = createDeviceIdentity('PC');
-  await registerPc(relay.relayUrl, REGISTRATION_KEY, identity);
+  await registerPc(relay.relayUrl, identity);
   const pc = new RawDevice(relay.relayUrl, identity.deviceId, identity);
   expect(await pc.authenticate()).toEqual({ type: 'auth.ok' });
   const request = async (body: Record<string, unknown>) => {

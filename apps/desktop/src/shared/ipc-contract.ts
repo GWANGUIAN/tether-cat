@@ -24,11 +24,7 @@ const connectorName = z.string().trim().min(1).max(60);
 export const ipcContract = {
   getState: { input: none, output: appStateSchema },
   registerRelay: {
-    // 등록 키는 저장하거나 기록하지 않습니다.
-    input: z.strictObject({
-      url: z.string().trim().min(1).max(300),
-      key: z.string().trim().min(1).max(300),
-    }),
+    input: z.strictObject({ url: z.string().trim().min(1).max(300) }),
     output: none,
   },
   reconnectRelay: { input: none, output: none },

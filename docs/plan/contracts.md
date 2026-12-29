@@ -51,7 +51,7 @@ type Frame = {
 | 주소 | 내용 |
 |---|---|
 | `GET /health` | 상태와 배포된 버전 ID |
-| `POST /v1/pcs` | PC 최초 등록. 등록 키는 `Authorization` 헤더에 넣음 |
+| `POST /v1/pcs` | PC 최초 등록. 누구나. IP마다 1분에 5번 |
 | `POST /v1/pairing/lookup` | 8자리 코드로 PC 찾기. 코드마다 5번, IP마다 5분에 10번 |
 | `GET /v1/pcs/<PC ID>/connect` | WebSocket 접속 |
 | `GET /v1/push` | 보낼 수 있는 푸시(`fcm`)와 웹 푸시 공개 키(`vapidPublicKey`). 이전 서버에는 없음 |

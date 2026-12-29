@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --var REGISTRATION_KEY:local-development-key",
+    "dev": "wrangler dev",
     "build": "wrangler deploy --dry-run --env staging --outdir dist",
     "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
     "typecheck": "tsc && tsc -p test && tsc -p scripts",

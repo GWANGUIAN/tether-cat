@@ -19,13 +19,12 @@ import { z } from 'zod';
 
 export interface ScenarioOptions {
   relayUrl: string;
-  registrationKey: string;
 }
 
 /** 실제 `link`를 쓰는 PC입니다. 받은 메시지를 그대로 돌려줍니다. */
-export async function startPc({ relayUrl, registrationKey }: ScenarioOptions) {
+export async function startPc({ relayUrl }: ScenarioOptions) {
   const identity = createDeviceIdentity('시험 PC');
-  await registerPc(relayUrl, registrationKey, identity);
+  await registerPc(relayUrl, identity);
   const phones = new Map<string, PairedPhone>();
   const received: string[] = [];
   const client = new RelayClient({ relayUrl, pcDeviceId: identity.deviceId, identity });

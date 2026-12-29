@@ -11,7 +11,7 @@ import {
   INSTALL_URL,
   QR_TEXT,
   register,
-  REGISTRATION_KEY,
+  UNREACHABLE_URL,
   RELAY_URL,
   useTestApp,
 } from './test-app.js';
@@ -61,11 +61,11 @@ describe('중계 서버 등록', () => {
     expect(next.links[0]?.identity).toEqual(first);
   });
 
-  it('등록 키가 틀리면 이유를 알리고 등록하지 않은 상태로 둡니다', async () => {
+  it('등록에 실패하면 이유를 알리고 등록하지 않은 상태로 둡니다', async () => {
     const app = await restart();
-    expect(await app.invoke('registerRelay', { ...register, key: 'wrong' })).toMatchObject({
+    expect(await app.invoke('registerRelay', { url: UNREACHABLE_URL })).toMatchObject({
       ok: false,
-      error: { message: '등록 키가 맞지 않습니다.' },
+      error: { message: '중계 서버에 PC를 등록하지 못했습니다.' },
     });
     expect((await app.state()).relay).toEqual({ status: 'unregistered', url: null });
   });
@@ -90,10 +90,9 @@ describe('중계 서버 등록', () => {
     expect((await next.state()).relay.status).toBe('connected');
   });
 
-  it('비밀 값, 등록 키, 계정 정보가 파일에 평문으로 남지 않습니다', async () => {
+  it('비밀 값과 계정 정보가 파일에 평문으로 남지 않습니다', async () => {
     const app = await restart();
     await app.invoke('registerRelay', register);
-    await app.invoke('registerRelay', { ...register, key: 'wrong-registration-key' });
     await app.invoke('loginClaude', { mode: 'browser' });
     await vi.waitFor(async () =>
       expect((await app.state()).claude.account.status).toBe('signed_in'),
@@ -101,8 +100,6 @@ describe('중계 서버 등록', () => {
     const [identity] = app.registered;
     if (!identity) throw new Error('등록되지 않았습니다.');
     const secrets = [
-      REGISTRATION_KEY,
-      'wrong-registration-key',
       'me@example.com',
       ...[identity.linkKeys, identity.signingKeys].flatMap(({ secretKey }) => [
         Buffer.from(secretKey).toString('hex'),
@@ -619,7 +616,7 @@ describe('IPC', () => {
   it.each<[IpcMethod, unknown]>([
     ['getState', {}],
     ['registerRelay', undefined],
-    ['registerRelay', { url: RELAY_URL }],
+    ['registerRelay', { url: '' }],
     ['registerRelay', { ...register, extra: true }],
     ['startPairing', { kind: 'nfc' }],
     ['answerPairing', { matches: true }],

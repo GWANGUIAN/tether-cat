@@ -20,7 +20,8 @@ import type { IpcMethod } from '../src/shared/ipc-contract.js';
 import { FakeEncryption } from './fake-encryption.js';
 
 export const RELAY_URL = 'wss://relay.example.com';
-export const REGISTRATION_KEY = 'registration-key-for-test';
+/** 등록에 실패하는 주소입니다. */
+export const UNREACHABLE_URL = 'wss://unreachable.example.com';
 export const INSTALL_URL = 'https://site.example.com/#install-secret-for-test';
 export const QR_TEXT = 'tethercat://pair?secret-for-test';
 
@@ -139,10 +140,10 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
         ],
       },
       network: {
-        registerPc: async (_url, key, identity) => {
-          if (key !== REGISTRATION_KEY) {
+        registerPc: async (url, identity) => {
+          if (url === UNREACHABLE_URL) {
             throw new AppErrorException(
-              createAppError('INVALID_INPUT', '등록 키가 맞지 않습니다.'),
+              createAppError('INTERNAL', '중계 서버에 PC를 등록하지 못했습니다.'),
             );
           }
           registered.push(identity);
@@ -207,7 +208,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
   };
 }
 
-export const register = { url: RELAY_URL, key: REGISTRATION_KEY };
+export const register = { url: RELAY_URL };
 
 /** 시험마다 임시 폴더를 만들고, 끝나면 앱을 끄고 지웁니다. */
 export function useTestApp() {

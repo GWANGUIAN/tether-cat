@@ -6,7 +6,7 @@
 |---|---|---|
 | 언제든 | [추가 이미지](../images/image-prompts.md) 만들기. S02 전이면 가장 좋음 | 선택 |
 | S05 전 | [Cloudflare 확인과 API 토큰](#cloudflare-s05-전) | 필수 |
-| S06 | PC 앱에서 Claude 로그인, 등록 키 입력 | 필수 |
+| S06 | PC 앱에서 Claude 로그인 | 필수 |
 | S08 전 | [폰 USB 디버깅](#폰-s08-전) | 필수 |
 | S08 후 | [서명 키 백업](#서명-키-s08-후) | 필수 |
 | S12b 전 | [도메인과 아이폰](#도메인과-아이폰-s12b-전) | 필수 |
@@ -35,13 +35,6 @@ gh secret set CLOUDFLARE_API_TOKEN --repo GWANGUIAN/tether-cat
 ```
 
 계정 ID는 `apps/relay/wrangler.jsonc`에 있어 등록하지 않아도 됩니다. 토큰이 없으면 `main`의 staging 배포만 실패하고 검사는 그대로 실행됩니다.
-
-**PC 등록 키:** S06의 최초 설정에서 한 번 입력합니다. 채팅에 붙여 넣지 마세요.
-
-| 환경 | 파일 |
-|---|---|
-| staging | `%USERPROFILE%\.tethercat\setup\relay-staging-registration-key.txt` |
-| production | `%USERPROFILE%\.tethercat\setup\relay-production-registration-key.txt` (처음 배포할 때 생김) |
 
 production의 첫 배포 방법은 [relay.md](../relay.md)에 있습니다.
 
@@ -186,6 +179,5 @@ node scripts/protect-repo.mjs
 
 1. 맥북에 Xcode 명령줄 도구, Git, Node.js, pnpm, GitHub CLI, Chrome, Claude Code를 설치하고 로그인합니다. 필요한 버전은 저장소의 `.node-version`과 `package.json`에 있습니다.
 2. 저장소를 새로 받습니다. Windows PC의 `.tethercat` 폴더와 서명 키는 복사하지 않습니다.
-3. PC 등록 키는 비밀번호 관리자처럼 안전한 방법으로 옮겨 맥북 앱에 직접 입력합니다.
-4. [Apple Developer Program](https://developer.apple.com/programs/) 가입 여부를 정합니다. 가입하지 않아도 쓸 수 있지만 첫 실행 때 직접 허용해야 하고 자동 업데이트가 되지 않습니다. S21까지는 필요 없습니다.
-5. 가입했다면 S22의 안내에 따라 인증서를 만들고 GitHub Secrets에 직접 등록합니다. 인증서도 안전한 곳에 백업합니다.
+3. [Apple Developer Program](https://developer.apple.com/programs/) 가입 여부를 정합니다. 가입하지 않아도 쓸 수 있지만 첫 실행 때 직접 허용해야 하고 자동 업데이트가 되지 않습니다. S21까지는 필요 없습니다.
+4. 가입했다면 S22의 안내에 따라 인증서를 만들고 GitHub Secrets에 직접 등록합니다. 인증서도 안전한 곳에 백업합니다.

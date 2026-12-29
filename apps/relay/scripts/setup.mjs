@@ -1,9 +1,9 @@
-// 배포하면서 PC 등록 키와 푸시의 비밀 값을 넣습니다. 값을 바꿀 때도 다시 실행합니다.
+// 배포하면서 푸시의 비밀 값을 넣습니다. 값을 바꿀 때도 다시 실행합니다.
 // 값은 사용자 폴더에만 저장하고 출력하지 않습니다. 파일이 이미 있으면 그 값을 씁니다.
 // Firebase 서비스 계정 파일은 미리 넣어 두어야 합니다(docs/plan/manual-tasks.md).
 // 사용법: pnpm --filter @tethercat/relay run setup <staging|production>
 import { spawnSync } from 'node:child_process';
-import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -44,9 +44,6 @@ const wrangler = join(root, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const secretsFile = join(directory, `relay-${environment}-${process.pid}.json`);
 try {
   const secrets = {
-    REGISTRATION_KEY: readOrCreate(`relay-${environment}-registration-key.txt`, () =>
-      randomBytes(32).toString('base64url'),
-    ),
     FCM_SERVICE_ACCOUNT: readFileSync(serviceAccountFile, 'utf8'),
     // 바꾸면 아이폰이 앱을 다시 열어 새로 구독할 때까지 알림을 받지 못합니다.
     VAPID_PRIVATE_KEY: readOrCreate(`relay-${environment}-vapid-key.json`, () => {

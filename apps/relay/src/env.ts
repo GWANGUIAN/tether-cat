@@ -25,11 +25,11 @@ export interface Env {
   HUB: DurableObjectNamespace<HubApi>;
   PAIRING: DurableObjectNamespace<PairingApi>;
   IP_LIMITER: RateLimit;
+  /** 한 IP에서 PC를 새로 등록하는 횟수입니다. */
+  REGISTRATION_LIMITER: RateLimit;
   /** 설치 파일이 든 비공개 버킷입니다. */
   RELEASES: R2Bucket;
   VERSION: WorkerVersionMetadata;
-  /** PC를 처음 등록할 때만 확인하는 키입니다. */
-  REGISTRATION_KEY?: string;
   /** Firebase 서비스 계정 파일의 내용입니다. 없으면 안드로이드 알림을 보내지 않습니다. */
   FCM_SERVICE_ACCOUNT?: string;
   /** 웹 푸시를 서명하는 JWK입니다. 없으면 아이폰 알림을 보내지 않습니다. */

@@ -113,8 +113,7 @@ export class RelayService {
     else this.#setStatus('locked');
   }
 
-  /** 등록 키는 이 호출에서만 쓰고 저장하지 않습니다. */
-  async register(input: { url: string; key: string }): Promise<void> {
+  async register(input: { url: string }): Promise<void> {
     const url = normalizeRelayUrl(input.url);
     if (url === undefined) {
       throw failure('INVALID_INPUT', '중계 서버 주소가 올바르지 않습니다. wss://로 시작합니다.');
@@ -123,7 +122,7 @@ export class RelayService {
     this.#registering = true;
     try {
       const identity = await this.#ensureIdentity();
-      await this.#network.registerPc(url, input.key, identity);
+      await this.#network.registerPc(url, identity);
       const { settings } = this.#options.store;
       const { relayUrl } = settings.get();
       // 폰은 이전 중계 서버로만 접속하므로 다시 연결해야 합니다.

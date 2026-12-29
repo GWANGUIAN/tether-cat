@@ -3,7 +3,7 @@ import { MAX_FRAME_BYTES, REGISTER_PC_PATH } from '@tethercat/protocol/relay';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { connectPair, connectPc, error } from './support/connect.ts';
 import { RawDevice } from './support/raw-device.ts';
-import { REGISTRATION_KEY, startRelay, type TestRelay } from './support/server.ts';
+import { startRelay, type TestRelay } from './support/server.ts';
 
 let relay: TestRelay;
 beforeAll(async () => {
@@ -12,31 +12,31 @@ beforeAll(async () => {
 afterEach(() => relay.startClock());
 afterAll(() => relay.close());
 
-const post = (key: string | undefined, body: unknown) =>
+const post = (body: unknown, headers: Record<string, string> = {}) =>
   fetch(relay.httpUrl + REGISTER_PC_PATH, {
     method: 'POST',
-    headers: key === undefined ? {} : { Authorization: `Bearer ${key}` },
+    headers,
     body: JSON.stringify(body),
   });
 
 describe('PC 등록', () => {
   const body = { deviceId: createId(), publicKey: 'ab'.repeat(32) };
 
-  it('등록 키가 없거나 틀리면 거부한다', async () => {
-    expect((await post(undefined, body)).status).toBe(401);
-    expect((await post('wrong', body)).status).toBe(401);
+  it('등록 키를 보내는 1.0.0의 앱도 등록할 수 있다', async () => {
+    const old = { ...body, deviceId: createId() };
+    expect((await post(old, { Authorization: 'Bearer old-key' })).status).toBe(204);
   });
 
   it('형식이 틀리거나 큰 본문을 거부한다', async () => {
-    expect((await post(REGISTRATION_KEY, { deviceId: 'x' })).status).toBe(400);
-    expect((await post(REGISTRATION_KEY, { ...body, extra: 'x'.repeat(2000) })).status).toBe(400);
+    expect((await post({ deviceId: 'x' })).status).toBe(400);
+    expect((await post({ ...body, extra: 'x'.repeat(2000) })).status).toBe(400);
   });
 
   it('같은 키로는 다시 등록할 수 있고 다른 키로 가로챌 수 없다', async () => {
-    expect((await post(REGISTRATION_KEY, body)).status).toBe(204);
-    expect((await post(REGISTRATION_KEY, body)).status).toBe(204);
+    expect((await post(body)).status).toBe(204);
+    expect((await post(body)).status).toBe(204);
     const hijack = { ...body, publicKey: 'cd'.repeat(32) };
-    expect((await post(REGISTRATION_KEY, hijack)).status).toBe(409);
+    expect((await post(hijack)).status).toBe(409);
   });
 
   it('등록하지 않은 PC의 주소로는 접속할 수 없다', async () => {

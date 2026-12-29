@@ -13,7 +13,7 @@ import {
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connectPair } from './support/connect.ts';
-import { REGISTRATION_KEY, SITE_URL, startRelay, type TestRelay } from './support/server.ts';
+import { SITE_URL, startRelay, type TestRelay } from './support/server.ts';
 
 const { secretKey, publicKey } = createDeviceIdentity('서명 키').signingKeys;
 const windowsFile = Buffer.from('windows installer');
@@ -229,7 +229,7 @@ describe('처음 설치하는 링크', () => {
 
   it('일회용 값과 서명을 저장하거나 기록하지 않는다', async () => {
     const identity = createDeviceIdentity('PC');
-    await registerPc(relay.relayUrl, REGISTRATION_KEY, identity);
+    await registerPc(relay.relayUrl, identity);
     const pcDeviceId = identity.deviceId;
     const pc = new UpdateClient({ relayUrl: relay.relayUrl, pcDeviceId, identity, publicKey });
     const { url } = await pc.createInstallLink();

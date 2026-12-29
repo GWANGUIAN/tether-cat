@@ -25,7 +25,6 @@ import {
 } from '@tethercat/core/testing';
 import { createDeviceIdentity, PcLink, registerPc, RelayClient } from '@tethercat/link';
 import { MemoryRequestLedger } from '@tethercat/link/testing';
-import { REGISTRATION_KEY } from './relay-process.js';
 
 /**
  * PC에 남아 있는 것입니다. PC 앱을 껐다 켜도 그대로입니다. 중계 서버가 등록 횟수를 제한하므로
@@ -33,7 +32,7 @@ import { REGISTRATION_KEY } from './relay-process.js';
  */
 export async function installPc(relayUrl: string) {
   const identity = createDeviceIdentity('시험 PC');
-  await registerPc(relayUrl, REGISTRATION_KEY, identity);
+  await registerPc(relayUrl, identity);
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-e2e-')));
   return {
     relayUrl,

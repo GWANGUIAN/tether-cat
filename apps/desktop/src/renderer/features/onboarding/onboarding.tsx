@@ -16,7 +16,7 @@ const intro: Record<Step, { pose: MascotPose; title: string; description: string
   relay: {
     pose: 'hello',
     title: '안녕하세요, 이 PC를 등록할게요',
-    description: '밖에서도 폰으로 이 PC를 찾을 수 있게 내 중계 서버에 등록합니다.',
+    description: '밖에서도 폰으로 이 PC를 찾을 수 있게 중계 서버에 등록합니다.',
   },
   claude: {
     pose: 'thinking',

@@ -2,7 +2,6 @@ import { createTestHarness, unstable_readConfig } from 'wrangler';
 import { z } from 'zod';
 import { createPushSecrets } from './push-keys.ts';
 
-export const REGISTRATION_KEY = 'test-registration-key';
 export const SITE_URL = 'https://site.test/';
 
 const pushesSchema = z.array(
@@ -40,7 +39,7 @@ export async function startRelay() {
           })),
           version_metadata,
           r2_buckets,
-          vars: { REGISTRATION_KEY, SITE_URL, ...vars },
+          vars: { SITE_URL, ...vars },
         },
       },
     ],

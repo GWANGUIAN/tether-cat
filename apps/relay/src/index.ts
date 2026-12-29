@@ -13,7 +13,6 @@ import { CORS_HEADERS, failure, readBody } from './http.js';
 import { log } from './log.js';
 import { pairingDirectory } from './pairing-directory.js';
 import { pushSupport } from './push/send-push.js';
-import { hasRegistrationKey } from './registration-key.js';
 import { installerRoutes, releaseRoutes } from './releases.js';
 
 export { Hub } from './hub.js';
@@ -59,9 +58,11 @@ function route(request: Request, pathname: string): Handler | undefined {
 }
 
 async function registerPc(request: Request, env: Env): Promise<Response> {
-  if (!(await hasRegistrationKey(request, env.REGISTRATION_KEY))) {
-    log({ event: 'pc.register_rejected', reason: 'wrong_key' });
-    return failure(401, 'UNAUTHORIZED');
+  // 누구나 등록할 수 있고 등록할 때마다 저장 공간을 쓰므로 다른 요청보다 엄격하게 제한합니다.
+  const { success } = await env.REGISTRATION_LIMITER.limit({ key: clientKey(request) });
+  if (!success) {
+    log({ event: 'pc.register_rejected', reason: 'rate_limited' });
+    return failure(429, 'RATE_LIMITED');
   }
   const body = await readBody(request, registerPcRequestSchema);
   if (!body) return failure(400, 'INVALID_MESSAGE');

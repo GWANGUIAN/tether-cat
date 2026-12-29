@@ -96,8 +96,9 @@
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
 
-### 설치 파일 공개 (2026-12-29, 세션 밖)
+### 설치 파일과 PC 등록 공개 (2026-12-29, 세션 밖)
 
+- 등록 키를 없앴습니다. 새 PC 앱은 키를 보내지 않으므로 이전 중계 서버에는 등록할 수 없습니다. 중계 서버를 1.0.0으로 되돌리면 새 등록이 막힙니다.
 - 설치 페이지에서 누구나 최신 설치 파일을 받습니다([ADR 0021](../adr/0021-public-installers.md)). 새 중계 서버가 production에 배포되는 **다음 `v*` 배포 전까지는 다운로드 버튼이 보이지 않습니다.** 배포한 뒤 PC와 안드로이드에서 실제로 받아 확인합니다.
 - 지원 기기와 설치 페이지는 PC와 모바일로 나눴습니다. S22에서 맥을 더할 때 `installerRoutes`, `check-installers.ts`, `views/install.html`의 macOS 카드를 함께 고칩니다.
 
@@ -258,7 +259,7 @@
 - 앱은 `link`의 `RelayClient`를 만들어 `connect`를 `PcLink`나 `PhoneLink`에 넘깁니다. PC의 `register`에서는 **`registerPhone()`이 끝난 뒤** 폰을 저장합니다. 순서가 바뀌면 연결된 폰이 접속하지 못합니다.
 - QR이나 코드를 보이기 전에 `openPairing()`을, 끝나거나 취소하면 `closePairing()`을 부릅니다. 부르지 않으면 새 폰이 PC에 닿지 못합니다. 기기 해제는 `revokeDevice()`와 `PcLink.disconnectPhone()`을 둘 다 부릅니다.
 - 같은 기기 ID로 PC 앱을 두 개 켜면 서로 연결을 계속 끊습니다. S06에서 앱이 하나만 실행되게 합니다.
-- S08의 `e2e`는 `pnpm dev:relay`처럼 서버를 띄우고 등록 키 `local-development-key`를 씁니다. `apps/relay/test/support/scenario.ts`에 PC와 폰 역할의 예가 있습니다.
+- S08의 `e2e`는 `pnpm dev:relay`처럼 서버를 띄웁니다. `apps/relay/test/support/scenario.ts`에 PC와 폰 역할의 예가 있습니다.
 - production은 아직 배포하지 않았습니다. 배포, 되돌리기, 주소는 [relay.md](../relay.md)에 있습니다.
 
 ### S04 (2026-12-28)

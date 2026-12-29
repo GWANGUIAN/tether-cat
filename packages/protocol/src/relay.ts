@@ -182,7 +182,7 @@ export const relayMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type RelayMessage = z.infer<typeof relayMessageSchema>;
 
-/** `POST /v1/pcs`. 등록 키는 본문이 아니라 `Authorization: Bearer` 헤더에 넣습니다. */
+/** `POST /v1/pcs`. 누구나 등록할 수 있습니다. 1.0.0의 앱이 보내는 `Authorization` 헤더는 무시합니다. */
 export const registerPcRequestSchema = z.object({
   deviceId: deviceIdSchema,
   publicKey: signingPublicKeySchema,
