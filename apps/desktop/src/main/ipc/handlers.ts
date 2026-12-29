@@ -13,6 +13,7 @@ import type { DevChat } from '../dev/dev-chat.js';
 import type { RelayService } from '../relay/relay-service.js';
 import type { AppActions } from '../shell/app-actions.js';
 import type { DesktopShell } from '../shell/desktop-shell.js';
+import type { UpdateService } from '../updates/update-service.js';
 
 const LOG_LINES = 300;
 
@@ -23,6 +24,7 @@ export interface IpcServices {
   relay: RelayService;
   claude: ClaudeAuth;
   backup: BackupService;
+  updates: UpdateService;
   log: DiagnosticLog;
   shell: DesktopShell;
   actions: AppActions;
@@ -57,6 +59,7 @@ export function createIpcHandlers({
   relay,
   claude,
   backup,
+  updates,
   log,
   shell,
   actions,
@@ -80,6 +83,7 @@ export function createIpcHandlers({
       relay.pairing.answer(answer);
       return undefined;
     }),
+    createInstallLink: handle(ipcContract.createInstallLink, () => relay.createInstallLink()),
     revokeDevice: handle(ipcContract.revokeDevice, async ({ id }) => {
       await relay.devices.revoke(id);
     }),
@@ -186,6 +190,15 @@ export function createIpcHandlers({
     dismissRestoreNotice: handle(ipcContract.dismissRestoreNotice, () => {
       store.settings.update({ restoreNotice: false });
       return undefined;
+    }),
+    checkForUpdate: handle(ipcContract.checkForUpdate, async () => {
+      await updates.check();
+    }),
+    downloadUpdate: handle(ipcContract.downloadUpdate, async () => {
+      await updates.download();
+    }),
+    installUpdate: handle(ipcContract.installUpdate, async () => {
+      await updates.install();
     }),
     readLog: handle(ipcContract.readLog, () => ({ lines: log.readRecent(LOG_LINES) })),
     openLogFolder: handle(ipcContract.openLogFolder, async () => {

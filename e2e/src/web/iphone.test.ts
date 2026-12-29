@@ -381,10 +381,11 @@ it.each([
   await shot(page, visit.name);
 });
 
-it('안드로이드에서 열면 앱 다운로드 화면을 보여 줍니다', async () => {
+it('안드로이드에서 열면 PC의 QR로 받으라고 안내합니다', async () => {
   const android = 'Mozilla/5.0 (Linux; Android 17; SM-F741N) AppleWebKit/537.36 Chrome/159.0.0.0';
   const page = await openPage({ installed: false, userAgent: android });
   await page.getByRole('heading', { name: '테더캣', exact: true }).waitFor();
-  expect(await page.getByRole('button').allTextContents()).toEqual(['앱 다운로드 준비 중']);
+  await page.getByText(/나온 QR을 폰의 기본/).waitFor();
+  expect(await page.getByRole('button').count()).toBe(0);
   await shot(page, '7-android-download');
 });

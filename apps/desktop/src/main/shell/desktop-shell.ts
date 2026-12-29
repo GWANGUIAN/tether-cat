@@ -32,4 +32,6 @@ export interface DesktopShell {
   notifyHidden(): void;
   quit(): void;
   restart(): void;
+  /** 앱을 끝낸 뒤 설치 파일을 실행합니다. 설치가 끝나면 새 버전을 켭니다. */
+  installUpdate(installer: string): void;
 }

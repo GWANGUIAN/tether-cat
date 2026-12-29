@@ -3,9 +3,7 @@ import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { appName } from '../../lib/app-name.js';
 import { PairingPanel } from './pairing-panel.js';
-import { QrImage } from './qr-image.js';
-
-const INSTALL_URL = 'https://tethercat.app';
+import { InstallQr } from './install-qr.js';
 
 /**
  * 설치용 QR과 연결용 QR을 헷갈리지 않게 한 번에 하나만 보여 줍니다. 연결용 QR은 설치를 마쳤다고 한
@@ -31,8 +29,7 @@ export function PhoneSetup({ pairing }: Pick<AppState, 'pairing'>) {
         폰의 <strong className="font-semibold text-text">기본 카메라</strong>로 비추면 {appName}{' '}
         설치 화면이 열립니다.
       </p>
-      <QrImage value={INSTALL_URL} label="앱 설치 QR" />
-      <p className="text-caption text-text-muted">{INSTALL_URL.replace('https://', '')}</p>
+      <InstallQr />
       <Button size="lg" block onClick={() => setIsInstalled(true)}>
         설치했어요
       </Button>

@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- 새 버전을 받아 설치 화면을 엽니다. 사용자가 이 앱의 설치를 허용해야 합니다. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- 카메라가 없어도 코드로 연결할 수 있습니다. -->
     <uses-feature
         android:name="android.hardware.camera"

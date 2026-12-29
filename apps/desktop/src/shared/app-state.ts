@@ -105,6 +105,18 @@ export const appStateSchema = z.object({
       }),
     ),
   }),
+  /** 이 앱의 새 버전입니다. */
+  update: z.discriminatedUnion('status', [
+    /** 아직 확인하지 않았습니다. */
+    z.object({ status: z.literal('idle') }),
+    z.object({ status: z.literal('checking') }),
+    z.object({ status: z.literal('current') }),
+    z.object({ status: z.literal('available'), version: z.string(), notes: z.string() }),
+    z.object({ status: z.literal('downloading'), version: z.string(), percent: z.int() }),
+    /** 받아서 확인까지 마쳤습니다. */
+    z.object({ status: z.literal('ready'), version: z.string(), notes: z.string() }),
+    z.object({ status: z.literal('failed'), message: z.string() }),
+  ]),
   /** 백업에서 되돌린 뒤 다시 해야 하는 일을 안내합니다. */
   restoreNotice: z.boolean(),
   /** 지금 하고 있는 일의 수입니다. */

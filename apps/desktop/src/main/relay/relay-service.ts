@@ -16,6 +16,8 @@ import {
   RelayRequestError,
   type RelayClientOptions,
   type RequestLedger,
+  UpdateClient,
+  type UpdateClientOptions,
 } from '@tethercat/link';
 import {
   AppErrorException,
@@ -51,6 +53,7 @@ export interface RelayServiceOptions {
     registerPc: typeof registerPc;
     createClient: (options: RelayClientOptions) => RelayConnection['client'];
     createLink: (options: PcLinkOptions) => RelayConnection['link'];
+    createUpdates: (options: UpdateClientOptions) => RelayConnection['updates'];
   };
 }
 
@@ -70,6 +73,7 @@ export class RelayService {
       registerPc,
       createClient: (clientOptions) => new RelayClient(clientOptions),
       createLink: (linkOptions) => new PcLink(linkOptions),
+      createUpdates: (updateOptions) => new UpdateClient(updateOptions),
     };
     const { store, log, onChange } = options;
     const connection = () => (this.#status === 'connected' ? this.#connection : undefined);
@@ -79,6 +83,18 @@ export class RelayService {
 
   get state(): { status: RelayStatus; url: string | null } {
     return { status: this.#status, url: this.#options.store.settings.get().relayUrl };
+  }
+
+  /** 폰과의 연결이 끊겨 있어도 쓸 수 있습니다. 등록하지 않았으면 `undefined`입니다. */
+  get updates(): RelayConnection['updates'] | undefined {
+    return this.#connection?.updates;
+  }
+
+  /** 폰에 앱을 설치하는 일회용 주소입니다. 저장하거나 기록하지 않습니다. */
+  async createInstallLink(): Promise<{ url: string; expiresAt: number }> {
+    const { updates } = this;
+    if (!updates) throw failure('INVALID_INPUT', '먼저 중계 서버에 등록해 주세요.');
+    return updates.createInstallLink();
   }
 
   /** 등록한 적이 있으면 연결합니다. */
@@ -190,11 +206,9 @@ export class RelayService {
   #open(url: string, identity: DeviceIdentity): void {
     this.stop();
     const { ledger, handler, log, onPhoneOffline } = this.#options;
-    const client = this.#network.createClient({
-      relayUrl: url,
-      pcDeviceId: identity.deviceId,
-      identity,
-    });
+    const address = { relayUrl: url, pcDeviceId: identity.deviceId, identity };
+    const client = this.#network.createClient(address);
+    const updates = this.#network.createUpdates(address);
     const link = this.#network.createLink({
       identity,
       connect: client.connect,
@@ -221,7 +235,7 @@ export class RelayService {
       },
       log: ({ event, ...fields }) => log(event, fields),
     });
-    this.#connection = { url, client, link };
+    this.#connection = { url, client, link, updates };
     this.#setStatus('connecting');
     link.start();
   }

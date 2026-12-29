@@ -24,6 +24,7 @@ function setUp(work = idle) {
     notifyHidden: vi.fn<DesktopShell['notifyHidden']>(),
     quit: vi.fn<DesktopShell['quit']>(),
     restart: vi.fn<DesktopShell['restart']>(),
+    installUpdate: vi.fn<DesktopShell['installUpdate']>(),
   };
   const interruptAll = vi.fn<RoomService['interruptAll']>(async () => {});
   const actions = createAppActions({

@@ -22,6 +22,7 @@ import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { ClaudeLogin, claudeSummary } from '../claude/index.js';
 import { RelayForm, relaySummary } from '../relay/index.js';
+import { UpdateBanner } from '../updates/index.js';
 
 const toneByStatus: Record<TileStatus, Tone> = {
   connected: 'success',
@@ -38,6 +39,7 @@ export function StatusPage({ state }: { state: AppState }) {
   return (
     <>
       {state.restoreNotice && <RestoreNotice />}
+      <UpdateBanner update={state.update} />
       <section className="squircle flex items-center gap-5 rounded-card bg-surface px-6 py-5">
         <Mascot pose={isReady ? 'hello' : 'waiting'} size={96} />
         <div>

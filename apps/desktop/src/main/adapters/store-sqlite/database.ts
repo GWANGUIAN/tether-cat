@@ -19,6 +19,11 @@ export class NewerDatabaseError extends Error {
   override readonly name = 'NewerDatabaseError';
 }
 
+/** DB를 새 버전에 맞게 바꾸지 못했습니다. 저장된 내용은 바꾸기 전 그대로입니다. */
+export class MigrationError extends Error {
+  override readonly name = 'MigrationError';
+}
+
 /** DB를 열고 최신 버전으로 바꿉니다. 바꾸기 전에 전체를 복사해 둡니다. */
 export function openDatabase({
   file,
@@ -38,18 +43,24 @@ export function openDatabase({
         `database ${String(version)} > app ${String(migrations.length)}`,
       );
     }
-    if (version > 0 && version < migrations.length) backUp(db, version, backupDir);
-    for (const [index, sql] of migrations.entries()) {
-      if (index < version) continue;
-      transaction(db, () => {
-        db.exec(sql);
-        db.exec(`PRAGMA user_version = ${String(index + 1)}`);
-      });
-    }
+    if (version > 0 && version < migrations.length) backUp(db, backupDir);
+    if (version < migrations.length) migrate(db, migrations, version);
     return db;
   } catch (error) {
     db.close();
     throw error;
+  }
+}
+
+/** 한 번에 모두 바꿉니다. 중간에 실패해도 이전 버전의 앱이 그대로 열 수 있습니다. */
+function migrate(db: DatabaseSync, migrations: readonly string[], version: number): void {
+  try {
+    transaction(db, () => {
+      for (const sql of migrations.slice(version)) db.exec(sql);
+      db.exec(`PRAGMA user_version = ${String(migrations.length)}`);
+    });
+  } catch (error) {
+    throw new MigrationError('migration failed', { cause: error });
   }
 }
 
@@ -71,7 +82,9 @@ function readVersion(db: DatabaseSync): number {
   return z.object({ user_version: z.int() }).parse(row).user_version;
 }
 
-function backUp(db: DatabaseSync, version: number, backupDir: string): void {
+/** DB 전체를 한 파일로 복사하고, 오래된 복사본을 지웁니다. */
+export function backUp(db: DatabaseSync, backupDir: string): void {
+  const version = readVersion(db);
   mkdirSync(backupDir, { recursive: true });
   const time = new Date().toISOString().replaceAll(/[:.]/g, '-');
   // 아직 본 파일에 합쳐지지 않은 변경까지 한 파일로 복사합니다.

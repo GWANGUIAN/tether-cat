@@ -8,6 +8,7 @@ import {
   type ExecutableRequest,
   type PcLinkOptions,
   RelayRequestError,
+  type UpdateClient,
 } from '@tethercat/link';
 import { AppErrorException, createAppError, type Snapshot } from '@tethercat/protocol';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -20,6 +21,7 @@ import { FakeEncryption } from './fake-encryption.js';
 
 export const RELAY_URL = 'wss://relay.example.com';
 export const REGISTRATION_KEY = 'registration-key-for-test';
+export const INSTALL_URL = 'https://site.example.com/#install-secret-for-test';
 export const QR_TEXT = 'tethercat://pair?secret-for-test';
 
 export interface AppOptions {
@@ -47,6 +49,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     browser: join(dataDir, 'browser'),
     downloads: join(dataDir, 'downloads'),
     changes: join(dataDir, 'changes'),
+    updates: join(dataDir, 'updates'),
     scratch: join(dataDir, 'scratch'),
     electron: join(dataDir, 'electron'),
   };
@@ -62,6 +65,11 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
   const call = async (name: string) => {
     relayCalls.push(name);
     if (!network.online) throw new RelayRequestError('DISCONNECTED');
+  };
+  const updates = {
+    readRelease: vi.fn<UpdateClient['readRelease']>(async () => undefined),
+    downloadRequest: vi.fn<UpdateClient['downloadRequest']>(),
+    createInstallLink: async () => ({ url: INSTALL_URL, expiresAt: 1 }),
   };
   const picked: { path: string | undefined } = { path: undefined };
   const claude: { account: ClaudeAccount } = { account: { signedIn: false } };
@@ -104,6 +112,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
       notifyHidden: () => {},
       quit: () => {},
       restart: () => void windowCalls.push('restart'),
+      installUpdate: (installer) => void windowCalls.push(`install ${installer}`),
     },
     onState: (state) => states.push(state),
     overrides: {
@@ -151,6 +160,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
           closePairing: () => call('close'),
           requestPush: async (...push) => void pushes.push(push),
         }),
+        createUpdates: () => updates,
         createLink: (options) => {
           links.push(options);
           let codes = 0;
@@ -184,6 +194,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     relayCalls,
     pushes,
     network,
+    updateRequests: updates,
     picked,
     claude,
     windowCalls,

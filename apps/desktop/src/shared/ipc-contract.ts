@@ -43,6 +43,8 @@ export const ipcContract = {
     input: z.strictObject({ digits: z.string().min(1).max(20), matches: z.boolean() }),
     output: none,
   },
+  /** 폰에 앱을 설치하는 일회용 주소입니다. 비밀 값이라 이 결과로만 보냅니다. */
+  createInstallLink: { input: none, output: z.object({ url: z.url(), expiresAt: z.int() }) },
   revokeDevice: { input: z.strictObject({ id: uuidSchema }), output: none },
   /** 진행 중이면 끝내고 새로 시작합니다. */
   loginClaude: { input: z.strictObject({ mode: z.enum(['browser', 'console']) }), output: none },
@@ -119,6 +121,10 @@ export const ipcContract = {
     output: z.object({ restarting: z.boolean() }),
   },
   dismissRestoreNotice: { input: none, output: none },
+  checkForUpdate: { input: none, output: none },
+  downloadUpdate: { input: none, output: none },
+  /** 하던 작업이 있으면 실패합니다. 성공하면 앱을 끝내고 설치합니다. */
+  installUpdate: { input: none, output: none },
   readLog: { input: none, output: z.object({ lines: z.array(z.string()) }) },
   openLogFolder: { input: none, output: none },
   /** 개발 실행에서만 받습니다. */

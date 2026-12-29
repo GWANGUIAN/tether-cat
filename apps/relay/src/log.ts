@@ -17,7 +17,10 @@ export interface RelayLogEntry {
     | 'pairing.lookup'
     | 'push.registered'
     | 'push.unregistered'
-    | 'push.sent';
+    | 'push.sent'
+    | 'release.downloaded'
+    | 'release.rejected'
+    | 'install.requested';
   deviceId?: string;
   role?: string;
   reason?: string;

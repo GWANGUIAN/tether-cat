@@ -30,12 +30,59 @@ export function verifyAuthProof(
   signature: string,
   publicKey: Uint8Array,
 ): boolean {
+  return verifySignature(signature, authMessage(context), publicKey);
+}
+
+/** 채팅 연결 없이 HTTP로 보내는 요청 하나입니다. */
+export interface DeviceRequestContext {
+  relayOrigin: string;
+  /** 요청하는 주소. 다른 요청에 서명을 다시 쓰지 못하게 합니다. */
+  path: string;
+  pcDeviceId: string;
+  deviceId: string;
+  signedAt: number;
+  /** 요청의 나머지 값입니다. 서명한 뒤에 바꾸지 못하게 합니다. */
+  details: readonly string[];
+}
+
+export function signDeviceRequest(context: DeviceRequestContext, secretKey: Uint8Array): string {
+  return bytesToHex(ed25519.sign(requestMessage(context), secretKey));
+}
+
+export function verifyDeviceRequest(
+  context: DeviceRequestContext,
+  signature: string,
+  publicKey: Uint8Array,
+): boolean {
+  return verifySignature(signature, requestMessage(context), publicKey);
+}
+
+export function verifySignature(
+  signature: string,
+  message: Uint8Array,
+  publicKey: Uint8Array,
+): boolean {
   try {
-    return ed25519.verify(hexToBytes(signature), authMessage(context), publicKey);
+    return ed25519.verify(hexToBytes(signature), message, publicKey);
   } catch {
     // 길이나 형식이 틀린 서명과 키입니다.
     return false;
   }
+}
+
+function requestMessage(context: DeviceRequestContext): Uint8Array {
+  const { relayOrigin, path, pcDeviceId, deviceId, signedAt, details } = context;
+  return utf8ToBytes(
+    JSON.stringify([
+      'tethercat-relay-request-v1',
+      relayOrigin,
+      path,
+      pcDeviceId,
+      deviceId,
+      signedAt,
+      ...details,
+    ]),
+  );
 }
 
 function authMessage({ relayOrigin, deviceId, nonce }: AuthContext): Uint8Array {

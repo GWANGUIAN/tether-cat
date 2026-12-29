@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InstallPage } from './install-page.js';
 import { appName } from './messages.js';
-import { webAppUrl } from './web-app-url.js';
+import { webAppUrl } from './deployment.js';
 import './app.css';
 
 document.title = appName;

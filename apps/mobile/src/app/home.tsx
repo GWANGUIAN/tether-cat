@@ -26,6 +26,7 @@ import { SearchPage } from '../features/search/index.js';
 import { SettingsPage } from '../features/settings/index.js';
 import { ShareSheet } from '../features/share/index.js';
 import { TemplatesPage } from '../features/templates/index.js';
+import { UpdateBanner, UpdateContext, usePhoneUpdate } from '../features/updates/index.js';
 import { useBack } from '../lib/back-stack.js';
 import { errorMessage } from '../lib/errors.js';
 import { usePageVisible } from '../lib/page-visible.js';
@@ -90,6 +91,7 @@ export function Home({
   const openCount = useRef(0);
   const toast = useToast();
   const connection = useConnection(client);
+  const update = usePhoneUpdate(client);
   const platform = usePlatform();
   const { snapshot, synced } = useSyncExternalStore(client.subscribe, client.getState);
   const isBusy =
@@ -213,88 +215,96 @@ export function Home({
 
   return (
     <NotificationsContext value={notifications}>
-      {/* 채팅을 닫았을 때 보던 자리가 그대로이도록 뒤에 남겨 둡니다. */}
-      <div
-        inert={room !== undefined}
-        className={cn(
-          'flex h-dvh flex-col pt-[env(safe-area-inset-top)]',
-          room && 'invisible absolute inset-x-0 top-0',
-        )}
-      >
-        {/* 안내가 나타나도 목록이 밀리지 않게 자리를 비워 둡니다. */}
-        <div className="min-h-10">
-          <ConnectionBanner summary={connection} />
-        </div>
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-          <div className="flex items-start justify-between gap-2 pb-4">
-            <h1 className="text-display font-bold">{tabs.find(({ id }) => id === tab)?.name}</h1>
+      <UpdateContext value={update}>
+        {/* 채팅을 닫았을 때 보던 자리가 그대로이도록 뒤에 남겨 둡니다. */}
+        <div
+          inert={room !== undefined}
+          className={cn(
+            'flex h-dvh flex-col pt-[env(safe-area-inset-top)]',
+            room && 'invisible absolute inset-x-0 top-0',
+          )}
+        >
+          {/* 안내가 나타나도 목록이 밀리지 않게 자리를 비워 둡니다. */}
+          <div className="min-h-10">
+            <ConnectionBanner summary={connection} />
+          </div>
+          <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+            <div className="flex items-start justify-between gap-2 pb-4">
+              <h1 className="text-display font-bold">{tabs.find(({ id }) => id === tab)?.name}</h1>
+              {tab === 'rooms' && (
+                <IconButton
+                  label="채팅 검색"
+                  icon={<MagnifyingGlassIcon weight="bold" />}
+                  onClick={() => setOverlay('search')}
+                />
+              )}
+            </div>
+            {tab === 'rooms' && <UpdateBanner onOpen={() => setTab('settings')} />}
             {tab === 'rooms' && (
-              <IconButton
-                label="채팅 검색"
-                icon={<MagnifyingGlassIcon weight="bold" />}
-                onClick={() => setOverlay('search')}
+              <RoomsPage
+                client={client}
+                onOpen={openRoom}
+                onNewChat={openNewChat}
+                onOpenArchive={openArchive}
               />
             )}
-          </div>
-          {tab === 'rooms' && (
-            <RoomsPage
+            {tab === 'connectors' && <ConnectorsPage client={client} />}
+            {tab === 'settings' && (
+              <SettingsPage
+                client={client}
+                pcName={pcName}
+                lock={lock}
+                connection={connection}
+                onOpenSchedules={() => setOverlay('schedules')}
+                onOpenTemplates={() => setOverlay('templates')}
+                onUnpair={onUnpair}
+              />
+            )}
+          </main>
+          <TabBar current={tab} onSelect={setTab} />
+          {overlay === 'search' && (
+            <SearchPage
               client={client}
+              isOnline={synced}
               onOpen={openRoom}
-              onNewChat={openNewChat}
-              onOpenArchive={openArchive}
+              onClose={() => setOverlay(undefined)}
             />
           )}
-          {tab === 'connectors' && <ConnectorsPage client={client} />}
-          {tab === 'settings' && (
-            <SettingsPage
+          {overlay === 'schedules' && (
+            <SchedulesPage
               client={client}
-              pcName={pcName}
-              lock={lock}
-              connection={connection}
-              onOpenSchedules={() => setOverlay('schedules')}
-              onOpenTemplates={() => setOverlay('templates')}
-              onUnpair={onUnpair}
+              onOpenRoom={openRoom}
+              onClose={() => setOverlay(undefined)}
             />
           )}
-        </main>
-        <TabBar current={tab} onSelect={setTab} />
-        {overlay === 'search' && (
-          <SearchPage
+          {overlay === 'templates' && (
+            <TemplatesPage client={client} onClose={() => setOverlay(undefined)} />
+          )}
+          {overlay === 'archive' && (
+            <ArchivePage client={client} onOpen={openRoom} onClose={() => setOverlay(undefined)} />
+          )}
+        </div>
+        {room && (
+          <ChatPage
+            key={room.key}
             client={client}
-            isOnline={synced}
-            onOpen={openRoom}
-            onClose={() => setOverlay(undefined)}
-          />
-        )}
-        {overlay === 'schedules' && (
-          <SchedulesPage
-            client={client}
+            attachments={attachments}
+            session={room.session}
+            initialDraft={room.initialDraft}
+            focus={room.focus}
+            connection={connection}
+            onBack={close}
             onOpenRoom={openRoom}
-            onClose={() => setOverlay(undefined)}
           />
         )}
-        {overlay === 'templates' && (
-          <TemplatesPage client={client} onClose={() => setOverlay(undefined)} />
-        )}
-        {overlay === 'archive' && (
-          <ArchivePage client={client} onOpen={openRoom} onClose={() => setOverlay(undefined)} />
-        )}
-      </div>
-      {room && (
-        <ChatPage
-          key={room.key}
+        <NotificationAskSheet />
+        <ShareSheet
           client={client}
-          attachments={attachments}
-          session={room.session}
-          initialDraft={room.initialDraft}
-          focus={room.focus}
-          connection={connection}
-          onBack={close}
-          onOpenRoom={openRoom}
+          shared={shared}
+          onSelect={putShared}
+          onClose={onArrivalHandled}
         />
-      )}
-      <NotificationAskSheet />
-      <ShareSheet client={client} shared={shared} onSelect={putShared} onClose={onArrivalHandled} />
+      </UpdateContext>
     </NotificationsContext>
   );
 }

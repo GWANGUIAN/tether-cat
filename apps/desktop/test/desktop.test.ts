@@ -7,7 +7,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { devChatViewSchema } from '../src/shared/dev-chat.js';
 import type { IpcMethod } from '../src/shared/ipc-contract.js';
 import { FakeEncryption } from './fake-encryption.js';
-import { QR_TEXT, register, REGISTRATION_KEY, RELAY_URL, useTestApp } from './test-app.js';
+import {
+  INSTALL_URL,
+  QR_TEXT,
+  register,
+  REGISTRATION_KEY,
+  RELAY_URL,
+  useTestApp,
+} from './test-app.js';
 
 type PhoneRequestInput = ExecutableRequest extends infer R
   ? R extends ExecutableRequest
@@ -150,6 +157,16 @@ describe('폰 연결', () => {
     expect(app.relayCalls).toEqual(['open qr', `register ${phone.deviceId}`, 'close']);
     const log = readFileSync(join(app.dataDir, 'logs', 'desktop.log'), 'utf8');
     expect(JSON.stringify(app.states) + log).not.toContain('secret-for-test');
+  });
+
+  it('설치용 링크는 요청한 화면에만 돌려주고 상태와 로그에 넣지 않습니다', async () => {
+    const { app } = await startConnected();
+    expect(await app.invoke('createInstallLink')).toMatchObject({
+      ok: true,
+      value: { url: INSTALL_URL },
+    });
+    const log = readFileSync(join(app.dataDir, 'logs', 'desktop.log'), 'utf8');
+    expect(JSON.stringify([app.states, await app.state()]) + log).not.toContain('install-secret');
   });
 
   it('이미 쓰는 코드면 새 코드로 다시 엽니다', async () => {

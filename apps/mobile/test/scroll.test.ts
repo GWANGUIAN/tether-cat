@@ -68,6 +68,8 @@ describe('스크롤', () => {
     pc.holdHistory = true;
     for (let i = 0; i < 6; i++) {
       scroller().scrollTop = -scroller().scrollHeight;
+      // 요청이 오기 전에 답을 풀면 그 요청은 계속 기다립니다.
+      await expect.poll(() => pc.isHoldingHistory).toBe(true);
       await settle();
       const [rowCount, row] = [rowTotal(), middleRow()];
       const { top } = row.getBoundingClientRect();

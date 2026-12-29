@@ -1,6 +1,7 @@
 name: Deploy relay
 
-# staging은 main에 병합하면 CI가 부르고, production은 직접 실행하거나 v* 태그를 올렸을 때 배포합니다.
+# staging은 main에 병합하면 CI가 부르고, production은 v* 태그를 올리면 release.yml이
+# 부릅니다. 급할 때는 직접 실행합니다.
 on:
   workflow_call:
     inputs:
@@ -17,14 +18,12 @@ on:
         type: choice
         options: [staging, production]
         default: staging
-  push:
-    tags: ['v*']
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-relay-${{ inputs.environment || 'production' }}
+  group: deploy-relay-${{ inputs.environment }}
   cancel-in-progress: false
 
 jobs:
@@ -36,7 +35,7 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: '1'
       WRANGLER_HIDE_BANNER: 'true'
-      ENVIRONMENT: ${{ inputs.environment || 'production' }}
+      ENVIRONMENT: ${{ inputs.environment }}
     steps:
       - name: Check deploy token
         env:
@@ -53,7 +52,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: pnpm
+          # production에는 다른 실행이 저장한 캐시를 쓰지 않습니다.
+          cache: ${{ inputs.environment == 'staging' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
       # 배포에는 이전 캐시를 복원하지 않고 새로 빌드하고 검사합니다.
       - run: pnpm exec turbo run lint typecheck test --filter=@tethercat/relay

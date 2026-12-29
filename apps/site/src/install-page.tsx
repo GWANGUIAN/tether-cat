@@ -1,15 +1,14 @@
 import { CompassIcon, DotsThreeIcon } from '@phosphor-icons/react';
-import { AppDownload, Button, type Device, InstallSteps, Mascot, Spinner } from '@tethercat/ui';
-import iconUrl from '@tethercat/ui/assets/web/icon-512.png';
+import { Button, type Device, InstallSteps, Mascot, Spinner } from '@tethercat/ui';
 import type { ReactNode } from 'react';
-import { appName, messages } from './messages.js';
+import { AndroidInstall } from './android-install.js';
+import { messages } from './messages.js';
 import { QrCode } from './qr-code.js';
 
 /** 접속한 기기에 맞는 설치 안내입니다. */
 export function InstallPage({ device }: { device: Device }) {
-  // APK 내려받기는 S18에서 연결합니다.
   if (device.os === 'android') {
-    return <AppDownload appName={appName} iconUrl={iconUrl} label={messages.downloadSoon} />;
+    return <AndroidInstall token={window.location.hash.slice(1)} />;
   }
   if (device.os === 'other') {
     const { title, description, qr } = messages.desktop;

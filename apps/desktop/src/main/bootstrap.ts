@@ -33,7 +33,7 @@ import { type Encryption, FileSecretStore } from './adapters/secrets-windows/fil
 import { FileBlobStore } from './adapters/file-blob-store.js';
 import { nodeFolderLookup } from './adapters/node-folder-lookup.js';
 import { privateFolders } from './adapters/private-folders.js';
-import { openDatabase } from './adapters/store-sqlite/database.js';
+import { backUp, openDatabase } from './adapters/store-sqlite/database.js';
 import { createSqliteRequestLedger } from './adapters/store-sqlite/sqlite-request-ledger.js';
 import { createSqliteStore } from './adapters/store-sqlite/sqlite-store.js';
 import { buildAppState } from './app-state.js';
@@ -48,6 +48,7 @@ import { RelayService, type RelayServiceOptions } from './relay/relay-service.js
 import { createAppActions } from './shell/app-actions.js';
 import type { DesktopShell } from './shell/desktop-shell.js';
 import { StatePublisher } from './state-publisher.js';
+import { UpdateService } from './updates/update-service.js';
 
 export interface BootstrapOptions {
   /** 언어에 맞춘 앱 이름. 에이전트도 자신을 이 이름으로 부릅니다. */
@@ -272,6 +273,17 @@ export function bootstrap({
     ...(overrides.network && { network: overrides.network }),
   });
 
+  const updates = new UpdateService({
+    version,
+    dir: paths.updates,
+    client: () => relay.updates,
+    rooms,
+    shell,
+    backUp: () => backUp(db, paths.backups),
+    log,
+    onChange: () => publisher.changed(),
+  });
+
   const readState = async (): Promise<AppState> =>
     buildAppState({
       app: { version, pcName, devTools },
@@ -283,6 +295,7 @@ export function bootstrap({
       connectors: describeConnectors(connectors, store.settings.get()),
       workspaces: await workspaces.list(),
       work: rooms.work(),
+      update: updates.state,
       settings: store.settings.get(),
       launchAtLogin: shell.launchAtLogin(),
     });
@@ -320,6 +333,7 @@ export function bootstrap({
     myInfo,
     schedules,
     relay,
+    updates,
     actions,
     handlers: createIpcHandlers({
       store,
@@ -328,6 +342,7 @@ export function bootstrap({
       relay,
       claude,
       backup,
+      updates,
       log,
       shell,
       actions,
@@ -345,6 +360,7 @@ export function bootstrap({
       await connectors.start();
       rooms.recover();
       schedules.start();
+      updates.start();
       await Promise.all([relay.start(), claude.refresh()]);
     },
     stop: async (): Promise<void> => {
@@ -352,6 +368,7 @@ export function bootstrap({
       snapshots.stop();
       notifier.stop();
       schedules.stop();
+      updates.stop();
       await rooms.stop();
       shell.setKeepAwake(false);
       await browser.stop();

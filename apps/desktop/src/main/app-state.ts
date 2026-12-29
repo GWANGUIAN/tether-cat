@@ -14,6 +14,7 @@ interface StateSources {
   work: WorkSummary;
   settings: AppSettings;
   launchAtLogin: boolean | null;
+  update: AppState['update'];
 }
 
 export function buildAppState(sources: StateSources): AppState {
@@ -29,6 +30,7 @@ export function buildAppState(sources: StateSources): AppState {
     work,
     settings,
     launchAtLogin,
+    update,
   } = sources;
   return {
     app,
@@ -46,6 +48,7 @@ export function buildAppState(sources: StateSources): AppState {
       missing,
     })),
     work,
+    update,
     restoreNotice: settings.restoreNotice,
     settings: {
       theme: settings.theme,

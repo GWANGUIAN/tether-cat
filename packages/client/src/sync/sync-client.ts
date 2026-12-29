@@ -470,6 +470,11 @@ export class SyncClient {
     return roomId;
   }
 
+  /** 연결을 시작하기 전에는 `undefined`입니다. PC와 버전이 달라 연결되지 않아도 쓸 수 있습니다. */
+  get updates(): ClientLink['updates'] | undefined {
+    return this.#link?.updates;
+  }
+
   readPushSupport(): Promise<PushSupport> {
     return this.#online().readPushSupport();
   }

@@ -3,6 +3,7 @@ import type { ThemePreference } from '@tethercat/ui';
 import type { Dictation } from './dictation.js';
 import type { DeviceLock } from './device-lock.js';
 import type { PhoneNotifications } from './notifications.js';
+import type { Updater } from './updater.js';
 
 export type QrScan =
   | { status: 'scanned'; text: string }
@@ -59,6 +60,7 @@ export interface Platform {
   onShare?: (listener: (shared: SharedContent) => void) => Unsubscribe;
   /** 음성 입력입니다. 키보드의 받아쓰기를 쓰는 아이폰에는 없습니다. */
   dictation?: Dictation;
+  updater?: Updater;
   /** 채팅을 보거나 작업이 진행 중인지 알립니다. 웹 앱은 그동안 새 버전으로 바꾸지 않습니다. */
   setBusy(busy: boolean): void;
   /** 상태 표시줄의 글자색을 테마에 맞춥니다. */

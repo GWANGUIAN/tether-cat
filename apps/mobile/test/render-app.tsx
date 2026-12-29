@@ -14,6 +14,7 @@ import type {
   Dictation,
   NotificationPermission,
   Platform,
+  Updater,
 } from '../src/platform/index.js';
 import { FakeNotifications } from './fake-notifications.js';
 import { FakePc } from './fake-pc.js';
@@ -52,6 +53,7 @@ export interface OpenAppOptions {
   permission?: NotificationPermission;
   lock?: DeviceLock;
   dictation?: Dictation;
+  updater?: Updater;
 }
 
 const key = new Uint8Array(32);
@@ -80,6 +82,7 @@ export async function openApp({
   permission = 'unavailable',
   lock = noLock,
   dictation,
+  updater,
 }: OpenAppOptions = {}): Promise<TestApp> {
   closeApp();
   const notifications = new FakeNotifications();
@@ -100,6 +103,7 @@ export async function openApp({
     lock,
     onShare: notifications.onShare,
     ...(dictation && { dictation }),
+    ...(updater && { updater }),
     setBusy: vi.fn<Platform['setBusy']>(),
     applyTheme: () => {},
     onNetworkChange: () => () => {},

@@ -117,9 +117,46 @@ claude.ai 커넥터만으로 쓸 수 있으므로 **1번만 하면 됩니다.** 
 
 ## 배포 (S18 전)
 
-1. Cloudflare 대시보드에서 R2를 활성화합니다. 결제 수단 등록이 필요할 수 있습니다. 활성화 전에 [가격과 무료 범위](https://developers.cloudflare.com/r2/pricing/)를 확인합니다.
-2. Cloudflare API 토큰에 R2 편집 권한을 추가합니다.
-3. S18에서 안내하는 이름으로 안드로이드 서명 키와 업데이트 서명 키를 GitHub Secrets에 등록합니다.
+R2는 활성화돼 있습니다(2026-12-29 확인). **값을 채팅에 붙여 넣지 마세요.** 아래 명령은 값을 화면에 보여 주지 않습니다.
+
+**1. 키 백업 (1.0 배포 전 필수):** `%USERPROFILE%\.tethercat\signing`의 **세 파일**을 비밀번호 관리자나 이 PC가 아닌 저장 장치에 복사하고, 크기가 원본과 같은지 확인합니다.
+
+| 파일 | 잃어버리면 |
+|---|---|
+| `android-release.jks`, `android.properties` | 폰 앱을 지우고 다시 설치해야 함([서명 키](#서명-키-s08-후)) |
+| `update-key.txt` (S18에서 만듦) | PC 앱과 폰 앱이 새 버전을 거부함. 모두 직접 다시 설치해야 함 |
+
+**2. Cloudflare API 토큰:** 대시보드의 API 토큰 화면에서 S05에 만든 토큰을 열어 **Workers R2 Storage: Edit** 권한이 있는지 보고, 없으면 더합니다. 권한만 바꾸면 값은 그대로라 다시 등록하지 않아도 됩니다. **S18 PR을 병합하기 전에** 합니다. 없으면 staging 중계 서버 배포가 실패할 수 있습니다.
+
+**3. GitHub Secrets 등록:** PowerShell 7에서 저장소 폴더를 열고 하나씩 실행합니다.
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.tethercat\signing\android-release.jks")) | gh secret set ANDROID_KEYSTORE_BASE64 --repo GWANGUIAN/tether-cat
+```
+
+```powershell
+Get-Content -Raw "$HOME\.tethercat\signing\android.properties" | gh secret set ANDROID_SIGNING_PROPERTIES --repo GWANGUIAN/tether-cat
+```
+
+```powershell
+Get-Content -Raw "$HOME\.tethercat\signing\update-key.txt" | gh secret set UPDATE_SIGNING_KEY --repo GWANGUIAN/tether-cat
+```
+
+```powershell
+Get-Content -Raw "apps\mobile\android\app\google-services.json" | gh secret set GOOGLE_SERVICES_JSON --repo GWANGUIAN/tether-cat
+```
+
+`gh secret list --repo GWANGUIAN/tether-cat`에 네 이름과 `CLOUDFLARE_API_TOKEN`이 보이면 됩니다.
+
+**4. GitHub 계정의 2단계 인증**이 켜져 있는지 확인합니다. 이 계정을 빼앗기면 가짜 업데이트를 만들 수 있습니다.
+
+**5. 첫 배포:** [relay.md](../relay.md)의 "새 환경 만들기"로 production을 만들고 "앱 배포"를 따릅니다. 0.1.0에는 업데이트 기능이 없어 **1.0.0은 PC와 폰에 직접 설치**합니다. 이미 연결한 PC와 폰은 "기기를 새 주소로 옮기기"도 따라야 합니다.
+
+**6. 직접 시험:** 1.0.1을 배포해 PC와 폰의 업데이트, 새 폰의 QR 설치, 다른 Windows 계정에서 [사용 설명서](../guides/user-guide.md)만 보고 설치하기, 24시간 켜 두기를 확인합니다. 24시간 시험은 아래 명령을 켜 두면 1분마다 메모리와 연결을 기록합니다. 앱에는 영향을 주지 않습니다.
+
+```powershell
+node scripts/watch-app.mjs
+```
 
 ## 저장소 공개 (S20)
 

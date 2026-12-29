@@ -167,8 +167,8 @@ export default {
       name: 'relay-only-uses-relay-entries',
       comment: '중계 서버는 protocol/relay와 link/device-auth만 씁니다.',
       severity: 'error',
-      // 테스트는 폰과 PC 역할을 하므로 link 전체를 씁니다.
-      from: { path: '^apps/relay/', pathNot: '^apps/relay/test/' },
+      // 테스트는 폰과 PC 역할을 하고, 배포 스크립트는 앱과 같은 코드로 서명을 확인하므로 link 전체를 씁니다.
+      from: { path: '^apps/relay/', pathNot: '^apps/relay/(test|scripts)/' },
       to: {
         path: anyInternal,
         pathNot: [
@@ -186,7 +186,7 @@ export default {
       from: { path: '^packages/protocol/src/relay\\.ts$' },
       to: {
         path: '^packages/protocol/src/',
-        pathNot: '^packages/protocol/src/(relay|ids|version)\\.ts$',
+        pathNot: '^packages/protocol/src/(relay|ids|version|release)\\.ts$',
         reachable: true,
       },
     },

@@ -1,4 +1,4 @@
-import type { PushSupport, PushTarget } from '@tethercat/protocol/relay';
+import type { PushSupport, PushTarget, Release } from '@tethercat/protocol/relay';
 import type { ClientLink, LinkEvents } from '@tethercat/client';
 import { createId, type ExecutableRequest } from '@tethercat/link';
 import {
@@ -61,6 +61,8 @@ export class FakePc {
   /** 폰에서 등록한 내 정보입니다. */
   myInfo: MyInfo = { enabled: true, values: {}, sites: [], uses: [] };
   usage: UsageLimit[] = [];
+  /** 배포한 새 버전입니다. */
+  release: Release | undefined;
   readonly workspaces: Snapshot['workspaces'] = [];
   readonly connectors: Snapshot['connectors'] = [];
   templates: Snapshot['templates'] = [];
@@ -77,6 +79,8 @@ export class FakePc {
   beforeChunk: () => Promise<void> = async () => {};
   /** 이전 대화를 달라는 요청에 `releaseHistory`를 부를 때까지 답하지 않습니다. */
   holdHistory = false;
+  /** `holdHistory` 때문에 답을 기다리는 요청이 있습니다. */
+  isHoldingHistory = false;
   #held = Promise.withResolvers<void>();
   #link: LinkEvents | undefined;
   #online = false;
@@ -99,6 +103,10 @@ export class FakePc {
       readPushSupport: async () => this.pushSupport,
       setPushTarget: async (target) => {
         this.pushTarget = target;
+      },
+      updates: {
+        readRelease: async () => this.release,
+        downloadRequest: (platform, version) => ({ url: `${platform}/${version}`, body: '{}' }),
       },
     };
   };
@@ -126,6 +134,7 @@ export class FakePc {
 
   releaseHistory(): void {
     this.holdHistory = false;
+    this.isHoldingHistory = false;
     this.#held.resolve();
     this.#held = Promise.withResolvers();
   }
@@ -350,7 +359,10 @@ export class FakePc {
         this.#link?.onSnapshot(this.#snapshot());
         return null;
       case 'room.history': {
-        if (this.holdHistory) await this.#held.promise;
+        if (this.holdHistory) {
+          this.isHoldingHistory = true;
+          await this.#held.promise;
+        }
         const end = request.beforeSeq - 1;
         const limit = Math.min(request.limit, PAGE);
         return { events: this.#room(request.roomId).events.slice(Math.max(0, end - limit), end) };

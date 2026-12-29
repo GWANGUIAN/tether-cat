@@ -52,6 +52,12 @@ export default {
       const hub = env.HUB.getByName(searchParams.get('pc') ?? '');
       return new Response((await hub.dump()) + (await env.PAIRING.getByName('directory').dump()));
     }
+    if (pathname === '/test/files') {
+      const key = searchParams.get('key') ?? '';
+      if (request.method === 'PUT') await env.RELEASES.put(key, await request.arrayBuffer());
+      else await env.RELEASES.delete(key);
+      return new Response(null, { status: 204 });
+    }
     return worker.fetch(request, env);
   },
 } satisfies ExportedHandler<TestEnv>;

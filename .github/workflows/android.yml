@@ -1,6 +1,6 @@
 name: Android
 
-# 폰 앱에 들어가는 코드가 바뀔 때만 빌드합니다. 서명한 릴리스는 S18에서 만듭니다.
+# 폰 앱에 들어가는 코드가 바뀔 때만 빌드합니다. 서명한 릴리스는 release.yml이 만듭니다.
 on:
   pull_request:
     paths: &paths
