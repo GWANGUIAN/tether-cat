@@ -21,6 +21,7 @@ on:
       - tsconfig.base.json
       - .node-version
       - .github/workflows/macos.yml
+      - '!**/*.md'
   push:
     branches: [main]
     paths: *paths

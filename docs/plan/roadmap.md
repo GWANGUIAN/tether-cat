@@ -33,11 +33,12 @@
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | PR | [48](https://github.com/GWANGUIAN/tether-cat/pull/48), [49](https://github.com/GWANGUIAN/tether-cat/pull/49) |
 | [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | PR | [51](https://github.com/GWANGUIAN/tether-cat/pull/51) |
 | [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 대기 | |
+| [S24](sessions/S24.md) | 연동 바로 연결 | S23 | 대기 | |
 
 ## 진행 방법
 
 - 브랜치, 버전, 태그, 배포는 [release.md](../release.md)를 따릅니다. 세션 PR에서는 버전을 올리지 않습니다.
-- 번호 순서대로 진행하는 것이 가장 단순합니다. S21과 S22는 맥북에서 진행합니다. S22b와 S23은 Windows PC에서 진행합니다.
+- 번호 순서대로 진행하는 것이 가장 단순합니다. S21과 S22는 맥북에서 진행합니다. S22b, S23, S24는 Windows PC에서 진행합니다.
 - **동시에 진행할 수 있는 묶음:** `S02→S03`과 `S04→S05`, `S11b`와 `S12`, `S12b→S12c`와 `S13→S14`, `S21→S22`와 `S22b`. 각각 별도 worktree를 쓰고, 나중에 병합하는 쪽이 `main`을 받아 검사를 다시 실행합니다.
 - 한 세션에서 끝내기 어려우면 완료 기준을 낮추지 말고 동작하는 단위로 나눕니다. 남은 일은 `S09b`처럼 세션 문서와 상태표에 추가하고 다음 세션보다 먼저 진행합니다.
 - 병합 순서와 관계없이 `main`은 항상 `pnpm check`를 통과해야 합니다.
