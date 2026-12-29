@@ -1,9 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import type { Locator } from 'playwright-core';
 import type { TestWindow } from './open-window.js';
-import { messageInput, roomList, sendText, useTestWindow, waitForText } from './use-test-window.js';
+import {
+  messageInput,
+  roomList,
+  sendText,
+  useTestWindow,
+  waitForText,
+  waitUntil,
+} from './use-test-window.js';
 
 const { start } = useTestWindow();
 
@@ -33,9 +40,9 @@ it(
     await page.keyboard.type('첫째 방');
     await page.keyboard.press('Enter');
     await waitForText(page, '답변: 첫째 방');
-    await page.keyboard.press('Control+KeyN');
+    await page.keyboard.press('ControlOrMeta+KeyN');
     await page.getByRole('heading', { name: '무엇을 도와드릴까요?' }).waitFor();
-    await vi.waitFor(() => tabTo(page, messageInput(page)));
+    await waitUntil(() => tabTo(page, messageInput(page)));
     await page.keyboard.type('둘째 방');
     await page.keyboard.press('Enter');
     await waitForText(page, '답변: 둘째 방');
@@ -52,7 +59,7 @@ it(
     await page.keyboard.press('Enter');
     await waitForText(page, '답변: 첫째 방');
 
-    await page.keyboard.press('Control+Comma');
+    await page.keyboard.press('ControlOrMeta+Comma');
     await page.getByRole('dialog', { name: '설정' }).waitFor();
     await tabTo(
       page,
@@ -99,9 +106,9 @@ it(
     expect(await fields.count()).toBe(values.length);
     for (const [index, value] of values.entries()) await fields.nth(index).fill(value);
     await fields.last().press('Enter');
-    await vi.waitFor(() => expect(app.browser.received).toHaveLength(1));
+    await waitUntil(() => expect(app.browser.received).toHaveLength(1));
     expect(Object.values(app.browser.received[0] ?? {})).toEqual(values);
-    await vi.waitFor(() => expect(app.store.rooms.list()[0]?.status).toBe('done'));
+    await waitUntil(() => expect(app.store.rooms.list()[0]?.status).toBe('done'));
 
     const isLeft = (content: string) => values.some((value) => content.includes(value));
     expect(

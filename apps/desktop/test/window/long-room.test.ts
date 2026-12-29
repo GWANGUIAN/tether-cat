@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import type { TestWindow } from './open-window.js';
-import { roomList, sendText, useTestWindow } from './use-test-window.js';
+import { roomList, sendText, useTestWindow, waitUntil } from './use-test-window.js';
 
 const { start } = useTestWindow();
 const MESSAGES = 1000;
@@ -24,7 +24,7 @@ const distanceFromBottom = (page: TestWindow) =>
 it(
   '메시지 1,000개인 방에서 스트리밍하고 창 크기를 바꿔도 보던 위치가 튀지 않습니다',
   {
-    timeout: 60_000,
+    timeout: 120_000,
   },
   async () => {
     const { app, open } = await start();
@@ -59,14 +59,14 @@ it(
     const box = await page.getByRole('main').boundingBox();
     if (!box) throw new Error('대화 화면이 없습니다.');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    // 처음까지 올라가면 이전 대화를 모두 불러옵니다.
+    // 처음까지 올라가면 이전 대화를 모두 불러옵니다. 느린 CI에서는 20쪽을 받는 데 15초를 넘깁니다.
     const first = page.getByText('0번 메시지', { exact: true });
     await vi.waitFor(
       async () => {
         await page.mouse.wheel(0, -20_000);
         expect(await first.isVisible({ timeout: 0 })).toBe(true);
       },
-      { timeout: 15_000, interval: 50 },
+      { timeout: 60_000, interval: 50 },
     );
     const anchor = '500번 메시지';
     await showInMiddle(page, anchor);
@@ -97,7 +97,7 @@ it(
       await page.waitForTimeout(20);
     }
     writing.abort();
-    await vi.waitFor(() => expect(app.store.rooms.get(roomId)?.status).toBe('done'));
+    await waitUntil(() => expect(app.store.rooms.get(roomId)?.status).toBe('done'));
     await page.waitForTimeout(100);
     moves.push(Math.abs((await topOf(page, anchor)) - reading));
     expect(app.store.rooms.get(roomId)?.lastSeq).toBeGreaterThan(sent);

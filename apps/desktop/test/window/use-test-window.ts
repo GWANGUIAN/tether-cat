@@ -21,7 +21,7 @@ export function useTestWindow() {
     const started = await startWithPhone();
     const { app } = started;
     await app.invoke('loginClaude', { mode: 'browser' });
-    await vi.waitFor(async () => expect((await app.state()).onboarding).toBe('workspace'));
+    await waitUntil(async () => expect((await app.state()).onboarding).toBe('workspace'));
     for (const step of ['workspace', 'phone']) await app.invoke('finishOnboardingStep', { step });
     const folder = inRoot('문서');
     mkdirSync(folder, { recursive: true });
@@ -33,6 +33,13 @@ export function useTestWindow() {
   };
   return { start, inRoot };
 }
+
+/**
+ * `check`가 통과할 때까지 기다립니다. 다른 화면 테스트와 함께 도는 느린 CI에서는 메시지 하나를 보내는 데도
+ * `vi.waitFor`의 기본값인 1초를 넘깁니다.
+ */
+export const waitUntil = <T>(check: () => T | Promise<T>): Promise<T> =>
+  vi.waitFor(check, { timeout: 10_000 });
 
 export const messageInput = (page: TestWindow) =>
   page.getByRole('textbox', { name: '메시지', exact: true });
