@@ -63,7 +63,8 @@ export function ScheduleSheet({
     setIsBusy(true);
     try {
       await work();
-      if (done !== undefined) toast({ title: done });
+      // 화면 위쪽의 버튼을 오래 가리지 않게 합니다.
+      if (done !== undefined) toast({ title: done, duration: 2000 });
     } catch (error) {
       toast({ title: errorMessage(error), tone: 'danger' });
     } finally {

@@ -42,7 +42,6 @@ export function TemplatesPage({ client, onClose }: TemplatesPageProps) {
     try {
       await client.deleteTemplate(id);
       setEditing(undefined);
-      toast({ title: '삭제했어요' });
     } catch (error) {
       toast({ title: errorMessage(error), tone: 'danger' });
     }
@@ -101,7 +100,6 @@ export function TemplatesPage({ client, onClose }: TemplatesPageProps) {
               onSave={async (next) => {
                 await client.saveTemplate(next);
                 setEditing(undefined);
-                toast({ title: '저장했어요' });
               }}
               {...(template && { onDelete: () => setDeleting(template) })}
             />

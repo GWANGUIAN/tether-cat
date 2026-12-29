@@ -11,7 +11,6 @@ import {
   ListItem,
   Sheet,
   SheetContent,
-  useToast,
 } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
@@ -38,7 +37,6 @@ interface Editing {
 export function SchedulesPage({ client, onOpenRoom, onClose }: SchedulesPageProps) {
   const { snapshot } = useSyncExternalStore(client.subscribe, client.getState);
   const isOnline = useSynced(client);
-  const toast = useToast();
   const [openedId, setOpenedId] = useState<string>();
   const [editing, setEditing] = useState<Editing>();
   useBack(true, onClose);
@@ -127,7 +125,6 @@ export function SchedulesPage({ client, onOpenRoom, onClose }: SchedulesPageProp
               onSave={async (schedule) => {
                 await client.saveSchedule(schedule);
                 setEditing(undefined);
-                toast({ title: '예약을 저장했어요' });
               }}
             />
           </SheetContent>
