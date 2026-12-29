@@ -1,12 +1,15 @@
 import {
+  CardView,
   countSteps,
   formatDuration,
   groupSteps,
   markdownLabels,
   planStatusLabels,
   type ProcessItem,
+  type RunTab,
   stepKindLabels,
   stepStatusLabels,
+  useChatActions,
 } from '@tethercat/chat';
 import type { RoomState, RunState, TimelineItem } from '@tethercat/protocol';
 import {
@@ -24,9 +27,7 @@ import {
 import { useMemo } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { BrowserView } from './browser-view.js';
-import { CardView } from './cards/card-view.js';
 import { ChangesPanel } from './changes/changes-panel.js';
-import { type RunTab, useChatActions } from './chat-actions.js';
 
 export interface RunSheetProps {
   room: RoomState;

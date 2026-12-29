@@ -1,3 +1,4 @@
+import { BytesImage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import { AppErrorException, createAppError, type FileRef } from '@tethercat/protocol';
 import { Composer, type ComposerLabels } from '@tethercat/ui';
@@ -11,7 +12,6 @@ import {
 } from 'react';
 import { DictationNotice, useDictation } from '../dictation/index.js';
 import { type AttachmentDrafts, AttachSheet, type DraftAttachment } from '../attachments/index.js';
-import { BytesImage } from './files/bytes-image.js';
 
 const composerLabels: ComposerLabels = {
   input: '메시지',

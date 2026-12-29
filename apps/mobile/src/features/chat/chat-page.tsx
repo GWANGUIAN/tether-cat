@@ -1,24 +1,35 @@
 import { ArrowLeftIcon, DotsThreeVerticalIcon } from '@phosphor-icons/react';
-import { currentStatus, errorMessage, isActiveStatus } from '@tethercat/chat';
+import {
+  type ChatActions,
+  ChatActionsContext,
+  currentStatus,
+  errorMessage,
+  isActiveStatus,
+  MessageList,
+  type RowFocus,
+  type RunTab,
+} from '@tethercat/chat';
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import type { RoomState, Template } from '@tethercat/protocol';
+import type { FileRef, RoomState, Template } from '@tethercat/protocol';
 import { ChatHeader, IconButton, useToast } from '@tethercat/ui';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { appName } from '../../lib/app-name.js';
 import { useBack } from '../../lib/back-stack.js';
 import { usePlatform } from '../../lib/platform-context.js';
+import { useSecretInput } from '../../lib/secret-input.js';
 import { type AttachmentDrafts, type DraftAttachment, toOutgoing } from '../attachments/index.js';
 import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js';
 import { useNotifications } from '../notifications/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
 import { TemplatePicker } from '../templates/index.js';
-import { type ChatActions, ChatActionsContext, type RunTab } from './chat-actions.js';
 import { ChatComposer, type ComposerHandle } from './chat-composer.js';
+import { FileSheet } from './files/file-sheet.js';
 import { headerStatus } from './header-status.js';
-import { MessageList } from './message-list.js';
+import { MessageMenu } from './message-menu.js';
 import { NewChatChips } from './new-chat-chips.js';
 import { toRoomOptions, useNewChatChoice } from './new-chat-options.js';
+import { NoteSheet } from './note-sheet.js';
 import { RunSheet } from './run-sheet.js';
-import type { RowFocus } from './use-row-focus.js';
 
 /** 아직 방이 없는 새 채팅에서 쓰던 글을 보관하는 이름입니다. */
 export const NEW_CHAT_DRAFT = 'new';
@@ -54,6 +65,7 @@ export function ChatPage({
   const queued = useSyncExternalStore(client.outbox.subscribe, client.outbox.getMessages);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isPickingTemplate, setIsPickingTemplate] = useState(false);
+  const [openedFile, setOpenedFile] = useState<FileRef>();
   const [openedRun, setOpenedRun] = useState<{ id: string; tab: RunTab }>();
   const [choice, setChoice] = useNewChatChoice(
     snapshot?.workspaces ?? [],
@@ -94,11 +106,15 @@ export function ChatPage({
   };
 
   const platform = usePlatform();
+  const { enabled: canEnterSecrets } = useSecretInput();
   const composer = useRef<ComposerHandle>(null);
   const actions = useMemo(
     (): ChatActions => ({
       roomId,
       client,
+      appName,
+      keepsScrollPosition: platform.keepsScrollPosition,
+      canEnterSecrets,
       openLink: platform.openLink,
       copy: {
         getLabel: (target) => `${target} 복사`,
@@ -125,9 +141,11 @@ export function ChatPage({
         session.close();
         onOpenRoom(id);
       },
+      openFile: setOpenedFile,
       openRun: (id, tab = 'process') => setOpenedRun({ id, tab }),
+      NoteInput: NoteSheet,
     }),
-    [roomId, client, session, platform, report, toast, onOpenRoom, composer],
+    [roomId, client, session, platform, canEnterSecrets, report, toast, onOpenRoom, composer],
   );
 
   /** 입력창에 넣기만 하고, 함께 쓸 폴더와 연동을 맞춥니다. */
@@ -189,6 +207,7 @@ export function ChatPage({
           status={status}
           isOnline={isOnline}
           isPaused={snapshot?.pc.paused === true}
+          MessageMenu={MessageMenu}
         />
         <ChatComposer
           ref={composer}
@@ -224,6 +243,7 @@ export function ChatPage({
           isActive={isActiveStatus(status)}
           onClose={() => setOpenedRun(undefined)}
         />
+        <FileSheet file={openedFile} onClose={() => setOpenedFile(undefined)} />
         <RoomActionsSheet
           client={client}
           room={isMenuOpen ? summary : undefined}

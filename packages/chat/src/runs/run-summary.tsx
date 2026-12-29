@@ -1,10 +1,12 @@
 import { CaretRightIcon } from '@phosphor-icons/react';
-import { countSteps, formatDuration, nextStep, planStatusLabels } from '@tethercat/chat';
 import type { PlanItem, RunState } from '@tethercat/protocol';
 import { Banner, Button, PlanList, RunCard } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
-import { appName } from '../../lib/app-name.js';
-import { useChatActions } from './chat-actions.js';
+import { useChatActions } from '../chat-actions.js';
+import { countSteps } from '../conversation/rows.js';
+import { nextStep } from '../errors.js';
+import { planStatusLabels } from '../labels.js';
+import { formatDuration } from './format-duration.js';
 
 /** 하던 대화에 이어서 다시 하게 하는 말입니다. 전달되지 않은 지시도 함께 전해집니다. */
 const RETRY_TEXT = '다시 시도해 주세요.';
@@ -100,7 +102,7 @@ function visiblePlan(plan: readonly PlanItem[]): readonly PlanItem[] {
 }
 
 function FailedRun({ run, canRetry }: Pick<RunSummaryProps, 'run' | 'canRetry'>) {
-  const { sendText } = useChatActions();
+  const { sendText, appName } = useChatActions();
   const { error } = run;
   return (
     <Banner

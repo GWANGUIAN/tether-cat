@@ -1,16 +1,11 @@
+import type { NoteInputProps } from '@tethercat/chat';
 import { MAX_NOTE_LENGTH } from '@tethercat/protocol';
 import { Button, Sheet, SheetContent, TextArea } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 
-export interface NoteSheetProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSubmit: (note: string) => void;
-}
-
 /** 거절하면서 대신 할 일을 적습니다. */
-export function NoteSheet({ isOpen, onClose, onSubmit }: NoteSheetProps) {
+export function NoteSheet({ isOpen, onClose, onSubmit }: NoteInputProps) {
   const [note, setNote] = useState('');
   useBack(isOpen, onClose);
   return (

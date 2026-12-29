@@ -1,17 +1,8 @@
-import {
-  buildRows,
-  findPendingRequest,
-  findResend,
-  isActiveStatus,
-  isAnswer,
-  liveStatusText,
-  type Row,
-  usePageVisible,
-} from '@tethercat/chat';
 import type { RoomSession, SyncClient } from '@tethercat/client';
 import type { RoomStatus } from '@tethercat/protocol';
 import { Button, EmptyState, Mascot, ScrollToBottom, Skeleton } from '@tethercat/ui';
 import {
+  type ComponentType,
   memo,
   type MouseEvent,
   startTransition,
@@ -21,12 +12,16 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { usePlatform } from '../../lib/platform-context.js';
+import { useChatActions } from '../chat-actions.js';
+import { usePageVisible } from '../page-visible.js';
 import { AnswerAnnouncer } from './answer-announcer.js';
+import { isActiveStatus, liveStatusText } from './chat-status.js';
 import { LiveStatus } from './live-status.js';
-import { type MenuTarget, MessageMenu } from './message-menu.js';
+import type { MessageMenuProps, MessageTarget } from './message-target.js';
 import { OlderMessages } from './older-messages.js';
+import { findResend } from './resend.js';
 import { RowView } from './row-view.js';
+import { buildRows, findPendingRequest, isAnswer, type Row } from './rows.js';
 import { useChatScroll } from './use-chat-scroll.js';
 import { type RowFocus, useRowFocus } from './use-row-focus.js';
 
@@ -41,6 +36,8 @@ export interface MessageListProps {
   isOnline: boolean;
   /** PC가 새 작업을 받지 않습니다. */
   isPaused: boolean;
+  /** 메시지를 길게 누르거나 오른쪽 버튼으로 누르면 여는 메뉴입니다. */
+  MessageMenu: ComponentType<MessageMenuProps>;
 }
 
 export const MessageList = memo(function MessageList(props: MessageListProps) {
@@ -87,14 +84,15 @@ function Conversation({
   status,
   isOnline,
   isPaused,
+  MessageMenu,
   view,
   outbox,
 }: ConversationProps) {
   const { roomId, opening } = session;
   const { room, hasOlder, streaming } = view;
-  const { keepsScrollPosition } = usePlatform();
+  const { keepsScrollPosition } = useChatActions();
   const scroller = useRef<HTMLDivElement>(null);
-  const [menuTarget, setMenuTarget] = useState<MenuTarget>();
+  const [menuTarget, setMenuTarget] = useState<MessageTarget>();
   /** 방을 열 때 안 읽은 답변이 있었을 때만 표시합니다. 보고 있는 동안 온 답변에는 붙이지 않습니다. */
   const [unreadAfter] = useState(() =>
     room.items.some((item) => isAnswer(item) && item.seq > opening.readSeq)
@@ -115,6 +113,7 @@ function Conversation({
     scroller,
     isReady: true,
     opening,
+    keepsScrollPosition,
     onLeave: (position) => client.savePosition(roomId, position),
   });
 
@@ -219,7 +218,7 @@ function Conversation({
   );
 }
 
-function toMenuTarget(row: Row): MenuTarget | undefined {
+function toMenuTarget(row: Row): MessageTarget | undefined {
   if (row.kind === 'card') return { text: row.card.fallbackText, isMarkdown: false };
   if (row.kind === 'user' || row.kind === 'answer') {
     return { text: row.text, isMarkdown: row.kind === 'answer' };

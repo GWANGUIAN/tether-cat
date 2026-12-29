@@ -1,6 +1,6 @@
-import type { Row } from '@tethercat/chat';
 import type { RoomSession } from '@tethercat/client';
 import { type RefObject, useEffect, useRef } from 'react';
+import type { Row } from './rows.js';
 
 /** 이만큼 이전 대화를 불러와도 없으면 찾지 않습니다. */
 const MAX_PAGES = 5;

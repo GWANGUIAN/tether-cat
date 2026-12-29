@@ -1,11 +1,10 @@
-import { formatTime } from '@tethercat/chat';
 import type { TimelineItem } from '@tethercat/protocol';
 import { ApprovalCard, type ApprovalState } from '@tethercat/ui';
 import { useState } from 'react';
 import type { ApprovalAnswer } from '@tethercat/client';
-import { FileDiff } from './changes/file-diff.js';
-import { useChatActions } from './chat-actions.js';
-import { NoteSheet } from './note-sheet.js';
+import { FileDiff } from '../changes/file-diff.js';
+import { useChatActions } from '../chat-actions.js';
+import { formatTime } from '../labels.js';
 
 type RequestItem = Extract<TimelineItem, { kind: 'request' }>;
 type ApprovalRequest = Extract<RequestItem['request'], { type: 'approval.requested' }>;
@@ -33,7 +32,7 @@ const risks: Record<ApprovalRequest['risk'], { label: string; allow: string }> =
 
 /** 허용하기 전에는 PC에서 실행되지 않습니다. */
 export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemProps) {
-  const { client, report, copy } = useChatActions();
+  const { client, report, copy, NoteInput } = useChatActions();
   const [submitting, setSubmitting] = useState<ApprovalAnswer['decision']>();
   const [isWriting, setIsWriting] = useState(false);
   const { requestId, risk, title, preview, expiresAt, canAllowEdits, canAllowSite } = request;
@@ -91,7 +90,7 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
       >
         {preview.diff && <FileDiff diff={preview.diff} />}
       </ApprovalCard>
-      <NoteSheet
+      <NoteInput
         isOpen={isWriting && state === 'pending'}
         onClose={() => setIsWriting(false)}
         onSubmit={(note) => {

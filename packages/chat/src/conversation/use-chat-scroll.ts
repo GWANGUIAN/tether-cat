@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { usePlatform } from '../../lib/platform-context.js';
 import {
   distanceFromBottom,
   isAtBottom,
@@ -29,17 +28,24 @@ export interface ChatScrollOptions {
   /** 보여 줄 줄이 있습니다. */
   isReady: boolean;
   opening: RoomOpening;
+  /** `false`면 대화가 늘거나 화면 높이가 바뀔 때 직접 자리를 되돌립니다. */
+  keepsScrollPosition: boolean;
   /** 화면을 나가거나 앱을 내릴 때 부릅니다. 맨 아래면 `undefined`입니다. */
   onLeave: (position: ReadingPosition | undefined) => void;
 }
 
 /** 처음 보여 줄 자리를 정하고, 맨 아래인지 알려 주고, 화면 폭이 바뀌어도 읽던 자리를 지킵니다. */
-export function useChatScroll({ scroller, isReady, opening, onLeave }: ChatScrollOptions) {
+export function useChatScroll({
+  scroller,
+  isReady,
+  opening,
+  keepsScrollPosition,
+  onLeave,
+}: ChatScrollOptions) {
   const [place, setPlace] = useState({ atBottom: false, isAway: false });
   const position = useRef<ReadingPosition | undefined>(undefined);
   /** 맨 아래로 내려가는 중입니다. 멀면 가까이 옮기고(`jumping`) 나서 부드럽게 내려갑니다(`gliding`). */
   const returning = useRef<'jumping' | 'gliding' | undefined>(undefined);
-  const { keepsScrollPosition } = usePlatform();
   const leave = useEffectEvent(onLeave);
   const { position: savedPosition } = opening;
 

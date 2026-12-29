@@ -1,17 +1,14 @@
-import { errorMessage } from '@tethercat/chat';
 import type { TimelineItem } from '@tethercat/protocol';
 import { Button } from '@tethercat/ui';
-import { useState } from 'react';
-import { useChatActions } from './chat-actions.js';
-import { BytesImage } from './files/bytes-image.js';
-import { FileSheet } from './files/file-sheet.js';
-import { useDownload } from './files/use-download.js';
+import { useChatActions } from '../chat-actions.js';
+import { errorMessage } from '../errors.js';
+import { BytesImage } from './bytes-image.js';
+import { useDownload } from './use-download.js';
 
 /** 작업 중에 찍은 화면입니다. 누르면 크게 보고 저장할 수 있습니다. */
 export function CaptureItem({ item }: { item: Extract<TimelineItem, { kind: 'image' }> }) {
-  const { client } = useChatActions();
+  const { client, openFile } = useChatActions();
   const { download, restart } = useDownload(client, item);
-  const [isOpen, setIsOpen] = useState(false);
   return (
     <figure className="flex flex-col gap-1.5">
       {/* 받는 동안에도 자리를 지켜 대화가 밀리지 않습니다. PC 창의 비율입니다. */}
@@ -20,7 +17,14 @@ export function CaptureItem({ item }: { item: Extract<TimelineItem, { kind: 'ima
           <button
             type="button"
             className="pressable focus-ring size-full"
-            onClick={() => setIsOpen(true)}
+            onClick={() =>
+              openFile({
+                blobId: item.blobId,
+                name: '화면 캡처.jpg',
+                mime: 'image/jpeg',
+                size: download.data.length,
+              })
+            }
           >
             <BytesImage
               data={download.data}
@@ -41,19 +45,6 @@ export function CaptureItem({ item }: { item: Extract<TimelineItem, { kind: 'ima
         )}
       </div>
       <figcaption className="text-caption text-text-muted">{item.alt}</figcaption>
-      <FileSheet
-        file={
-          isOpen && download.status === 'ready'
-            ? {
-                blobId: item.blobId,
-                name: '화면 캡처.jpg',
-                mime: 'image/jpeg',
-                size: download.data.length,
-              }
-            : undefined
-        }
-        onClose={() => setIsOpen(false)}
-      />
     </figure>
   );
 }

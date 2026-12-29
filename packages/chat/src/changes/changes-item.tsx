@@ -1,7 +1,7 @@
-import { changeLabels } from '@tethercat/chat';
 import type { TimelineItem } from '@tethercat/protocol';
 import { List, ListItem } from '@tethercat/ui';
 import { useChatActions } from '../chat-actions.js';
+import { changeLabels } from '../labels.js';
 
 export type ChangedFiles = Extract<TimelineItem, { kind: 'files' }>;
 

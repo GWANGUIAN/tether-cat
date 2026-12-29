@@ -1,6 +1,5 @@
+import { BytesImage, useChatActions } from '@tethercat/chat';
 import { useEffect, useState } from 'react';
-import { useChatActions } from './chat-actions.js';
-import { BytesImage } from './files/bytes-image.js';
 
 /** 이 탭을 보고 있는 동안만 PC의 브라우저 화면을 받습니다. 보기만 하고 조작하지 않습니다. */
 export function BrowserView({ isRunning, isOnline }: { isRunning: boolean; isOnline: boolean }) {

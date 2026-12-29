@@ -1,7 +1,8 @@
-import { formatTime, type Row } from '@tethercat/chat';
 import { MessageBubble, type MessageDelivery, MessageGroup } from '@tethercat/ui';
-import { type ChatActions, useChatActions } from './chat-actions.js';
-import { SentAttachments } from './files/sent-attachments.js';
+import { type ChatActions, useChatActions } from '../chat-actions.js';
+import { SentAttachments } from '../files/sent-attachments.js';
+import { formatTime } from '../labels.js';
+import type { Row } from './rows.js';
 
 type UserRow = Extract<Row, { kind: 'user' }>;
 

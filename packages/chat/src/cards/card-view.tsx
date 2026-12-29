@@ -1,8 +1,8 @@
-import { reportLabels, reportStatusLabels, showMoreLabels } from '@tethercat/chat';
 import type { CardKind, ReceivedCard } from '@tethercat/protocol';
 import { DataTable, FactsCard, LinksCard, NoticeCard, ReportCard } from '@tethercat/ui';
 import type { ComponentType } from 'react';
 import { useChatActions } from '../chat-actions.js';
+import { reportLabels, reportStatusLabels, showMoreLabels } from '../labels.js';
 import type { CardProps } from './card-props.js';
 import { ChoicesCardView } from './choices-card.js';
 import { FilesCardView } from './files-card.js';

@@ -1,8 +1,6 @@
+import { type ChangedFiles, FileDiff, useChatActions } from '@tethercat/chat';
 import { AlertDialog, AlertDialogContent, Button, useToast } from '@tethercat/ui';
 import { useState } from 'react';
-import { useChatActions } from '../chat-actions.js';
-import type { ChangedFiles } from './changes-item.js';
-import { FileDiff } from './file-diff.js';
 
 export interface ChangesPanelProps {
   item: ChangedFiles | undefined;

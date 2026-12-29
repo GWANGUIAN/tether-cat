@@ -1,8 +1,8 @@
-import { formatTime, questionLabels } from '@tethercat/chat';
 import type { TimelineItem } from '@tethercat/protocol';
 import { QuestionCard, type QuestionState } from '@tethercat/ui';
 import { useState } from 'react';
-import { useChatActions } from './chat-actions.js';
+import { useChatActions } from '../chat-actions.js';
+import { formatTime, questionLabels } from '../labels.js';
 
 type RequestItem = Extract<TimelineItem, { kind: 'request' }>;
 export type QuestionRequest = Extract<RequestItem['request'], { type: 'question.requested' }>;

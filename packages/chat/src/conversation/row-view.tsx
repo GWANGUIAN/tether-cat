@@ -1,14 +1,15 @@
-import { formatDay, isSameRow, type Row } from '@tethercat/chat';
 import { cn } from '@tethercat/ui';
 import { memo } from 'react';
+import { CardView } from '../cards/card-view.js';
+import { ChangesItem } from '../changes/changes-item.js';
+import { CaptureItem } from '../files/capture-item.js';
+import { formatDay } from '../labels.js';
+import { ApprovalItem } from '../requests/approval-item.js';
+import { QuestionItem } from '../requests/question-item.js';
+import { SecretItem } from '../requests/secret-item.js';
+import { RunSummary } from '../runs/run-summary.js';
 import { AnswerMessage } from './answer-message.js';
-import { ApprovalItem } from './approval-item.js';
-import { CaptureItem } from './capture-item.js';
-import { CardView } from './cards/card-view.js';
-import { ChangesItem } from './changes/changes-item.js';
-import { QuestionItem } from './question-item.js';
-import { RunSummary } from './run-summary.js';
-import { SecretItem } from './secret-item.js';
+import { isSameRow, type Row } from './rows.js';
 import { UserMessage } from './user-message.js';
 
 const rowClass =

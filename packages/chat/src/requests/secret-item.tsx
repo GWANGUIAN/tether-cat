@@ -1,9 +1,8 @@
-import { formatTime, secretLabels } from '@tethercat/chat';
 import type { TimelineItem } from '@tethercat/protocol';
 import { SecretInputCard, type SecretInputState } from '@tethercat/ui';
 import { useState } from 'react';
-import { useSecretInput } from '../../lib/secret-input.js';
-import { useChatActions } from './chat-actions.js';
+import { useChatActions } from '../chat-actions.js';
+import { formatTime, secretLabels } from '../labels.js';
 
 type RequestItem = Extract<TimelineItem, { kind: 'request' }>;
 
@@ -22,8 +21,7 @@ const statusTexts: Record<Exclude<SecretInputState, 'pending'>, string> = {
 
 /** 로그인 값을 PC로 바로 보냅니다. 폰의 미전송함이나 저장소에 넣지 않습니다. */
 export function SecretItem({ request, outcome, isOnline }: SecretItemProps) {
-  const { client, report, sendText } = useChatActions();
-  const { enabled: canInput } = useSecretInput();
+  const { client, report, sendText, canEnterSecrets: canInput } = useChatActions();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { requestId, host, reason, fields, expiresAt } = request;
   const state = secretState(outcome, isOnline, isSubmitting);

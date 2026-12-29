@@ -1,13 +1,11 @@
 import { DownloadSimpleIcon, ShareNetworkIcon } from '@phosphor-icons/react';
-import { errorMessage, formatBytes } from '@tethercat/chat';
+import { errorMessage, formatBytes, useChatActions, useDownload } from '@tethercat/chat';
 import type { FileRef } from '@tethercat/protocol';
 import { Banner, Button, Progress, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../../lib/back-stack.js';
 import { usePlatform } from '../../../lib/platform-context.js';
-import { useChatActions } from '../chat-actions.js';
 import { FilePreview } from './file-preview.js';
-import { useDownload } from './use-download.js';
 
 /** 결과 파일을 받아 미리 보고, 폰에 저장하거나 다른 앱으로 보냅니다. */
 export function FileSheet({ file, onClose }: { file: FileRef | undefined; onClose: () => void }) {
