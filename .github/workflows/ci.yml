@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+    # 문서만 바뀌면 배포할 것이 없습니다. 문서의 형식은 PR에서 검사합니다.
+    paths-ignore: ['**/*.md']
 
 permissions:
   contents: read
@@ -63,8 +65,7 @@ jobs:
     uses: ./.github/workflows/deploy-relay.yml
     with:
       environment: staging
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    secrets: inherit
 
   deploy-web-staging:
     needs: check
@@ -73,8 +74,7 @@ jobs:
     with:
       environment: staging
       target: all
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    secrets: inherit
 
   # tethercat.app은 앱 버전과 관계없이 병합하면 바로 공개합니다. 앱과 중계 서버는 v* 태그로만 배포합니다.
   deploy-site-production:
@@ -84,5 +84,4 @@ jobs:
     with:
       environment: production
       target: site
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    secrets: inherit

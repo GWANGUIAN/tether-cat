@@ -7,9 +7,10 @@
     "node": "^24.18.0"
   },
   "scripts": {
-    "check": "pnpm check:format && pnpm check:deps && turbo run lint typecheck test",
+    "check": "pnpm check:format && pnpm check:deps && pnpm check:workflows && turbo run lint typecheck test",
     "check:format": "prettier --check .",
     "check:deps": "depcruise --config .dependency-cruiser.mjs . && node scripts/check-deps-rules.mjs",
+    "check:workflows": "node scripts/check-workflows.mjs",
     "build": "turbo run build",
     "e2e": "turbo run e2e",
     "dev:desktop": "turbo run dev --filter=@tethercat/desktop",

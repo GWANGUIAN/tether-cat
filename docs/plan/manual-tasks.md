@@ -20,6 +20,7 @@
 | S20 | [이메일 공개 여부 결정과 저장소 공개](#저장소-공개-s20) | 필수 |
 | S21 전 | [맥북 준비](#맥북과-apple-s21-s22) | 필수 |
 | S22 전 | [Apple Developer Program 가입 여부 결정](#맥북과-apple-s21-s22) | 결정 필수, 가입 선택 |
+| S22b | 안드로이드 폰을 USB로 연결하고, 안드로이드와 아이폰에서 채팅이 이전과 같은지 확인 | 필수 |
 | S23 | PC 채팅 시안 확인, 안드로이드와 아이폰에서 기존 채팅 확인, 맥북에서 PC 채팅 확인 | 필수 |
 
 ## Cloudflare (S05 전)
@@ -27,7 +28,7 @@
 1. Cloudflare 대시보드에서 `default` 프로필에 해당하는 계정에 로그인합니다.
 2. Workers 화면을 한 번 열어 `workers.dev` 주소가 만들어져 있는지 확인합니다.
 3. GitHub Actions용 API 토큰을 만듭니다. "Edit Cloudflare Workers" 템플릿에서 시작하고 **이 계정만** 선택합니다. 사용하지 않는 권한은 뺍니다.
-4. 아래 명령을 실행합니다. 입력 창이 나오면 값을 붙여 넣습니다.
+4. 아래 명령을 실행합니다. 입력 창이 나오면 값을 붙여 넣습니다. 저장소를 공개한 뒤에는 끝에 `--env deploy`를 붙입니다.
 
 ```powershell
 gh secret set CLOUDFLARE_API_TOKEN --repo GWANGUIAN/tether-cat
@@ -160,9 +161,26 @@ node scripts/watch-app.mjs
 
 ## 저장소 공개 (S20)
 
-1. 커밋에 들어 있는 개인 이메일을 공개해도 되는지 정합니다. 선택지는 [S20](sessions/S20.md)에 있습니다.
-2. GitHub 설정의 **Emails**에서 이메일 비공개와 이메일이 드러나는 푸시 차단을 켭니다. 미리 해 두어도 됩니다. 차단을 켜면 git의 이메일을 `noreply` 주소로 바꿔야 푸시할 수 있습니다.
-3. S20의 조사 결과를 확인한 뒤 저장소를 직접 공개로 바꿉니다. 공개한 내용은 되돌릴 수 없습니다.
+1. GitHub 설정의 **Emails**에서 이메일 비공개와 이메일이 드러나는 푸시 차단을 켭니다. 미리 해 두어도 됩니다. 차단을 켜면 git의 이메일을 `noreply` 주소로 바꿔야 푸시할 수 있습니다.
+2. S20 PR을 병합하고 `main`의 CI와 staging 배포가 통과했는지 봅니다.
+3. [남는 위험](../adr/0020-public-repo.md#남는-위험)을 읽고 저장소의 Settings → General → Danger Zone에서 직접 공개로 바꿉니다. **공개한 내용은 되돌릴 수 없습니다.**
+4. 바로 보호 설정을 켭니다. 비밀 값을 옮기기 전이라 비밀 값 항목 두 개는 "실패"로 나오는 것이 정상입니다.
+
+```powershell
+node scripts/protect-repo.mjs --apply
+```
+
+5. 비밀 값을 `deploy` 환경에 다시 등록합니다. [배포](#배포-s18-전)의 3번 명령 끝에 `--env deploy`를 붙여 하나씩 실행합니다. Cloudflare 토큰은 아래 명령을 실행하고 값을 붙여 넣습니다. 값을 보관해 두지 않았으면 Cloudflare에서 토큰을 **Roll**해 새 값을 씁니다. 이전 값은 바로 못 쓰게 됩니다.
+
+```powershell
+gh secret set CLOUDFLARE_API_TOKEN --repo GWANGUIAN/tether-cat --env deploy
+```
+
+6. staging 배포가 새 환경에서 성공하는지 본 뒤에 저장소 전체에 열린 이전 비밀 값을 지웁니다. `CLOUDFLARE_ACCOUNT_ID`는 쓰지 않으므로 함께 지웁니다. 다시 확인해 모두 "통과"가 나오면 됩니다.
+
+```powershell
+node scripts/protect-repo.mjs
+```
 
 ## 맥북과 Apple (S21, S22)
 
