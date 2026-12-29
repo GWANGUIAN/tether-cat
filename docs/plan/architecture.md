@@ -235,7 +235,7 @@ PC 화면 ┘                       └ IPC용 ClientLink ───────�
 
 | 주소 | 내용 | 코드 |
 |---|---|---|
-| `tethercat.app` | 기기별 설치 안내. S19부터 랜딩 페이지와 `/install` | `apps/site` (S12b, S19) |
+| `tethercat.app` | 랜딩 페이지와 기기별 설치 안내(`/install`). 한국어 `/ko/`, 영어 `/en/` | `apps/site` (S12b, S19) |
 | `app.tethercat.app` | 아이폰용 웹 앱 | `apps/mobile`의 웹용 빌드 (S12b) |
 | `relay.tethercat.app` | production 중계 서버 | `apps/relay` |
 

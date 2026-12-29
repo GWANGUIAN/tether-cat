@@ -1,6 +1,6 @@
 name: Deploy web
 
-# 아이폰 웹 앱(app.tethercat.app)과 설치 안내 화면(tethercat.app)을 함께 배포합니다.
+# 아이폰 웹 앱(app.tethercat.app)과 랜딩 페이지(tethercat.app)를 함께 배포합니다.
 # staging은 main에 병합하면 CI가 둘 다 배포합니다. production은 둘을 따로 배포합니다. tethercat.app은 staging이
 # 통과하면 CI가 이어서 부르고, 웹 앱은 v* 태그를 올리면 release.yml이 부릅니다. 급할 때는 직접 실행합니다.
 # 규칙은 docs/release.md에 있습니다.
