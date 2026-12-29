@@ -155,7 +155,14 @@ describe('제때 실행', () => {
       timing: { kind: 'monthly', day: 31, time: 8 * 60 },
       timeZone: 'America/New_York',
     });
-    await app.clock.advance(65 * DAY);
+    await app.clock.advance(DAY);
+    // 1분마다 깨어나므로, 실행일 전까지는 앱을 꺼 두고 시간을 보냅니다.
+    for (const quietDays of [26, 30]) {
+      app.schedules.stop();
+      await app.clock.advance(quietDays * DAY);
+      app.schedules.start();
+      await app.clock.advance(2 * DAY);
+    }
     expect(
       app
         .runs(id)
