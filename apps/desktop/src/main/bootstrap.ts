@@ -40,7 +40,6 @@ import { buildAppState } from './app-state.js';
 import { BackupService } from './backup/backup-service.js';
 import { finishRestore } from './backup/restore-backup.js';
 import { describeConnectors } from './connectors/describe-connectors.js';
-import { DevChat } from './dev/dev-chat.js';
 import type { DiagnosticLog } from './diagnostic-log.js';
 import { FileSaver } from './files/file-saver.js';
 import { createIpcHandlers } from './ipc/handlers.js';
@@ -61,8 +60,8 @@ export interface BootstrapOptions {
   appName: string;
   version: string;
   platform: Platform;
-  /** 개발용 화면을 켭니다. 설치한 앱에서는 `false`여야 합니다. */
-  devTools: boolean;
+  /** 설치하지 않고 개발 중에 실행한 앱입니다. */
+  isDevelopment: boolean;
   paths: DataPaths;
   log: DiagnosticLog;
   /** 공식 Claude 실행 파일의 위치 */
@@ -89,7 +88,7 @@ export function bootstrap({
   appName,
   version,
   platform,
-  devTools,
+  isDevelopment,
   paths,
   log,
   claudeExecutable,
@@ -194,7 +193,6 @@ export function bootstrap({
       }),
     deletePrivateFolder: folders.delete,
     onEvent: (event) => {
-      devChat?.onEvent(event);
       relay.notifyEvents(event.roomId);
       chat.notifyEvents(event.roomId);
       notifier.onEvent(event);
@@ -221,7 +219,6 @@ export function bootstrap({
       stateChanged();
     },
     onEphemeral: (item) => {
-      devChat?.onEphemeral(item);
       relay.sendEphemeral(item);
       chat.sendEphemeral(item);
     },
@@ -236,7 +233,6 @@ export function bootstrap({
     onChange: () => stateChanged(),
     onError: (error) => log.writeError('schedule.failed', error),
   });
-  const devChat = devTools ? new DevChat(rooms, store.rooms) : undefined;
 
   const notifier = new Notifier({
     devices: store.devices,
@@ -326,7 +322,7 @@ export function bootstrap({
 
   const readState = async (): Promise<AppState> =>
     buildAppState({
-      app: { version, pcName, platform: platform.id, devTools },
+      app: { version, pcName, platform: platform.id, isDevelopment },
       relay: relay.state,
       devices: relay.devices.list(),
       pairing: relay.pairing.state,
@@ -393,7 +389,6 @@ export function bootstrap({
       actions,
       readState,
       files: new FileSaver(shell, blobs),
-      devChat,
     }),
     chat: {
       receive: (bytes: Uint8Array): void => chat.receive(bytes),

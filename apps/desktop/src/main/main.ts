@@ -98,7 +98,7 @@ async function run(log: DiagnosticLog): Promise<void> {
     appName: appName(),
     version: app.getVersion(),
     platform: currentPlatform,
-    devTools: !app.isPackaged,
+    isDevelopment: !app.isPackaged,
     paths,
     log,
     claudeExecutable:
@@ -141,10 +141,9 @@ function devSetting(name: string): string | undefined {
 
 function withStateUpdates({ handlers, stateChanged }: DesktopApp) {
   // 읽기만 하거나 화면이 계속 부르는 요청은 상태를 다시 알리지 않습니다.
-  const { getState, devChat, ...actions } = handlers;
+  const { getState, ...actions } = handlers;
   return {
     getState,
-    devChat,
     ...Object.fromEntries(
       Object.entries(actions).map(([method, handler]) => [
         method,

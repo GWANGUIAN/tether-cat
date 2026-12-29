@@ -28,13 +28,12 @@ export const QR_TEXT = 'tethercat://pair?secret-for-test';
 
 export interface AppOptions {
   encryption?: FakeEncryption;
-  devTools?: boolean;
   /** 데이터 폴더의 이름입니다. 바꾸면 다른 PC에 설치한 것과 같습니다. */
   data?: string;
 }
 
 /** 밖의 것(Electron, 네트워크, Claude)만 가짜로 바꾼 PC 앱입니다. */
-function startApp(root: string, { encryption, devTools = true, data = 'data' }: AppOptions) {
+function startApp(root: string, { encryption, data = 'data' }: AppOptions) {
   const runner = new FakeAgentRunner();
   const browser = new FakeBrowser();
   const dataDir = join(root, data);
@@ -84,6 +83,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
   const notifications: DesktopNotification[] = [];
   /** 화면이 받는 채팅 메시지입니다. */
   const chatPage: { receive: ((bytes: Uint8Array) => void) | undefined } = { receive: undefined };
+  const statePage: { receive: ((state: AppState) => void) | undefined } = { receive: undefined };
   const claude: { account: ClaudeAccount } = { account: { signedIn: false } };
   let launchAtLogin = false;
   const windowCalls: string[] = [];
@@ -98,6 +98,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     version: '0.0.0',
     platform: {
       ...currentPlatform,
+      computerName: () => '내 PC',
       // 업데이트는 배포한 설치 파일이 있는 Windows의 흐름으로 확인합니다.
       releaseFile: 'windows',
       // 맥은 임시 폴더도 막으므로 시험용 폴더만 막습니다.
@@ -106,7 +107,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
         system: [join(root, 'windows')],
       }),
     },
-    devTools,
+    isDevelopment: true,
     paths,
     log,
     claudeExecutable: 'unused',
@@ -147,7 +148,10 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
       restart: () => void windowCalls.push('restart'),
       installUpdate: (installer) => void windowCalls.push(`install ${installer}`),
     },
-    onState: (state) => states.push(state),
+    onState: (state) => {
+      states.push(state);
+      statePage.receive?.(state);
+    },
     sendChat: (bytes) => chatPage.receive?.(bytes),
     overrides: {
       agentRunner: runner,
@@ -234,13 +238,14 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     windowFocus,
     notifications,
     chatPage,
+    statePage,
     claude,
     windowCalls,
     confirmed,
     awake,
     backupFile,
     invoke: (method: IpcMethod, input?: unknown) =>
-      dispatch(method, app.handlers[method], input, log),
+      dispatch(method, app.handlers[method], input, log).finally(app.stateChanged),
     state: async () => appStateSchema.parse(await app.handlers.getState(undefined)),
   };
 }

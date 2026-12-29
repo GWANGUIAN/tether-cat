@@ -2,11 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createDeviceIdentity, type ExecutableRequest } from '@tethercat/link';
-import { AppErrorException } from '@tethercat/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import { devChatViewSchema } from '../src/shared/dev-chat.js';
 import type { IpcMethod } from '../src/shared/ipc-contract.js';
 import { FakeEncryption } from './fake-encryption.js';
+import { openPage } from './open-page.js';
 import {
   INSTALL_URL,
   QR_TEXT,
@@ -495,39 +494,44 @@ describe('작업 실행', () => {
     app.picked.path = folder;
     await app.invoke('addWorkspace');
     const [workspace] = (await app.state()).workspaces;
-    const chat = async (input: unknown) => {
-      const result = await app.invoke('devChat', input);
-      if (!result.ok) throw new AppErrorException(result.error);
-      return devChatViewSchema.parse(result.value).rooms;
-    };
-    const send = async (roomId: string | undefined, text: string) => {
-      await chat({ action: 'send', roomId, text, delivery: 'next' });
-      await vi.waitFor(async () => {
-        const room = (await chat({ action: 'read' })).find(({ id }) => id === roomId);
-        expect(room).toMatchObject({ status: 'done', title: '만든 제목', partial: '' });
+    let page = await openPage(app);
+    const [a, b] = [randomUUID(), randomUUID()];
+    const create = async (roomId: string, text: string, workspaceId?: string) => {
+      await page.outbox.add({
+        roomId,
+        text,
+        delivery: 'next',
+        newRoom: {
+          permissionMode: 'ask',
+          connectorIds: [],
+          ...(workspaceId !== undefined && { workspaceId }),
+        },
+      });
+      await vi.waitFor(() => {
+        const room = page.getState().snapshot?.rooms.find(({ id }) => id === roomId);
+        expect(room).toMatchObject({ status: 'done', title: '만든 제목' });
       });
     };
-    const [a] = await chat({ action: 'create' });
-    await send(a?.id, '하나');
-    const b = (await chat({ action: 'create', workspaceId: workspace?.id })).find(
-      ({ id }) => id !== a?.id,
-    );
-    await send(b?.id, '둘');
+    await create(a, '하나');
+    await create(b, '둘', workspace?.id);
     expect(app.runner.requests.map((request) => request.folder)).toEqual([
-      join(app.dataDir, 'rooms', a?.id ?? ''),
+      join(app.dataDir, 'rooms', a),
       folder,
     ]);
-    const { sessionId } = app.store.rooms.get(a?.id ?? '') ?? {};
+    const { sessionId } = app.store.rooms.get(a) ?? {};
 
+    await page.stop();
     app = await restart();
-    const rooms = await chat({ action: 'read' });
-    expect(rooms.find(({ id }) => id === a?.id)?.lines.map(({ text }) => text)).toEqual([
-      '하나',
-      '완료',
-      '답변: 하나',
-    ]);
+    page = await openPage(app);
+    const session = page.openRoom(a);
+    await vi.waitFor(() => {
+      const { items } = session.getView().room;
+      expect(items.map(({ kind }) => kind)).toEqual(['user', 'run', 'assistant']);
+      expect(items[0]).toMatchObject({ text: '하나' });
+      expect(items[2]).toMatchObject({ markdown: '답변: 하나' });
+    });
     app.runner.script = () => new Promise(() => {});
-    await chat({ action: 'send', roomId: a?.id, text: '셋', delivery: 'next' });
+    await page.outbox.add({ roomId: a, text: '셋', delivery: 'next' });
     await vi.waitFor(() => expect(app.runner.requests[0]?.sessionId).toBe(sessionId));
 
     // 폰에는 PC에서만 쓰는 값을 보내지 않습니다.
@@ -583,15 +587,6 @@ describe('작업 실행', () => {
     expect(readdirSync(join(app.dataDir, 'changes'))).toHaveLength(1);
     expect([inData('rooms', inPrivate), inData('rooms', kept, '결과.txt')]).toEqual([false, true]);
     expect(readFileSync(join(folder, '결과.txt'), 'utf8')).toBe('비밀이야기 결과');
-  });
-
-  it('설치한 앱에서는 개발용 요청을 거부합니다', async () => {
-    const app = await restart({ devTools: false });
-    expect((await app.state()).app.devTools).toBe(false);
-    expect(await app.invoke('devChat', { action: 'read' })).toMatchObject({
-      ok: false,
-      error: { code: 'PERMISSION_DENIED' },
-    });
   });
 });
 

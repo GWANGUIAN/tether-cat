@@ -58,6 +58,8 @@ export interface ComposerProps {
   run?: { stopping: boolean; onStop: () => void; onSendNow: () => void } | undefined;
   attachments?: readonly ComposerAttachment[];
   onAttach?: () => void;
+  /** 있으면 첨부 버튼이 `onAttach` 대신 이 메뉴를 엽니다. `DropdownMenuItem`을 넣습니다. */
+  attachMenu?: ReactNode;
   onRemoveAttachment?: (id: string) => void;
   /** 음성 입력을 쓸 수 있을 때만 넣습니다. */
   voice?: { listening: boolean; onToggle: () => void } | undefined;
@@ -82,6 +84,7 @@ export function Composer({
   run,
   attachments = [],
   onAttach,
+  attachMenu,
   onRemoveAttachment,
   voice,
   hint,
@@ -141,7 +144,22 @@ export function Composer({
               onClick={onAttach}
             />
           )}
+          {attachMenu !== undefined && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  label={labels.attach}
+                  icon={<PaperclipIcon />}
+                  className="hover:bg-text/8"
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top">
+                {attachMenu}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <textarea
+            data-default-focus
             ref={input}
             rows={1}
             aria-label={labels.input}
@@ -166,7 +184,7 @@ export function Composer({
             enterKeyHint={sendOnEnter ? 'send' : 'enter'}
             className={cn(
               'field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[calc((44px-1lh)/2)] text-chat outline-none placeholder:text-text-muted compact:min-h-9 compact:py-[calc((36px-1lh)/2)]',
-              !onAttach && 'pl-3.5',
+              !onAttach && attachMenu === undefined && 'pl-3.5',
             )}
           />
           <MainButton

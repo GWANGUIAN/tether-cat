@@ -17,14 +17,15 @@ import { findBundledExecutable } from '@tethercat/agent/bundled-executable';
 import { PlaywrightBrowser } from '@tethercat/browser';
 import { startTestSite, TEST } from '@tethercat/browser/testing';
 import { type ApprovalAnswer, systemClock } from '@tethercat/core';
-import { AppErrorException, type FileRef, type RoomEvent } from '@tethercat/protocol';
+import type { FileRef, RoomEvent } from '@tethercat/protocol';
+import type { RoomSession } from '@tethercat/client';
 import { afterAll, expect, it, vi } from 'vitest';
 import { bootstrap } from '../src/main/bootstrap.js';
 import { currentPlatform } from '../src/main/platform/index.js';
 import { DiagnosticLog } from '../src/main/diagnostic-log.js';
 import { dispatch } from '../src/main/ipc/dispatch.js';
-import { type DevChatRequest, devChatViewSchema } from '../src/shared/dev-chat.js';
 import { FakeEncryption } from './fake-encryption.js';
+import { openPage, type PageApp } from './open-page.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-engine-')));
 const workspace = join(root, 'docs');
@@ -42,11 +43,12 @@ afterAll(async () => {
 async function startApp() {
   const dataDir = join(root, 'data');
   const log = new DiagnosticLog(join(dataDir, 'logs'));
+  const chatPage: PageApp['chatPage'] = { receive: undefined };
   const app = bootstrap({
     appName: '테더캣',
     version: '0.0.0',
     platform: currentPlatform,
-    devTools: true,
+    isDevelopment: true,
     paths: {
       root: dataDir,
       database: join(dataDir, 'tethercat.db'),
@@ -90,7 +92,7 @@ async function startApp() {
       restart: () => {},
       installUpdate: () => {},
     },
-    sendChat: () => {},
+    sendChat: (bytes) => chatPage.receive?.(bytes),
     onState: () => {},
     overrides: {
       // 이 PC의 테스트 사이트를 열 수 있는 것만 다릅니다.
@@ -106,45 +108,56 @@ async function startApp() {
   });
   await app.start();
 
-  const chat = async (request: DevChatRequest) => {
-    const result = await dispatch('devChat', app.handlers.devChat, request, log);
-    if (!result.ok) throw new AppErrorException(result.error);
-    return devChatViewSchema.parse(result.value).rooms;
+  const page = await openPage({ chat: app.chat, chatPage });
+  const sessions = new Map<string, RoomSession>();
+  /** 화면에 보이는 방입니다. */
+  const room = (roomId: string) => {
+    const session = sessions.get(roomId) ?? page.openRoom(roomId);
+    sessions.set(roomId, session);
+    const summary = page.getState().snapshot?.rooms.find(({ id }) => id === roomId);
+    const { room: state, streaming } = session.getView();
+    return {
+      status: summary?.status,
+      title: summary?.title,
+      items: state.items,
+      partial: streaming.map(({ text }) => text).join(''),
+    };
   };
-  const room = async (roomId: string) => {
-    const found = (await chat({ action: 'read' })).find(({ id }) => id === roomId);
-    if (!found) throw new Error('방이 없습니다.');
-    return found;
-  };
+  const send = (roomId: string, text: string) =>
+    app.rooms.send({ roomId, text, delivery: 'next', clientMessageId: randomUUID() });
   return {
-    stop: app.stop,
-    chat,
+    stop: async () => {
+      await page.stop();
+      await app.stop();
+    },
+    page,
     room,
+    send,
     addWorkspace: () => dispatch('addWorkspace', app.handlers.addWorkspace, undefined, log),
     rooms: app.rooms,
     myInfo: app.myInfo,
     store: app.store,
     blobs: app.blobs,
     workspaces: () => app.store.workspaces.list(),
-    createRoom: async (workspaceId?: string) => {
-      const before = new Set(app.store.rooms.list().map(({ id }) => id));
-      const rooms = await chat({ action: 'create', ...(workspaceId && { workspaceId }) });
-      return rooms.find(({ id }) => !before.has(id))?.id ?? '';
-    },
-    send: (roomId: string, text: string) =>
-      chat({ action: 'send', roomId, text, delivery: 'next' }),
+    createRoom: (workspaceId?: string) =>
+      app.rooms.create({
+        permissionMode: 'read_only',
+        connectorIds: [],
+        model: 'haiku',
+        ...(workspaceId !== undefined && { workspaceId }),
+      }).id,
     /** 새 지시를 보내고 이번 답변만 돌려줍니다. */
     ask: async (roomId: string, text: string) => {
-      const seen = (await room(roomId)).lines.length;
-      await chat({ action: 'send', roomId, text, delivery: 'next' });
+      const seq = app.store.rooms.get(roomId)?.lastSeq ?? 0;
+      await send(roomId, text);
       return vi.waitFor(
-        async () => {
-          const { status, lines } = await room(roomId);
-          expect(status).toBe('done');
-          return lines
-            .slice(seen)
-            .filter(({ kind }) => kind === 'assistant')
-            .map((line) => line.text)
+        () => {
+          const events = app.store.rooms.eventsAfter(roomId, seq, 1000);
+          expect(events.find(({ type }) => type === 'run.finished')).toMatchObject({
+            status: 'done',
+          });
+          return events
+            .flatMap((event) => (event.type === 'message.assistant' ? [event.markdown] : []))
             .join('\n');
         },
         { timeout: 40_000, interval: 100 },
@@ -226,20 +239,20 @@ it(
     writeFileSync(outside, '채소는 오이');
     let app = (running = await startApp());
     await app.addWorkspace();
-    const a = await app.createRoom();
-    const b = await app.createRoom();
-    const c = await app.createRoom(app.workspaces()[0]?.id);
+    const a = app.createRoom();
+    const b = app.createRoom();
+    const c = app.createRoom(app.workspaces()[0]?.id);
 
     // 두 방을 동시에 실행하고, 하나는 이름을 직접 바꿉니다.
-    await app.chat({ action: 'rename', roomId: b, title: '직접 지은 이름' });
+    await app.page.updateRoom(b, { title: '직접 지은 이름' });
     const first = Promise.all([
       app.ask(a, '저는 사과를 좋아합니다. 기억하고 "네"라고만 답하세요.'),
       app.ask(b, '저는 포도를 좋아합니다. 기억하고 "네"라고만 답하세요.'),
     ]);
     await vi.waitFor(
-      async () => {
-        expect((await app.room(a)).status).toBe('running');
-        expect((await app.room(b)).status).toBe('running');
+      () => {
+        expect(app.room(a).status).toBe('running');
+        expect(app.room(b).status).toBe('running');
       },
       { timeout: 5_000, interval: 20 },
     );
@@ -257,20 +270,20 @@ it(
     expect(files).toContain('당근');
     expect(files).not.toContain('오이');
 
-    await vi.waitFor(async () => expect((await app.room(a)).title).not.toBe('새 채팅'), {
+    await vi.waitFor(() => expect(app.room(a).title).not.toBe('새 채팅'), {
       timeout: 15_000,
     });
-    const title = (await app.room(a)).title;
-    expect((await app.room(b)).title).toBe('직접 지은 이름');
+    const title = app.room(a).title;
+    expect(app.room(b).title).toBe('직접 지은 이름');
 
     // 답변을 쓰는 중에 중단하고 같은 방에서 이어 갑니다.
     await app.send(a, '1부터 500까지 한 줄에 하나씩 모두 쓰세요.');
-    await vi.waitFor(async () => expect((await app.room(a)).partial).not.toBe(''), {
+    await vi.waitFor(() => expect(app.room(a).partial).not.toBe(''), {
       timeout: 20_000,
       interval: 50,
     });
-    await app.chat({ action: 'interrupt', roomId: a });
-    await vi.waitFor(async () => expect((await app.room(a)).status).toBe('interrupted'), {
+    await app.page.interrupt(a);
+    await vi.waitFor(() => expect(app.room(a).status).toBe('interrupted'), {
       timeout: 15_000,
     });
     expect(await app.ask(a, QUESTION)).toContain('사과');
@@ -281,8 +294,8 @@ it(
     console.log({ title, laterA, laterB });
     expect(laterA).toContain('사과');
     expect(laterB).toContain('포도');
-    expect((await app.room(a)).title).toBe(title);
-    expect((await app.room(b)).title).toBe('직접 지은 이름');
+    expect(app.room(a).title).toBe(title);
+    expect(app.room(b).title).toBe('직접 지은 이름');
   },
 );
 

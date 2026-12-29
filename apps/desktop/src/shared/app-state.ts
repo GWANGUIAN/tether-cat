@@ -8,8 +8,16 @@ export const closeActionSchema = z.enum(['ask', 'tray', 'quit']);
 /** 백업 파일은 밖으로 옮길 수 있어 암호를 이보다 짧게 정하지 못하게 합니다. */
 export const MIN_BACKUP_PASSWORD = 8;
 
-/** main이 열 수 있는 화면입니다. */
-export type PageId = 'status' | 'devices' | 'workspaces' | 'connectors' | 'settings';
+/** 설정 창의 화면입니다. */
+export type PageId =
+  | 'status'
+  | 'devices'
+  | 'workspaces'
+  | 'connectors'
+  | 'schedules'
+  | 'templates'
+  | 'my-info'
+  | 'settings';
 
 /** main이 여는 곳입니다. 트레이는 설정 창의 화면을, 알림은 채팅방을 엽니다. */
 export type Destination = { page: PageId } | { roomId: string };
@@ -23,8 +31,8 @@ export const appStateSchema = z.object({
     pcName: z.string(),
     /** 문구와 상단바의 모양을 고릅니다. */
     platform: z.enum(['windows', 'macos']),
-    /** 개발용 화면을 보일지입니다. 설치한 앱에서는 항상 `false`입니다. */
-    devTools: z.boolean(),
+    /** 설치하지 않고 개발 중에 실행한 앱입니다. */
+    isDevelopment: z.boolean(),
   }),
   onboarding: z.enum(['relay', 'claude', 'workspace', 'phone', 'done']),
   relay: z.object({

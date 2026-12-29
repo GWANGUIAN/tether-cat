@@ -16,6 +16,7 @@ import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { appName } from '../../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
+import { useUnsavedGuard } from '../../lib/use-unsaved-guard.js';
 import { PhoneSetup } from './phone-setup.js';
 
 type Device = AppState['devices'][number];
@@ -23,7 +24,9 @@ type Device = AppState['devices'][number];
 export function DevicesPage({ state: { devices, pairing } }: { state: AppState }) {
   return (
     <>
-      <p className="text-label text-text-muted">연결한 폰에서만 이 PC에 일을 시킬 수 있습니다.</p>
+      <p className="text-label text-text-muted">
+        연결한 폰에서도 이 PC의 대화를 보고 일을 시킬 수 있습니다.
+      </p>
       {devices.length > 0 ? (
         <List variant="card" aria-label="연결한 폰">
           {devices.map((device) => (
@@ -44,6 +47,7 @@ export function DevicesPage({ state: { devices, pairing } }: { state: AppState }
 
 function PairButton({ pairing }: Pick<AppState, 'pairing'>) {
   const [open, setOpen] = useState(false);
+  const guard = useUnsavedGuard(pairing.status === 'waiting' || pairing.status === 'confirm');
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -51,7 +55,7 @@ function PairButton({ pairing }: Pick<AppState, 'pairing'>) {
           폰 연결
         </Button>
       </DialogTrigger>
-      <DialogContent title="폰 연결" closeLabel="닫기">
+      <DialogContent title="폰 연결" closeLabel="닫기" {...guard}>
         <PhoneSetup pairing={pairing} />
       </DialogContent>
     </Dialog>

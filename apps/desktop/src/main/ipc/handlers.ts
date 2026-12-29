@@ -9,7 +9,6 @@ import { ipcContract, type IpcMethod } from '../../shared/ipc-contract.js';
 import type { BackupService } from '../backup/backup-service.js';
 import { describeCommand, splitCommand } from '../connectors/local-command.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
-import type { DevChat } from '../dev/dev-chat.js';
 import type { FileSaver } from '../files/file-saver.js';
 import type { RelayService } from '../relay/relay-service.js';
 import type { AppActions } from '../shell/app-actions.js';
@@ -32,7 +31,6 @@ export interface IpcServices {
   readState: () => Promise<AppState>;
   files: FileSaver;
   /** 설치한 앱에는 없습니다. */
-  devChat: DevChat | undefined;
 }
 
 /** 검증하지 않은 값을 받아, 검증한 입력으로 실행하고 검증한 결과를 돌려줍니다. */
@@ -67,7 +65,6 @@ export function createIpcHandlers({
   actions,
   readState,
   files,
-  devChat,
 }: IpcServices): Record<IpcMethod, IpcHandler> {
   return {
     getState: handle(ipcContract.getState, readState),
@@ -219,12 +216,6 @@ export function createIpcHandlers({
     readLog: handle(ipcContract.readLog, () => ({ lines: log.readRecent(LOG_LINES) })),
     openLogFolder: handle(ipcContract.openLogFolder, async () => {
       await shell.openFolder(log.dir);
-    }),
-    devChat: handle(ipcContract.devChat, (request) => {
-      if (devChat) return devChat.handle(request);
-      throw new AppErrorException(
-        createAppError('PERMISSION_DENIED', '개발 실행에서만 쓸 수 있습니다.'),
-      );
     }),
   };
 }

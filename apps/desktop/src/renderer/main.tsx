@@ -6,6 +6,8 @@ import { appName } from './lib/app-name.js';
 import './app/app.css';
 
 document.title = appName;
+// 마우스로 쓰는 화면이라 버튼과 간격을 촘촘하게 합니다.
+document.documentElement.dataset['density'] = 'compact';
 
 const root = document.querySelector('#root');
 if (!root) throw new Error('#root가 없습니다.');

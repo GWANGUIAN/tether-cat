@@ -5,7 +5,7 @@ import type { AppState } from '../../shared/app-state.js';
 import { buildTrayMenu, type TrayActions, trayStatus } from './tray-menu.js';
 
 const ready: AppState = {
-  app: { version: '1.2.3', pcName: 'PC', platform: 'windows', devTools: false },
+  app: { version: '1.2.3', pcName: 'PC', platform: 'windows', isDevelopment: false },
   onboarding: 'done',
   relay: { status: 'connected', url: 'wss://relay.example.com' },
   devices: [],
@@ -217,7 +217,7 @@ describe('트레이 메뉴', () => {
   it('개발 실행에서는 자동 실행과 다시 시작을 막습니다', () => {
     const { item } = open({
       ...ready,
-      app: { ...ready.app, devTools: true },
+      app: { ...ready.app, isDevelopment: true },
       settings: { ...ready.settings, launchAtLogin: null },
     });
     expect(item('Windows 시작 시 실행').enabled).toBe(false);

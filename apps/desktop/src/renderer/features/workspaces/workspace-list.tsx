@@ -24,7 +24,7 @@ type Workspace = AppState['workspaces'][number];
 
 const permissionOptions = [
   { value: 'read_only', label: '읽기 전용', description: '파일을 읽기만 합니다.' },
-  { value: 'ask', label: '확인 후 실행', description: '파일을 바꾸기 전에 폰에서 물어봅니다.' },
+  { value: 'ask', label: '확인 후 실행', description: '파일을 바꾸기 전에 물어봅니다.' },
   {
     value: 'auto_edit',
     label: '편집 자동 허용',

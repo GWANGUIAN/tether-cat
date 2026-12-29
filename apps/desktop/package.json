@@ -12,7 +12,7 @@
     "build": "node scripts/build.ts",
     "package": "node scripts/build.ts && node scripts/package.ts",
     "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
-    "typecheck": "tsc && tsc -p src/renderer",
+    "typecheck": "tsc && tsc -p src/renderer && tsc -p test/window",
     "test": "vitest run",
     "test:claude": "vitest run --config vitest.claude.config.ts",
     "test:app": "install-electron && node scripts/build.ts && node test/check-app.ts"

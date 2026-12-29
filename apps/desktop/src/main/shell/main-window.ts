@@ -3,6 +3,7 @@ import { app, BrowserWindow, nativeTheme, screen, session } from 'electron';
 import type { Destination } from '../../shared/app-state.js';
 import { NAVIGATE_CHANNEL } from '../../shared/ipc-channels.js';
 import type { DesktopLook } from '../platform/desktop-look.js';
+import { installEditMenu } from './edit-menu.js';
 import { type Bounds, fitToScreens, loadWindowState, saveWindowState } from './window-state.js';
 
 export interface MainWindowOptions {
@@ -22,6 +23,9 @@ const DEFAULT_SIZE = { width: 1200, height: 800 };
 /** 이동하거나 크기를 바꾸는 동안 계속 쓰지 않습니다. */
 const SAVE_DELAY_MS = 500;
 
+/** 화면은 글을 복사하는 것 말고는 알림, 카메라, 위치 같은 권한을 쓰지 않습니다. */
+const isAllowed = (permission: string) => permission === 'clipboard-sanitized-write';
+
 /** 창은 하나만 만들고, 닫으면 숨깁니다. 앱을 끝낼 때만 실제로 닫힙니다. */
 export class MainWindow {
   readonly #options: MainWindowOptions;
@@ -36,8 +40,6 @@ export class MainWindow {
       this.#save();
     });
     nativeTheme.on('updated', () => this.#paintButtons());
-    // 화면은 글을 복사하는 것 말고는 알림, 카메라, 위치 같은 권한을 쓰지 않습니다.
-    const isAllowed = (permission: string) => permission === 'clipboard-sanitized-write';
     session.defaultSession.setPermissionRequestHandler((_contents, permission, respond) =>
       respond(isAllowed(permission)),
     );
@@ -101,6 +103,7 @@ export class MainWindow {
     if (bounds) placeWindow(window, bounds);
     if (saved?.maximized) window.maximize();
     window.removeMenu();
+    installEditMenu(window.webContents);
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     window.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {

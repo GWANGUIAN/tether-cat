@@ -4,6 +4,8 @@ import type { AppState } from './app-state.js';
 export interface PlatformWords {
   /** 창이 없을 때 앱의 아이콘이 있는 곳 */
   background: string;
+  /** 단축키의 앞에 적는 키 */
+  shortcutPrefix: string;
   launchAtLogin: string;
   launchAtLoginSetting: string;
   systemTheme: string;
@@ -23,6 +25,7 @@ export interface PlatformWords {
 export const platformWords: Record<AppState['app']['platform'], PlatformWords> = {
   windows: {
     background: '트레이',
+    shortcutPrefix: 'Ctrl+',
     launchAtLogin: 'Windows 시작 시 실행',
     launchAtLoginSetting: 'Windows를 시작할 때 자동 실행',
     systemTheme: 'Windows 설정 따르기',
@@ -36,6 +39,7 @@ export const platformWords: Record<AppState['app']['platform'], PlatformWords> =
   },
   macos: {
     background: '메뉴 막대',
+    shortcutPrefix: '⌘',
     launchAtLogin: '로그인 시 열기',
     launchAtLoginSetting: '맥에 로그인할 때 자동 실행',
     systemTheme: '맥 설정 따르기',

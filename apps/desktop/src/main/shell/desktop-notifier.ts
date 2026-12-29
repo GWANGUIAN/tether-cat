@@ -46,17 +46,15 @@ export class DesktopNotifier {
 
 /** 사용자가 직접 멈춘 작업은 알리지 않습니다. */
 function describe(event: RoomEvent): { title: string; body: string } | undefined {
-  switch (event.type) {
-    case 'approval.requested':
-    case 'question.requested':
-    case 'secret.requested':
-      return { title: '확인이 필요해요', body: '눌러서 내용을 보고 답해 주세요.' };
-    case 'run.finished':
-      if (event.status === 'interrupted') return undefined;
-      return event.status === 'done'
-        ? { title: '작업을 마쳤어요', body: '눌러서 결과를 확인해 주세요.' }
-        : { title: '작업하지 못했어요', body: '눌러서 이유를 확인해 주세요.' };
-    default:
-      return undefined;
+  if (
+    event.type === 'approval.requested' ||
+    event.type === 'question.requested' ||
+    event.type === 'secret.requested'
+  ) {
+    return { title: '확인이 필요해요', body: '눌러서 내용을 보고 답해 주세요.' };
   }
+  if (event.type !== 'run.finished' || event.status === 'interrupted') return undefined;
+  return event.status === 'done'
+    ? { title: '작업을 마쳤어요', body: '눌러서 결과를 확인해 주세요.' }
+    : { title: '작업하지 못했어요', body: '눌러서 이유를 확인해 주세요.' };
 }

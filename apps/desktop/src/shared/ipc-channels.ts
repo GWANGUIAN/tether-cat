@@ -42,7 +42,6 @@ const methods: Record<IpcMethod, true> = {
   openLink: true,
   readLog: true,
   openLogFolder: true,
-  devChat: true,
 };
 
 export const ipcMethods = Object.keys(methods);

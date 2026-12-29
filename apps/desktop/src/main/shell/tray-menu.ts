@@ -95,7 +95,7 @@ export function buildTrayMenu(
       click: () => (hasUpdate ? actions.open('settings') : actions.checkForUpdate()),
     },
     // 개발 실행은 앱이 꺼지면 화면 서버도 끝나 다시 켤 수 없습니다.
-    { label: '다시 시작', enabled: !state.app.devTools, click: () => actions.restart() },
+    { label: '다시 시작', enabled: !state.app.isDevelopment, click: () => actions.restart() },
     quit,
   ];
 }

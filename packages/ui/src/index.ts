@@ -58,6 +58,7 @@ export * from './components/text-area.js';
 export * from './components/text-field.js';
 export * from './components/toast.js';
 export * from './components/tooltip.js';
+export * from './components/window-dialog.js';
 export type { CopyAction } from './components/copy-button.js';
 export type { OpenLink } from './components/external-link.js';
 export type { ShowMoreLabels } from './components/show-more.js';
