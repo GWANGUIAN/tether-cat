@@ -654,7 +654,8 @@ try {
   await page.getByText('app.started').first().waitFor();
   await shot(page, '5-log');
   step('폴더를 추가하고 금지된 폴더는 이유를 알립니다');
-  const moved = { x: 120, y: 90, width: 1000, height: 700 };
+  // CI의 작은 화면(1024×768)에도 들어가야 운영체제가 창을 줄이지 않습니다.
+  const moved = { x: 120, y: 60, width: 800, height: 600 };
   await app.evaluate(({ BrowserWindow }, bounds) => {
     const window = BrowserWindow.getAllWindows()[0];
     window?.setBounds(bounds);
