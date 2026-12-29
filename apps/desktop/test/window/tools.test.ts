@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { expect, it, vi } from 'vitest';
-import { messageInput, roomList, sendText, useTestWindow, waitForText } from './use-test-window.js';
+import { expect, it } from 'vitest';
+import {
+  messageInput,
+  roomList,
+  sendText,
+  useTestWindow,
+  waitForText,
+  waitUntil,
+} from './use-test-window.js';
 
 const { start, inRoot } = useTestWindow();
 
@@ -37,7 +44,7 @@ it(
     await messageInput(page).press('Shift+Enter');
     await page.keyboard.type('둘째 줄');
     await messageInput(page).press('Enter');
-    await vi.waitFor(() => expect(app.runner.requests).toHaveLength(1));
+    await waitUntil(() => expect(app.runner.requests).toHaveLength(1));
     const sent = app.store.rooms
       .eventsAfter(app.store.rooms.list()[0]?.id ?? '', 0, 100)
       .find((event) => event.type === 'message.user');
@@ -56,7 +63,7 @@ it(
     await page.getByRole('button', { name: '다른 이름으로 저장' }).click();
     await page.getByRole('button', { name: '폴더에서 보기' }).click();
     expect(readFileSync(target, 'utf8')).toBe('내용');
-    await vi.waitFor(() => expect(app.windowCalls).toContain(`reveal ${target}`));
+    await waitUntil(() => expect(app.windowCalls).toContain(`reveal ${target}`));
   },
 );
 
@@ -86,16 +93,16 @@ it('오른쪽 메뉴와 단축키로 채팅을 관리합니다', { timeout: 30_0
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe('답변: 우산 이야기');
 
-  await page.keyboard.press('Control+KeyB');
+  await page.keyboard.press('ControlOrMeta+KeyB');
   await roomList(page).waitFor({ state: 'detached' });
   await page.reload();
   await waitForText(page, '답변: 우산 이야기');
   // 접은 것을 기억합니다.
   expect(await roomList(page).count()).toBe(0);
-  await page.keyboard.press('Control+KeyB');
-  await page.keyboard.press('Control+KeyN');
+  await page.keyboard.press('ControlOrMeta+KeyB');
+  await page.keyboard.press('ControlOrMeta+KeyN');
   await page.getByRole('heading', { name: '무엇을 도와드릴까요?' }).waitFor();
-  await page.keyboard.press('Control+KeyK');
+  await page.keyboard.press('ControlOrMeta+KeyK');
   await page.getByRole('searchbox', { name: '검색어' }).fill('우산');
   await page.getByRole('list', { name: '찾은 대화 내용' }).getByRole('button').first().click();
   await waitForText(page, '답변: 우산 이야기');

@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it, vi } from 'vitest';
-import { messageInput, roomList, sendText, useTestWindow, waitForText } from './use-test-window.js';
+import { expect, it } from 'vitest';
+import {
+  messageInput,
+  roomList,
+  sendText,
+  useTestWindow,
+  waitForText,
+  waitUntil,
+} from './use-test-window.js';
 
 const { start } = useTestWindow();
 
@@ -48,7 +55,7 @@ it('새 채팅에서 폴더를 골라 작업하고, 승인하고, 되돌립니�
   if (await confirm.isVisible().catch(() => false)) {
     await confirm.getByRole('button', { name: /되돌리기/ }).click();
   }
-  await vi.waitFor(() => expect(readFileSync(file, 'utf8')).toBe('토요일\n'));
+  await waitUntil(() => expect(readFileSync(file, 'utf8')).toBe('토요일\n'));
 });
 
 it(
@@ -177,7 +184,7 @@ it(
         .evaluate((row) => row.getBoundingClientRect().top);
     const top = await topOf();
     await messageInput(page).focus();
-    await page.keyboard.press('Control+Comma');
+    await page.keyboard.press('ControlOrMeta+Comma');
     const settings = page.getByRole('dialog', { name: '설정' });
     await settings.getByRole('heading', { name: '상태' }).waitFor();
     // 글을 적다 만 창은 바깥을 눌러도 닫히지 않습니다.

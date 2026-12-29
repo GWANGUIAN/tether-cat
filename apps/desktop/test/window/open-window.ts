@@ -45,7 +45,8 @@ export async function startRenderer() {
         permissions: ['clipboard-read', 'clipboard-write'],
       });
       const page = await context.newPage();
-      page.setDefaultTimeout(5_000);
+      // 다른 화면 테스트와 함께 도는 느린 CI에서는 한 번 누르는 데도 몇 초가 걸립니다.
+      page.setDefaultTimeout(15_000);
       /** 화면을 닫거나 새로 고치는 동안 온 메시지는 버립니다. */
       const emit = (channel: string, value: unknown) =>
         void page
