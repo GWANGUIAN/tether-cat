@@ -1,4 +1,4 @@
-import { CameraIcon, FileIcon, ImageIcon } from '@phosphor-icons/react';
+import { CameraIcon, FileIcon, ImageIcon, NotePencilIcon } from '@phosphor-icons/react';
 import { List, ListItem, Sheet, SheetContent } from '@tethercat/ui';
 import { useBack } from '../../lib/back-stack.js';
 import { type FileSource, pickFiles } from './pick-files.js';
@@ -13,10 +13,12 @@ export interface AttachSheetProps {
   open: boolean;
   onClose: () => void;
   onPick: (files: File[]) => void;
+  /** 저장해 둔 지시를 고르는 화면을 엽니다. */
+  onPickTemplate: () => void;
 }
 
-/** 어디에서 첨부할지 고릅니다. */
-export function AttachSheet({ open, onClose, onPick }: AttachSheetProps) {
+/** 무엇을 넣을지 고릅니다. */
+export function AttachSheet({ open, onClose, onPick, onPickTemplate }: AttachSheetProps) {
   useBack(open, onClose);
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -33,6 +35,14 @@ export function AttachSheet({ open, onClose, onPick }: AttachSheetProps) {
               }}
             />
           ))}
+          <ListItem
+            title="자주 쓰는 지시"
+            leading={<NotePencilIcon aria-hidden className="size-6" />}
+            onSelect={() => {
+              onClose();
+              onPickTemplate();
+            }}
+          />
         </List>
       </SheetContent>
     </Sheet>

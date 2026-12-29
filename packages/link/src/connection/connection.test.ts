@@ -72,6 +72,8 @@ class Store {
       workspaces: [],
       connectors: [],
       pendingRequests: [],
+      templates: [],
+      schedules: [],
       pc: { name, claude: 'ready', browser: 'ready' },
     };
   }

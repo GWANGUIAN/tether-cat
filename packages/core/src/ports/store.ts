@@ -4,6 +4,9 @@ import type {
   PermissionMode,
   RoomEvent,
   RoomStatus,
+  ScheduleInput,
+  ScheduleRun,
+  Template,
 } from '@tethercat/protocol';
 import type { AppSettings } from '../settings/app-settings.js';
 
@@ -11,13 +14,15 @@ import type { AppSettings } from '../settings/app-settings.js';
 export type MessageEvent = Extract<RoomEvent, { type: 'message.user' | 'message.assistant' }>;
 
 /**
- * 방, 이벤트, 폴더, 기기, 설정을 저장합니다. 로그인 값, 토큰, 키는 `SecretStore`에만 둡니다.
+ * 방, 이벤트, 폴더, 기기, 예약, 설정을 저장합니다. 로그인 값, 토큰, 키는 `SecretStore`에만 둡니다.
  * 앱 하나만 쓰는 로컬 저장소라 동기 방식입니다. 덕분에 여러 저장을 나누는 틈이 없습니다.
  */
 export interface Store {
   readonly rooms: RoomStore;
   readonly workspaces: WorkspaceStore;
   readonly devices: DeviceStore;
+  readonly schedules: ScheduleStore;
+  readonly templates: TemplateStore;
   readonly settings: SettingsStore;
   close(): void;
 }
@@ -30,6 +35,8 @@ export interface PendingInput {
   images?: string[];
   /** 작업 폴더에 저장한 첨부 파일의 위치입니다. */
   files?: string[];
+  /** 예약이 보낸 지시입니다. */
+  scheduled?: true;
 }
 
 export interface Room {
@@ -146,6 +153,58 @@ export interface DeviceStore {
   list(): Device[];
   get(id: string): Device | undefined;
   save(device: Device): void;
+  delete(id: string): void;
+}
+
+export interface Schedule extends ScheduleInput {
+  enabled: boolean;
+  /** 다음에 실행할 시각입니다. 꺼 두었거나 더 실행할 때가 없으면 없습니다. */
+  nextRunAt?: number;
+  /** 연달아 실패한 횟수입니다. */
+  failures: number;
+  /** 연달아 실패해 저절로 꺼졌습니다. */
+  stopped: boolean;
+  /** 결과를 남기는 방입니다. 이미 지워졌을 수 있습니다. */
+  roomId?: string;
+  createdAt: number;
+}
+
+/** 예약 하나의 실행 하나입니다. */
+export interface StoredScheduleRun extends ScheduleRun {
+  scheduleId: string;
+}
+
+export type ScheduleRunChanges = Partial<Pick<ScheduleRun, 'status' | 'message' | 'roomId'>>;
+
+export interface ScheduleStore {
+  /** 만든 순서대로 돌려줍니다. */
+  list(): Schedule[];
+  get(id: string): Schedule | undefined;
+  /** 같은 `id`가 있으면 바꿉니다. */
+  save(schedule: Schedule): void;
+  /** 실행 기록도 함께 지웁니다. */
+  delete(id: string): void;
+  /**
+   * 실행을 기록하고 다음 실행 시각을 함께 바꿉니다. 둘 다 저장되거나 하나도 저장되지 않습니다. 이
+   * 예약에 `dueAt`이 같은 실행이 이미 있으면 다음 실행 시각만 바꾸고 `false`를 돌려줍니다.
+   */
+  claim(run: StoredScheduleRun, nextRunAt: number | undefined): boolean;
+  /** 없는 실행이면 아무 일도 하지 않습니다. */
+  updateRun(id: string, changes: ScheduleRunChanges): void;
+  /** 최근 것부터 돌려줍니다. 예약마다 최근 `MAX_SCHEDULE_RUNS`개만 남깁니다. */
+  runs(scheduleId: string, limit: number): StoredScheduleRun[];
+  /** 끝나지 않은 실행입니다. */
+  openRuns(): StoredScheduleRun[];
+}
+
+/** 예약마다 남기는 실행 기록의 수입니다. */
+export const MAX_SCHEDULE_RUNS = 100;
+
+export interface TemplateStore {
+  /** 만든 순서대로 돌려줍니다. */
+  list(): Template[];
+  /** 같은 `id`가 있으면 순서는 두고 내용만 바꿉니다. */
+  save(template: Template): void;
   delete(id: string): void;
 }
 

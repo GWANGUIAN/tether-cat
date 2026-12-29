@@ -9,6 +9,7 @@ import {
   type AppState,
   appStateSchema,
   closeActionSchema,
+  MIN_BACKUP_PASSWORD,
   type PageId,
   themeSchema,
 } from './app-state.js';
@@ -16,6 +17,7 @@ import { devChatRequestSchema, devChatViewSchema } from './dev-chat.js';
 
 const none = z.undefined();
 const connectorId = z.string().min(1).max(100);
+const backupPassword = z.string().min(MIN_BACKUP_PASSWORD).max(200);
 const connectorName = z.string().trim().min(1).max(60);
 
 /** renderer가 부를 수 있는 기능 전부입니다. main은 입력과 출력을 이 형식으로 검증합니다. */
@@ -63,6 +65,7 @@ export const ipcContract = {
       theme: themeSchema.optional(),
       closeAction: closeActionSchema.optional(),
       launchAtLogin: z.boolean().optional(),
+      keepAwakeForSchedules: z.boolean().optional(),
     }),
     output: none,
   },
@@ -101,6 +104,21 @@ export const ipcContract = {
     input: z.strictObject({ step: z.enum(['workspace', 'phone']) }),
     output: none,
   },
+  /** 저장할 곳은 main이 묻습니다. 암호는 저장하지 않습니다. 취소하면 `saved`가 `false`입니다. */
+  createBackup: {
+    input: z.strictObject({ password: backupPassword }),
+    output: z.object({
+      saved: z.boolean(),
+      /** 다른 프로그램이 쓰고 있어 넣지 못한 파일의 수입니다. */
+      skipped: z.int(),
+    }),
+  },
+  /** 백업을 확인하고 main이 다시 묻습니다. 허락하면 앱을 다시 시작합니다. */
+  restoreBackup: {
+    input: z.strictObject({ password: z.string().min(1).max(200) }),
+    output: z.object({ restarting: z.boolean() }),
+  },
+  dismissRestoreNotice: { input: none, output: none },
   readLog: { input: none, output: z.object({ lines: z.array(z.string()) }) },
   openLogFolder: { input: none, output: none },
   /** 개발 실행에서만 받습니다. */

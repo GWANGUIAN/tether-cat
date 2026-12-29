@@ -20,6 +20,8 @@ const snapshot: Snapshot = {
   workspaces: [],
   connectors: [],
   pendingRequests: [],
+  templates: [],
+  schedules: [],
   pc: { name: '내 PC', claude: 'ready', browser: 'unavailable' },
 };
 

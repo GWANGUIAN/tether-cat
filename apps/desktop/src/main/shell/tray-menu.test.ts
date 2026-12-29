@@ -15,7 +15,14 @@ const ready: AppState = {
   connectors: { items: [], custom: [], clients: [] },
   workspaces: [],
   work: { running: 0, queued: 0, approvals: 0, paused: false },
-  settings: { theme: 'system', closeAction: 'ask', launchAtLogin: false, blockedSites: [] },
+  restoreNotice: false,
+  settings: {
+    theme: 'system',
+    closeAction: 'ask',
+    launchAtLogin: false,
+    keepAwakeForSchedules: false,
+    blockedSites: [],
+  },
 };
 const working = { running: 1, queued: 0, approvals: 0, paused: false };
 const device = (online: boolean) => ({

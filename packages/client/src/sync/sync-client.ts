@@ -22,11 +22,16 @@ import {
   type PermissionMode,
   type QuestionAnswers,
   type ReceivedRoomEvent,
+  reduceRoom,
   roomHistoryResultSchema,
+  scheduleHistorySchema,
+  type ScheduleInput,
+  type ScheduleRun,
   type SearchHit,
   searchResultSchema,
   type Snapshot,
   type UndoResult,
+  type Template,
   undoResultSchema,
   type UsageLimit,
   usageSchema,
@@ -35,6 +40,7 @@ import {
 } from '@tethercat/protocol';
 import type { PushSupport, PushTarget } from '@tethercat/protocol/relay';
 import { z } from 'zod';
+import { roomToMarkdown } from '../export/room-markdown.js';
 import type { LocalStore, ReadingPosition } from '../storage/local-store.js';
 import { BlobCache } from './blob-cache.js';
 import { BrowserWatcher } from './browser-watcher.js';
@@ -61,6 +67,10 @@ export const PREFETCH_EVENTS = 50;
 const PAGE_EVENTS = 50;
 /** 검색 결과로 한 번에 보여 줄 메시지의 수입니다. */
 const SEARCH_LIMIT = 50;
+/** 대화를 내보낼 때 한 번에 받는 이벤트의 수입니다. */
+const EXPORT_EVENTS = 200;
+/** 예약 하나에서 보여 줄 실행 기록의 수입니다. */
+const HISTORY_LIMIT = 50;
 
 export interface ClientState {
   /** 저장된 내용을 읽었습니다. 이 전에는 빈 목록을 "방이 없음"으로 보여 주지 않습니다. */
@@ -264,6 +274,23 @@ export class SyncClient {
     return newRoomId;
   }
 
+  /**
+   * 대화 전체를 Markdown으로 만듭니다. 폰에는 최근 대화만 있으므로 PC에서 처음부터 다시 받고, 저장하지는
+   * 않습니다.
+   */
+  async exportRoom(roomId: string, timeZone: string): Promise<{ title: string; text: string }> {
+    const summary = this.#state.get().snapshot?.rooms.find(({ id }) => id === roomId);
+    if (!summary) throw new AppErrorException(createAppError('NOT_FOUND', '채팅방이 없습니다.'));
+    const pages: ReceivedRoomEvent[][] = [];
+    for (let beforeSeq = summary.lastSeq + 1; beforeSeq > 1;) {
+      const events = await this.#readHistory(roomId, beforeSeq, EXPORT_EVENTS);
+      pages.push(events);
+      beforeSeq -= events.length;
+    }
+    const room = reduceRoom(pages.toReversed().flat());
+    return { title: summary.title, text: roomToMarkdown(summary.title, room, timeZone) };
+  }
+
   /** PC에 있는 모든 대화에서 찾습니다. 최근 것부터 돌려줍니다. */
   async searchMessages(query: string): Promise<SearchHit[]> {
     const { hits } = await this.#online().request(
@@ -373,6 +400,42 @@ export class SyncClient {
 
   async forgetMyInfoSite(site: string): Promise<void> {
     await this.#request({ type: 'my_info.forget_site', site });
+  }
+
+  /** 같은 ID가 있으면 고칩니다. 바뀐 결과는 `snapshot`으로 옵니다. */
+  async saveTemplate(template: Template): Promise<void> {
+    await this.#request({ type: 'template.save', template });
+  }
+
+  async deleteTemplate(templateId: string): Promise<void> {
+    await this.#request({ type: 'template.delete', templateId });
+  }
+
+  /** 같은 ID가 있으면 고칩니다. 저장할 수 없는 시각이거나 너무 잦으면 `INVALID_INPUT`을 던집니다. */
+  async saveSchedule(schedule: ScheduleInput): Promise<void> {
+    await this.#request({ type: 'schedule.save', schedule });
+  }
+
+  async deleteSchedule(scheduleId: string): Promise<void> {
+    await this.#request({ type: 'schedule.delete', scheduleId });
+  }
+
+  async setScheduleEnabled(scheduleId: string, enabled: boolean): Promise<void> {
+    await this.#request({ type: 'schedule.set_enabled', scheduleId, enabled });
+  }
+
+  /** 지금 한 번 실행합니다. 이전 실행이 끝나지 않았으면 `INVALID_INPUT`을 던집니다. */
+  async runSchedule(scheduleId: string): Promise<void> {
+    await this.#request({ type: 'schedule.run', scheduleId });
+  }
+
+  /** 최근 실행부터 돌려줍니다. */
+  async readScheduleHistory(scheduleId: string): Promise<ScheduleRun[]> {
+    const { runs } = await this.#online().request(
+      { id: this.#createId(), type: 'schedule.history', scheduleId, limit: HISTORY_LIMIT },
+      scheduleHistorySchema,
+    );
+    return runs;
   }
 
   async interrupt(roomId: string, runId?: string): Promise<void> {
@@ -625,16 +688,8 @@ export class SyncClient {
   /** PC에서 `beforeSeq` 바로 앞의 대화를 받아 저장하고 화면에 붙입니다. */
   async #fetchHistory(roomId: string, beforeSeq: number, limit: number): Promise<void> {
     const writer = this.#writer;
-    const { events } = await this.#online().request(
-      { id: this.#createId(), type: 'room.history', roomId, beforeSeq, limit },
-      roomHistoryResultSchema,
-    );
+    const events = await this.#readHistory(roomId, beforeSeq, limit);
     if (writer !== this.#writer) return;
-    if (events.length === 0 || !isContinuous(events, beforeSeq)) {
-      throw new AppErrorException(
-        createAppError('INTERNAL', '이전 대화를 이어서 불러오지 못했습니다.'),
-      );
-    }
     writer?.prepend(roomId, events);
     this.reads.count(roomId, events);
     for (const event of events) {
@@ -644,6 +699,24 @@ export class SyncClient {
     for (const session of this.#sessionsOf(roomId)) {
       session.prepend(beforeSeq - events.length, events);
     }
+  }
+
+  /** PC에서 `beforeSeq` 바로 앞의 대화를 받습니다. 빠진 것이 있으면 던집니다. */
+  async #readHistory(
+    roomId: string,
+    beforeSeq: number,
+    limit: number,
+  ): Promise<ReceivedRoomEvent[]> {
+    const { events } = await this.#online().request(
+      { id: this.#createId(), type: 'room.history', roomId, beforeSeq, limit },
+      roomHistoryResultSchema,
+    );
+    if (events.length === 0 || !isContinuous(events, beforeSeq)) {
+      throw new AppErrorException(
+        createAppError('INTERNAL', '이전 대화를 이어서 불러오지 못했습니다.'),
+      );
+    }
+    return events;
   }
 
   async #loadSession(session: RoomSession): Promise<void> {

@@ -86,22 +86,32 @@ type Frame = {
 | `my_info.forget_site` | `site`. 다음에 입력할 때 다시 물음 |
 | `file.read` | `blobId`, `offset`. 조각 하나를 `blob.chunk`로 답함 |
 | `file.write` | `blobId`(폰이 정함), `offset`, `totalSize`, `data`(이진 값). 첨부 파일의 조각 하나. PC가 이어서 받을 위치를 `{ received }`로 답함 |
+| `template.save` | `template`: `id`, `name`, `text`(`{장소}`처럼 빈칸을 둘 수 있음), `workspaceId?`, `connectorIds`. 같은 `id`면 바꿈. 50개까지 |
+| `template.delete` | `templateId` |
+| `schedule.save` | `schedule`: `id`, `name`, `prompt`, `timing`, `timeZone`, `workspaceId?`, `connectorIds`, `permissionMode`, `missed: 'skip' \| 'run_late'`. 같은 `id`면 바꿈. 30개까지이며, 모든 예약을 더해 24시간에 10번을 넘으면 `INVALID_INPUT` |
+| `schedule.delete` | `scheduleId`. 하고 있는 실행과 결과가 있는 방은 남음 |
+| `schedule.set_enabled` | `scheduleId`, `enabled` |
+| `schedule.run` | `scheduleId`. 지금 한 번 실행. 다음 실행 시각은 그대로. 이전 실행이 끝나지 않았으면 `INVALID_INPUT` |
+| `schedule.history` | `scheduleId`, `limit`. 최근 실행부터 `{ runs }`로 답함 |
 | `connector.connect` | `connectorId`, `method?`. 연결을 시작하면 답함. 로그인은 PC의 브라우저에서 하고 결과는 `snapshot`으로 옴 |
 | `connector.disconnect` | `connectorId`. 보관한 토큰도 지움 |
 | `connector.test` | `connectorId`. 결과는 `ok`, `message` |
 
 - 첨부 파일은 `message.send`보다 먼저 `file.write`로 보냅니다. 한 메시지에 10개, 파일마다 20MB까지입니다. PC는 다 받은 파일만 메시지에 연결합니다. 사진은 Claude에게 바로 보여 주고, 다른 파일은 작업 폴더의 `받은 파일/`에 저장합니다. 끊기면 `received`부터 이어 보내고, 메시지로 이어지지 않은 파일은 7일 뒤 지웁니다.
-- `sync.start`, `room.history`, `room.search`, `usage.read`, `file.read`, `file.write`, `my_info.read`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다. 기록에는 결과가 남으므로 값을 돌려주는 요청은 꼭 여기에 넣습니다.
+- `sync.start`, `room.history`, `room.search`, `usage.read`, `file.read`, `file.write`, `my_info.read`, `schedule.history`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다. 기록에는 결과가 남으므로 값을 돌려주는 요청은 꼭 여기에 넣습니다.
 - PC는 요청을 실행하기 전에 `id`를 기록합니다(`RequestLedger`). 실행 중에 앱이 꺼진 요청은 다시 실행하지 않고 `RUN_FAILED`로 답합니다.
 
-폴더, 기기, 예약 작업의 요청은 해당 세션에서 같은 규칙으로 추가합니다.
+- `timing`은 `once`(`date`), `daily`, `weekdays`, `weekly`(`days`, 0은 일요일), `monthly`(`day`)이고 모두 `time`(자정부터의 분)이 있습니다. 시각은 예약의 `timeZone`을 따릅니다. 매월 예약은 그날이 없는 달이면 마지막 날에 실행합니다.
+- 백업과 복원은 PC에서만 하므로 요청이 없습니다. 대화 내보내기는 폰이 `room.history`로 전체를 받아 만듭니다.
+
+폴더와 기기의 요청은 해당 세션에서 같은 규칙으로 추가합니다.
 
 ## 3. PC → 폰 메시지
 
 | 종류 | 내용 |
 |---|---|
 | `response` | 요청 `id`와 성공 결과 또는 `AppError` |
-| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동(이름, 상태, 계정, 권한 설명, 연결 방식), 대기 중인 요청, PC 상태(이름, 새 작업을 받지 않는 중이면 `paused`). `sync.start`의 답이면 `syncId`가 있음 |
+| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동(이름, 상태, 계정, 권한 설명, 연결 방식), 자주 쓰는 지시, 예약(다음 실행 시각, 마지막 실행, 저절로 멈췄는지), 대기 중인 요청, PC 상태(이름, 새 작업을 받지 않는 중이면 `paused`). `sync.start`의 답이면 `syncId`가 있음 |
 | `room.event` | 저장되는 `RoomEvent` |
 | `ephemeral` | `text.delta`(`messageId`, `offset`, `text`), `browser.frame`, `activity`를 약 80ms 단위로 묶은 `items`. 저장하지 않음 |
 | `blob.chunk` | 이미지와 파일 조각. 마지막에 SHA-256으로 확인. 실패하면 대신 `response`로 오류를 보냄 |
@@ -144,7 +154,7 @@ type Frame = {
 - `step.kind`: `think`, `browser`, `file`, `command`, `connector`, `web`, `agent`, `other`
 - `label`은 "Gmail에서 메일을 찾는 중"처럼 사람이 읽는 문장입니다. 도구의 원래 이름과 입력은 진단 로그에만 가려서 남깁니다.
 - `hunks`는 앞뒤 세 줄을 포함한 바뀐 부분입니다. `omitted`가 `secret`(비밀 값이 있을 수 있는 이름), `binary`면 내용을 담지 않고, `too_large`면 앞부분만 담습니다.
-- `risk`: `edit`, `command`, `send`, `payment`, `delete`, `publish`, `personal`(내 정보가 들어 있음), `change`(외부 서비스의 내용 변경), `unknown`
+- `risk`: `edit`, `command`, `send`, `payment`, `delete`, `publish`, `personal`(내 정보가 들어 있음), `change`(외부 서비스의 내용 변경), `schedule`(예약 만들기), `unknown`
 
 ## 5. 응답 카드
 
@@ -199,4 +209,5 @@ type AppError = { code: ErrorCode; message: string; retryable: boolean; action?:
 | `CONNECTOR_AUTH_REQUIRED` | 연동 다시 연결 |
 | `BROWSER_UNAVAILABLE` | PC의 Chrome 상태 확인 |
 | `VERSION_MISMATCH` | 업데이트 |
+| `SCHEDULE_SKIPPED`, `SCHEDULE_STOPPED` | 놓쳐서 건너뛰었거나 연달아 실패해 멈춘 예약. 예약 화면으로 이동 |
 | `INVALID_INPUT`, `NOT_FOUND`, `INTERNAL` | 내용 설명. 내부 오류에는 진단 ID 표시 |

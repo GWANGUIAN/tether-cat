@@ -22,10 +22,10 @@
 | [S12b](sessions/S12b.md) | 도메인·아이폰 웹 앱 | S11b, S12 | 완료* | [27](https://github.com/GWANGUIAN/tether-cat/pull/27) |
 | [S12c](sessions/S12c.md) | 내 정보 | S12b | 완료* | [30](https://github.com/GWANGUIAN/tether-cat/pull/30) |
 | [S13](sessions/S13.md) | 연동 기반·구글 | S11 | 완료* | [29](https://github.com/GWANGUIAN/tether-cat/pull/29) |
-| [S14](sessions/S14.md) | 연동 확장 | S13 | PR | [32](https://github.com/GWANGUIAN/tether-cat/pull/32), [34](https://github.com/GWANGUIAN/tether-cat/pull/34) |
+| [S14](sessions/S14.md) | 연동 확장 | S13 | 완료* | [32](https://github.com/GWANGUIAN/tether-cat/pull/32), [34](https://github.com/GWANGUIAN/tether-cat/pull/34) |
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 완료* | [31](https://github.com/GWANGUIAN/tether-cat/pull/31) |
-| [S16](sessions/S16.md) | 편의 기능 | S12 | PR | [33](https://github.com/GWANGUIAN/tether-cat/pull/33) |
-| [S17](sessions/S17.md) | 자동화 | S15, S16 | 대기 | |
+| [S16](sessions/S16.md) | 편의 기능 | S12 | 완료* | [33](https://github.com/GWANGUIAN/tether-cat/pull/33) |
+| [S17](sessions/S17.md) | 자동화 | S15, S16 | PR | [35](https://github.com/GWANGUIAN/tether-cat/pull/35) |
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 대기 | |
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 대기 | |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | 대기 | |
@@ -44,6 +44,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S17:** 아래는 아직 확인하지 못했습니다. 예약의 시각·중복·놓친 실행·재시작은 가짜 시계로, 승인은 `e2e`와 PC 앱 코드로, 절전 방지와 백업·복원은 실제 Electron(`test:app`)으로 확인했습니다. 에이전트는 시험용 실행기를 썼습니다(2026-12-29).
+  - 설치한 PC 앱과 PC를 다시 시작한 뒤의 예약 실행: PC 재시작은 사용자가 직접 해야 합니다([직접 할 일](manual-tasks.md#자동화-s17)).
+  - 실제로 PC가 잠들지 않는지: Electron이 절전을 막고 푸는 것까지만 확인했습니다. Windows의 절전 시간을 기다려 보지는 않았습니다.
+  - 실제 Claude가 채팅에서 예약 도구를 부르는 것, 안드로이드와 아이폰 실기기의 예약·내보내기 화면
 - **S16:** 완료 기준은 모두 확인했습니다. 안드로이드 실기기(S20+)와 실제 Claude로 사진·PDF 질문, 큰 파일의 끊김·이어 보내기·취소, 음성 인식과 권한 거부, 갤러리와 파일 앱에서 공유, 사용량 표시, 검색 이동, 방 삭제를 확인했습니다. PC는 시험용 실행기를 썼습니다(2026-12-29). 아래는 아직 확인하지 못했습니다.
   - 첨부의 "사진 찍기"로 실제 촬영하기, 설치한 PC 앱에서 전체 흐름([직접 할 일](manual-tasks.md#편의-기능-s16))
   - 아이폰 실기기: 사진과 파일 첨부, 키보드 받아쓰기
@@ -73,6 +77,14 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S17 (2026-12-29)
+
+- 프로토콜이 `7.0`입니다. PC 앱과 폰 앱을 **둘 다** 새로 설치합니다. DB 마이그레이션은 9를 썼습니다.
+- 예약은 `RoomService.send`로 실행합니다. 승인이나 동시 실행의 예외를 따로 만들지 않습니다([ADR 0018](../adr/0018-automation-and-backup.md)).
+- DB나 설정에 주소, 토큰이 섞일 수 있는 값을 더하면 `create-backup.ts`의 `REMOVE_PRIVATE`에도 넣습니다. 데이터 폴더를 더하면 백업에 넣을지 정합니다.
+- 복원은 앱을 다시 켤 때 DB를 열기 **전에** 끝냅니다(`finishRestore`). 시작 순서를 바꾸지 않습니다.
+- 방에 묶인 도구는 `RoomService`의 `roomTools`로 넣습니다. 예약을 만드는 도구가 이 방법을 씁니다.
 
 ### S16 (2026-12-29)
 

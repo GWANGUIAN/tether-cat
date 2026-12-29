@@ -18,6 +18,7 @@ import {
   type PhoneLinkState,
   RelayClient,
 } from '@tethercat/link';
+import { z } from 'zod';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 import { appDir } from '../scripts/vite-config.ts';
 
@@ -57,7 +58,7 @@ function stopTree(child: ChildProcess): void {
   } else child.kill();
 }
 
-async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
+async function launch(folder = dataDir): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await _electron.launch({
     executablePath,
     args: [appDir],
@@ -67,7 +68,7 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
       ...Object.fromEntries(
         Object.entries(process.env).flatMap(([name, value]) => (value ? [[name, value]] : [])),
       ),
-      TETHERCAT_DATA_DIR: dataDir,
+      TETHERCAT_DATA_DIR: folder,
       TETHERCAT_CLAUDE_EXECUTABLE: findBundledExecutable(),
       // Claude 실행 파일이 브라우저 대신 아무 일도 하지 않는 프로그램을 엽니다.
       BROWSER: process.platform === 'win32' ? 'C:\\Windows\\System32\\hostname.exe' : 'true',
@@ -76,6 +77,12 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const page = await app.firstWindow();
   page.setDefaultTimeout(15_000);
   return { app, page };
+}
+
+function finishOnboarding(folder: string): void {
+  const db = new DatabaseSync(join(folder, 'tethercat.db'));
+  db.exec(`INSERT OR REPLACE INTO settings VALUES ('onboardingDone', 'true')`);
+  db.close();
 }
 
 const text = (page: Page, value: string) =>
@@ -251,6 +258,97 @@ async function checkChrome(app: ElectronApplication): Promise<void> {
   step(`PC 앱 안에서 Chrome ${version}을 켜고 닫습니다`);
 }
 
+/** 절전 방지를 켜고 끈 순간마다 Electron이 실제로 막고 있는지 적습니다. */
+const watchSleep = (app: ElectronApplication) =>
+  app.evaluate(({ powerSaveBlocker }) => {
+    const seen: string[] = [];
+    Reflect.set(globalThis, 'sleepChanges', seen);
+    const start = powerSaveBlocker.start.bind(powerSaveBlocker);
+    const stop = powerSaveBlocker.stop.bind(powerSaveBlocker);
+    powerSaveBlocker.start = (type) => {
+      const id = start(type);
+      seen.push(`${type}:${String(powerSaveBlocker.isStarted(id))}`);
+      return id;
+    };
+    powerSaveBlocker.stop = (id) => {
+      const stopped = stop(id);
+      seen.push(`stopped:${String(powerSaveBlocker.isStarted(id))}`);
+      return stopped;
+    };
+  });
+const sleepChanges = (app: ElectronApplication): Promise<unknown> =>
+  app.evaluate((): unknown => Reflect.get(globalThis, 'sleepChanges'));
+
+const BACKUP_PASSWORD = 'check-app-backup';
+
+async function checkBackup(app: ElectronApplication, page: Page, file: string): Promise<void> {
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+  }, file);
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await page.getByRole('button', { name: '만들기', exact: true }).click();
+  await page.getByLabel('백업 암호', { exact: true }).fill(BACKUP_PASSWORD);
+  await page.getByLabel('백업 암호 다시 입력').fill(BACKUP_PASSWORD);
+  await shot(page, '7-backup');
+  await page.getByRole('button', { name: '저장할 곳 고르기' }).click();
+  await text(page, '백업을 저장했습니다.');
+  const content = readFileSync(file, 'latin1');
+  assert(!content.includes('SQLite format') && !content.includes(RELAY_KEY));
+  step('설정에서 암호로 잠근 백업을 저장합니다');
+}
+
+/** 새 데이터 폴더의 앱에서 되돌리고, 다시 켠 앱에 대화와 폴더가 있는지 봅니다. */
+async function checkRestore(file: string, message: string): Promise<void> {
+  const folder = join(root, 'restored');
+  let { app, page } = await launch(folder);
+  current = app;
+  await page.getByLabel('등록 키').waitFor();
+  await app.close();
+  finishOnboarding(folder);
+  ({ app, page } = await launch(folder));
+  current = app;
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await app.evaluate(({ app: electronApp, dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+    // 다시 켜는 것은 이 검사가 합니다.
+    electronApp.relaunch = () => {};
+  }, file);
+  await page.getByRole('button', { name: '되돌리기', exact: true }).click();
+  await page.getByLabel('백업 암호').fill('wrong-password');
+  await page.getByRole('button', { name: '백업 파일 고르기' }).click();
+  await page
+    .getByText(/암호가 맞는지/)
+    .first()
+    .waitFor();
+  await shot(page, '7-restore-wrong');
+  await answerDialogs(app, 0);
+  await page.getByLabel('백업 암호').fill(BACKUP_PASSWORD);
+  const closed = app.waitForEvent('close');
+  await page.getByRole('button', { name: '백업 파일 고르기' }).click();
+  await closed;
+  ({ app, page } = await launch(folder));
+  current = app;
+  await text(page, '백업으로 되돌렸습니다');
+  await shot(page, '7-restored');
+  await page.getByRole('button', { name: '폴더', exact: true }).click();
+  await text(page, '세금');
+  await app.close();
+  current = undefined;
+  const db = new DatabaseSync(join(folder, 'tethercat.db'));
+  const { found } = z
+    .object({ found: z.int() })
+    .parse(
+      db.prepare(`SELECT count(*) AS found FROM events WHERE instr(body, ?) > 0`).get(message),
+    );
+  assert(found > 0);
+  const { phones } = z
+    .object({ phones: z.int() })
+    .parse(db.prepare(`SELECT count(*) AS phones FROM devices`).get());
+  assert.equal(phones, 0);
+  db.close();
+  step('새 데이터 폴더에 되돌리면 대화와 폴더가 보이고, 연결했던 폰은 없습니다');
+}
+
 let relay = await startRelay();
 let current: ElectronApplication | undefined;
 try {
@@ -302,9 +400,7 @@ try {
   await app.close();
 
   // 로그인은 사용자가 직접 해야 하므로 최초 설정의 나머지는 끝난 것으로 둡니다.
-  const db = new DatabaseSync(join(dataDir, 'tethercat.db'));
-  db.exec(`INSERT OR REPLACE INTO settings VALUES ('onboardingDone', 'true')`);
-  db.close();
+  finishOnboarding(dataDir);
 
   ({ app, page } = await launch());
   current = app;
@@ -421,11 +517,17 @@ try {
 
   await page.getByRole('button', { name: '개발', exact: true }).click();
   await page.getByRole('button', { name: '새 방', exact: true }).click();
+  await watchSleep(app);
   await page.getByLabel('메시지').fill('안녕하세요');
   await page.getByRole('button', { name: '보내기', exact: true }).click();
   await page.getByText(/^실패: .*로그인/).waitFor();
   await shot(page, '6-dev-chat');
   step('개발용 화면에서 작업을 시작하고, 로그인하지 않았으면 이유를 알립니다');
+  await page.waitForTimeout(500);
+  assert.deepEqual(await sleepChanges(app), ['prevent-app-suspension:true', 'stopped:false']);
+  step('작업하는 동안에만 Electron이 PC의 절전을 막습니다');
+  const backupFile = join(root, '백업.tcbackup');
+  await checkBackup(app, page, backupFile);
 
   const second = spawn(executablePath, [appDir], {
     env: { ...process.env, TETHERCAT_DATA_DIR: dataDir },
@@ -453,6 +555,7 @@ try {
   step('창을 닫을 때 처음 한 번 묻고, 고른 대로 트레이에서 계속 동작합니다');
   await app.close();
   current = undefined;
+  await checkRestore(backupFile, '안녕하세요');
 
   const log = readFileSync(join(dataDir, 'logs', 'desktop.log'), 'utf8');
   assert.match(log, /app\.stopped/);

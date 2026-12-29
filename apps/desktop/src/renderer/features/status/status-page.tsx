@@ -5,6 +5,7 @@ import {
   AlertDialogTrigger,
   Avatar,
   Badge,
+  Banner,
   Button,
   ClaudeIcon,
   Dialog,
@@ -36,6 +37,7 @@ export function StatusPage({ state }: { state: AppState }) {
 
   return (
     <>
+      {state.restoreNotice && <RestoreNotice />}
       <section className="squircle flex items-center gap-5 rounded-card bg-surface px-6 py-5">
         <Mascot pose={isReady ? 'hello' : 'waiting'} size={96} />
         <div>
@@ -78,6 +80,26 @@ export function StatusPage({ state }: { state: AppState }) {
       </List>
       {needsLogin && <ClaudeLogin claude={state.claude} />}
     </>
+  );
+}
+
+/** 백업에 없어 저절로 돌아오지 않는 것을 알려 줍니다. */
+function RestoreNotice() {
+  const dismiss = useAction(() => unwrap(desktop.dismissRestoreNotice()));
+  return (
+    <Banner
+      tone="accent"
+      title="백업으로 되돌렸습니다"
+      dismiss={{ label: '안내 닫기', onDismiss: dismiss.run }}
+    >
+      <ul className="flex list-disc flex-col gap-1 pl-4">
+        <li>폰 메뉴에서 폰을 다시 연결해 주세요.</li>
+        <li>내 정보는 백업에 없습니다. 폰의 설정에서 확인하고 다시 등록해 주세요.</li>
+        <li>연동은 이 PC에 연결해 둔 것만 쓸 수 있습니다.</li>
+        <li>예약은 모두 꺼 두었습니다. 폰에서 확인하고 켜 주세요.</li>
+        <li>Claude는 되돌린 대화의 앞 내용을 기억하지 못합니다.</li>
+      </ul>
+    </Banner>
   );
 }
 

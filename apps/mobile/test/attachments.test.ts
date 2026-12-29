@@ -129,3 +129,21 @@ it('보낼 수 없는 파일은 이유를 알리고 나머지만 넣습니다', 
     .poll(() => document.querySelectorAll('[aria-label="첨부한 파일"] li').length)
     .toBe(MAX_ATTACHMENTS);
 });
+
+it('시트가 다 사라지기 전에는 뒤의 버튼을 누를 수 없습니다', async () => {
+  // 사라지는 시트의 바깥을 누르면 그 버튼으로 새로 연 시트가 바로 닫힙니다.
+  await openChat();
+  await button('파일 첨부').click();
+  await button('닫기').click();
+  const attach = document.querySelector('button[aria-label="파일 첨부"]');
+  if (!attach) throw new Error('첨부 버튼이 없습니다.');
+  const { x, y, width, height } = attach.getBoundingClientRect();
+  let frames = 0;
+  while (document.querySelector('[role=dialog]')) {
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    expect(attach.contains(hit)).toBe(false);
+    frames++;
+    await new Promise(requestAnimationFrame);
+  }
+  expect(frames).toBeGreaterThan(0);
+});

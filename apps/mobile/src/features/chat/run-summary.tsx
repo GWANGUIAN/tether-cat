@@ -29,6 +29,9 @@ export function RunSummary({ run, canRetry, isWaiting, isOnline }: RunSummaryPro
   }
   return (
     <div className="flex flex-col items-start gap-1">
+      {run.trigger === 'schedule' && (
+        <p className="px-1 text-caption text-text-muted">예약한 작업</p>
+      )}
       {run.status === 'failed' && <FailedRun run={run} canRetry={canRetry} />}
       {run.status === 'interrupted' && (
         <p className="w-full py-1 text-center text-caption text-text-muted">

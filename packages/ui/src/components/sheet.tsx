@@ -37,7 +37,7 @@ export function SheetContent({
 
   return (
     <Primitive.Portal>
-      <Primitive.Overlay className="motion-fade fixed inset-0 z-40 bg-scrim" />
+      <Primitive.Overlay className="motion-scrim fixed inset-0 z-40 bg-scrim" />
       <Primitive.Content
         ref={sheet}
         className={cn(

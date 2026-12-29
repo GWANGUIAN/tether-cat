@@ -5,6 +5,8 @@ import { AppErrorException, roomHistoryResultSchema, snapshotSchema } from '@tet
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { defineAgentTool } from '../agent/agent-tool.js';
+import { ScheduleService } from '../automation/schedule-service.js';
+import { TemplateService } from '../automation/template-service.js';
 import { MyInfoService } from '../my-info/my-info-service.js';
 import { RoomService } from '../rooms/room-service.js';
 import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
@@ -49,6 +51,15 @@ function setUp(script: FakeScript = echoScript) {
     onEphemeral: () => {},
     onError: () => {},
   });
+  const schedules = new ScheduleService({
+    schedules: store.schedules,
+    workspaces: store.workspaces,
+    roomStore: store.rooms,
+    rooms,
+    clock,
+    onChange: () => {},
+    onError: () => {},
+  });
   const views: unknown[] = [];
   const requests = createPhoneRequests({
     pcName: 'PC',
@@ -57,6 +68,8 @@ function setUp(script: FakeScript = echoScript) {
     notifier: { setView: (...args) => void views.push(args) },
     blobs,
     myInfo: new MyInfoService({ secrets: new MemorySecretStore(), clock, onError: () => {} }),
+    schedules,
+    templates: new TemplateService(store.templates),
     readUsage: async () => usage,
     isClaudeReady: () => true,
     isBrowserReady: () => false,

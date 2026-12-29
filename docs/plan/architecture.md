@@ -25,6 +25,7 @@ apps/
     main/          시작과 조립만 담당 (bootstrap.ts)
       adapters/    store-sqlite/ secrets-windows/. Electron이나 이 앱에만 필요한 구현
       ipc/         renderer의 요청을 검증하고 담당 서비스로 넘김
+      backup/      암호화한 백업과 복원
       relay/       중계 서버 등록과 연결
       shell/       창, 트레이, 폴더 선택처럼 Electron과 닿는 부분
     shared/        IPC 규격(zod)과 화면 상태. main과 renderer가 함께 씀
@@ -32,7 +33,7 @@ apps/
     renderer/      features/{onboarding,status,devices,workspaces,connectors,settings}
   mobile/src/
     app/           라우팅, 화면 틀
-    features/      {pairing,rooms,chat,approval,browser,connectors,settings}
+    features/      {pairing,rooms,chat,approval,browser,connectors,schedules,templates,settings}
     platform/      Capacitor 플러그인을 감싼 코드. 다른 곳에서 플러그인을 직접 쓰지 않음
   relay/src/       worker, hub(Durable Object), pairing(Durable Object), updates(R2)
   storybook/
@@ -150,6 +151,8 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 - **제목:** SDK가 만든 제목을 먼저 사용합니다. 실행이 끝날 때까지 없으면 작은 모델로 한 번 만듭니다. 사용자가 바꾼 제목은 덮어쓰지 않습니다.
 - **격리:** 전용 `CLAUDE_CONFIG_DIR`과 `settingSources: []`를 사용합니다. 등록한 폴더의 `CLAUDE.md`를 읽을지는 폴더별 설정으로 두고 기본은 끕니다.
 - **비정상 종료:** 앱을 다시 켜면 `running`이던 실행을 `interrupted`로 바꾸고 폰에 이어서 할지 묻습니다. 자동으로 다시 실행하지 않습니다.
+- **예약 (S17):** `core`의 `ScheduleService`가 회차를 먼저 기록하고 `RoomService.send`로 시작합니다. 승인, 동시 실행, 새 작업 받지 않기가 일반 작업과 같습니다. 예약마다 방 하나에 결과를 모으고 Claude 세션은 실행할 때마다 새로 시작합니다([ADR 0018](../adr/0018-automation-and-backup.md)).
+- **절전 방지:** 작업 중에만 막습니다. 예약을 위해 계속 깨워 두는 설정은 기본으로 끕니다.
 
 ## 권한
 
@@ -191,6 +194,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 - PC: 토큰과 기기 키는 `safeStorage`로 암호화합니다. 채팅 DB는 사용자 폴더에 저장하며 같은 Windows 계정의 다른 프로그램은 읽을 수 있습니다.
 - 폰: 기기 키는 Android Keystore로 보호하고, 백업 대상에서 제외합니다.
 - 방을 지우면 대화, 첨부, 되돌리기용 원본, Claude의 대화 기록을 PC에서 함께 지웁니다. 지우는 순서와 남는 것은 [ADR 0017](../adr/0017-chat-extras.md)에 있습니다.
+- 백업은 암호로 잠근 파일 하나입니다. 토큰, 기기 키, 내 정보, 연동과 중계 서버 설정은 넣지 않습니다. 대화에 직접 적은 개인 정보는 들어갑니다([ADR 0018](../adr/0018-automation-and-backup.md)).
 - 데이터 위치는 `%USERPROFILE%\.tethercat`입니다. 개발 실행은 `.tethercat-dev`를 씁니다. `%APPDATA%`는 PoC에서 가상화 문제가 있었습니다.
 
 **로그인 값:** [PoC의 비밀번호가 지나는 길](../../poc/docs/architecture.md)을 유지합니다. 폰에서 받은 값을 PC가 직접 입력하고 Claude에는 "채웠습니다"만 알립니다.

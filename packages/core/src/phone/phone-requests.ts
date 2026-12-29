@@ -10,6 +10,8 @@ import {
   type UsageLimit,
 } from '@tethercat/protocol';
 import type { BlobStore } from '../ports/blob-store.js';
+import type { ScheduleService } from '../automation/schedule-service.js';
+import type { TemplateService } from '../automation/template-service.js';
 import type { ConnectorPort } from '../ports/connectors.js';
 import type { Room, Store } from '../ports/store.js';
 import type { MyInfoService } from '../my-info/my-info-service.js';
@@ -25,6 +27,11 @@ export interface PhoneRequestsOptions {
   notifier: Pick<Notifier, 'setView'>;
   blobs: BlobStore;
   myInfo: MyInfoService;
+  schedules: Pick<
+    ScheduleService,
+    'list' | 'history' | 'save' | 'delete' | 'setEnabled' | 'runNow'
+  >;
+  templates: Pick<TemplateService, 'list' | 'save' | 'delete'>;
   /** 없으면 연동을 쓸 수 없는 PC입니다. */
   connectors?: ConnectorPort;
   /** Claude 구독의 사용 한도입니다. 알 수 없으면 비어 있습니다. */
@@ -44,6 +51,8 @@ export function createPhoneRequests({
   notifier,
   blobs,
   myInfo,
+  schedules,
+  templates,
   connectors,
   readUsage,
   isClaudeReady,
@@ -195,6 +204,26 @@ export function createPhoneRequests({
         case 'my_info.forget_site':
           await myInfo.forgetSite(request.site);
           return null;
+        case 'template.save':
+          templates.save(request.template);
+          return null;
+        case 'template.delete':
+          templates.delete(request.templateId);
+          return null;
+        case 'schedule.save':
+          schedules.save(request.schedule);
+          return null;
+        case 'schedule.delete':
+          schedules.delete(request.scheduleId);
+          return null;
+        case 'schedule.set_enabled':
+          schedules.setEnabled(request.scheduleId, request.enabled);
+          return null;
+        case 'schedule.run':
+          await schedules.runNow(request.scheduleId);
+          return null;
+        case 'schedule.history':
+          return { runs: schedules.history(request.scheduleId, request.limit) };
       }
     },
     snapshot: async (): Promise<Snapshot> => ({
@@ -204,6 +233,8 @@ export function createPhoneRequests({
         .map(({ id, name, permissionMode }) => ({ id, name, permissionMode })),
       connectors: connectors?.list() ?? [],
       pendingRequests: rooms.pendingRequests(),
+      templates: templates.list(),
+      schedules: schedules.list(),
       pc: {
         name: pcName,
         claude: isClaudeReady() ? 'ready' : 'login_required',

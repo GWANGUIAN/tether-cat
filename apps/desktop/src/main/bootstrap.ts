@@ -16,12 +16,15 @@ import {
   ChangeStore,
   type ClaudeConnectorDirectory,
   createPhoneRequests,
+  createScheduleTool,
   type PhoneRequestsOptions,
   findRoomFolder,
   MyInfoService,
   Notifier,
   RoomService,
+  ScheduleService,
   systemClock,
+  TemplateService,
   WorkspaceService,
 } from '@tethercat/core';
 import type { RoomEvent } from '@tethercat/protocol';
@@ -34,6 +37,8 @@ import { openDatabase } from './adapters/store-sqlite/database.js';
 import { createSqliteRequestLedger } from './adapters/store-sqlite/sqlite-request-ledger.js';
 import { createSqliteStore } from './adapters/store-sqlite/sqlite-store.js';
 import { buildAppState } from './app-state.js';
+import { BackupService } from './backup/backup-service.js';
+import { finishRestore } from './backup/restore-backup.js';
 import { describeConnectors } from './connectors/describe-connectors.js';
 import { DevChat } from './dev/dev-chat.js';
 import type { DiagnosticLog } from './diagnostic-log.js';
@@ -82,6 +87,8 @@ export function bootstrap({
   onState,
   overrides = {},
 }: BootstrapOptions) {
+  // DB를 열기 전에 바꿔야 합니다.
+  if (finishRestore(paths)) log.write('backup.restored');
   for (const folder of [paths.claude, paths.scratch]) mkdirSync(folder, { recursive: true });
   const pcName = hostname();
   const claudeRuntime = { executable: claudeExecutable, configDir: paths.claude };
@@ -132,7 +139,7 @@ export function bootstrap({
     onError: (error) => log.writeError('connector.failed', error),
     ...(overrides.connectorCatalog && { catalog: overrides.connectorCatalog }),
   });
-  const rooms = new RoomService({
+  const rooms: RoomService = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
     runner:
@@ -145,6 +152,16 @@ export function bootstrap({
       }),
     clock: systemClock,
     tools: [],
+    roomTools: (room) => [
+      createScheduleTool({
+        room,
+        schedules,
+        clock: systemClock,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        folderName: store.workspaces.list().find(({ id }) => id === room.workspaceId)?.name,
+        connectorName: (id) => connectors.list().find((item) => item.id === id)?.name ?? id,
+      }),
+    ],
     browser,
     myInfo,
     connectors,
@@ -161,6 +178,7 @@ export function bootstrap({
       devChat?.onEvent(event);
       relay.notifyEvents(event.roomId);
       notifier.onEvent(event);
+      schedules.onEvent(event);
       if (changesRoomList(event)) stateChanged();
       if (event.type !== 'run.finished') return;
       const { roomId, runId, status, durationMs, stepCount, error } = event;
@@ -186,6 +204,15 @@ export function bootstrap({
     },
     onError: (error) => log.writeError('run.failed', error),
   });
+  const schedules: ScheduleService = new ScheduleService({
+    schedules: store.schedules,
+    workspaces: store.workspaces,
+    roomStore: store.rooms,
+    rooms,
+    clock: systemClock,
+    onChange: () => stateChanged(),
+    onError: (error) => log.writeError('schedule.failed', error),
+  });
   const devChat = devTools ? new DevChat(rooms, store.rooms) : undefined;
 
   const notifier = new Notifier({
@@ -204,6 +231,8 @@ export function bootstrap({
     blobs,
     myInfo,
     connectors,
+    schedules,
+    templates: new TemplateService(store.templates),
     readUsage:
       overrides.readUsage ??
       createClaudeUsageReader(claudeRuntime, paths.scratch, (error) =>
@@ -257,8 +286,16 @@ export function bootstrap({
       settings: store.settings.get(),
       launchAtLogin: shell.launchAtLogin(),
     });
-  const publisher = new StatePublisher(readState, onState, (error) =>
-    log.writeError('state.failed', error),
+  const publisher = new StatePublisher(
+    readState,
+    (state) => {
+      const { keepAwakeForSchedules } = state.settings;
+      shell.setKeepAwake(
+        state.work.running > 0 || (keepAwakeForSchedules && schedules.hasUpcoming()),
+      );
+      onState(state);
+    },
+    (error) => log.writeError('state.failed', error),
   );
   const stateChanged = () => {
     publisher.changed();
@@ -266,12 +303,22 @@ export function bootstrap({
   };
 
   const actions = createAppActions({ rooms, settings: store.settings, shell });
+  const backup = new BackupService({
+    db,
+    store,
+    rooms,
+    paths,
+    shell,
+    clock: systemClock,
+    log: log.write,
+  });
 
   return {
     store,
     blobs,
     rooms,
     myInfo,
+    schedules,
     relay,
     actions,
     handlers: createIpcHandlers({
@@ -280,6 +327,7 @@ export function bootstrap({
       connectors,
       relay,
       claude,
+      backup,
       log,
       shell,
       actions,
@@ -296,13 +344,16 @@ export function bootstrap({
       // 폰이 연결되기 전에 지난번에 끝내지 못한 작업부터 정리합니다.
       await connectors.start();
       rooms.recover();
+      schedules.start();
       await Promise.all([relay.start(), claude.refresh()]);
     },
     stop: async (): Promise<void> => {
       publisher.stop();
       snapshots.stop();
       notifier.stop();
+      schedules.stop();
       await rooms.stop();
+      shell.setKeepAwake(false);
       await browser.stop();
       connectors.close();
       relay.stop();

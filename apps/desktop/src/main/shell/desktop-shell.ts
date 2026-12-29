@@ -11,6 +11,9 @@ export interface Confirmation {
 export interface DesktopShell {
   /** 고르지 않으면 `undefined`입니다. */
   pickFolder(): Promise<string | undefined>;
+  /** 백업을 저장할 곳을 고르게 합니다. 이미 있는 파일이면 바꿀지 Windows가 묻습니다. */
+  pickBackupTarget(defaultName: string): Promise<string | undefined>;
+  pickBackup(): Promise<string | undefined>;
   openFolder(path: string): Promise<void>;
   /** 기본 브라우저로 엽니다. */
   openUrl(url: string): Promise<void>;
@@ -22,6 +25,8 @@ export interface DesktopShell {
   confirm(confirmation: Confirmation): Promise<boolean>;
   /** 창을 닫을 때 할 일을 고르게 합니다. 취소하면 `undefined`입니다. */
   chooseCloseAction(): Promise<'tray' | 'quit' | undefined>;
+  /** 켜면 PC가 저절로 절전하지 않습니다. 화면은 평소처럼 꺼집니다. */
+  setKeepAwake(enabled: boolean): void;
   hideWindow(): void;
   /** 창이 없어도 계속 동작한다고 알립니다. */
   notifyHidden(): void;

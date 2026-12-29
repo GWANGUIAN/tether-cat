@@ -1,12 +1,23 @@
-import { app, dialog, type MessageBoxOptions, nativeTheme, Notification, shell } from 'electron';
+import {
+  app,
+  dialog,
+  type MessageBoxOptions,
+  nativeTheme,
+  Notification,
+  powerSaveBlocker,
+  shell,
+} from 'electron';
 import type { DesktopShell } from './desktop-shell.js';
 import type { MainWindow } from './main-window.js';
 
 /** Windows가 로그인할 때 켰다는 표시입니다. 창을 띄우지 않고 트레이에만 둡니다. */
 export const HIDDEN_FLAG = '--hidden';
 
+const backupFilters = [{ name: '테더캣 백업', extensions: ['tcbackup'] }];
+
 export function createElectronShell(appName: string, mainWindow: MainWindow): DesktopShell {
   const loginItem = { args: [HIDDEN_FLAG] };
+  let keepAwakeId: number | undefined;
   /** 창이 보이면 그 위에, 트레이에만 있으면 따로 띄웁니다. */
   const ask = async (options: MessageBoxOptions): Promise<number> => {
     const window = mainWindow.current;
@@ -23,6 +34,26 @@ export function createElectronShell(appName: string, mainWindow: MainWindow): De
         title: `${appName}에 추가할 폴더 선택`,
         buttonLabel: '이 폴더 추가',
         properties: ['openDirectory' as const],
+      };
+      const window = mainWindow.current;
+      const { filePaths } = await (window
+        ? dialog.showOpenDialog(window, options)
+        : dialog.showOpenDialog(options));
+      return filePaths[0];
+    },
+    pickBackupTarget: async (defaultPath) => {
+      const options = { title: '백업을 저장할 곳', defaultPath, filters: backupFilters };
+      const window = mainWindow.current;
+      const { canceled, filePath } = await (window
+        ? dialog.showSaveDialog(window, options)
+        : dialog.showSaveDialog(options));
+      return canceled || filePath === '' ? undefined : filePath;
+    },
+    pickBackup: async () => {
+      const options = {
+        title: '되돌릴 백업 선택',
+        filters: backupFilters,
+        properties: ['openFile' as const],
       };
       const window = mainWindow.current;
       const { filePaths } = await (window
@@ -63,6 +94,13 @@ export function createElectronShell(appName: string, mainWindow: MainWindow): De
         cancelId: 2,
       });
       return (['tray', 'quit'] as const)[response];
+    },
+    setKeepAwake: (enabled) => {
+      if (enabled) keepAwakeId ??= powerSaveBlocker.start('prevent-app-suspension');
+      else if (keepAwakeId !== undefined) {
+        powerSaveBlocker.stop(keepAwakeId);
+        keepAwakeId = undefined;
+      }
     },
     hideWindow: () => mainWindow.hide(),
     notifyHidden: () =>

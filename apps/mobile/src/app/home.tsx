@@ -21,9 +21,11 @@ import {
   NotificationsContext,
 } from '../features/notifications/index.js';
 import { ArchivePage, RoomsPage } from '../features/rooms/index.js';
+import { SchedulesPage } from '../features/schedules/index.js';
 import { SearchPage } from '../features/search/index.js';
 import { SettingsPage } from '../features/settings/index.js';
 import { ShareSheet } from '../features/share/index.js';
+import { TemplatesPage } from '../features/templates/index.js';
 import { useBack } from '../lib/back-stack.js';
 import { errorMessage } from '../lib/errors.js';
 import { usePageVisible } from '../lib/page-visible.js';
@@ -83,7 +85,7 @@ export function Home({
 }: HomeProps) {
   const [tab, setTab] = useState<TabId>('rooms');
   const [room, setRoom] = useState<OpenRoom>();
-  const [overlay, setOverlay] = useState<'search' | 'archive'>();
+  const [overlay, setOverlay] = useState<'search' | 'archive' | 'schedules' | 'templates'>();
   const isOpening = useRef(false);
   const openCount = useRef(0);
   const toast = useToast();
@@ -249,6 +251,8 @@ export function Home({
               pcName={pcName}
               lock={lock}
               connection={connection}
+              onOpenSchedules={() => setOverlay('schedules')}
+              onOpenTemplates={() => setOverlay('templates')}
               onUnpair={onUnpair}
             />
           )}
@@ -261,6 +265,16 @@ export function Home({
             onOpen={openRoom}
             onClose={() => setOverlay(undefined)}
           />
+        )}
+        {overlay === 'schedules' && (
+          <SchedulesPage
+            client={client}
+            onOpenRoom={openRoom}
+            onClose={() => setOverlay(undefined)}
+          />
+        )}
+        {overlay === 'templates' && (
+          <TemplatesPage client={client} onClose={() => setOverlay(undefined)} />
         )}
         {overlay === 'archive' && (
           <ArchivePage client={client} onOpen={openRoom} onClose={() => setOverlay(undefined)} />

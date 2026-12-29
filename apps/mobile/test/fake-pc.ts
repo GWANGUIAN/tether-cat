@@ -12,7 +12,10 @@ import {
   type RoomEvent,
   type RoomStatus,
   type RoomSummary,
+  type ScheduleRun,
+  type ScheduleSummary,
   type SearchHit,
+  nextOccurrence,
   reduceRoom,
   type Snapshot,
   type UndoResult,
@@ -60,6 +63,9 @@ export class FakePc {
   usage: UsageLimit[] = [];
   readonly workspaces: Snapshot['workspaces'] = [];
   readonly connectors: Snapshot['connectors'] = [];
+  templates: Snapshot['templates'] = [];
+  schedules: Snapshot['schedules'] = [];
+  scheduleRuns: ScheduleRun[] = [];
   /** 새 작업을 받지 않습니다. */
   paused = false;
   /** 받은 메시지를 바로 대화에 넣습니다. */
@@ -162,9 +168,9 @@ export class FakePc {
     return this.add(roomId, { ...answer, ...(checkpoint !== undefined && { checkpoint }) });
   }
 
-  startRun(roomId: string): string {
+  startRun(roomId: string, trigger: 'user' | 'schedule' = 'user'): string {
     const runId = createId();
-    this.add(roomId, { type: 'run.started', runId, trigger: 'user' });
+    this.add(roomId, { type: 'run.started', runId, trigger });
     return runId;
   }
 
@@ -202,6 +208,14 @@ export class FakePc {
     this.#link?.onSnapshot(this.#snapshot());
   }
 
+  /** 예약의 상태가 바뀝니다. */
+  changeSchedule(id: string, changes: Partial<ScheduleSummary>): void {
+    this.schedules = this.schedules.map((schedule) =>
+      schedule.id === id ? { ...schedule, ...changes } : schedule,
+    );
+    this.#link?.onSnapshot(this.#snapshot());
+  }
+
   sent(): string[] {
     return this.requests.flatMap((request) =>
       request.type === 'message.send' ? [request.text] : [],
@@ -225,6 +239,8 @@ export class FakePc {
       rooms: [...this.rooms].map(([id, room]) => summaryOf(id, room)),
       workspaces: this.workspaces,
       connectors: this.connectors,
+      templates: this.templates,
+      schedules: this.schedules,
       pendingRequests: this.pendingRequests,
       pc: { name: '내 PC', claude: 'ready', browser: 'ready', paused: this.paused },
     };
@@ -394,6 +410,42 @@ export class FakePc {
         return null;
       case 'connector.test':
         return { ok: true, message: '연결됐습니다. 도구 3개를 쓸 수 있습니다.' };
+      case 'template.save': {
+        const others = this.templates.filter(({ id }) => id !== request.template.id);
+        this.templates = [...others, request.template];
+        this.#link?.onSnapshot(this.#snapshot());
+        return null;
+      }
+      case 'template.delete':
+        this.templates = this.templates.filter(({ id }) => id !== request.templateId);
+        this.#link?.onSnapshot(this.#snapshot());
+        return null;
+      case 'schedule.save': {
+        const { schedule } = request;
+        const saved = this.schedules.find(({ id }) => id === schedule.id);
+        const nextRunAt = nextOccurrence(schedule.timing, schedule.timeZone, Date.now());
+        this.schedules = [
+          ...this.schedules.filter(({ id }) => id !== schedule.id),
+          {
+            ...schedule,
+            enabled: saved?.enabled ?? true,
+            stopped: false,
+            ...(nextRunAt !== undefined && { nextRunAt }),
+          },
+        ];
+        this.#link?.onSnapshot(this.#snapshot());
+        return null;
+      }
+      case 'schedule.delete':
+        this.schedules = this.schedules.filter(({ id }) => id !== request.scheduleId);
+        this.#link?.onSnapshot(this.#snapshot());
+        return null;
+      case 'schedule.set_enabled':
+        this.changeSchedule(request.scheduleId, { enabled: request.enabled, stopped: false });
+        return null;
+      case 'schedule.history':
+        return { runs: this.scheduleRuns };
+      case 'schedule.run':
       case 'approval.respond':
       case 'question.respond':
       case 'secret.respond':

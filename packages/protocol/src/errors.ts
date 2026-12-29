@@ -13,6 +13,8 @@ export const errorCodeSchema = z.enum([
   'CONNECTOR_AUTH_REQUIRED',
   'BROWSER_UNAVAILABLE',
   'VERSION_MISMATCH',
+  'SCHEDULE_SKIPPED',
+  'SCHEDULE_STOPPED',
   'INVALID_INPUT',
   'NOT_FOUND',
   'INTERNAL',
@@ -29,6 +31,7 @@ export const errorActionSchema = z.enum([
   'reconnect_connector',
   'check_browser',
   'update_app',
+  'open_schedules',
 ]);
 export type ErrorAction = z.infer<typeof errorActionSchema>;
 
@@ -46,6 +49,8 @@ const errorPolicies: Record<ErrorCode, { retryable: boolean; action?: ErrorActio
   CONNECTOR_AUTH_REQUIRED: { retryable: true, action: 'reconnect_connector' },
   BROWSER_UNAVAILABLE: { retryable: true, action: 'check_browser' },
   VERSION_MISMATCH: { retryable: false, action: 'update_app' },
+  SCHEDULE_SKIPPED: { retryable: false, action: 'open_schedules' },
+  SCHEDULE_STOPPED: { retryable: false, action: 'open_schedules' },
   INVALID_INPUT: { retryable: false },
   NOT_FOUND: { retryable: false },
   INTERNAL: { retryable: false },

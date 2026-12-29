@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { AppErrorException, type FileRef } from '@tethercat/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { NewRoom, NewRoomEvent, Store, Workspace } from '../ports/store.js';
+import {
+  MAX_SCHEDULE_RUNS,
+  type NewRoom,
+  type NewRoomEvent,
+  type Schedule,
+  type Store,
+  type StoredScheduleRun,
+  type Workspace,
+} from '../ports/store.js';
 
 const newRoom = (changes: Partial<NewRoom> = {}): NewRoom => ({
   id: randomUUID(),
@@ -50,6 +58,31 @@ const newWorkspace = (changes: Partial<Workspace> = {}): Workspace => ({
   permissionMode: 'ask',
   createdAt: 1,
   ...changes,
+});
+
+const newSchedule = (changes: Partial<Schedule> = {}): Schedule => ({
+  id: randomUUID(),
+  name: '아침 일정',
+  prompt: '오늘 일정을 알려 줘',
+  timing: { kind: 'weekly', days: [1, 3], time: 480 },
+  timeZone: 'Asia/Seoul',
+  connectorIds: ['google-calendar'],
+  permissionMode: 'ask',
+  missed: 'skip',
+  enabled: true,
+  nextRunAt: 1000,
+  failures: 0,
+  stopped: false,
+  createdAt: 1,
+  ...changes,
+});
+
+const newRun = (scheduleId: string, dueAt: number): StoredScheduleRun => ({
+  id: randomUUID(),
+  scheduleId,
+  dueAt,
+  status: 'running',
+  manual: false,
 });
 
 /** 모든 `Store` 구현이 통과해야 하는 규격입니다. */
@@ -300,6 +333,81 @@ export function describeStore(name: string, open: () => Store): void {
         expect(search(store, '회의'.normalize('NFD'))).toEqual([2, 1]);
         expect(search(store, '회의', 1)).toEqual([2]);
       });
+    });
+
+    it('예약을 만든 순서대로 돌려주고, 바꾸고, 기록과 함께 지웁니다', () => {
+      const first = newSchedule();
+      const { nextRunAt: _, ...ended } = newSchedule({
+        createdAt: 2,
+        workspaceId: randomUUID(),
+        roomId: randomUUID(),
+        timing: { kind: 'once', date: '2027-01-05', time: 0 },
+        enabled: false,
+        failures: 3,
+        stopped: true,
+        missed: 'run_late',
+      });
+      store.schedules.save(first);
+      store.schedules.save(ended);
+      expect(store.schedules.claim(newRun(first.id, 1000), 2000)).toBe(true);
+      store.schedules.save({ ...first, name: '바꾼 이름', nextRunAt: 3000 });
+      expect(store.schedules.list()).toEqual([
+        { ...first, name: '바꾼 이름', nextRunAt: 3000 },
+        ended,
+      ]);
+      expect(store.schedules.runs(first.id, 10)).toHaveLength(1);
+      store.schedules.delete(first.id);
+      expect(store.schedules.get(first.id)).toBeUndefined();
+      expect(store.schedules.runs(first.id, 10)).toEqual([]);
+      expect(store.schedules.claim(newRun(first.id, 1), 2)).toBe(false);
+    });
+
+    it('예약의 같은 회차는 한 번만 기록하고, 그래도 다음 시각으로 넘어갑니다', () => {
+      const [a, b] = [newSchedule(), newSchedule()];
+      store.schedules.save(a);
+      store.schedules.save(b);
+      const run = newRun(a.id, 1000);
+      expect(store.schedules.claim(run, 2000)).toBe(true);
+      expect(store.schedules.claim(newRun(a.id, 1000), 3000)).toBe(false);
+      expect(store.schedules.claim(newRun(b.id, 1000), undefined)).toBe(true);
+      expect(store.schedules.get(a.id)).toMatchObject({ nextRunAt: 3000 });
+      expect(store.schedules.get(b.id)).not.toHaveProperty('nextRunAt');
+      expect(store.schedules.runs(a.id, 10)).toEqual([run]);
+      expect(store.schedules.openRuns()).toHaveLength(2);
+
+      const roomId = randomUUID();
+      store.schedules.updateRun(run.id, { roomId });
+      store.schedules.updateRun(run.id, { status: 'failed', message: '실패' });
+      expect(store.schedules.runs(a.id, 10)).toEqual([
+        { ...run, status: 'failed', message: '실패', roomId },
+      ]);
+      expect(store.schedules.openRuns()).toMatchObject([{ scheduleId: b.id }]);
+    });
+
+    it('실행 기록은 최근 것부터 정해진 수만큼만 남깁니다', () => {
+      const schedule = newSchedule();
+      store.schedules.save(schedule);
+      for (let dueAt = 1; dueAt <= MAX_SCHEDULE_RUNS + 2; dueAt++) {
+        store.schedules.claim(newRun(schedule.id, dueAt), undefined);
+      }
+      const dueTimes = store.schedules.runs(schedule.id, 1000).map(({ dueAt }) => dueAt);
+      expect(dueTimes).toHaveLength(MAX_SCHEDULE_RUNS);
+      expect([dueTimes[0], dueTimes.at(-1)]).toEqual([MAX_SCHEDULE_RUNS + 2, 3]);
+      expect(store.schedules.runs(schedule.id, 1)).toHaveLength(1);
+    });
+
+    it('자주 쓰는 지시를 만든 순서대로 돌려주고, 바꿔도 순서를 지킵니다', () => {
+      const first = { id: randomUUID(), name: '날씨', text: '{도시} 날씨', connectorIds: [] };
+      const second = { ...first, id: randomUUID(), workspaceId: randomUUID(), name: '요약' };
+      store.templates.save(first);
+      store.templates.save(second);
+      store.templates.save({ ...first, name: '오늘 날씨', connectorIds: ['gmail'] });
+      expect(store.templates.list()).toEqual([
+        { ...first, name: '오늘 날씨', connectorIds: ['gmail'] },
+        second,
+      ]);
+      store.templates.delete(first.id);
+      expect(store.templates.list()).toEqual([second]);
     });
 
     it('설정은 기본값에서 시작하고 바꾼 항목만 저장합니다', () => {

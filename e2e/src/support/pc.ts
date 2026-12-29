@@ -6,12 +6,15 @@ import { FakeService } from '@tethercat/connectors/testing';
 import {
   ChangeStore,
   createPhoneRequests,
+  createScheduleTool,
   Notifier,
   type PhoneNotification,
   type Device,
   MyInfoService,
   RoomService,
+  ScheduleService,
   systemClock,
+  TemplateService,
 } from '@tethercat/core';
 import {
   createMemoryStore,
@@ -110,6 +113,16 @@ export async function startPc({
     runner,
     clock: systemClock,
     tools: [],
+    roomTools: (room) => [
+      createScheduleTool({
+        room,
+        schedules,
+        clock,
+        timeZone: 'Asia/Seoul',
+        folderName: undefined,
+        connectorName: (id) => id,
+      }),
+    ],
     browser,
     myInfo,
     connectors,
@@ -122,9 +135,21 @@ export async function startPc({
     onEvent: (event) => {
       link.notifyEvents(event.roomId);
       notifier.onEvent(event);
+      schedules.onEvent(event);
       void publish();
     },
     onEphemeral: (item) => link.sendEphemeral(item),
+    onError: (error) => {
+      throw error;
+    },
+  });
+  const schedules: ScheduleService = new ScheduleService({
+    schedules: store.schedules,
+    workspaces: store.workspaces,
+    roomStore: store.rooms,
+    rooms,
+    clock,
+    onChange: () => void publish(),
     onError: (error) => {
       throw error;
     },
@@ -137,6 +162,8 @@ export async function startPc({
     blobs,
     myInfo,
     connectors,
+    schedules,
+    templates: new TemplateService(store.templates),
     readUsage: async () => [{ kind: 'five_hour', percent: 40 }],
     isClaudeReady: () => true,
     isBrowserReady: () => browser.isAvailable(),
@@ -179,6 +206,7 @@ export async function startPc({
   });
   let stopped = false;
   rooms.recover();
+  schedules.start();
   link.start();
   await connected.promise;
 
@@ -187,6 +215,7 @@ export async function startPc({
     store,
     blobs,
     rooms,
+    schedules,
     runner,
     browser,
     myInfo,
@@ -226,6 +255,7 @@ export async function startPc({
     },
     stop: async () => {
       stopped = true;
+      schedules.stop();
       notifier.stop();
       await rooms.stop();
       link.stop();

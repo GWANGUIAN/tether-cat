@@ -63,6 +63,8 @@ export interface ActiveRunDeps {
   runner: AgentRunner;
   clock: Clock;
   tools: readonly AgentTool[];
+  /** 방의 설정을 알아야 하는 도구입니다. 실행마다 새로 만듭니다. */
+  roomTools?: ((room: Room) => readonly AgentTool[]) | undefined;
   blobs: BlobStore;
   attachments: Attachments;
   changes: ChangeStore;
@@ -114,6 +116,7 @@ export class ActiveRun {
   readonly #approvals: PendingRequests<ApprovalAnswer>;
   readonly #questions: PendingRequests<Answered>;
   readonly #secrets: PendingRequests<SecretAnswer>;
+  #trigger: 'user' | 'schedule' = 'user';
   #startedAt = 0;
   #stepCount = 0;
   #agentRun: AgentRun | undefined;
@@ -206,7 +209,9 @@ export class ActiveRun {
     this.#startedAt = clock.now();
     let result: AgentRunResult;
     try {
-      this.#append({ type: 'run.started', trigger: 'user' }, { status: 'running' });
+      const { pendingInputs = [] } = this.#deps.rooms.get(this.#roomId) ?? {};
+      if (pendingInputs.at(-1)?.scheduled) this.#trigger = 'schedule';
+      this.#append({ type: 'run.started', trigger: this.#trigger }, { status: 'running' });
       result = await this.#execute();
     } catch (error) {
       result = { status: 'failed', error: this.#toAppError(error) };
@@ -241,7 +246,7 @@ export class ActiveRun {
   }
 
   async #execute(): Promise<AgentRunResult> {
-    const { rooms, runner, tools, blobs, findFolder, myInfo } = this.#deps;
+    const { rooms, runner, tools, roomTools, blobs, findFolder, myInfo } = this.#deps;
     const room = rooms.get(this.#roomId);
     if (!room) throw new Error('room is missing');
     const folder = await findFolder(room);
@@ -283,6 +288,7 @@ export class ActiveRun {
       ...(room.model !== undefined && { model: room.model }),
       tools: [
         ...tools,
+        ...(roomTools?.(room) ?? []),
         ...(this.#connected?.tools ?? []),
         ...(this.#browser?.tools ?? []),
         ...(myInfo
@@ -302,6 +308,7 @@ export class ActiveRun {
       ...(this.#connected && { connectors: this.#connected }),
       permissionMode: room.permissionMode,
       needsTitle: room.titleSource === 'default',
+      trigger: this.#trigger,
       onEvent: (event) => this.#guard(() => this.#record(event)),
       authorize: (request) => this.#authorize(request),
       changes: this.#changes,

@@ -5,27 +5,20 @@ import { pendingRequestSchema, questionAnswersSchema, receivedRoomEventSchema } 
 import { bytesSchema, cursorSchema, seqSchema, timestampSchema, uuidSchema } from './ids.js';
 import { notificationSettingsSchema } from './notifications.js';
 import { myInfoItemSchema, myInfoValuesSchema } from './my-info.js';
-
-export const permissionModeSchema = z.enum(['read_only', 'ask', 'auto_edit']);
-export type PermissionMode = z.infer<typeof permissionModeSchema>;
+import {
+  connectorIdSchema,
+  connectorIdsSchema,
+  permissionModeSchema,
+  roomOptionsSchema,
+} from './room-options.js';
+import { scheduleInputSchema, scheduleSummarySchema } from './schedules.js';
+import { templateSchema } from './templates.js';
 
 /** 거절하며 남기는 지시의 최대 길이입니다. */
 export const MAX_NOTE_LENGTH = 2_000;
 
 /** 한 번에 찾을 수 있는 말의 길이입니다. */
 export const MAX_QUERY_LENGTH = 100;
-
-const connectorIdSchema = z.string().min(1).max(100);
-const connectorIdsSchema = z.array(connectorIdSchema);
-
-/** 새 채팅을 시작할 때 고르는 것입니다. */
-export const roomOptionsSchema = z.object({
-  workspaceId: uuidSchema.optional(),
-  permissionMode: permissionModeSchema,
-  connectorIds: connectorIdsSchema,
-  model: z.string().min(1).optional(),
-});
-export type RoomOptions = z.infer<typeof roomOptionsSchema>;
 
 const request = <T extends string>(type: T) => z.object({ id: uuidSchema, type: z.literal(type) });
 
@@ -151,6 +144,17 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   request('my_info.set_enabled').extend({ enabled: z.boolean() }),
   /** 허용한 사이트를 지웁니다. 다음에 입력할 때 다시 묻습니다. */
   request('my_info.forget_site').extend({ site: z.string().min(1) }),
+  /** 같은 `id`가 있으면 바꿉니다. */
+  request('template.save').extend({ template: templateSchema }),
+  request('template.delete').extend({ templateId: uuidSchema }),
+  /** 같은 `id`가 있으면 바꿉니다. 새 예약은 켜진 채로 저장합니다. */
+  request('schedule.save').extend({ schedule: scheduleInputSchema }),
+  request('schedule.delete').extend({ scheduleId: uuidSchema }),
+  request('schedule.set_enabled').extend({ scheduleId: uuidSchema, enabled: z.boolean() }),
+  /** 지금 한 번 실행합니다. 다음 실행 시각은 바뀌지 않습니다. */
+  request('schedule.run').extend({ scheduleId: uuidSchema }),
+  /** 결과는 `scheduleHistorySchema`입니다. */
+  request('schedule.history').extend({ scheduleId: uuidSchema, limit: z.int().min(1).max(100) }),
 ]);
 export type PhoneRequest = z.infer<typeof phoneRequestSchema>;
 export type PhoneRequestType = PhoneRequest['type'];
@@ -253,6 +257,8 @@ export const snapshotSchema = z.object({
   ),
   connectors: z.array(connectorSummarySchema),
   pendingRequests: z.array(pendingRequestSchema),
+  templates: z.array(templateSchema),
+  schedules: z.array(scheduleSummarySchema),
   pc: z.object({
     name: z.string(),
     claude: z.enum(['ready', 'login_required', 'usage_limited']),

@@ -35,6 +35,7 @@ export interface ChatComposerProps {
   /** 실행 중일 때만 넣습니다. */
   run: { stopping: boolean; onStop: () => void } | undefined;
   above: ReactNode;
+  onPickTemplate: () => void;
   report: (error: unknown) => void;
 }
 
@@ -48,6 +49,7 @@ export function ChatComposer({
   onSend,
   run,
   above,
+  onPickTemplate,
   report,
 }: ChatComposerProps) {
   const [draft, setDraft] = useState(initialDraft);
@@ -140,6 +142,7 @@ export function ChatComposer({
         open={isAttaching}
         onClose={() => setIsAttaching(false)}
         onPick={(files) => void attach(files)}
+        onPickTemplate={onPickTemplate}
       />
     </>
   );

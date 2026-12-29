@@ -2,6 +2,7 @@ import {
   ArchiveIcon,
   BellIcon,
   BellSlashIcon,
+  ExportIcon,
   PencilSimpleIcon,
   PlugsIcon,
   PushPinIcon,
@@ -28,6 +29,7 @@ import { errorMessage } from '../../lib/errors.js';
 import { ConnectorSwitches } from '../connectors/index.js';
 import { useNotifications } from '../notifications/index.js';
 import { ContextUsage } from '../usage/index.js';
+import { ExportForm } from './export-form.js';
 import { permissionOptions } from './permission-options.js';
 
 const MAX_TITLE_LENGTH = 60;
@@ -40,7 +42,7 @@ export interface RoomActionsSheetProps {
   onArchived?: () => void;
 }
 
-type View = 'menu' | 'rename' | 'permission' | 'connectors' | 'delete';
+type View = 'menu' | 'rename' | 'permission' | 'connectors' | 'export' | 'delete';
 
 /** 채팅방의 이름, 고정, 권한, 연동을 바꾸거나, 보관하거나, 삭제합니다. */
 export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActionsSheetProps) {
@@ -116,6 +118,7 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
               }
             />
           )}
+          {view === 'export' && <ExportForm client={client} room={room} onDone={close} />}
           {view === 'delete' && (
             <DeleteForm
               folder={snapshot?.workspaces.find(({ id }) => id === room.workspaceId)?.name}
@@ -185,6 +188,12 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                   onSelect={() => setView('connectors')}
                 />
               )}
+              <ListItem
+                title="대화 내보내기"
+                description="Markdown 파일로 저장해요"
+                leading={<ExportIcon aria-hidden className="size-6" />}
+                onSelect={() => setView('export')}
+              />
               {room.archived ? (
                 <ListItem
                   title="보관함에서 꺼내기"
@@ -216,6 +225,7 @@ const titles: Partial<Record<View, string>> = {
   rename: '이름 바꾸기',
   permission: '권한',
   connectors: '연동',
+  export: '대화 내보내기',
   delete: '이 채팅을 삭제할까요?',
 };
 

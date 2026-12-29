@@ -37,10 +37,14 @@ export const appSettingsSchema = z.object({
   trayNoticeShown: z.boolean().default(false),
   /** 창을 닫을 때 할 일입니다. `ask`면 물어보고 고른 것을 저장합니다. */
   closeAction: z.enum(['ask', 'tray', 'quit']).default('ask'),
-  /** 새 작업을 시작하지 않습니다. 그동안 온 메시지는 보관합니다. */
   /** 작업에 쓰는 브라우저가 열지 않을 사이트입니다. 하위 도메인도 막습니다. */
   blockedSites: z.array(z.string()).default([]),
+  /** 새 작업을 시작하지 않습니다. 그동안 온 메시지는 보관합니다. */
   newRunsPaused: z.boolean().default(false),
+  /** 켜 둔 예약이 있으면 작업이 없을 때도 PC가 절전하지 않게 합니다. 전기를 더 씁니다. */
+  keepAwakeForSchedules: z.boolean().default(false),
+  /** 백업에서 복원한 뒤 다시 해야 하는 일을 아직 안내하고 있습니다. */
+  restoreNotice: z.boolean().default(false),
   /** 연결한 연동입니다. 토큰은 `SecretStore`에만 둡니다. */
   connectors: z.array(savedConnectorSchema).default([]),
   /** 사용자가 PC에서 추가한 연동입니다. */

@@ -46,10 +46,12 @@ export function buildAppState(sources: StateSources): AppState {
       missing,
     })),
     work,
+    restoreNotice: settings.restoreNotice,
     settings: {
       theme: settings.theme,
       closeAction: settings.closeAction,
       launchAtLogin,
+      keepAwakeForSchedules: settings.keepAwakeForSchedules,
       blockedSites: settings.blockedSites,
     },
     onboarding: onboardingStep(sources),

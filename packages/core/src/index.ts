@@ -9,6 +9,12 @@ export {
 } from './agent/agent-tool.js';
 export { runAgentTool, type RunAgentToolOptions } from './agent/run-agent-tool.js';
 export {
+  createScheduleTool,
+  type CreateScheduleToolOptions,
+} from './automation/create-schedule-tool.js';
+export { ScheduleService, type ScheduleServiceOptions } from './automation/schedule-service.js';
+export { TemplateService } from './automation/template-service.js';
+export {
   type ApprovalContext,
   type ApprovalDecision,
   decideApproval,
@@ -75,20 +81,25 @@ export type {
 } from './ports/connectors.js';
 export { type Clock, systemClock } from './ports/clock.js';
 export { type SecretName, type SecretStore, SecretStoreError } from './ports/secret-store.js';
-export type {
-  Device,
-  DeviceStore,
-  MessageEvent,
-  NewRoom,
-  NewRoomEvent,
-  PendingInput,
-  Room,
-  RoomChanges,
-  RoomStore,
-  SettingsStore,
-  Store,
-  Workspace,
-  WorkspaceStore,
+export {
+  type Device,
+  type DeviceStore,
+  MAX_SCHEDULE_RUNS,
+  type MessageEvent,
+  type NewRoom,
+  type NewRoomEvent,
+  type PendingInput,
+  type Room,
+  type RoomChanges,
+  type RoomStore,
+  type Schedule,
+  type ScheduleStore,
+  type SettingsStore,
+  type Store,
+  type StoredScheduleRun,
+  type TemplateStore,
+  type Workspace,
+  type WorkspaceStore,
 } from './ports/store.js';
 export type { ApprovalAnswer, SecretAnswer } from './rooms/active-run.js';
 export { isMessage, searchableText, toSearchWords } from './rooms/message-search.js';
