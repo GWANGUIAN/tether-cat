@@ -64,7 +64,16 @@ export class RoomSession {
 
   /** 이전 대화를 한 쪽이나 `count`개 더 불러옵니다. 연결이 필요한데 끊겨 있으면 `AppErrorException`을 던집니다. */
   loadOlder(count?: number): Promise<void> {
-    this.#loadingOlder ??= this.#requestOlder(this, count).finally(() => {
+    if (this.#loadingOlder) {
+      // 미리 받던 대화가 그사이에 붙었으면, 하던 요청은 더 앞의 것을 가져오지 않고 끝날 수 있습니다.
+      const firstSeq = this.#firstSeq;
+      return this.#loadingOlder.then(() =>
+        this.#firstSeq === firstSeq && this.#view.get().hasOlder
+          ? this.loadOlder(count)
+          : undefined,
+      );
+    }
+    this.#loadingOlder = this.#requestOlder(this, count).finally(() => {
       this.#loadingOlder = undefined;
     });
     return this.#loadingOlder;

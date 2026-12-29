@@ -312,6 +312,31 @@ describe('이전 대화 받기', () => {
     expect(pc.requests('room.history')).toHaveLength(3);
   });
 
+  it('미리 받는 것과 겹쳐도 맨 위에 있으면 처음까지 이어서 불러옵니다', async () => {
+    const { clock, openApp, pc } = world();
+    // 이전 대화를 미리 받기 시작하고 조금씩 다른 때에 불러옵니다.
+    for (const delay of [0, 1, 5, 10, 20, 50]) {
+      const roomId = pc.addRoom(700);
+      const client = await openApp();
+      const session = client.openRoom(roomId);
+      await session.loaded;
+      await clock.advance(delay);
+      // 화면은 대화가 앞으로 늘 때마다 한 번만 더 부릅니다.
+      let requested: number | undefined;
+      const loadMore = () => {
+        const { firstSeq } = session;
+        if (!session.getView().hasOlder || firstSeq === requested) return;
+        requested = firstSeq;
+        void session.loadOlder();
+      };
+      session.subscribe(loadMore);
+      loadMore();
+      await clock.advance(10_000);
+      expect(session.firstSeq, `${String(delay)}ms`).toBe(1);
+      await client.stop();
+    }
+  });
+
   it('방마다 정해진 수만 보관합니다', async () => {
     const { clock, openApp, pc, savedSeqs } = world();
     const roomId = pc.addRoom();

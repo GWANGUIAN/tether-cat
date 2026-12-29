@@ -16,8 +16,10 @@ declare class HTMLElement {
   readonly clientHeight: number;
   scrollTop: number;
   click(): void;
+  matches(selector: string): boolean;
   querySelector(selector: string): HTMLElement | null;
   closest(selector: string): HTMLElement | null;
+  scrollIntoView(options: { block: 'center'; behavior: 'instant' }): void;
   dispatchEvent(event: PageEvent): boolean;
   getBoundingClientRect(): { top: number; bottom: number; height: number };
 }

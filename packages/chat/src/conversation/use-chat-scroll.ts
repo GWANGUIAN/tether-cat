@@ -94,7 +94,7 @@ export function useChatScroll({
       }
       returning.current = undefined;
     };
-    /** 내려가는 중에 손을 대면 멈춘 자리에 둡니다. */
+    /** 내려가는 중에 손을 대거나 휠을 굴리면 멈춘 자리에 둡니다. */
     const stopReturning = () => {
       returning.current = undefined;
     };
@@ -123,6 +123,7 @@ export function useChatScroll({
     element.addEventListener('scroll', remember, { passive: true });
     element.addEventListener('scrollend', onScrollEnd);
     element.addEventListener('pointerdown', stopReturning, { passive: true });
+    element.addEventListener('wheel', stopReturning, { passive: true });
     document.addEventListener('visibilitychange', onHide);
     return () => {
       cancelAnimationFrame(frame);
@@ -132,6 +133,7 @@ export function useChatScroll({
       element.removeEventListener('scroll', remember);
       element.removeEventListener('scrollend', onScrollEnd);
       element.removeEventListener('pointerdown', stopReturning);
+      element.removeEventListener('wheel', stopReturning);
       document.removeEventListener('visibilitychange', onHide);
       leave(isAtBottom(element) ? undefined : readPosition(element));
     };

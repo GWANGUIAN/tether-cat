@@ -17,8 +17,9 @@ export function OlderMessages({ session, scroller }: OlderMessagesProps) {
     const target = element.current;
     if (!target || error !== undefined) return undefined;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      (entries) => {
+        // 화면이 바쁘면 여러 번의 결과가 한꺼번에 옵니다.
+        if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
         observer.disconnect();
         session.loadOlder().catch((reason: unknown) => setError(errorMessage(reason)));
       },

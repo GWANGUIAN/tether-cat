@@ -25,7 +25,9 @@ export function ApprovalGuard({ isPending, children }: ApprovalFrameProps) {
   useEffect(() => {
     const element = frame.current;
     if (!isPending || !element) return undefined;
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver((entries) => {
+      // 여러 번의 결과가 한꺼번에 오면 마지막이 지금 상태입니다.
+      const entry = entries.at(-1);
       if (entry) shownAt.current = entry.isIntersecting ? performance.now() : Infinity;
     });
     observer.observe(element);
