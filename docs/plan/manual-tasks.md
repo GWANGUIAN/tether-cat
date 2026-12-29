@@ -200,9 +200,9 @@ node scripts/protect-repo.mjs
 
 **맥 앱을 배포할 때 (S22):**
 
-1. 앱·배포 PR을 병합하고 GitHub Actions에서 `Release`를 직접 실행해 staging에서 연습합니다.
+1. 앱·배포 PR과 버전을 올린 배포 준비 PR을 병합하고, GitHub Actions에서 `Release`를 직접 실행해 staging에서 연습합니다. staging에도 이미 발표한 버전은 다시 발표할 수 없습니다.
 2. 맥의 Safari나 Chrome으로 `https://tethercat-relay-staging.bbaa3218.workers.dev/v1/installers/macos`를 열어 DMG를 받습니다. `curl`로 받으면 첫 실행을 막는 화면이 나오지 않아 시험이 되지 않습니다.
 3. 앱을 Applications로 옮겨 열고, macOS가 막으면 `시스템 설정` → `개인정보 보호 및 보안`에서 `그래도 열기`를 누릅니다. 맥의 암호가 필요해 직접 해야 합니다.
 4. 중계 서버를 staging으로 바꿔 등록하고 Claude 로그인, 폰 연결까지 해 봅니다.
-5. 문제가 없으면 배포를 준비하고 태그를 요청합니다. production에 배포된 **뒤에** 랜딩 페이지 PR을 병합합니다.
+5. 문제가 없으면 버전을 말하며 태그를 요청합니다. production에 배포된 **뒤에** 랜딩 페이지 PR을 병합합니다.
 6. 그다음 버전을 배포하면 맥에서 업데이트해 대화와 연결이 남는지, 키체인을 다시 묻는지 봅니다.
