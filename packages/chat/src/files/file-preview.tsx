@@ -1,7 +1,9 @@
-import { BytesImage, markdownLabels, useChatActions } from '@tethercat/chat';
 import type { FileRef } from '@tethercat/protocol';
 import { Markdown } from '@tethercat/ui';
 import { useMemo, useState } from 'react';
+import { useChatActions } from '../chat-actions.js';
+import { markdownLabels } from '../labels.js';
+import { BytesImage } from './bytes-image.js';
 
 /** 긴 글을 한 번에 그리면 화면이 멈춥니다. 나머지는 저장해서 봅니다. */
 const MAX_PREVIEW_CHARS = 50_000;

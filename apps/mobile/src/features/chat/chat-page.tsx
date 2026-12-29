@@ -23,7 +23,7 @@ import { useNotifications } from '../notifications/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
 import { TemplatePicker } from '../templates/index.js';
 import { ChatComposer, type ComposerHandle } from './chat-composer.js';
-import { FileSheet } from './files/file-sheet.js';
+import { FileSheet } from './file-sheet.js';
 import { headerStatus } from './header-status.js';
 import { MessageMenu } from './message-menu.js';
 import { NewChatChips } from './new-chat-chips.js';

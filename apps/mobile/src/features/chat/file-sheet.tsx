@@ -1,11 +1,10 @@
 import { DownloadSimpleIcon, ShareNetworkIcon } from '@phosphor-icons/react';
-import { errorMessage, formatBytes, useChatActions, useDownload } from '@tethercat/chat';
+import { FileContent, formatBytes, useChatActions, useDownload } from '@tethercat/chat';
 import type { FileRef } from '@tethercat/protocol';
-import { Banner, Button, Progress, Sheet, SheetContent, useToast } from '@tethercat/ui';
+import { Button, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
-import { useBack } from '../../../lib/back-stack.js';
-import { usePlatform } from '../../../lib/platform-context.js';
-import { FilePreview } from './file-preview.js';
+import { useBack } from '../../lib/back-stack.js';
+import { usePlatform } from '../../lib/platform-context.js';
 
 /** 결과 파일을 받아 미리 보고, 폰에 저장하거나 다른 앱으로 보냅니다. */
 export function FileSheet({ file, onClose }: { file: FileRef | undefined; onClose: () => void }) {
@@ -29,34 +28,7 @@ function OpenedFile({ file }: { file: FileRef }) {
         footer: <FileButtons file={file} data={download.data} />,
       })}
     >
-      {download.status === 'loading' && (
-        <div className="flex flex-col gap-4 py-6">
-          <Progress
-            label="파일 받는 중"
-            value={(download.received / Math.max(1, file.size)) * 100}
-          />
-          <p className="text-center text-label text-text-muted tabular-nums">
-            {formatBytes(download.received)} / {formatBytes(file.size)}
-          </p>
-          <Button variant="secondary" block onClick={cancel}>
-            받기 취소
-          </Button>
-        </div>
-      )}
-      {(download.status === 'failed' || download.status === 'cancelled') && (
-        <Banner
-          tone={download.status === 'failed' ? 'danger' : 'neutral'}
-          title={
-            download.status === 'failed' ? errorMessage(download.error) : '파일 받기를 취소했어요'
-          }
-          action={
-            <Button size="sm" variant="secondary" onClick={restart}>
-              다시 받기
-            </Button>
-          }
-        />
-      )}
-      {download.status === 'ready' && <FilePreview file={file} data={download.data} />}
+      <FileContent file={file} download={download} onCancel={cancel} onRestart={restart} />
     </SheetContent>
   );
 }

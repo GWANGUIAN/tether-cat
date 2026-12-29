@@ -10,10 +10,10 @@ import {
   errorMessage,
   findLinks,
   markdownLabels,
-  type Resend,
-  useChatActions,
   type MessageMenuProps,
   type MessageTarget,
+  type Resend,
+  useChatActions,
 } from '@tethercat/chat';
 import { Button, List, ListItem, Markdown, Sheet, SheetContent } from '@tethercat/ui';
 import { useEffect, useRef, useState } from 'react';
