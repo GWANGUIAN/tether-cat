@@ -1,6 +1,5 @@
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
+import { hideBeforeRedirect, inputs, localizedPages } from './pages.js';
 
 const headers = {
   'Content-Security-Policy': [
@@ -9,6 +8,7 @@ const headers = {
     `style-src 'self' 'unsafe-inline'`,
     `font-src 'self'`,
     `img-src 'self'`,
+    `media-src 'self'`,
     // 안드로이드 앱을 받는 중계 서버입니다(`src/deployment.ts`).
     `connect-src https://relay.tethercat.app https://tethercat-relay-staging.bbaa3218.workers.dev`,
     `base-uri 'none'`,
@@ -37,10 +37,11 @@ const responseHeaders = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), responseHeaders()],
+  plugins: [localizedPages(), hideBeforeRedirect(), responseHeaders()],
   resolve: { conditions: ['@tethercat/source', ...defaultClientConditions] },
-  // 폰과 PC의 여러 브라우저로 여는 화면이라 디자인 시스템이 쓰는 light-dark()가 되는 가장 낮은 버전에 맞춥니다.
+  // 폰과 PC의 여러 브라우저로 여는 화면이라 폰 앱이 지원하는 가장 낮은 버전에 맞춥니다.
   build: {
+    rollupOptions: { input: inputs },
     target: ['safari18.4', 'chrome123'],
     cssTarget: ['safari18.4', 'chrome123'],
     modulePreload: { polyfill: false },

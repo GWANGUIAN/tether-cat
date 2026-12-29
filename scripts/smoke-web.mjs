@@ -1,4 +1,4 @@
-// 배포한 아이폰 웹 앱과 설치 안내 화면이 빌드한 그대로 응답하는지 확인합니다. 실패하면 종료 코드가 1입니다.
+// 배포한 아이폰 웹 앱과 랜딩 페이지가 빌드한 그대로 응답하는지 확인합니다. 실패하면 종료 코드가 1입니다.
 // 사용법: node scripts/smoke-web.mjs [--app <주소>] [--site <주소>]
 //   주소를 준 화면만 확인합니다. 하나는 있어야 합니다.
 //   `apps/mobile/dist-web`과 `apps/site/dist`를 빌드한 뒤 실행합니다. 배포 직후에는 이전 버전이 답하거나
@@ -35,7 +35,7 @@ const targets = [
     check: checkWebApp,
   },
   {
-    name: '설치 안내 화면',
+    name: '랜딩 페이지',
     address: values.site,
     dir: join(root, 'apps/site/dist'),
     permissions: 'camera=()',
