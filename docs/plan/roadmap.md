@@ -28,7 +28,7 @@
 | [S17](sessions/S17.md) | 자동화 | S15, S16 | 완료* | [35](https://github.com/GWANGUIAN/tether-cat/pull/35) |
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 완료* | [36](https://github.com/GWANGUIAN/tether-cat/pull/36) |
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 완료* | [38](https://github.com/GWANGUIAN/tether-cat/pull/38) |
-| [S20](sessions/S20.md) | 저장소 공개 | S19 | PR | [41](https://github.com/GWANGUIAN/tether-cat/pull/41) |
+| [S20](sessions/S20.md) | 저장소 공개 | S19 | 완료* | [41](https://github.com/GWANGUIAN/tether-cat/pull/41) |
 | [S21](sessions/S21.md) | macOS 앱 | S20 | 대기 | |
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 대기 | |
 | [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 대기 | |
@@ -46,12 +46,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
-- **S20:** 저장소가 아직 비공개라 아래는 공개한 뒤에 확인합니다. 순서는 [직접 할 일](manual-tasks.md#저장소-공개-s20)에 있습니다.
-  - `node scripts/protect-repo.mjs --apply` 실행과 모든 항목 통과. 스크립트의 적용 부분은 비공개 저장소에서 실행할 수 없어 시험하지 못했습니다.
-  - 비밀 값을 `deploy` 환경으로 옮긴 뒤 staging 배포와 `v*` 태그 배포, production 승인 단계
-  - 검사가 실패한 PR의 병합 차단, 로그인하지 않은 브라우저에서 커밋의 메일과 Release 확인
-  - GitHub Actions에서 `macOS`를 직접 실행하고 요금이 0인지 확인
-  - 전용 비밀 값 검색 도구(gitleaks)로는 검사하지 않았습니다. 직접 만든 규칙으로 전체 커밋, PR 글, 로그를 검사했습니다.
+- **S20:** 아래는 아직 확인하지 못했습니다. 저장소를 공개한 뒤 보호 설정 15개, `deploy` 환경으로 옮긴 비밀 값과 staging 배포, 로그인 없이 보이는 메일과 Release, 표준 macOS 실행과 요금 0을 확인했습니다(2026-12-29).
+  - `v*` 태그 배포와 production 승인 단계, `deploy` 환경에 다시 등록한 서명 키: 다음 버전을 배포할 때 확인합니다.
+  - 실제 외부 PR과 태그 이동 시도: 설정이 켜진 것만 확인했습니다.
+  - 전용 비밀 값 검색 도구(gitleaks)로는 검사하지 않았습니다. 직접 만든 규칙으로 전체 커밋, PR 글, 로그를 검사했고 GitHub의 비밀 값 검색 결과는 0건입니다.
 - **S19:** 아래는 아직 확인하지 못했습니다. 폭 320~1920px과 폰 가로 화면, 움직임 줄이기, 스크립트 끔, 글자 200%, 기기별 버튼, 언어 이동, 자동 접근성 검사는 Chromium으로 확인했습니다. 안드로이드 실기기(Chrome)에서 스크롤 프레임 간격은 중앙값 16.6ms, 95% 16.7ms였고 영상은 201프레임 중 1프레임이 빠졌습니다. 모바일 Lighthouse는 성능 98(한국어)·99(영어), 접근성 100, LCP 2.4초 이하, CLS 0입니다(2026-12-29). 실기기 측정은 제목 글꼴을 바꾸기 전 값입니다.
   - PC의 QR을 폰 카메라로 찍어 열기: 주소가 `https://tethercat.app/`이라 production에 배포한 뒤에 확인합니다. README 맨 위의 링크도 그때부터 새 화면을 엽니다.
   - 실제 아이폰의 화면과 버튼, 화면 낭독기(TalkBack, VoiceOver)로 직접 듣기
