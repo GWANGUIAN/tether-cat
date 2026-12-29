@@ -29,9 +29,9 @@
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 완료* | [36](https://github.com/GWANGUIAN/tether-cat/pull/36) |
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 완료* | [38](https://github.com/GWANGUIAN/tether-cat/pull/38) |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | 완료* | [41](https://github.com/GWANGUIAN/tether-cat/pull/41), [47](https://github.com/GWANGUIAN/tether-cat/pull/47) |
-| [S21](sessions/S21.md) | macOS 앱 | S20 | PR | [43](https://github.com/GWANGUIAN/tether-cat/pull/43) |
+| [S21](sessions/S21.md) | macOS 앱 | S20 | 완료* | [43](https://github.com/GWANGUIAN/tether-cat/pull/43) |
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 대기 | |
-| [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 대기 | |
+| [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | PR | PRLINK |
 | [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 대기 | |
 
 ## 진행 방법
@@ -46,6 +46,7 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S22b:** 아이폰 실기기의 채팅 스크롤, 승인, 파일 공유는 시험할 아이폰이 없어 확인하지 못했습니다. WebKit 통합 테스트(`e2e:web`)는 통과했습니다. 안드로이드 실기기는 시험용 실행기로 모두 확인했습니다(2026-12-29).
 - **S21:** 아래는 아직 확인하지 못했습니다. macOS 26.6.2(M1 Pro)에서 `pnpm check`, `e2e`, `test:app`, DMG의 Claude 해시와 서명, 링크·대소문자·한글 자모로 폴더 보호 우회, 창 버튼·메뉴·종료를 확인했습니다. 강제 종료는 로그인하던 Claude와 Chrome으로 확인했습니다(2026-12-29).
   - **Windows에서 다시 확인할 것**(병합 전 필수): 아래 인수인계의 목록
   - 등록 키와 Claude 로그인이 필요한 것: 외부망에서 폰 연결, 폴더 작업과 승인, 브라우저 작업, 연동 1개, 예약, 작업 중 강제 종료([직접 할 일](manual-tasks.md#맥북과-apple-s21-s22))
@@ -98,6 +99,14 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S22b (2026-12-29)
+
+- PC 앱에서 `packages/chat`을 쓰려면 앱의 CSS에 `@import '@tethercat/chat/styles.css'`를 넣습니다. 빠뜨리면 빌드는 되는데 모양이 깨집니다.
+- 앱마다 다른 것은 `ChatActions`로 넘깁니다. 메시지 메뉴(`MessageMenu`)와 거절할 때 쓰는 입력(`NoteInput`)은 앱이 만든 컴포넌트를 받습니다.
+- 폰 문구가 그대로 들어 있습니다("폰에서 적으면 PC가 작업합니다" 등). S23에서 앱이 넘기게 바꿉니다.
+- 발견했지만 고치지 않은 것: `browser-view.tsx`의 `useIsAppVisible`은 `usePageVisible`과 같은 일을 합니다.
+- 입력창의 문구, 모델 목록, 메시지와 방의 메뉴는 폰에 남아 있습니다. 이유는 [S22b](sessions/S22b.md#정한-것)에 있습니다.
 
 ### S21 (2026-12-29)
 

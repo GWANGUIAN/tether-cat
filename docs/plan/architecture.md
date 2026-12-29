@@ -43,6 +43,7 @@ packages/
   link/            페어링, 암호화, 재연결, 중계 서버 접속(RelayClient)
   core/            채팅방·실행·승인 규칙, 포트, 도구 정의(AgentTool), 폰 요청 처리
   client/          폰의 동기화, 캐시, 미전송함. React와 Capacitor를 모름
+  chat/            폰과 PC가 함께 쓰는 채팅 화면. Capacitor와 Electron을 모름
   agent/           Agent SDK 실행기, Claude 로그인, 환경 격리
   browser/         Playwright 조작과 브라우저 도구
   connectors/      연동 목록, 인증, 내장 연동 도구
@@ -58,8 +59,9 @@ docs/adr/          기술 결정 기록
 - `protocol`과 `ui`는 다른 내부 패키지에 의존하지 않습니다.
 - `link`, `core`는 `protocol`에만 의존합니다.
 - `client`는 `protocol`, `link`에 의존합니다.
+- `chat`은 `protocol`, `client`, `ui`에만 의존합니다. 플랫폼 기능은 앱이 `ChatActions`로 넘깁니다.
 - `agent`, `browser`, `connectors`는 `protocol`, `core`에 의존하며 서로는 참조하지 않습니다.
-- `protocol`, `link`, `client`는 Node 내장 모듈, Electron, Capacitor를 쓰지 않습니다.
+- `protocol`, `link`, `client`, `chat`은 Node 내장 모듈, Electron, Capacitor를 쓰지 않습니다.
 - 배포되는 코드에서 `@anthropic-ai/*`는 `agent`만, Playwright는 `browser`만 import합니다. 테스트 코드는 예외입니다.
 - `relay`는 `protocol/relay`와 `link`의 기기 인증 진입점만 씁니다. 채팅 내용의 형식을 몰라야 합니다.
 - `*/testing` 진입점은 테스트와 `e2e`에서만 import합니다.
@@ -228,7 +230,7 @@ S22b에서 폰의 채팅 화면 중 함께 쓸 부분을 `packages/chat`으로 �
 PC 화면 ┘                       └ IPC용 ClientLink ──────────────┘
 ```
 
-- **`packages/chat`:** 메시지 목록, 카드, 승인처럼 양쪽이 함께 쓰는 React 화면입니다. `protocol`, `client`, `ui`에만 의존하고 Capacitor와 Electron을 모릅니다. 링크 열기, 복사, 파일 저장은 앱이 넘깁니다. 시트, 옆 패널, 뒤로 가기, 단축키처럼 조작이 다른 것은 각 앱에 둡니다. 나누는 기준은 [S22b](sessions/S22b.md#나누는-기준)에 있습니다.
+- **`packages/chat`:** 메시지 목록, 카드, 승인처럼 양쪽이 함께 쓰는 React 화면입니다. `protocol`, `client`, `ui`에만 의존하고 Capacitor와 Electron을 모릅니다. 링크 열기, 복사, 파일 열기는 앱이 넘깁니다. 시트, 옆 패널, 뒤로 가기, 단축키처럼 조작이 다른 것은 각 앱에 둡니다. 나누는 기준은 [S22b](sessions/S22b.md#나누는-기준)에 있습니다.
 - **중계 서버를 거치지 않음:** PC 화면은 main과 IPC로 바로 이어져 인터넷이 끊겨도 대화를 볼 수 있습니다.
 - **다시 저장하지 않음:** 원본이 같은 PC의 SQLite에 있으므로 PC 화면은 대화를 캐시하지 않습니다. 작성 중인 글과 읽은 위치만 보관합니다.
 
