@@ -97,6 +97,8 @@ it('작업하는 동안에만 절전을 막고 끝나면 풉니다', async () =>
     delivery: 'next',
   });
   await vi.waitFor(() => expect(app.awake).toEqual([false, true]));
+  // 작업 중으로 바뀐 뒤 준비를 마쳐야 에이전트가 시작합니다.
+  await vi.waitFor(() => expect(finish).toBeDefined());
   finish?.();
   await vi.waitFor(() => expect(app.awake).toEqual([false, true, false]));
 });
