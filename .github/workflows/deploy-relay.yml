@@ -62,8 +62,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/deploy.ndjson
         run: pnpm exec turbo run "release:$ENVIRONMENT" --filter=@tethercat/relay
+      # wrangler가 알려 주는 주소는 쓰지 않습니다. 도메인을 연결하면 "relay.tethercat.app (custom domain)"처럼 적힙니다.
       - name: Check the deployed server
         run: |
-          entry=$(jq -c 'select(.type == "deploy")' "$RUNNER_TEMP/deploy.ndjson")
-          pnpm --filter @tethercat/relay smoke \
-            "$(jq -r '.targets[0]' <<< "$entry")" --version "$(jq -r '.version_id' <<< "$entry")"
+          if [ "$ENVIRONMENT" = production ]; then
+            url=https://relay.tethercat.app
+          else
+            url=https://tethercat-relay-staging.bbaa3218.workers.dev
+          fi
+          version=$(jq -r 'select(.type == "deploy") | .version_id' "$RUNNER_TEMP/deploy.ndjson")
+          pnpm --filter @tethercat/relay smoke "$url" --version "$version"

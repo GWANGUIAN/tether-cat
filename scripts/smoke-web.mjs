@@ -1,5 +1,6 @@
 // 배포한 아이폰 웹 앱과 랜딩 페이지가 빌드한 그대로 응답하는지 확인합니다. 실패하면 종료 코드가 1입니다.
-// 사용법: node scripts/smoke-web.mjs --app <주소> --site <주소>
+// 사용법: node scripts/smoke-web.mjs [--app <주소>] [--site <주소>]
+//   주소를 준 화면만 확인합니다. 하나는 있어야 합니다.
 //   `apps/mobile/dist-web`과 `apps/site/dist`를 빌드한 뒤 실행합니다. 배포 직후에는 이전 버전이 답하거나
 //   새 파일이 아직 없을 수 있어, 화면 파일이 빌드한 것과 같아질 때까지 기다립니다.
 import { createHash } from 'node:crypto';
@@ -12,8 +13,8 @@ const root = resolve(import.meta.dirname, '..');
 const { values } = parseArgs({
   options: { app: { type: 'string' }, site: { type: 'string' } },
 });
-if (values.app === undefined || values.site === undefined) {
-  console.error('사용법: node scripts/smoke-web.mjs --app <주소> --site <주소>');
+if (values.app === undefined && values.site === undefined) {
+  console.error('사용법: node scripts/smoke-web.mjs [--app <주소>] [--site <주소>]');
   process.exit(1);
 }
 
@@ -28,19 +29,21 @@ const forbidden = [
 const targets = [
   {
     name: '아이폰 웹 앱',
-    url: new URL(values.app),
+    address: values.app,
     dir: join(root, 'apps/mobile/dist-web'),
     permissions: 'camera=(self)',
     check: checkWebApp,
   },
   {
     name: '랜딩 페이지',
-    url: new URL(values.site),
+    address: values.site,
     dir: join(root, 'apps/site/dist'),
     permissions: 'camera=()',
     check: async () => {},
   },
-];
+].flatMap(({ address, ...target }) =>
+  address === undefined ? [] : [{ ...target, url: new URL(address) }],
+);
 
 for (const target of targets) {
   const files = builtFiles(target.dir);

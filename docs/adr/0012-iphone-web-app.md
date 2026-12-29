@@ -21,7 +21,7 @@
 
 **CSP는 응답 헤더로 보냅니다.** 빌드가 Cloudflare의 `_headers`를 만들며, 다른 사이트의 틀 안에 넣는 것(`frame-ancestors`)은 헤더로만 막을 수 있습니다. 중계 서버 주소는 QR로 정해지므로 `connect-src`는 `https:`와 `wss:`만 허용합니다.
 
-**배포는 중계 서버와 같은 규칙입니다.** `main`에 병합하면 staging, 직접 실행하거나 `v*` 태그를 올리면 production입니다(`.github/workflows/deploy-web.yml`). 배포 뒤 `scripts/smoke-web.mjs`가 응답한 파일이 빌드한 파일과 같은지, 헤더와 manifest가 맞는지 확인합니다.
+**배포는 중계 서버와 같은 규칙입니다.** `main`에 병합하면 staging, 직접 실행하거나 `v*` 태그를 올리면 production입니다(`.github/workflows/deploy-web.yml`). 랜딩 페이지만 [다르게 배포합니다](0019-release-and-update.md#랜딩-페이지는-앱과-따로-배포). 배포 뒤 `scripts/smoke-web.mjs`가 응답한 파일이 빌드한 파일과 같은지, 헤더와 manifest가 맞는지 확인합니다.
 
 ## 시험의 한계
 

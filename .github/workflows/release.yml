@@ -1,6 +1,6 @@
 name: Release
 
-# v* 태그를 올리면 중계 서버, 아이폰 웹 앱, 설치 안내 화면을 production에 배포하고, 서명한 안드로이드 앱과
+# v* 태그를 올리면 중계 서버와 아이폰 웹 앱을 production에 배포하고, 서명한 안드로이드 앱과
 # PC 설치 파일을 비공개 R2에 올린 뒤 새 버전을 알립니다. 알리는 일이 마지막이라, 중간에 실패하면 앱은 새 버전을
 # 모릅니다. 직접 실행하면 같은 과정을 staging에서 연습합니다.
 #
@@ -172,10 +172,12 @@ jobs:
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
+  # tethercat.app은 main에 병합할 때 배포합니다. 태그로 함께 배포하면 더 새로운 화면을 되돌릴 수 있습니다.
   web:
     needs: [verify, relay]
     uses: ./.github/workflows/deploy-web.yml
     with:
+      target: app
       environment: ${{ needs.verify.outputs.environment }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

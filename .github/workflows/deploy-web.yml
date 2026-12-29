@@ -1,12 +1,17 @@
 name: Deploy web
 
-# 아이폰 웹 앱(app.tethercat.app)과 설치 안내 화면(tethercat.app)을 함께 배포합니다.
-# 중계 서버와 같은 규칙입니다. staging은 main에 병합하면 CI가 부르고, production은 v* 태그를
-# 올리면 release.yml이 부릅니다. 급할 때는 직접 실행합니다.
+# 아이폰 웹 앱(app.tethercat.app)과 랜딩 페이지(tethercat.app)를 함께 배포합니다.
+# staging은 main에 병합하면 CI가 둘 다 배포합니다. production은 둘을 따로 배포합니다. tethercat.app은 staging이
+# 통과하면 CI가 이어서 부르고, 웹 앱은 v* 태그를 올리면 release.yml이 부릅니다. 급할 때는 직접 실행합니다.
+# 규칙은 docs/release.md에 있습니다.
 on:
   workflow_call:
     inputs:
       environment:
+        type: string
+        required: true
+      target:
+        description: all, app(웹 앱), site(tethercat.app)
         type: string
         required: true
     secrets:
@@ -19,6 +24,11 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+      target:
+        description: 배포할 화면. app은 웹 앱, site는 tethercat.app
+        type: choice
+        options: [all, app, site]
+        default: all
 
 permissions:
   contents: read
@@ -37,7 +47,28 @@ jobs:
       TURBO_TELEMETRY_DISABLED: '1'
       WRANGLER_HIDE_BANNER: 'true'
       ENVIRONMENT: ${{ inputs.environment }}
+      TARGET: ${{ inputs.target }}
     steps:
+      - name: Choose what to deploy
+        run: |
+          if [ "$ENVIRONMENT" = production ]; then
+            app=https://app.tethercat.app/
+            site=https://tethercat.app/
+          else
+            app=https://tethercat-app-staging.bbaa3218.workers.dev/
+            site=https://tethercat-site-staging.bbaa3218.workers.dev/
+          fi
+          # 주소는 apps/site/src/deployment.ts와 같습니다.
+          case "$TARGET" in
+            all) filters='--filter=@tethercat/mobile --filter=@tethercat/site'; urls="--app $app --site $site" ;;
+            app) filters='--filter=@tethercat/mobile'; urls="--app $app" ;;
+            site) filters='--filter=@tethercat/site'; urls="--site $site" ;;
+            *) echo "::error::target은 all, app, site 중 하나여야 합니다."; exit 1 ;;
+          esac
+          {
+            echo "FILTERS=$filters"
+            echo "URLS=$urls"
+          } >> "$GITHUB_ENV"
       - name: Check deploy token
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -57,20 +88,13 @@ jobs:
           cache: ${{ inputs.environment == 'staging' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
       # 폰 화면 테스트는 실제 브라우저에서 실행합니다.
-      - run: pnpm --filter @tethercat/mobile exec playwright install --with-deps --only-shell chromium
+      - if: inputs.target != 'site'
+        run: pnpm --filter @tethercat/mobile exec playwright install --with-deps --only-shell chromium
       # 배포에는 이전 캐시를 복원하지 않고 새로 빌드하고 검사합니다.
-      - run: pnpm exec turbo run lint typecheck test --filter=@tethercat/mobile --filter=@tethercat/site
+      - run: pnpm exec turbo run lint typecheck test $FILTERS
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm exec turbo run "release:$ENVIRONMENT" --filter=@tethercat/mobile --filter=@tethercat/site
-      # 주소는 apps/site/src/deployment.ts와 같습니다.
+        run: pnpm exec turbo run "release:$ENVIRONMENT" $FILTERS
       - name: Check the deployed files
-        run: |
-          if [ "$ENVIRONMENT" = production ]; then
-            node scripts/smoke-web.mjs --app https://app.tethercat.app/ --site https://tethercat.app/
-          else
-            node scripts/smoke-web.mjs \
-              --app https://tethercat-app-staging.bbaa3218.workers.dev/ \
-              --site https://tethercat-site-staging.bbaa3218.workers.dev/
-          fi
+        run: node scripts/smoke-web.mjs $URLS

@@ -13,7 +13,12 @@
 **종료**
 1. 완료 기준을 하나씩 직접 실행해 확인합니다. 확인하지 못한 것은 이유와 함께 적습니다.
 2. `roadmap.md`의 상태와 인수인계 메모를 갱신합니다. 설계가 달라졌으면 해당 계획 문서도 고칩니다.
-3. 커밋하고 PR을 만듭니다. **병합은 사용자가 합니다.**
+3. 앱 사용자에게 달라지는 점이 있으면 `CHANGELOG.md`의 `## 다음 버전`에 적습니다. **버전은 올리지 않습니다.**
+4. 커밋하고 PR을 만듭니다. **병합은 사용자가 합니다.**
+
+**배포:** 브랜치, 버전, 태그, 배포는 [docs/release.md](docs/release.md)를 따릅니다.
+- `v*` 태그를 푸시하면 앱과 중계 서버가 production에 배포됩니다. **사용자가 버전을 말하며 배포를 요청했을 때만** 태그를 만들고, 푸시한 태그는 옮기거나 지우지 않습니다.
+- 랜딩 페이지(`apps/site`)는 `main`에 병합하면 바로 공개됩니다. 사용자 확인은 병합 전에 받습니다.
 
 ## 구조
 
@@ -67,10 +72,10 @@
 | `pnpm --filter @tethercat/desktop test:app` | 실제 Electron으로 PC 앱 확인. PC 앱을 고치면 PR 전에 실행 |
 | `pnpm e2e` | 가짜 실행기를 쓰는 통합 테스트 |
 | `pnpm --filter @tethercat/e2e e2e:web` | 아이폰 웹 앱을 WebKit으로 여는 통합 테스트. 웹 앱을 고치면 PR 전에 실행 |
-| `pnpm smoke:web --app <주소> --site <주소>` | 배포한 아이폰 웹 앱과 랜딩 페이지 확인 |
+| `pnpm smoke:web --app <주소> --site <주소>` | 배포한 아이폰 웹 앱과 랜딩 페이지 확인. 하나만 줘도 됨 |
 | `pnpm --filter @tethercat/site font` | 랜딩 페이지의 글꼴을 문구에 맞게 다시 만듦. 새 글자가 없다며 빌드가 멈추면 실행 |
 | `pnpm smoke:connectors [연동 이름]` | 로그인 없이 연동의 문서, 주소, 로그인 정보 점검. 연동 목록을 고치면 PR 전에 실행 |
-| `node scripts/release-notes.mjs <버전>` | 배포할 버전과 `CHANGELOG.md`가 맞는지 확인. 배포 방법은 [relay.md](docs/relay.md) |
+| `node scripts/release-notes.mjs <버전>` | 배포할 버전과 `CHANGELOG.md`가 맞는지 확인. 배포 방법은 [release.md](docs/release.md) |
 | `pnpm e2e:claude` | 실제 Claude 테스트. Pro 한도를 쓰므로 꼭 필요할 때만 실행 |
 
 안드로이드 빌드의 `JAVA_HOME`은 `C:\Program Files\Android\Android Studio\jbr`, `ANDROID_HOME`은 `%LOCALAPPDATA%\Android\Sdk`입니다.
