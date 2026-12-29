@@ -72,5 +72,17 @@ jobs:
     uses: ./.github/workflows/deploy-web.yml
     with:
       environment: staging
+      target: all
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  # tethercat.app은 앱 버전과 관계없이 병합하면 바로 공개합니다. 앱과 중계 서버는 v* 태그로만 배포합니다.
+  deploy-site-production:
+    needs: deploy-web-staging
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/deploy-web.yml
+    with:
+      environment: production
+      target: site
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

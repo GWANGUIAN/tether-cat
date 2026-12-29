@@ -327,7 +327,7 @@ docs/plan/sessions/S19.md와 거기 적힌 "먼저 읽을 것"을 읽고 시작�
 - 한국어에서는 "테더캣", 영어에서는 "TetherCat"으로 써. macOS는 지원 예정이라고만 적고 날짜는 쓰지 마.
 - 앱은 공개 배포하지 않으니 APK는 PC 앱의 일회용 링크로만 받게 해. 없는 기능이나 가짜 후기는 넣지 마.
 - README를 새로 만들고 맨 위에 https://tethercat.app 링크를 넣어.
-- 공개하기 전에 staging 주소로 나에게 확인받아.
+- PR을 병합하면 tethercat.app에 바로 공개돼. 병합하기 전에 브랜치를 staging에 올려서 나에게 확인받아.
 
 완료 기준을 직접 확인하고, CLAUDE.md의 종료 절차대로 PR까지 만들어줘. 언어별 폰·PC 스크린샷도 보여줘.
 ```
@@ -376,6 +376,7 @@ docs/plan/sessions/S22.md와 거기 적힌 "먼저 읽을 것"을 읽고 시작�
 - 설치 파일은 일회용 코드로만 받게 해. GitHub Release나 Actions 결과물에는 올리지 마.
 - 인증서와 비밀번호는 내가 직접 GitHub Secrets에 등록할게. 방법만 알려줘.
 - production 배포와 태그 생성 전에 staging 주소로 확인받아.
+- 랜딩 페이지는 병합하면 바로 공개되니 PR을 나누고, 맥 앱을 배포한 뒤에 병합하게 해줘.
 
 완료 기준을 직접 확인하고, CLAUDE.md의 종료 절차대로 PR까지 만들어줘. 언어별 스크린샷도 보여줘.
 ```
@@ -408,6 +409,21 @@ TetherCat SNN 작업이 중간에 끝났어. 이어서 완료해줘.
 docs/plan/sessions/SNN.md, 해당 브랜치의 git 기록과 아직 커밋하지 않은 변경, docs/plan/roadmap.md를 읽고 어디까지 됐는지 먼저 확인해.
 이미 된 것은 다시 만들지 말고, 완료 기준을 하나씩 실행해서 남은 것을 찾아 끝내줘.
 CLAUDE.md의 종료 절차대로 PR까지 만들어줘.
+```
+
+## 새 버전 배포
+
+규칙은 [release.md](../release.md)에 있습니다. `X.Y.Z`를 버전으로 바꾸고 두 번에 나눠 사용합니다. 버전을 모르겠으면 첫 번째에서 정해 달라고 합니다.
+
+```text
+TetherCat X.Y.Z 배포를 준비해줘. docs/release.md의 "앱 배포" 1번대로 해.
+지난 버전 뒤에 병합된 PR과 CHANGELOG.md의 "다음 버전"을 대조해서 빠진 내용이 없는지 확인하고 PR까지 만들어줘. 태그는 만들지 마.
+```
+
+PR을 병합한 뒤 사용합니다. 이 요청으로 production에 배포됩니다.
+
+```text
+TetherCat X.Y.Z를 배포해줘. docs/release.md의 "앱 배포" 2번부터 4번까지 진행하고, 확인한 것과 내가 할 일을 알려줘.
 ```
 
 ## PR 검토
