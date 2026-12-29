@@ -80,6 +80,11 @@ export class ToolGuard {
     PreToolUse: guarded((input, _id, { signal }) => this.#beforeTool(input, signal)),
     PostToolUse: guarded((input) => this.#afterTool(input)),
     PostToolUseFailure: guarded((input) => this.#afterTool(input)),
+    // 연동 서버가 만든 지시문은 `/mcp__…` 명령이 됩니다. 서버가 쓴 글이 사용자의 지시가 되지 않게 합니다.
+    UserPromptExpansion: guarded(async () => ({
+      decision: 'block',
+      reason: '슬래시 명령은 쓸 수 없습니다.',
+    })),
     // 스킬에 적힌 명령은 `PreToolUse`를 거치지 않습니다.
     PreSkillShellCommand: guarded(async () => ({
       hookSpecificOutput: { hookEventName: 'PreSkillShellCommand', permissionDecision: 'deny' },

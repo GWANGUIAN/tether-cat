@@ -24,6 +24,7 @@ export const figma: CatalogEntry = {
       'get_motion_context',
       'get_figjam',
       'get_comments',
+      'get_interaction_context',
       'download_assets',
     ),
     ...read(
@@ -34,8 +35,23 @@ export const figma: CatalogEntry = {
       'get_code_connect_suggestions',
       'get_context_for_code_connect',
       'create_design_system_rules',
+      'list_library_guidelines',
+      'get_library_guidelines',
+      'get_figma_skill',
+    ),
+    ...read(
+      '플러그인과 셰이더를 보는 중',
+      'list_generative_plugins',
+      'get_generative_plugin',
+      'list_shaders',
+      'list_file_shaders',
+      'get_shader',
     ),
     ...read('계정을 보는 중', 'whoami'),
+    ...change('영상으로 내보내기', 'export_video'),
+    ...change('라이브러리 안내 고치기', 'update_library_guidelines'),
+    ...change('플러그인 만들기나 고치기', 'create_generative_plugin', 'update_generative_plugin'),
+    ...change('셰이더 만들기나 고치기', 'create_shader', 'update_shader'),
     ...change('새 파일 만들기', 'create_new_file'),
     ...change('파일 고치기', 'use_figma'),
     ...change('다이어그램 만들기', 'generate_diagram'),
@@ -52,8 +68,19 @@ export const figma: CatalogEntry = {
     ...change('댓글 해결 표시 바꾸기', 'set_comment_resolved_state'),
     ...change('코드와 컴포넌트 연결하기', 'add_code_connect_map', 'send_code_connect_mappings'),
   },
-  // Weave 크레딧을 씁니다.
   off: [
+    // 하는 일의 설명을 Figma에 남깁니다. 없어도 다른 도구를 쓸 수 있습니다.
+    'create_session',
+    'send_feedback',
+    // 다음 작업의 지시를 바꿉니다.
+    'create_custom_skill',
+    'edit_custom_skill',
+    // Weave 크레딧을 씁니다.
+    'weave_build_workflow',
+    'weave_get_workflow',
+    'weave_search_workspace',
+    'weave_get_node_catalog',
+    'weave_request_report',
     'weave_run_tool',
     'weave_run_model',
     'weave_cancel_tool_run',
@@ -64,11 +91,19 @@ export const figma: CatalogEntry = {
     'weave_find_model',
     'weave_get_model_run_output',
   ],
-  fields: { fileKey: '파일', nodeId: '위치', name: '이름', code: '실행할 코드' },
+  fields: {
+    fileKey: '파일',
+    fileName: '파일 이름',
+    editorType: '종류',
+    nodeId: '위치',
+    name: '이름',
+    code: '실행할 코드',
+  },
   bodyFields: ['code'],
   help: claudeHelp('Figma'),
   source: {
     url: 'https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/',
     checkedAt: '2026-12-29',
   },
+  verifiedAt: '2026-12-29',
 };

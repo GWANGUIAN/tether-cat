@@ -15,6 +15,7 @@
 | 경로 앞뒤의 공백 | SDK가 **잘라 내고 읽어** 폴더 밖이 열림. S10까지 있던 구멍 | 모호한 경로를 거부하고, 확인한 실제 경로로 입력을 바꿔 실행 |
 | `a.txt::$DATA`, `~`, `/C/...` | 다른 위치나 숨은 내용으로 열림 | 위와 같음 |
 | `/security-review` 같은 슬래시 명령 | 적힌 셸 명령이 `PreToolUse`와 `canUseTool` **없이 실행됨** | `disable-slash-commands`, 시작할 때 명령 목록이 비었는지 확인, `PreSkillShellCommand` 거부 |
+| claude.ai 연동 서버의 지시문(MCP prompt) | `disable-slash-commands`를 켜도 `/mcp__…` 명령으로 등록되고, 부르면 **서버가 쓴 글이 사용자의 지시로 들어감**(Notion, Figma, Vercel에서 확인) | 고른 연동의 이름만 명령 목록에 허용하고, `UserPromptExpansion` 훅에서 펼치기를 모두 막음 |
 | 훅이 허용한 `.git`, `.claude` 편집 | `canUseTool`을 한 번 더 부름 | 훅에서 허용한 호출과 입력이 같을 때만 통과 |
 | 승인을 기다리는 동안 파일이 바뀜 | `Edit`은 바뀐 파일에 그대로 적용됨 | 승인 뒤 경로와 내용을 다시 비교 |
 | 기다리는 중 중단한 뒤 늦게 허용 | 실행하지 않음 | 승인도 함께 닫음 |

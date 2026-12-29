@@ -404,6 +404,27 @@ function createGuard(
 const decision = (permissionDecision: string) => ({ hookSpecificOutput: { permissionDecision } });
 
 describe('관문', () => {
+  it('연동 서버가 만든 지시문을 사용자의 지시로 펼치지 않습니다', async () => {
+    const { guard } = createGuard();
+    const hook = guard.hooks.UserPromptExpansion?.[0];
+    expect(hook?.onFailure).toBe('block');
+    const result = await hook?.hooks[0]?.(
+      {
+        session_id: 's',
+        transcript_path: '',
+        cwd: '',
+        hook_event_name: 'UserPromptExpansion',
+        expansion_type: 'mcp_prompt',
+        command_name: 'mcp__notion__make-this-a-notion-page',
+        command_args: '',
+        prompt: '/mcp__notion__make-this-a-notion-page',
+      },
+      undefined,
+      { signal: new AbortController().signal },
+    );
+    expect(result).toMatchObject({ decision: 'block' });
+  });
+
   it('모르는 도구는 이름이 그럴듯해도, 하위 에이전트가 불러도 매번 묻습니다', async () => {
     const { asked, call, refused } = createGuard();
     const names = ['Agent', 'WebFetch', 'mcp__other__read', 'constructor', '__proto__', 'read'];
