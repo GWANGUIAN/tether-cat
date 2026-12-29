@@ -31,4 +31,5 @@ export const vercel: CatalogEntry = {
     url: 'https://vercel.com/docs/agent-resources/vercel-mcp/tools',
     checkedAt: '2026-12-29',
   },
+  verifiedAt: '2026-12-29',
 };

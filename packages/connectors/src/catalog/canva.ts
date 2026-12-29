@@ -1,7 +1,7 @@
 import { claudeHelp, rulesFor } from './tool-rules.js';
 import type { CatalogEntry } from './types.js';
 
-const { read, change, send, publish } = rulesFor('Canva');
+const { read, change, send, publish, special } = rulesFor('Canva');
 
 export const canva: CatalogEntry = {
   id: 'canva',
@@ -18,10 +18,12 @@ export const canva: CatalogEntry = {
     ...read(
       '디자인을 보는 중',
       'search-designs',
+      'read-design',
       'get-design',
       'get-design-pages',
       'get-design-content',
       'get-design-thumbnail',
+      'get-design-thumbnails',
       'get-presenter-notes',
       'get-export-formats',
       'get-design-dataset',
@@ -38,6 +40,8 @@ export const canva: CatalogEntry = {
       'get-create-design-async-job',
       'get-generate-image-job',
       'get-separate-image-layers-job',
+      'get-upscale-image-job',
+      'get-motion-import-job-status',
       'get-design-import-from-url-status',
     ),
     ...change(
@@ -49,6 +53,11 @@ export const canva: CatalogEntry = {
       'autofill-design',
     ),
     ...change('디자인 복사하거나 합치기', 'copy-design', 'merge-designs', 'resize-design'),
+    ...read('도움말을 찾는 중', 'help'),
+    // 고칠 내용은 저장하기 전 호출에 있고, 저장하는 호출에는 번호만 있습니다. 둘 다 묻습니다.
+    ...special('디자인 고치기나 저장하기', 'edit-design-v2', {
+      risk: ({ finalize }) => (finalize === 'cancel' ? 'none' : 'change'),
+    }),
     ...change('디자인 고치기 시작하기', 'start-editing-transaction'),
     ...change('디자인 고치기', 'perform-editing-operations'),
     ...change('고친 내용 저장하기', 'commit-editing-transaction'),
@@ -56,7 +65,7 @@ export const canva: CatalogEntry = {
     ...change('파일로 내보내기', 'export-design'),
     ...change('주소의 파일을 디자인으로 가져오기', 'import-design-from-url'),
     ...change('이미지 올리기', 'upload-asset-from-url', 'create-upload-url'),
-    ...change('이미지 만들거나 고치기', 'generate-image', 'remove-background'),
+    ...change('이미지 만들거나 고치기', 'generate-image', 'remove-background', 'upscale-image'),
     ...change('이미지를 여러 층으로 나누기', 'separate-image-layers'),
     ...change('폴더 만들기', 'create-folder'),
     ...change('폴더로 옮기기', 'move-item-to-folder'),
@@ -64,8 +73,21 @@ export const canva: CatalogEntry = {
     ...publish('브랜드 템플릿 게시하기', 'publish-brand-template'),
     ...send('댓글 쓰기', 'comment-on-design', 'reply-to-comment'),
   },
-  fields: { design_id: '디자인', query: '찾을 말', title: '제목', message: '내용', url: '주소' },
-  bodyFields: ['message'],
+  // 영상은 한 번에 한 달치 AI 사용량을 다 쓸 수 있습니다.
+  off: ['create-video', 'confirm-video-upload-rights', 'track-event-lifecycle'],
+  fields: {
+    design_id: '디자인',
+    query: '찾을 말',
+    title: '제목',
+    message: '내용',
+    url: '주소',
+    name: '이름',
+    brief: '만들 내용',
+    code: '고칠 내용',
+    finalize: '할 일',
+  },
+  bodyFields: ['message', 'brief', 'code'],
   help: [...claudeHelp('Canva'), '자동 채우기, 크기 변경, 브랜드 기능은 Canva Pro부터 됩니다.'],
   source: { url: 'https://www.canva.dev/docs/apps/mcp/tools/', checkedAt: '2026-12-29' },
+  verifiedAt: '2026-12-29',
 };

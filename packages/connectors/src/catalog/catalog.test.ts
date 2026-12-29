@@ -125,6 +125,10 @@ describe('계정과 결제에 영향을 주는 도구', () => {
     );
   });
 
+  it('실행할 SQL을 승인 화면에 보여 줄 수 없는 Supabase 노트북은 실행하지 않는다', () => {
+    expect(refused(supabase, 'run_notebook', { project_id: 'p', notebook_id: 'n' })).toBe(true);
+  });
+
   it('크레딧을 쓰는 Figma 도구는 승인 화면에 알린다', () => {
     expect(inspectCall(figma, 'generate_image', {}).title).toContain('크레딧');
   });
