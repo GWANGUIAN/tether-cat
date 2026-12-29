@@ -713,11 +713,6 @@ img {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid #cbd5e1;
-  border-radius: 50%;
-}
-.github:hover {
-  border-color: #94a3b8;
 }
 .lang,
 .github,
