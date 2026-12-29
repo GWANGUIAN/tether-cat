@@ -8,7 +8,8 @@ const root = resolve(import.meta.dirname, '..');
 
 function usesPlaywright(directory) {
   const manifest = JSON.parse(readFileSync(join(root, directory, 'package.json'), 'utf8'));
-  return 'playwright' in { ...manifest.dependencies, ...manifest.devDependencies };
+  const packages = { ...manifest.dependencies, ...manifest.devDependencies };
+  return 'playwright' in packages || 'playwright-core' in packages;
 }
 
 function needsChromium() {

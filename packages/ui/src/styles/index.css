@@ -5,4 +5,7 @@
 @import './base.css';
 @import './motion.css';
 
+/* 마우스와 키보드로 쓰는 앱은 `html`에 `data-density="compact"`를 넣습니다. 폰은 넣지 않습니다. */
+@custom-variant compact (&:where([data-density='compact'], [data-density='compact'] *));
+
 @source '../';

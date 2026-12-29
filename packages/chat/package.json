@@ -25,6 +25,7 @@
     "@tethercat/client": "workspace:*",
     "@tethercat/protocol": "workspace:*",
     "@tethercat/ui": "workspace:*",
+    "idb": "8.0.4",
     "zod": "catalog:"
   },
   "peerDependencies": {

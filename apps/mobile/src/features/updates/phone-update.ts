@@ -1,5 +1,5 @@
 import { errorMessage } from '@tethercat/chat';
-import { type ClientLink, Observable } from '@tethercat/client';
+import { Observable, type RelayFeatures } from '@tethercat/client';
 import { isNewerVersion } from '@tethercat/link';
 import type { Release } from '@tethercat/protocol/relay';
 import type { Updater } from '../../platform/index.js';
@@ -19,11 +19,11 @@ export class PhoneUpdate {
   readonly state = new Observable<UpdateState>({ status: 'idle' });
   readonly installedVersion = new Observable<string | undefined>(undefined);
   readonly #updater: Updater;
-  readonly #link: () => ClientLink['updates'] | undefined;
+  readonly #link: () => RelayFeatures['updates'] | undefined;
   #release: Release | undefined;
   #checkedAt = 0;
 
-  constructor(updater: Updater, link: () => ClientLink['updates'] | undefined) {
+  constructor(updater: Updater, link: () => RelayFeatures['updates'] | undefined) {
     this.#updater = updater;
     this.#link = link;
   }

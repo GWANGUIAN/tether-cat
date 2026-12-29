@@ -20,7 +20,7 @@ export function LiveStatus({ text }: { text: string | undefined }) {
     // 화면 낭독기에는 완성된 답변만 알립니다.
     <div>
       {isLate && isWaiting && (
-        <p className="motion-rise flex items-center gap-2.5 px-4 pt-4">
+        <p className="motion-rise flex items-center gap-2.5 px-4 pt-4 compact:mx-auto compact:w-full compact:max-w-190 compact:px-5">
           <MascotStatus state="thinking" size={40} />
           <span className="text-label text-text-muted">{text}</span>
         </p>

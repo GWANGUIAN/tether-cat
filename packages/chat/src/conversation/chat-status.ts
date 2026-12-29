@@ -1,6 +1,7 @@
 import type { ClientState, RoomView } from '@tethercat/client';
 import type { RoomState, RoomStatus, RoomSummary } from '@tethercat/protocol';
 import type { MascotState } from '@tethercat/ui';
+import type { ChatTexts } from '../chat-actions.js';
 import { isRunShown } from './rows.js';
 
 /** 방의 상태마다 고양이의 모습과 문구입니다. */
@@ -36,6 +37,7 @@ export function liveStatusText({
   view: { room, streaming },
   synced,
   isPaused,
+  texts,
 }: {
   status: RoomStatus;
   /** 보내는 중인 메시지가 있습니다. */
@@ -44,12 +46,11 @@ export function liveStatusText({
   synced: ClientState['synced'];
   /** PC가 새 작업을 받지 않습니다. */
   isPaused: boolean;
+  texts: Pick<ChatTexts, 'paused' | 'sending'>;
 }): string | undefined {
   if (!synced || streaming.length > 0) return undefined;
   if (status === 'queued') {
-    return isPaused
-      ? 'PC에서 새 작업 받지 않기를 켰어요. 끄면 바로 시작해요'
-      : '앞선 작업이 끝나기를 기다리고 있어요';
+    return isPaused ? texts.paused : '앞선 작업이 끝나기를 기다리고 있어요';
   }
   // 답할 수 있는 카드가 대화에 있습니다.
   if (status === 'waiting') return undefined;
@@ -58,5 +59,5 @@ export function liveStatusText({
     // 진행 카드가 지금 하는 일을 보여 줍니다.
     return run && isRunShown(run) ? undefined : '생각하고 있어요';
   }
-  return isSending ? 'PC에 전하고 있어요' : undefined;
+  return isSending ? texts.sending : undefined;
 }

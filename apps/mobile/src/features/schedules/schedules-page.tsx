@@ -1,4 +1,12 @@
 import { ArrowLeftIcon, PlusIcon } from '@phosphor-icons/react';
+import {
+  describeNext,
+  deviceTimeZone,
+  newDraft,
+  type ScheduleDraft,
+  ScheduleForm,
+  toDraft,
+} from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import { describeTiming, type ScheduleSummary } from '@tethercat/protocol';
 import {
@@ -15,11 +23,7 @@ import {
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { useSynced } from '../../lib/online.js';
-import { phoneTimeZone } from '../../lib/time-zone.js';
-import { newDraft, type ScheduleDraft, toDraft } from './schedule-draft.js';
-import { ScheduleForm } from './schedule-form.js';
 import { ScheduleSheet } from './schedule-sheet.js';
-import { describeNext } from './schedule-text.js';
 
 export interface SchedulesPageProps {
   client: SyncClient;
@@ -47,7 +51,7 @@ export function SchedulesPage({ client, onOpenRoom, onClose }: SchedulesPageProp
   );
   const create = () => {
     const now = Date.now();
-    setEditing({ draft: newDraft(now, phoneTimeZone()), isNew: true, openedAt: now });
+    setEditing({ draft: newDraft(now, deviceTimeZone()), isNew: true, openedAt: now });
   };
   const edit = (schedule: ScheduleSummary) => {
     const now = Date.now();
@@ -122,6 +126,7 @@ export function SchedulesPage({ client, onOpenRoom, onClose }: SchedulesPageProp
               workspaces={snapshot?.workspaces ?? []}
               connectors={snapshot?.connectors ?? []}
               isOnline={isOnline}
+              deviceName="이 폰"
               onSave={async (schedule) => {
                 await client.saveSchedule(schedule);
                 setEditing(undefined);

@@ -51,7 +51,7 @@ export interface ApprovalCardProps {
   onAllow: () => void;
   onDeny: () => void;
   /** 허용과 거절 말고 고를 수 있는 답입니다. */
-  actions?: readonly { label: string; onSelect: () => void }[];
+  actions?: readonly { label: string; allows?: boolean; onSelect: () => void }[];
   copy?: CopyAction | undefined;
   className?: string;
 }
@@ -102,7 +102,7 @@ export function ApprovalCard({
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
-              className="flex-1"
+              className="flex-1 compact:flex-none"
               loading={state === 'denying'}
               disabled={state === 'checking' || (isResponding && state !== 'denying')}
               onClick={onDeny}
@@ -111,19 +111,21 @@ export function ApprovalCard({
             </Button>
             <Button
               variant={tone === 'danger' ? 'danger' : 'primary'}
-              className="flex-1"
+              className="flex-1 compact:flex-none"
               loading={state === 'allowing'}
               disabled={state === 'checking' || (isResponding && state !== 'allowing')}
+              data-allows
               onClick={onAllow}
             >
               {labels.allow}
             </Button>
-            {actions.map(({ label, onSelect }) => (
+            {actions.map(({ label, allows, onSelect }) => (
               <Button
                 key={label}
                 variant="ghost"
-                className="w-full"
+                className="w-full compact:w-auto"
                 disabled={state !== 'pending'}
+                data-allows={allows}
                 onClick={onSelect}
               >
                 {label}

@@ -55,6 +55,7 @@ export function buildAppState(sources: StateSources): AppState {
       closeAction: settings.closeAction,
       launchAtLogin,
       keepAwakeForSchedules: settings.keepAwakeForSchedules,
+      notifications: settings.notifications,
       blockedSites: settings.blockedSites,
     },
     onboarding: onboardingStep(sources),

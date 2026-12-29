@@ -32,6 +32,7 @@ export function TabsTrigger({
         'focus-ring min-h-11 flex-1 rounded-control px-4.5 py-1.5 text-label font-semibold whitespace-nowrap text-text-muted transition-colors -outline-offset-2',
         'hover:text-text data-[state=active]:text-text data-[state=active]:[anchor-name:--active-tab]',
         'not-supports-[anchor-name:--a]:data-[state=active]:bg-raised not-supports-[anchor-name:--a]:data-[state=active]:shadow-thumb',
+        'compact:min-h-8 compact:px-3 compact:py-1',
         'disabled:cursor-not-allowed disabled:opacity-40',
         className,
       )}

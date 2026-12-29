@@ -14,11 +14,10 @@ export function FilePreview({ file, data }: { file: FileRef; data: Uint8Array<Ar
   return <NoPreview />;
 }
 
-const NoPreview = () => (
-  <p className="py-8 text-center text-label text-text-muted">
-    여기서는 미리 볼 수 없어요. 저장하거나 다른 앱으로 공유해 주세요.
-  </p>
-);
+function NoPreview() {
+  const { texts } = useChatActions();
+  return <p className="py-8 text-center text-label text-text-muted">{texts.noPreview}</p>;
+}
 
 function ImagePreview({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuffer> }) {
   const [isBroken, setIsBroken] = useState(false);

@@ -22,6 +22,7 @@ type Settings = AppState['settings'];
 type Changes = Partial<Pick<Settings, 'theme' | 'closeAction'>> & {
   launchAtLogin?: boolean;
   keepAwakeForSchedules?: boolean;
+  notifications?: boolean;
 };
 
 const themeOptions = (systemTheme: string) =>
@@ -38,7 +39,8 @@ const closeOptions = [
 ] satisfies { value: Settings['closeAction']; label: string }[];
 
 export function SettingsPage({ state }: { state: AppState }) {
-  const { theme, closeAction, launchAtLogin, keepAwakeForSchedules } = state.settings;
+  const { theme, closeAction, launchAtLogin, keepAwakeForSchedules, notifications } =
+    state.settings;
   const words = platformWords[state.app.platform];
   const themes = themeOptions(words.systemTheme);
   const update = useAction((changes: Changes) => unwrap(desktop.updateSettings(changes)));
@@ -78,6 +80,12 @@ export function SettingsPage({ state }: { state: AppState }) {
           checked={launchAtLogin === true}
           disabled={launchAtLogin === null}
           onCheckedChange={(checked) => update.run({ launchAtLogin: checked })}
+        />
+        <Switch
+          label="이 PC에 알림 보내기"
+          description="창을 보고 있지 않을 때 확인할 일과 끝난 작업을 알립니다. 대화 내용은 넣지 않습니다. 폰의 알림은 폰에서 정합니다."
+          checked={notifications}
+          onCheckedChange={(checked) => update.run({ notifications: checked })}
         />
         <Switch
           label="예약을 위해 절전하지 않기"

@@ -31,7 +31,7 @@ apps/
       shell/       창, 트레이, 폴더 선택처럼 Electron과 닿는 부분
     shared/        IPC 규격(zod)과 화면 상태. main과 renderer가 함께 씀
     preload/       필요한 함수만 노출
-    renderer/      features/{onboarding,status,devices,workspaces,connectors,settings}
+    renderer/      features/{chat,rooms,search,onboarding,status,devices,workspaces,connectors,schedules,templates,settings}
   mobile/src/
     app/           라우팅, 화면 틀
     features/      {pairing,rooms,chat,approval,browser,connectors,schedules,templates,settings}
@@ -208,13 +208,13 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 |---|---|---|
 | 저장 | 하지 않음 | PC에만 암호화해 저장. 폰에는 저장하지 않음 |
 | Claude에 전달 | 하지 않음 | 웹 양식은 PC가 직접 입력해 전달하지 않음. 글에 필요할 때만 해당 항목을 전달 |
-| 승인 | 매번 폰에서 입력 | 처음 쓰는 사이트, 제출할 때, 주소·검색어·명령·연동 입력에 값이 들어 있을 때 |
+| 승인 | 매번 폰이나 PC 앱에서 입력 | 처음 쓰는 사이트, 제출할 때, 주소·검색어·명령·연동 입력에 값이 들어 있을 때 |
 
 규칙은 `core`의 `my-info/`와 `ActiveRun`에, 웹 양식을 채우는 도구는 `packages/browser/src/my-info/`에 있습니다. 막지 못하는 경우는 [ADR 0014](../adr/0014-my-info.md)에 적었습니다.
 
 **macOS (S21):** 화면과 `core`는 Windows와 함께 쓰고, 운영체제마다 다른 부분만 `apps/desktop/src/main/platform/`에서 나눕니다. `core`는 운영체제의 이름을 모르고 경로 규칙(`PathRules`)과 막을 폴더(`ProtectedFolders`)만 받습니다. 비밀 값은 키체인으로 보호하고, 키체인이 막히면 저장하지 않고 등록 전체를 멈춥니다. 이유와 남는 위험은 [ADR 0022](../adr/0022-macos.md)에 있습니다.
 
-**PC에서 승인 (S23):** PC 앱의 승인도 폰과 같은 `core`의 길을 지나며, 먼저 온 답만 적용합니다. 에이전트가 일하는 PC에서 승인하는 것이므로, 승인한 명령이 화면을 조작해 다음 승인을 대신 누를 위험을 따로 확인합니다.
+**PC에서 승인 (S23):** PC 앱의 승인도 폰과 같은 `core`의 길을 지나며, 먼저 온 답만 적용합니다. 실수로 허용하지 않게 Enter, 방금 나타난 카드, 창으로 막 돌아온 클릭을 받지 않습니다. 이미 승인한 명령이 화면을 조작해 다음 승인을 누르는 것은 막지 못합니다. 이유는 [ADR 0024](../adr/0024-desktop-chat.md)에 있습니다.
 
 **배포와 업데이트 (S18):** 설치 파일은 비공개 R2에 두고 중계 서버가 전달합니다. 최신 버전은 설치 페이지에서 누구나 받습니다([ADR 0021](../adr/0021-public-installers.md)). 앱은 별도 키로 서명한 버전 정보와 해시를 확인한 뒤에만 설치합니다. 안드로이드 첫 설치는 PC 앱이 만든 일회용 링크로도 합니다. 맥은 인증서가 없어 앱이 DMG를 열어 주고 사용자가 바꿉니다([ADR 0023](../adr/0023-macos-release.md)). 이유와 남는 위험은 [ADR 0019](../adr/0019-release-and-update.md)에 있습니다.
 
@@ -222,7 +222,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 
 ## PC 채팅
 
-S22b에서 폰의 채팅 화면 중 함께 쓸 부분을 `packages/chat`으로 나누고, S23에서 PC 앱에 채팅을 더합니다. 폰과 PC는 같은 화면 코드와 `SyncClient`를 쓰고, 연결만 다릅니다.
+폰과 PC는 같은 화면 코드와 `SyncClient`를 쓰고, 연결만 다릅니다.
 
 ```
 폰 화면 ┐                       ┌ PhoneLink → 중계 서버 → PcLink ┐
@@ -232,7 +232,7 @@ PC 화면 ┘                       └ IPC용 ClientLink ───────�
 
 - **`packages/chat`:** 메시지 목록, 카드, 승인처럼 양쪽이 함께 쓰는 React 화면입니다. `protocol`, `client`, `ui`에만 의존하고 Capacitor와 Electron을 모릅니다. 링크 열기, 복사, 파일 열기는 앱이 넘깁니다. 시트, 옆 패널, 뒤로 가기, 단축키처럼 조작이 다른 것은 각 앱에 둡니다. 나누는 기준은 [S22b](sessions/S22b.md#나누는-기준)에 있습니다.
 - **중계 서버를 거치지 않음:** PC 화면은 main과 IPC로 바로 이어져 인터넷이 끊겨도 대화를 볼 수 있습니다.
-- **다시 저장하지 않음:** 원본이 같은 PC의 SQLite에 있으므로 PC 화면은 대화를 캐시하지 않습니다. 작성 중인 글과 읽은 위치만 보관합니다.
+- **다시 저장하지 않음:** 원본이 같은 PC의 SQLite에 있으므로 PC 화면은 대화를 캐시하지 않습니다. 작성 중인 글, 미전송함, 읽은 위치만 보관합니다.
 
 ## 도메인과 아이폰 웹 앱
 

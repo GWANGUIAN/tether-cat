@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
 import { BytesImage } from '../files/bytes-image.js';
+import { usePageVisible } from '../page-visible.js';
 
 /** 이 탭을 보고 있는 동안만 PC의 브라우저 화면을 받습니다. 보기만 하고 조작하지 않습니다. */
 export function BrowserView({ isRunning, isOnline }: { isRunning: boolean; isOnline: boolean }) {
-  const { client, roomId } = useChatActions();
+  const { client, roomId, texts } = useChatActions();
   const [frame, setFrame] = useState<Uint8Array<ArrayBuffer>>();
-  const isVisible = useIsAppVisible();
+  const isVisible = usePageVisible();
   const isWatching = isRunning && isVisible;
   useEffect(() => {
     if (!isWatching) return undefined;
@@ -15,7 +16,7 @@ export function BrowserView({ isRunning, isOnline }: { isRunning: boolean; isOnl
 
   if (!isRunning) return <Notice>작업이 끝나 화면을 닫았어요.</Notice>;
   if (!frame) {
-    return <Notice>{isOnline ? '화면을 기다리는 중이에요.' : 'PC와 연결되면 보여 드려요.'}</Notice>;
+    return <Notice>{isOnline ? '화면을 기다리는 중이에요.' : texts.watchLater}</Notice>;
   }
   return (
     <figure className="flex flex-col gap-2">
@@ -37,14 +38,3 @@ export function BrowserView({ isRunning, isOnline }: { isRunning: boolean; isOnl
 const Notice = ({ children }: { children: string }) => (
   <p className="py-6 text-center text-label text-text-muted">{children}</p>
 );
-
-/** 다른 앱으로 넘어가 있는 동안에는 받지 않습니다. */
-function useIsAppVisible(): boolean {
-  const [isVisible, setIsVisible] = useState(() => !document.hidden);
-  useEffect(() => {
-    const update = () => setIsVisible(!document.hidden);
-    document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
-  }, []);
-  return isVisible;
-}

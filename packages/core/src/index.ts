@@ -33,10 +33,10 @@ export {
   type PhoneNotification,
 } from './notifications/notifier.js';
 export {
-  createPhoneRequests,
-  type ExecutablePhoneRequest,
-  type PhoneRequestsOptions,
-} from './phone/phone-requests.js';
+  createChatRequests,
+  type ExecutableChatRequest,
+  type ChatRequestsOptions,
+} from './chat/chat-requests.js';
 export {
   findMyInfo,
   type MyInfoPattern,

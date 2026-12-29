@@ -74,6 +74,12 @@ importers:
       '@tethercat/browser':
         specifier: workspace:*
         version: link:../../packages/browser
+      '@tethercat/chat':
+        specifier: workspace:*
+        version: link:../../packages/chat
+      '@tethercat/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@tethercat/connectors':
         specifier: workspace:*
         version: link:../../packages/connectors
@@ -464,6 +470,9 @@ importers:
       '@tethercat/ui':
         specifier: workspace:*
         version: link:../ui
+      idb:
+        specifier: 8.0.4
+        version: 8.0.4
       zod:
         specifier: 'catalog:'
         version: 4.6.7

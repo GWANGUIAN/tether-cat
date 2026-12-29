@@ -1,4 +1,5 @@
 import { type AppError, AppErrorException, type ErrorCode } from '@tethercat/protocol';
+import type { ChatActions } from './chat-actions.js';
 
 export function errorMessage(error: unknown): string {
   return error instanceof AppErrorException
@@ -26,7 +27,11 @@ const nextSteps: Record<Exclude<ErrorCode, 'CLAUDE_LOGIN_REQUIRED'>, string> = {
 };
 
 /** 오류마다 사용자가 다음에 할 일입니다. 오류의 원인은 `AppError.message`에 있습니다. */
-export const nextStep = ({ code }: Pick<AppError, 'code'>, appName: string): string =>
-  code === 'CLAUDE_LOGIN_REQUIRED'
+export const nextStep = (
+  { code }: Pick<AppError, 'code'>,
+  { appName, texts }: Pick<ChatActions, 'appName' | 'texts'>,
+): string =>
+  texts.nextSteps?.[code] ??
+  (code === 'CLAUDE_LOGIN_REQUIRED'
     ? `PC의 ${appName}에서 Claude에 로그인한 뒤 다시 시도해 주세요.`
-    : nextSteps[code];
+    : nextSteps[code]);

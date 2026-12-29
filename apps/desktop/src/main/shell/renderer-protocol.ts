@@ -20,7 +20,8 @@ const contentSecurityPolicy = [
   "script-src 'self'",
   // Radix가 위치를 style 속성으로 정합니다.
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  // 채팅의 그림은 받은 바이트로 만든 주소(`blob:`)로 보여 줍니다.
+  "img-src 'self' data: blob:",
   "font-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",

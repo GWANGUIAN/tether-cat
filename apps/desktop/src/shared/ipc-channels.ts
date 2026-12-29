@@ -36,13 +36,18 @@ const methods: Record<IpcMethod, true> = {
   checkForUpdate: true,
   downloadUpdate: true,
   installUpdate: true,
+  saveFile: true,
+  saveText: true,
+  revealSaved: true,
+  openLink: true,
   readLog: true,
   openLogFolder: true,
-  devChat: true,
 };
 
 export const ipcMethods = Object.keys(methods);
 export const channelOf = (method: string) => `tethercat:${method}`;
 export const STATE_CHANNEL = 'tethercat:state';
+/** 채팅의 메시지를 양쪽으로 나릅니다. 폰과 같은 형식을 인코딩한 바이트입니다. */
+export const CHAT_CHANNEL = 'tethercat:chat';
 /** main이 화면을 옮길 때 보냅니다. */
 export const NAVIGATE_CHANNEL = 'tethercat:navigate';

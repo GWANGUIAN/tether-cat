@@ -16,6 +16,7 @@ import { bootstrap } from '../src/main/bootstrap.js';
 import { DiagnosticLog } from '../src/main/diagnostic-log.js';
 import { dispatch } from '../src/main/ipc/dispatch.js';
 import { currentPlatform } from '../src/main/platform/index.js';
+import type { DesktopNotification } from '../src/main/shell/desktop-shell.js';
 import { type AppState, appStateSchema } from '../src/shared/app-state.js';
 import type { IpcMethod } from '../src/shared/ipc-contract.js';
 import { FakeEncryption } from './fake-encryption.js';
@@ -27,13 +28,12 @@ export const QR_TEXT = 'tethercat://pair?secret-for-test';
 
 export interface AppOptions {
   encryption?: FakeEncryption;
-  devTools?: boolean;
   /** 데이터 폴더의 이름입니다. 바꾸면 다른 PC에 설치한 것과 같습니다. */
   data?: string;
 }
 
 /** 밖의 것(Electron, 네트워크, Claude)만 가짜로 바꾼 PC 앱입니다. */
-function startApp(root: string, { encryption, devTools = true, data = 'data' }: AppOptions) {
+function startApp(root: string, { encryption, data = 'data' }: AppOptions) {
   const runner = new FakeAgentRunner();
   const browser = new FakeBrowser();
   const dataDir = join(root, data);
@@ -72,7 +72,18 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     downloadRequest: vi.fn<UpdateClient['downloadRequest']>(),
     createInstallLink: async () => ({ url: INSTALL_URL, expiresAt: 1 }),
   };
-  const picked: { path: string | undefined } = { path: undefined };
+  const picked: { path: string | undefined; saveTo: string | undefined } = {
+    path: undefined,
+    saveTo: undefined,
+  };
+  /** 저장할 곳을 물을 때 넘긴 파일 이름입니다. */
+  const saveNames: string[] = [];
+  const windowFocus = { isFocused: false };
+  /** 지금 떠 있는 Windows 알림입니다. */
+  const notifications: DesktopNotification[] = [];
+  /** 화면이 받는 채팅 메시지입니다. */
+  const chatPage: { receive: ((bytes: Uint8Array) => void) | undefined } = { receive: undefined };
+  const statePage: { receive: ((state: AppState) => void) | undefined } = { receive: undefined };
   const claude: { account: ClaudeAccount } = { account: { signedIn: false } };
   let launchAtLogin = false;
   const windowCalls: string[] = [];
@@ -87,6 +98,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     version: '0.0.0',
     platform: {
       ...currentPlatform,
+      computerName: () => '내 PC',
       // 업데이트는 배포한 설치 파일이 있는 Windows의 흐름으로 확인합니다.
       releaseFile: 'windows',
       // 맥은 임시 폴더도 막으므로 시험용 폴더만 막습니다.
@@ -95,7 +107,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
         system: [join(root, 'windows')],
       }),
     },
-    devTools,
+    isDevelopment: true,
     paths,
     log,
     claudeExecutable: 'unused',
@@ -103,8 +115,13 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     shell: {
       pickFolder: async () => picked.path,
       pickBackupTarget: async () => backupFile,
+      pickSaveTarget: async (name) => {
+        saveNames.push(name);
+        return picked.saveTo;
+      },
       pickBackup: async () => backupFile,
       openFolder: async () => {},
+      revealFile: (path) => void windowCalls.push(`reveal ${path}`),
       openFolderPermissions: async () => {},
       openUrl: async () => {},
       applyTheme: () => {},
@@ -121,12 +138,21 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
         if (awake.at(-1) !== enabled) awake.push(enabled);
       },
       hideWindow: () => void windowCalls.push('hide'),
+      isWindowFocused: () => windowFocus.isFocused,
+      notify: (notification) => {
+        notifications.push(notification);
+        return () => void notifications.splice(notifications.indexOf(notification), 1);
+      },
       notifyHidden: () => {},
       quit: () => {},
       restart: () => void windowCalls.push('restart'),
       installUpdate: (installer) => void windowCalls.push(`install ${installer}`),
     },
-    onState: (state) => states.push(state),
+    onState: (state) => {
+      states.push(state);
+      statePage.receive?.(state);
+    },
+    sendChat: (bytes) => chatPage.receive?.(bytes),
     overrides: {
       agentRunner: runner,
       browser: Object.assign(browser, { stop: async () => {} }),
@@ -208,13 +234,18 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     network,
     updateRequests: updates,
     picked,
+    saveNames,
+    windowFocus,
+    notifications,
+    chatPage,
+    statePage,
     claude,
     windowCalls,
     confirmed,
     awake,
     backupFile,
     invoke: (method: IpcMethod, input?: unknown) =>
-      dispatch(method, app.handlers[method], input, log),
+      dispatch(method, app.handlers[method], input, log).finally(app.stateChanged),
     state: async () => appStateSchema.parse(await app.handlers.getState(undefined)),
   };
 }

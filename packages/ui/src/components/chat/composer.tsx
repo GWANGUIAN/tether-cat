@@ -1,5 +1,6 @@
 import {
   ArrowUpIcon,
+  CaretUpIcon,
   CloudSlashIcon,
   FileIcon,
   InfoIcon,
@@ -10,8 +11,14 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { ContextMenu } from 'radix-ui';
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { cn } from '../../lib/cn.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../dropdown-menu.js';
 import { IconButton } from '../icon-button.js';
 import { menuItemClass, menuSurfaceClass } from '../menu-style.js';
 import { Spinner } from '../spinner.js';
@@ -32,6 +39,8 @@ export interface ComposerLabels {
   send: string;
   /** 실행 중에 길게 누르면 나오는 선택지입니다. 예: "지금 바로 반영" */
   sendNow: string;
+  /** 있으면 실행 중에 보내기 옆에 선택지를 여는 버튼이 보입니다. 길게 누르기 어려운 PC에서 씁니다. */
+  sendOptions?: string;
   stop: string;
   stopping: string;
   startVoice: string;
@@ -49,6 +58,8 @@ export interface ComposerProps {
   run?: { stopping: boolean; onStop: () => void; onSendNow: () => void } | undefined;
   attachments?: readonly ComposerAttachment[];
   onAttach?: () => void;
+  /** 있으면 첨부 버튼이 `onAttach` 대신 이 메뉴를 엽니다. `DropdownMenuItem`을 넣습니다. */
+  attachMenu?: ReactNode;
   onRemoveAttachment?: (id: string) => void;
   /** 음성 입력을 쓸 수 있을 때만 넣습니다. */
   voice?: { listening: boolean; onToggle: () => void } | undefined;
@@ -58,6 +69,10 @@ export interface ComposerProps {
   above?: ReactNode;
   /** 키보드가 있는 PC에서 Enter로 보냅니다. 폰에서는 Enter가 줄바꿈입니다. */
   sendOnEnter?: boolean;
+  /** 복사한 파일이나 화면을 붙여 넣으면 부릅니다. */
+  onPasteFiles?: (files: File[]) => void;
+  /** 입력창입니다. 앱이 초점을 옮길 때 씁니다. */
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
   className?: string;
 }
 
@@ -69,32 +84,38 @@ export function Composer({
   run,
   attachments = [],
   onAttach,
+  attachMenu,
   onRemoveAttachment,
   voice,
   hint,
   above,
   sendOnEnter = false,
+  onPasteFiles,
+  inputRef,
   className,
 }: ComposerProps) {
   const isPreparing = attachments.some((attachment) => attachment.loading);
   const hasContent = value.trim() !== '' || attachments.length > 0;
   const canSend = hasContent && !isPreparing;
 
-  const input = useRef<HTMLTextAreaElement>(null);
+  const ownRef = useRef<HTMLTextAreaElement>(null);
+  const input = inputRef ?? ownRef;
   useLayoutEffect(() => {
     const element = input.current;
     // 내용에 맞춰 늘어나는 CSS(field-sizing)를 모르는 아이폰에서는 높이를 직접 맞춥니다.
     if (element?.value !== value || CSS.supports('field-sizing', 'content')) return;
     element.style.height = 'auto';
     element.style.height = `${String(element.scrollHeight)}px`;
-  }, [value]);
+  }, [input, value]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!sendOnEnter || event.key !== 'Enter' || event.shiftKey) return;
     // 한글을 조합하는 중의 Enter는 글자를 확정할 뿐입니다. 229는 조합 중임을 알리는 옛 방식입니다.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    if (canSend) onSend();
+    if (!canSend) return;
+    if (run && (event.ctrlKey || event.metaKey)) run.onSendNow();
+    else onSend();
   };
 
   return (
@@ -123,7 +144,22 @@ export function Composer({
               onClick={onAttach}
             />
           )}
+          {attachMenu !== undefined && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  label={labels.attach}
+                  icon={<PaperclipIcon />}
+                  className="hover:bg-text/8"
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top">
+                {attachMenu}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <textarea
+            data-default-focus
             ref={input}
             rows={1}
             aria-label={labels.input}
@@ -133,10 +169,22 @@ export function Composer({
               onValueChange(event.target.value);
             }}
             onKeyDown={handleKeyDown}
+            onPaste={(event) => {
+              const files = [...event.clipboardData.files];
+              // 글과 함께 복사한 그림은 글로 붙여 넣습니다.
+              if (
+                !onPasteFiles ||
+                files.length === 0 ||
+                event.clipboardData.types.includes('text/plain')
+              )
+                return;
+              event.preventDefault();
+              onPasteFiles(files);
+            }}
             enterKeyHint={sendOnEnter ? 'send' : 'enter'}
             className={cn(
-              'field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[calc((44px-1lh)/2)] text-chat outline-none placeholder:text-text-muted',
-              !onAttach && 'pl-3.5',
+              'field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[calc((44px-1lh)/2)] text-chat outline-none placeholder:text-text-muted compact:min-h-9 compact:py-[calc((36px-1lh)/2)]',
+              !onAttach && attachMenu === undefined && 'pl-3.5',
             )}
           />
           <MainButton
@@ -175,7 +223,28 @@ function MainButton({
     );
   }
   if (hasContent) {
-    return <SendButton canSend={canSend} onSend={onSend} run={run} labels={labels} />;
+    return (
+      <>
+        {run && labels.sendOptions !== undefined && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label={labels.sendOptions}
+                icon={<CaretUpIcon weight="bold" />}
+                className="hover:bg-text/8"
+                disabled={!canSend}
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top">
+              <DropdownMenuItem icon={<LightningIcon />} onSelect={run.onSendNow}>
+                {labels.sendNow}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        <SendButton canSend={canSend} onSend={onSend} run={run} labels={labels} />
+      </>
+    );
   }
   if (run) {
     return (

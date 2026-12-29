@@ -1,10 +1,9 @@
-import { errorMessage } from '@tethercat/chat';
+import { deviceTimeZone, errorMessage, exportFileName } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
 import { Banner, Button, Spinner, useToast } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { usePlatform } from '../../lib/platform-context.js';
-import { phoneTimeZone } from '../../lib/time-zone.js';
 
 export interface ExportFormProps {
   client: SyncClient;
@@ -26,7 +25,7 @@ export function ExportForm({ client, room, onDone }: ExportFormProps) {
 
   useEffect(() => {
     let isCurrent = true;
-    client.exportRoom(id, phoneTimeZone()).then(
+    client.exportRoom(id, deviceTimeZone()).then(
       (exported) => isCurrent && setText(exported.text),
       (reason: unknown) => isCurrent && setError(errorMessage(reason)),
     );
@@ -38,7 +37,7 @@ export function ExportForm({ client, room, onDone }: ExportFormProps) {
   const save = async (content: string) => {
     setIsSaving(true);
     const file = {
-      name: `${fileName(title)}.md`,
+      name: exportFileName(title),
       mime: 'text/markdown',
       data: new TextEncoder().encode(content),
     };
@@ -71,14 +70,4 @@ export function ExportForm({ client, room, onDone }: ExportFormProps) {
       )}
     </div>
   );
-}
-
-/** 파일 이름에 쓸 수 없는 글자를 뺍니다. */
-function fileName(title: string): string {
-  const name = title
-    .replaceAll(/[\p{Cc}\\/:*?"<>|]/gu, ' ')
-    .replaceAll(/\s+/gu, ' ')
-    .trim()
-    .replace(/^\.+/u, '');
-  return name.slice(0, 60).trim() || '대화';
 }

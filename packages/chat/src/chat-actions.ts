@@ -1,7 +1,7 @@
 import type { SyncClient } from '@tethercat/client';
-import type { FileRef } from '@tethercat/protocol';
+import type { ErrorCode, FileRef } from '@tethercat/protocol';
 import type { CopyAction } from '@tethercat/ui';
-import { type ComponentType, createContext, useContext } from 'react';
+import { type ComponentType, createContext, type ReactNode, useContext } from 'react';
 
 export type RunTab = 'process' | 'screen' | 'result' | 'changes';
 
@@ -9,6 +9,31 @@ export interface NoteInputProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (note: string) => void;
+}
+
+/** 폰과 PC에서 달라지는 문구입니다. */
+export interface ChatTexts {
+  /** 빈 새 채팅의 안내입니다. */
+  newChat: string;
+  /** 연결된 뒤에 할 수 있는 일의 안내입니다. */
+  loadLater: string;
+  answerLater: string;
+  inputLater: string;
+  watchLater: string;
+  /** 메시지를 보내는 중입니다. */
+  sending: string;
+  /** 새 작업 받지 않기를 켜 두어 기다리는 중입니다. */
+  paused: string;
+  /** 미리 볼 수 없는 파일입니다. */
+  noPreview: string;
+  /** 오류 뒤에 할 일 중 기본 문구가 맞지 않는 것만 바꿉니다. */
+  nextSteps?: Partial<Record<ErrorCode, string>>;
+}
+
+export interface ApprovalFrameProps {
+  /** 아직 답할 수 있습니다. */
+  isPending: boolean;
+  children: ReactNode;
 }
 
 /**
@@ -40,6 +65,9 @@ export interface ChatActions {
   openFile: (file: FileRef) => void;
   /** 작업 상세를 엽니다. */
   openRun: (runId: string, tab?: RunTab) => void;
+  texts: ChatTexts;
+  /** 실수로 승인하지 않게 승인 카드를 감쌉니다. 허용하는 버튼에는 `data-allows`가 있습니다. */
+  ApprovalFrame?: ComponentType<ApprovalFrameProps>;
   /** 승인을 거절하면서 대신 할 일을 적는 화면입니다. */
   NoteInput: ComponentType<NoteInputProps>;
 }

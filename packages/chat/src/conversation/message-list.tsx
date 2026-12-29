@@ -48,6 +48,7 @@ export const MessageList = memo(function MessageList(props: MessageListProps) {
     () => messages.filter(({ roomId }) => roomId === session.roomId),
     [messages, session.roomId],
   );
+  const { texts } = useChatActions();
   const isEmpty = view.room.items.length + view.streaming.length + outbox.length === 0;
   if (!isEmpty) {
     return <Conversation {...props} view={view} outbox={outbox} />;
@@ -59,13 +60,13 @@ export const MessageList = memo(function MessageList(props: MessageListProps) {
         <EmptyState
           image={<Mascot pose="sleeping" size={140} />}
           title="아직 받지 않은 대화예요"
-          description="PC와 연결되면 불러옵니다."
+          description={texts.loadLater}
         />
       ) : (
         <EmptyState
           image={<Mascot pose="hello" size={140} />}
           title="무엇을 도와드릴까요?"
-          description="폰에서 적으면 PC가 작업합니다."
+          description={texts.newChat}
         />
       )}
     </div>
@@ -90,7 +91,7 @@ function Conversation({
 }: ConversationProps) {
   const { roomId, opening } = session;
   const { room, hasOlder, streaming } = view;
-  const { keepsScrollPosition } = useChatActions();
+  const { keepsScrollPosition, texts } = useChatActions();
   const scroller = useRef<HTMLDivElement>(null);
   const [menuTarget, setMenuTarget] = useState<MessageTarget>();
   /** 방을 열 때 안 읽은 답변이 있었을 때만 표시합니다. 보고 있는 동안 온 답변에는 붙이지 않습니다. */
@@ -160,6 +161,7 @@ function Conversation({
     const canFork = row.kind === 'answer' && row.canFork && isOnline && !isActive;
     setMenuTarget({
       ...target,
+      position: { x: event.clientX, y: event.clientY },
       ...(resend && { resend }),
       ...(canFork && { forkFrom: row.key }),
     });
@@ -173,7 +175,7 @@ function Conversation({
         data-chat-scroller
         // 직접 자리를 지킬 때는 브라우저의 보정과 높이 추정을 꺼야 옮길 거리가 정확합니다.
         data-self-anchored={keepsScrollPosition ? undefined : ''}
-        className="group/chat flex h-full flex-col-reverse overflow-y-auto overscroll-contain pb-3 select-none data-self-anchored:[overflow-anchor:none]"
+        className="group/chat flex h-full flex-col-reverse overflow-y-auto overscroll-contain pb-3 select-none compact:pb-6 compact:select-text data-self-anchored:[overflow-anchor:none]"
         onContextMenu={openMenu}
       >
         <section aria-label="대화">
@@ -195,12 +197,17 @@ function Conversation({
               view,
               synced: isOnline,
               isPaused,
+              texts,
             })}
           />
         </section>
       </div>
       {isAway && pendingRequest && (
-        <Button size="sm" className="absolute bottom-4.5 left-4" onClick={showRequest}>
+        <Button
+          size="sm"
+          className="absolute bottom-4.5 left-4 compact:left-5"
+          onClick={showRequest}
+        >
           답을 기다리는 요청 보기
         </Button>
       )}
@@ -208,7 +215,7 @@ function Conversation({
         <ScrollToBottom
           label={newCount > 0 ? `맨 아래로, 새 메시지 ${newCount}개` : '맨 아래로'}
           count={newCount}
-          className="absolute right-4 bottom-3"
+          className="absolute right-4 bottom-3 compact:right-5"
           onClick={scrollToBottom}
         />
       )}
@@ -218,7 +225,7 @@ function Conversation({
   );
 }
 
-function toMenuTarget(row: Row): MessageTarget | undefined {
+function toMenuTarget(row: Row): Pick<MessageTarget, 'text' | 'isMarkdown'> | undefined {
   if (row.kind === 'card') return { text: row.card.fallbackText, isMarkdown: false };
   if (row.kind === 'user' || row.kind === 'answer') {
     return { text: row.text, isMarkdown: row.kind === 'answer' };
@@ -231,7 +238,7 @@ const firstSeq = (rows: readonly Row[]) => rows.find(({ seq }) => seq !== undefi
 /** 저장된 내용이 없는 방의 대화를 받는 동안 말풍선 모양의 자리를 보여 줍니다. */
 function LoadingMessages() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-hidden px-4 pb-3">
+    <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-hidden px-4 pb-3 compact:mx-auto compact:w-full compact:max-w-190 compact:px-5">
       <output className="sr-only">대화를 불러오는 중</output>
       {['w-3/5 self-end h-11', 'h-32', 'w-2/5 self-end h-11', 'h-20'].map((shape) => (
         <Skeleton key={shape} className={`rounded-card ${shape}`} />

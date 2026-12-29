@@ -4,6 +4,7 @@ import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 import { IconButton } from './icon-button.js';
 import { dialogPanelClass, scrimClass } from './overlay-style.js';
+import { useReturnFocus } from './use-return-focus.js';
 
 export const Dialog = Primitive.Root;
 export const DialogTrigger = Primitive.Trigger;
@@ -29,12 +30,14 @@ export function DialogContent({
   children,
   ...props
 }: DialogContentProps) {
+  const returnFocus = useReturnFocus();
   return (
     <Primitive.Portal>
       <Primitive.Overlay className={scrimClass}>
         <Primitive.Content
           className={cn(dialogPanelClass, 'max-w-md', className)}
           {...(description === undefined && { 'aria-describedby': undefined })}
+          {...returnFocus}
           {...props}
         >
           <header className="flex items-start gap-3 pt-5 pr-4 pl-6">

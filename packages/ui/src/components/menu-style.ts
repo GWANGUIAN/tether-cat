@@ -8,5 +8,6 @@ export const menuSurfaceClass = cn(
 export const menuItemClass = cn(
   'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-label outline-none select-none',
   'transition-colors duration-100 data-highlighted:bg-surface-strong',
+  'compact:min-h-9 compact:gap-2.5 compact:py-1.5',
   'data-disabled:cursor-not-allowed data-disabled:opacity-40',
 );

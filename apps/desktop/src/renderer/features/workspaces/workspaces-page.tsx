@@ -16,7 +16,7 @@ export function WorkspacesPage({ state: { app, workspaces } }: { state: AppState
         <EmptyState
           image={<Mascot pose="folder" size={140} />}
           title="추가한 폴더가 없어요"
-          description="폰에서 문서를 찾거나 정리하게 하려면 폴더를 추가해 주세요."
+          description="문서를 찾거나 정리하게 하려면 폴더를 추가해 주세요."
         />
       )}
       <AddWorkspaceButton app={app} />

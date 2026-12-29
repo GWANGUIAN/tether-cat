@@ -1,6 +1,6 @@
+import { openIdbLocalStore } from '@tethercat/chat';
 import type { LocalFile, Platform } from '../platform.js';
 import { copyText } from '../copy-text.js';
-import { openIdbLocalStore } from '../storage/idb-local-store.js';
 import { listenBackGesture } from './back-gesture.js';
 import { createKeyVault } from './key-vault.js';
 import { passkeyLock } from './passkey-lock.js';

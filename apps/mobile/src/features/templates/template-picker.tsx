@@ -1,7 +1,8 @@
+import { BlanksForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { fillTemplate, type Template, templateBlanks } from '@tethercat/protocol';
-import { Button, EmptyState, List, ListItem, Sheet, SheetContent, TextField } from '@tethercat/ui';
-import { type SubmitEvent, useState, useSyncExternalStore } from 'react';
+import { type Template, templateBlanks } from '@tethercat/protocol';
+import { EmptyState, List, ListItem, Sheet, SheetContent } from '@tethercat/ui';
+import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 
 export interface TemplatePickerProps {
@@ -55,30 +56,5 @@ export function TemplatePicker({ client, isOpen, onClose, onUse }: TemplatePicke
         )}
       </SheetContent>
     </Sheet>
-  );
-}
-
-function BlanksForm({ template, onFill }: { template: Template; onFill: (text: string) => void }) {
-  const [values, setValues] = useState<Record<string, string>>({});
-  const text = fillTemplate(template.text, values);
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    onFill(text);
-  };
-  return (
-    <form className="flex flex-col gap-4 pb-2" onSubmit={submit}>
-      {templateBlanks(template.text).map((name) => (
-        <TextField
-          key={name}
-          label={name}
-          value={values[name] ?? ''}
-          onChange={(event) => setValues({ ...values, [name]: event.target.value })}
-        />
-      ))}
-      <p className="squircle rounded-card bg-surface p-4 text-label whitespace-pre-wrap">{text}</p>
-      <Button type="submit" block>
-        입력창에 넣기
-      </Button>
-    </form>
   );
 }

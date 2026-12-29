@@ -100,13 +100,15 @@ export class FakePc {
       reconnectNow: () => {},
       request: async (request, schema) => schema.parse(await this.#execute(request)),
       readBlobChunk: (blobId, offset) => this.#readChunk(blobId, offset),
-      readPushSupport: async () => this.pushSupport,
-      setPushTarget: async (target) => {
-        this.pushTarget = target;
-      },
-      updates: {
-        readRelease: async () => this.release,
-        downloadRequest: (platform, version) => ({ url: `${platform}/${version}`, body: '{}' }),
+      relay: {
+        readPushSupport: async () => this.pushSupport,
+        setPushTarget: async (target) => {
+          this.pushTarget = target;
+        },
+        updates: {
+          readRelease: async () => this.release,
+          downloadRequest: (platform, version) => ({ url: `${platform}/${version}`, body: '{}' }),
+        },
       },
     };
   };

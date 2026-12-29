@@ -1,3 +1,4 @@
+import { openIdbLocalStore } from '@tethercat/chat';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { App } from '@capacitor/app';
 import {
@@ -17,7 +18,6 @@ import { androidNotifications } from './android-notifications.js';
 import { androidUpdater } from './android-updater.js';
 import { listenForShares } from './shared-content.js';
 import { stopLater } from './stop-later.js';
-import { openIdbLocalStore } from '../storage/idb-local-store.js';
 
 const PAIRING_KEY = 'pairing';
 

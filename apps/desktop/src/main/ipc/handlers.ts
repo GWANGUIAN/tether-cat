@@ -9,7 +9,7 @@ import { ipcContract, type IpcMethod } from '../../shared/ipc-contract.js';
 import type { BackupService } from '../backup/backup-service.js';
 import { describeCommand, splitCommand } from '../connectors/local-command.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
-import type { DevChat } from '../dev/dev-chat.js';
+import type { FileSaver } from '../files/file-saver.js';
 import type { RelayService } from '../relay/relay-service.js';
 import type { AppActions } from '../shell/app-actions.js';
 import type { DesktopShell } from '../shell/desktop-shell.js';
@@ -29,8 +29,8 @@ export interface IpcServices {
   shell: DesktopShell;
   actions: AppActions;
   readState: () => Promise<AppState>;
+  files: FileSaver;
   /** 설치한 앱에는 없습니다. */
-  devChat: DevChat | undefined;
 }
 
 /** 검증하지 않은 값을 받아, 검증한 입력으로 실행하고 검증한 결과를 돌려줍니다. */
@@ -64,7 +64,7 @@ export function createIpcHandlers({
   shell,
   actions,
   readState,
-  devChat,
+  files,
 }: IpcServices): Record<IpcMethod, IpcHandler> {
   return {
     getState: handle(ipcContract.getState, readState),
@@ -121,13 +121,14 @@ export function createIpcHandlers({
     }),
     updateSettings: handle(
       ipcContract.updateSettings,
-      ({ theme, closeAction, launchAtLogin, keepAwakeForSchedules }) => {
+      ({ theme, closeAction, launchAtLogin, keepAwakeForSchedules, notifications }) => {
         if (theme !== undefined) {
           store.settings.update({ theme });
           shell.applyTheme(theme);
         }
         if (closeAction !== undefined) store.settings.update({ closeAction });
         if (keepAwakeForSchedules !== undefined) store.settings.update({ keepAwakeForSchedules });
+        if (notifications !== undefined) store.settings.update({ notifications });
         if (launchAtLogin !== undefined) shell.setLaunchAtLogin(launchAtLogin);
         return undefined;
       },
@@ -203,15 +204,18 @@ export function createIpcHandlers({
     installUpdate: handle(ipcContract.installUpdate, async () => {
       await updates.install();
     }),
+    saveFile: handle(ipcContract.saveFile, ({ blobId, name }) => files.saveBlob(blobId, name)),
+    saveText: handle(ipcContract.saveText, ({ name, text }) => files.saveText(name, text)),
+    revealSaved: handle(ipcContract.revealSaved, ({ savedId }) => {
+      files.reveal(savedId);
+      return undefined;
+    }),
+    openLink: handle(ipcContract.openLink, async ({ url }) => {
+      await shell.openUrl(url);
+    }),
     readLog: handle(ipcContract.readLog, () => ({ lines: log.readRecent(LOG_LINES) })),
     openLogFolder: handle(ipcContract.openLogFolder, async () => {
       await shell.openFolder(log.dir);
-    }),
-    devChat: handle(ipcContract.devChat, (request) => {
-      if (devChat) return devChat.handle(request);
-      throw new AppErrorException(
-        createAppError('PERMISSION_DENIED', '개발 실행에서만 쓸 수 있습니다.'),
-      );
     }),
   };
 }

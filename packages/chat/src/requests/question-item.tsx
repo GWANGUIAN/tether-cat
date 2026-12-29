@@ -12,8 +12,7 @@ export interface QuestionItemProps extends Pick<RequestItem, 'outcome' | 'answer
   isOnline: boolean;
 }
 
-const statusTexts: Record<Exclude<QuestionState, 'pending'>, string> = {
-  checking: 'PC와 연결되면 답할 수 있어요',
+const statusTexts: Record<Exclude<QuestionState, 'pending' | 'checking'>, string> = {
   submitting: '답을 전하고 있어요',
   answered: '답했어요',
   cancelled: '답하지 않고 넘어갔어요',
@@ -22,7 +21,7 @@ const statusTexts: Record<Exclude<QuestionState, 'pending'>, string> = {
 
 /** 답하면 기다리던 작업이 그 자리에서 이어집니다. */
 export function QuestionItem({ request, outcome, answers, isOnline }: QuestionItemProps) {
-  const { client, report } = useChatActions();
+  const { client, report, texts } = useChatActions();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { questions, requestId, expiresAt } = request;
   const state = questionState(outcome, isOnline, isSubmitting);
@@ -35,11 +34,13 @@ export function QuestionItem({ request, outcome, answers, isOnline }: QuestionIt
       questions={questions}
       state={state}
       statusText={
-        state !== 'pending'
-          ? statusTexts[state]
-          : expiresAt === undefined
-            ? '답을 기다리고 있어요'
-            : `${formatTime(expiresAt)}까지 답할 수 있어요`
+        state === 'checking'
+          ? texts.answerLater
+          : state !== 'pending'
+            ? statusTexts[state]
+            : expiresAt === undefined
+              ? '답을 기다리고 있어요'
+              : `${formatTime(expiresAt)}까지 답할 수 있어요`
       }
       labels={questionLabels}
       answers={answers}

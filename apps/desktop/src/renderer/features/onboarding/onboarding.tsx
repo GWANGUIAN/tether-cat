@@ -21,7 +21,7 @@ const intro: Record<Step, { pose: MascotPose; title: string; description: string
   claude: {
     pose: 'thinking',
     title: 'Claude에 로그인해 주세요',
-    description: '폰에서 시킨 일은 이 PC에서 내 Claude 계정으로 처리합니다.',
+    description: '시킨 일은 이 PC에서 내 Claude 계정으로 처리합니다.',
   },
   workspace: {
     pose: 'folder',

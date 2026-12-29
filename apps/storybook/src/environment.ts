@@ -18,3 +18,8 @@ export const initialEnvironment = {
 
 /** 폰 화면 스토리를 Storybook에서 폰 크기로 엽니다. 검사할 때는 환경마다 정한 폭을 따릅니다. */
 export const phoneGlobals = testViewport === undefined ? { viewport: { value: 'phone' } } : {};
+
+/** PC 화면 스토리를 창 크기로 엽니다. 검사할 때는 기본 창과 가장 작은 창으로 나눠 봅니다. */
+export const windowGlobals = {
+  viewport: { value: testViewport === 'phoneSmall' ? 'windowSmall' : 'window' },
+};

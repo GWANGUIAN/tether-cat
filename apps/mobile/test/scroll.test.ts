@@ -67,9 +67,14 @@ describe('스크롤', () => {
     const { pc } = await openLongRoom(400);
     pc.holdHistory = true;
     for (let i = 0; i < 6; i++) {
-      scroller().scrollTop = -scroller().scrollHeight;
-      // 요청이 오기 전에 답을 풀면 그 요청은 계속 기다립니다.
-      await expect.poll(() => pc.isHoldingHistory).toBe(true);
+      // 요청이 오기 전에 답을 풀면 그 요청은 계속 기다립니다. 느린 CI에서는 올라간 뒤에 나머지 줄이 그려져
+      // 맨 위에서 멀어지므로, 요청이 올 때까지 다시 올라갑니다.
+      await expect
+        .poll(() => {
+          scroller().scrollTop = -scroller().scrollHeight;
+          return pc.isHoldingHistory;
+        })
+        .toBe(true);
       await settle();
       const [rowCount, row] = [rowTotal(), middleRow()];
       const { top } = row.getBoundingClientRect();

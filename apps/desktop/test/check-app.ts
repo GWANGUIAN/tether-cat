@@ -94,12 +94,26 @@ const text = (page: Page, value: string) =>
   page.getByText(value, { exact: true }).first().waitFor();
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: join(screenshots, `${name}.png`), animations: 'disabled' });
+/** 설정 창을 열어 메뉴에서 화면을 고릅니다. */
+async function openSettings(page: Page, name: string): Promise<void> {
+  const menu = page.getByRole('navigation', { name: '설정 메뉴' });
+  if (!(await menu.isVisible())) {
+    // 채팅 화면이 떠야 단축키를 받습니다.
+    await page.getByRole('textbox', { name: '메시지', exact: true }).waitFor();
+    await page.keyboard.press(isMac ? 'Meta+Comma' : 'Control+Comma');
+  }
+  await menu.getByRole('button', { name, exact: true }).click();
+}
+async function closeSettings(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '설정 닫기' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+}
 const step = (message: string) => console.log(`✔ ${message}`);
 
 /** 화면에 보인 코드와 QR로 가짜 폰을 연결하고 해제합니다. */
 async function checkPhones(page: Page): Promise<void> {
   const relayUrl = `ws://127.0.0.1:${String(RELAY_PORT)}`;
-  await page.getByRole('button', { name: '폰', exact: true }).click();
+  await openSettings(page, '폰');
   await text(page, '연결한 폰이 없어요');
   await shot(page, '4-devices-empty');
 
@@ -133,7 +147,7 @@ async function checkPhones(page: Page): Promise<void> {
   });
   await text(page, '연결했어요');
   await shot(page, '4-pairing-done');
-  await page.getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
   await text(page, '코드로 연결한 폰');
   step('화면의 코드와 확인 숫자로 폰을 연결합니다');
 
@@ -259,7 +273,7 @@ async function checkMacWindow(app: ElectronApplication, page: Page): Promise<voi
   await page.getByLabel('화면 테마').waitFor();
   await page.getByText('⌘Q', { exact: false }).waitFor();
   await shot(page, '3-mac-settings');
-  await page.getByRole('button', { name: '상태', exact: true }).click();
+  await closeSettings(page);
 
   await answerDialogs(app, 0);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
@@ -447,7 +461,7 @@ async function checkBackup(app: ElectronApplication, page: Page, file: string): 
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
   }, file);
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openSettings(page, '설정');
   await page.getByRole('button', { name: '만들기', exact: true }).click();
   await page.getByLabel('백업 암호', { exact: true }).fill(BACKUP_PASSWORD);
   await page.getByLabel('백업 암호 다시 입력').fill(BACKUP_PASSWORD);
@@ -469,7 +483,7 @@ async function checkRestore(file: string, message: string): Promise<void> {
   finishOnboarding(folder);
   ({ app, page } = await launch(folder));
   current = app;
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openSettings(page, '설정');
   await app.evaluate(({ app: electronApp, dialog }, path) => {
     dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
     // 다시 켜는 것은 이 검사가 합니다.
@@ -490,9 +504,11 @@ async function checkRestore(file: string, message: string): Promise<void> {
   await closed;
   ({ app, page } = await launch(folder));
   current = app;
+  await page.getByRole('heading', { name: '무엇을 도와드릴까요?' }).waitFor();
+  await openSettings(page, '상태');
   await text(page, '백업으로 되돌렸습니다');
   await shot(page, '7-restored');
-  await page.getByRole('button', { name: '폴더', exact: true }).click();
+  await openSettings(page, '폴더');
   await text(page, '세금');
   await app.close();
   current = undefined;
@@ -566,14 +582,20 @@ try {
 
   ({ app, page } = await launch());
   current = app;
+  await page.getByRole('heading', { name: '무엇을 도와드릴까요?' }).waitFor();
+  await text(page, 'Claude에 로그인해야 작업할 수 있어요');
+  await shot(page, '3-new-chat');
+  await openSettings(page, '상태');
   await text(page, '연결됨');
   await shot(page, '3-status');
+  await closeSettings(page);
   step('다시 켜면 저장된 기기 키로 연결합니다');
 
   if (isMac) await checkMacWindow(app, page);
   else await checkTitleBar(app, page);
   await checkChrome(app);
 
+  await openSettings(page, '상태');
   stopTree(relay);
   await text(page, '연결 끊김');
   await shot(page, '3-status-offline');
@@ -589,7 +611,7 @@ try {
     app.evaluate(({ dialog }, selected) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [selected] });
     }, path);
-  await page.getByRole('button', { name: '폴더', exact: true }).click();
+  await openSettings(page, '폴더');
   await shot(page, '4-workspaces-empty');
   await pick(folder);
   await page.getByRole('button', { name: '폴더 추가' }).click();
@@ -606,7 +628,7 @@ try {
   await page.getByRole('button', { name: '저장' }).click();
   await text(page, '세금');
 
-  await page.getByRole('button', { name: '연동', exact: true }).click();
+  await openSettings(page, '연동');
   await text(page, 'Gmail');
   await shot(page, '4-connectors');
   await page.getByRole('button', { name: /^Gmail/ }).click();
@@ -614,13 +636,13 @@ try {
   await page.getByRole('button', { name: '직접 로그인해서 연결 (준비 필요)' }).click();
   await page.getByLabel('클라이언트 ID').waitFor();
   await shot(page, '4-connector-detail');
-  await page.getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
   // 등록이 필요한 서비스가 여럿일 때 그 서비스의 양식이 떠야 합니다.
   await page.getByRole('button', { name: /^GitHub/ }).click();
   await page.getByRole('button', { name: '직접 로그인해서 연결 (준비 필요)' }).click();
   await page.getByText('New OAuth App', { exact: false }).waitFor();
   await shot(page, '4-connector-register');
-  await page.getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
   await page.getByRole('button', { name: '직접 추가' }).click();
   await page.getByLabel('이 PC에서 실행').click();
   await page.getByLabel('이름', { exact: true }).fill('내 도구');
@@ -630,12 +652,12 @@ try {
   await page.getByRole('button', { name: '추가', exact: true }).click();
   await page.waitForTimeout(300);
   assert.match(JSON.stringify(await shownDialogs(app)), /no-such-command/);
-  await page.getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
   await page.getByRole('tab', { name: '전체' }).click();
   assert.equal(await page.getByText('내 도구').count(), 0);
   step('연동 목록을 보여 주고, 로컬 명령은 PC에서 허용해야만 추가합니다');
 
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openSettings(page, '설정');
   await page.getByLabel('화면 테마').click();
   await page.getByRole('option', { name: '어둡게' }).click();
   await page.waitForFunction("matchMedia('(prefers-color-scheme: dark)').matches");
@@ -675,18 +697,21 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
   step('창의 크기, 위치, 최대화를 기억합니다');
   await page.waitForFunction("matchMedia('(prefers-color-scheme: dark)').matches");
-  await page.getByRole('button', { name: '폴더', exact: true }).click();
+  await openSettings(page, '폴더');
   await text(page, '세금');
   await text(page, '읽기 전용');
 
-  await page.getByRole('button', { name: '개발', exact: true }).click();
-  await page.getByRole('button', { name: '새 방', exact: true }).click();
+  await closeSettings(page);
   await watchSleep(app);
-  await page.getByLabel('메시지').fill('안녕하세요');
-  await page.getByRole('button', { name: '보내기', exact: true }).click();
-  await page.getByText(/^실패: .*로그인/).waitFor();
-  await shot(page, '6-dev-chat');
-  step('개발용 화면에서 작업을 시작하고, 로그인하지 않았으면 이유를 알립니다');
+  const input = page.getByRole('textbox', { name: '메시지', exact: true });
+  await input.fill('안녕하세요');
+  await input.press('Enter');
+  await page
+    .getByText(/로그인한 뒤 다시/)
+    .first()
+    .waitFor();
+  await shot(page, '6-chat');
+  step('새 채팅에서 작업을 시작하고, 로그인하지 않았으면 이유를 알립니다');
   await page.waitForTimeout(500);
   assert.deepEqual(await sleepChanges(app), ['prevent-app-suspension:true', 'stopped:false']);
   step('작업하는 동안에만 Electron이 PC의 절전을 막습니다');

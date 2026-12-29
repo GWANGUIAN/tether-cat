@@ -96,9 +96,9 @@ function RestoreNotice() {
     >
       <ul className="flex list-disc flex-col gap-1 pl-4">
         <li>폰 메뉴에서 폰을 다시 연결해 주세요.</li>
-        <li>내 정보는 백업에 없습니다. 폰의 설정에서 확인하고 다시 등록해 주세요.</li>
+        <li>내 정보는 백업에 없습니다. 내 정보 메뉴에서 다시 등록해 주세요.</li>
         <li>연동은 이 PC에 연결해 둔 것만 쓸 수 있습니다.</li>
-        <li>예약은 모두 꺼 두었습니다. 폰에서 확인하고 켜 주세요.</li>
+        <li>예약은 모두 꺼 두었습니다. 예약 메뉴에서 확인하고 켜 주세요.</li>
         <li>Claude는 되돌린 대화의 앞 내용을 기억하지 못합니다.</li>
       </ul>
     </Banner>
@@ -171,7 +171,7 @@ function LogoutButton() {
       </AlertDialogTrigger>
       <AlertDialogContent
         title="Claude에서 로그아웃할까요?"
-        description="다시 로그인할 때까지 폰에서 작업을 시킬 수 없습니다. 이 PC의 다른 Claude 앱에는 영향이 없습니다."
+        description="다시 로그인할 때까지 작업을 시킬 수 없습니다. 이 PC의 다른 Claude 앱에는 영향이 없습니다."
         cancelLabel="취소"
         actionLabel="로그아웃"
         onAction={logout.run}

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { app, dialog, powerMonitor, safeStorage } from 'electron';
 import { appNameFor } from '../shared/app-name.js';
-import { STATE_CHANNEL } from '../shared/ipc-channels.js';
+import { CHAT_CHANNEL, STATE_CHANNEL } from '../shared/ipc-channels.js';
 import { MigrationError, NewerDatabaseError } from './adapters/store-sqlite/database.js';
 import { RestoreError } from './backup/restore-backup.js';
 import { bootstrap, type DesktopApp } from './bootstrap.js';
@@ -60,6 +60,7 @@ async function run(log: DiagnosticLog): Promise<void> {
     look,
     stateFile: paths.windowState,
     onClose: () => perform(() => desktop.actions.close()),
+    onLoad: () => desktop.chat.reset(),
   });
   const shell = createElectronShell(appName(), window, look);
   /** 메뉴나 창에서 시킨 일입니다. 실패해도 앱은 계속 동작하고, 끝나면 상태를 다시 알립니다. */
@@ -74,7 +75,7 @@ async function run(log: DiagnosticLog): Promise<void> {
     assetsDir,
     look,
     actions: {
-      open: (page) => window.show(page),
+      open: (page) => window.show(page && { page }),
       openFolder: (path) => perform(() => shell.openFolder(path)),
       setPaused: (paused) => perform(() => desktop.rooms.setPaused(paused)),
       interruptAll: () => perform(() => desktop.actions.interruptAll()),
@@ -82,7 +83,7 @@ async function run(log: DiagnosticLog): Promise<void> {
       setLaunchAtLogin: (enabled) => perform(() => shell.setLaunchAtLogin(enabled)),
       openLogs: () => perform(() => shell.openFolder(log.dir)),
       checkForUpdate: () => {
-        window.show('settings');
+        window.show({ page: 'settings' });
         perform(() => desktop.updates.check());
       },
       restart: () => perform(() => desktop.actions.restart()),
@@ -90,14 +91,14 @@ async function run(log: DiagnosticLog): Promise<void> {
     },
   });
   look.installAppMenu(appName(), {
-    open: (page) => window.show(page),
+    open: (page) => window.show(page && { page }),
     quit: () => perform(() => desktop.actions.quit()),
   });
   const desktop = bootstrap({
     appName: appName(),
     version: app.getVersion(),
     platform: currentPlatform,
-    devTools: !app.isPackaged,
+    isDevelopment: !app.isPackaged,
     paths,
     log,
     claudeExecutable:
@@ -109,9 +110,10 @@ async function run(log: DiagnosticLog): Promise<void> {
       tray.update(state);
       window.send(STATE_CHANNEL, state);
     },
+    sendChat: (bytes) => window.send(CHAT_CHANNEL, bytes),
   });
   shell.applyTheme(desktop.store.settings.get().theme);
-  registerIpc(withStateUpdates(desktop), rendererUrl, log);
+  registerIpc(withStateUpdates(desktop), desktop.chat.receive, rendererUrl, log);
   stopBeforeQuit(desktop, log);
 
   app.on('second-instance', () => window.show());
@@ -139,10 +141,9 @@ function devSetting(name: string): string | undefined {
 
 function withStateUpdates({ handlers, stateChanged }: DesktopApp) {
   // 읽기만 하거나 화면이 계속 부르는 요청은 상태를 다시 알리지 않습니다.
-  const { getState, devChat, ...actions } = handlers;
+  const { getState, ...actions } = handlers;
   return {
     getState,
-    devChat,
     ...Object.fromEntries(
       Object.entries(actions).map(([method, handler]) => [
         method,

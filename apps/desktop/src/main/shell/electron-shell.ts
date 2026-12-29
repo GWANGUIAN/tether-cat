@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import {
   app,
   dialog,
@@ -19,6 +20,8 @@ export function createElectronShell(
   look: DesktopLook,
 ): DesktopShell {
   let keepAwakeId: number | undefined;
+  /** 참조가 없으면 메모리에서 지워져 눌러도 반응하지 않습니다. */
+  const shown = new Set<Notification>();
   /** 창이 보이면 그 위에, 트레이에만 있으면 따로 띄웁니다. */
   const ask = async (options: MessageBoxOptions): Promise<number> => {
     const window = mainWindow.current;
@@ -52,6 +55,17 @@ export function createElectronShell(
         : dialog.showSaveDialog(options));
       return canceled || filePath === '' ? undefined : filePath;
     },
+    pickSaveTarget: async (defaultName) => {
+      const options = {
+        title: '저장할 곳',
+        defaultPath: join(app.getPath('downloads'), defaultName),
+      };
+      const window = mainWindow.current;
+      const { canceled, filePath } = await (window
+        ? dialog.showSaveDialog(window, options)
+        : dialog.showSaveDialog(options));
+      return canceled || filePath === '' ? undefined : filePath;
+    },
     pickBackup: async () => {
       const options = {
         title: '되돌릴 백업 선택',
@@ -68,6 +82,7 @@ export function createElectronShell(
       const error = await shell.openPath(path);
       if (error) throw new Error('openPath failed');
     },
+    revealFile: (path) => shell.showItemInFolder(path),
     openFolderPermissions: () => look.openFolderPermissions(),
     openUrl: async (url) => {
       // 다른 프로그램을 실행하는 주소를 열지 않습니다.
@@ -107,6 +122,21 @@ export function createElectronShell(
       }
     },
     hideWindow: () => mainWindow.hide(),
+    isWindowFocused: () => mainWindow.current?.isFocused() ?? false,
+    notify: ({ title, body, opens }) => {
+      const notification = new Notification({ title, body });
+      const forget = () => shown.delete(notification);
+      notification.on('click', () => {
+        forget();
+        mainWindow.show(opens);
+      });
+      notification.on('close', forget);
+      shown.add(notification);
+      notification.show();
+      return () => {
+        if (forget()) notification.close();
+      };
+    },
     notifyHidden: () =>
       new Notification({
         title: `${appName}은 계속 실행 중이에요`,

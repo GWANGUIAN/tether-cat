@@ -17,7 +17,7 @@ import { LinkSecurityError } from '../security-error.js';
 import type { ConnectTransport } from '../transport.js';
 import { reconnectHelloSchema } from './handshake-messages.js';
 import type { PcLinkHandler } from './pc-link-handler.js';
-import { PhoneSession } from './phone-session.js';
+import { ClientSession } from './client-session.js';
 import { ReconnectingTransport } from './reconnecting-transport.js';
 import { RequestExecutor } from './request-executor.js';
 import type { RequestLedger } from './request-ledger.js';
@@ -42,7 +42,8 @@ export interface PcLinkOptions extends Pick<PcPairingOptions, 'confirmDigits' | 
 }
 
 interface SessionEntry {
-  session: PhoneSession;
+  session: ClientSession;
+  channel: SecureChannel;
   /** 폰이 새 키로 보낸 메시지를 확인했는지. 녹음한 첫 메시지로는 여기까지 올 수 없습니다. */
   confirmed: boolean;
   cancelTimer: () => void;
@@ -103,7 +104,7 @@ export class PcLink {
   }
 
   isPhoneOnline(deviceId: string): boolean {
-    return this.#confirmed().some((entry) => entry.session.phone.deviceId === deviceId);
+    return this.#confirmed().some((entry) => entry.session.deviceId === deviceId);
   }
 
   /** 이벤트를 저장한 뒤 부릅니다. 연결된 폰마다 받지 못한 이벤트부터 순서대로 보냅니다. */
@@ -122,15 +123,15 @@ export class PcLink {
 
   /** 기기를 해제한 뒤 부릅니다. 연결된 세션을 바로 끝냅니다. */
   disconnectPhone(deviceId: string): void {
-    for (const { session } of this.#sessions.values()) {
-      if (session.phone.deviceId === deviceId) this.#close(session.channel.sid);
+    for (const { session, channel } of this.#sessions.values()) {
+      if (session.deviceId === deviceId) this.#close(channel.sid);
     }
   }
 
   #receive(frame: Frame): void {
     const entry = this.#sessions.get(frame.sid);
     if (entry) {
-      if (entry.session.phone.deviceId === frame.from) this.#receiveInSession(entry, frame);
+      if (entry.session.deviceId === frame.from) this.#receiveInSession(entry, frame);
       return;
     }
     if (this.pairing.handleFrame(frame)) return;
@@ -180,9 +181,9 @@ export class PcLink {
       this.#logBroken(phone.deviceId, error);
       return;
     }
-    const session = new PhoneSession({
-      phone,
-      channel,
+    const session = new ClientSession({
+      deviceId: phone.deviceId,
+      send: (bytes) => channel.sendMessage(bytes),
       clock: this.#clock,
       log,
       handler,
@@ -190,14 +191,14 @@ export class PcLink {
     });
     this.#sessions.set(frame.sid, {
       session,
+      channel,
       confirmed: false,
       cancelTimer: this.#closeAfter(frame.sid, HANDSHAKE_TIMEOUT_MS),
     });
   }
 
   #receiveInSession(entry: SessionEntry, frame: Frame): void {
-    const { session } = entry;
-    const { channel, phone } = session;
+    const { session, channel } = entry;
     try {
       const input = channel.receive(frame);
       if (input.kind === 'replayed') return;
@@ -207,7 +208,7 @@ export class PcLink {
       if (input.kind === 'ping') channel.sendPong();
       if (input.kind === 'message') session.handleMessage(input.bytes);
     } catch (error) {
-      this.#logBroken(phone.deviceId, error);
+      this.#logBroken(session.deviceId, error);
       this.#close(channel.sid);
       if (!isResetFrame(frame)) this.#transport.send(createResetFrame(frame));
     }
@@ -215,10 +216,10 @@ export class PcLink {
 
   /** 새 연결이 진짜 폰임을 확인했으므로 같은 폰의 이전 연결을 끝냅니다. */
   #confirm(entry: SessionEntry): void {
-    const { deviceId } = entry.session.phone;
-    const previous = this.#confirmed().filter((e) => e.session.phone.deviceId === deviceId);
+    const { deviceId } = entry.session;
+    const previous = this.#confirmed().filter((e) => e.session.deviceId === deviceId);
     entry.confirmed = true;
-    for (const { session } of previous) this.#remove(session.channel.sid);
+    for (const { channel } of previous) this.#remove(channel.sid);
     if (previous.length === 0) this.#options.onPhoneChange(deviceId, true);
   }
 
@@ -232,7 +233,7 @@ export class PcLink {
 
   #close(sid: string): void {
     const entry = this.#remove(sid);
-    if (entry?.confirmed) this.#options.onPhoneChange(entry.session.phone.deviceId, false);
+    if (entry?.confirmed) this.#options.onPhoneChange(entry.session.deviceId, false);
   }
 
   #remove(sid: string): SessionEntry | undefined {
