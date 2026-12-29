@@ -14,7 +14,7 @@ import { log } from './log.js';
 import { pairingDirectory } from './pairing-directory.js';
 import { pushSupport } from './push/send-push.js';
 import { hasRegistrationKey } from './registration-key.js';
-import { releaseRoutes } from './releases.js';
+import { installerRoutes, releaseRoutes } from './releases.js';
 
 export { Hub } from './hub.js';
 export { Pairing } from './pairing.js';
@@ -44,6 +44,7 @@ function route(request: Request, pathname: string): Handler | undefined {
   if (request.method === 'POST' && pathname === REGISTER_PC_PATH) return registerPc;
   if (request.method === 'POST' && pathname === PAIRING_LOOKUP_PATH) return lookupCode;
   if (request.method === 'POST' && releaseRoutes[pathname]) return releaseRoutes[pathname];
+  if (request.method === 'GET' && installerRoutes[pathname]) return installerRoutes[pathname];
   if (request.method === 'GET' && pathname === PUSH_SUPPORT_PATH) return readPushSupport;
   const pcDeviceId = deviceIdSchema.safeParse(pathname.split('/')[3]).data;
   if (request.method !== 'GET' || !pcDeviceId || pathname !== connectPath(pcDeviceId)) {

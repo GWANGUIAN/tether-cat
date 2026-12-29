@@ -20,7 +20,8 @@ export interface RelayLogEntry {
     | 'push.sent'
     | 'release.downloaded'
     | 'release.rejected'
-    | 'install.requested';
+    | 'install.requested'
+    | 'installer.downloaded';
   deviceId?: string;
   role?: string;
   reason?: string;

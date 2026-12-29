@@ -73,3 +73,14 @@ export const installLinkResponseSchema = z.object({ url: z.url(), expiresAt: z.i
 export const INSTALL_PATH = '/v1/install';
 export const installTokenSchema = z.string().regex(/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
 export const installRequestSchema = z.object({ token: installTokenSchema });
+
+/**
+ * `GET /v1/installers`. 설치 안내 화면이 등록하지 않은 사람에게 보여 줄 최신 버전입니다.
+ * 뒤에 `/windows`나 `/android`를 붙이면 그 설치 파일을 받습니다.
+ */
+export const INSTALLERS_PATH = '/v1/installers';
+export const installersResponseSchema = z.object({
+  version: appVersionSchema,
+  files: z.object({ windows: releaseFileSchema, android: releaseFileSchema }),
+});
+export type InstallersResponse = z.infer<typeof installersResponseSchema>;

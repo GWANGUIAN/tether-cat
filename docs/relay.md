@@ -25,7 +25,7 @@ pnpm run setup production
 
 등록 키를 바꾸려면 파일을 지우고 다시 실행합니다. 이미 등록한 PC와 폰에는 영향이 없습니다. 웹 푸시 키를 바꾸면 아이폰은 앱을 다시 열 때까지 알림을 받지 못합니다.
 
-설치 파일을 두는 R2 버킷도 배포하기 전에 있어야 합니다. **공개 주소(`r2.dev`)나 도메인을 연결하지 않습니다.** 누구나 설치 파일을 받을 수 있게 됩니다.
+설치 파일을 두는 R2 버킷도 배포하기 전에 있어야 합니다. **공개 주소(`r2.dev`)나 도메인을 연결하지 않습니다.** 발표하지 않은 버전과 이전 버전까지 누구나 받을 수 있게 됩니다. 최신 버전은 중계 서버의 `/v1/installers`가 공개합니다.
 
 ```powershell
 pnpm exec wrangler r2 bucket create tethercat-releases --profile default

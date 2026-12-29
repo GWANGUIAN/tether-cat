@@ -7,7 +7,9 @@ import {
   INSTALL_LINK_LIFETIME_MS,
   INSTALL_LINK_PATH,
   INSTALL_PATH,
+  INSTALLERS_PATH,
   installRequestSchema,
+  type InstallersResponse,
   type Release,
   RELEASE_PATH,
   type ReleasePlatform,
@@ -19,7 +21,7 @@ import type { Env } from './env.js';
 import { CORS_HEADERS, failure, readBody } from './http.js';
 import { log } from './log.js';
 
-/** 설치 파일은 공개하지 않은 R2에 있습니다. 이 파일의 확인을 거쳐야만 나갑니다. */
+/** 버킷에는 공개 주소가 없습니다. 발표한 버전의 파일만 이 파일을 거쳐 나갑니다. */
 const LATEST_KEY = 'latest.json';
 const releaseKey = (version: string) => `releases/${version}/release.json`;
 
@@ -37,6 +39,32 @@ export const releaseRoutes: Record<
   [INSTALL_LINK_PATH]: createInstallLink,
   [INSTALL_PATH]: install,
 };
+
+/** 등록하지 않은 사람도 설치 안내 화면에서 최신 버전을 받는 주소입니다. 이전 버전은 주지 않습니다. */
+export const installerRoutes: Record<
+  string,
+  ((request: Request, env: Env) => Promise<Response>) | undefined
+> = {
+  [INSTALLERS_PATH]: readInstallers,
+  [`${INSTALLERS_PATH}/windows`]: (_, env) => downloadInstaller(env, 'windows'),
+  [`${INSTALLERS_PATH}/android`]: (_, env) => downloadInstaller(env, 'android'),
+};
+
+async function readInstallers(_: Request, env: Env): Promise<Response> {
+  const release = await readRelease(env, LATEST_KEY);
+  if (!release) return failure(404, 'NOT_FOUND', CORS_HEADERS);
+  const { version, files } = release;
+  return Response.json({ version, files } satisfies InstallersResponse, {
+    headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' },
+  });
+}
+
+async function downloadInstaller(env: Env, platform: ReleasePlatform): Promise<Response> {
+  const release = await readRelease(env, LATEST_KEY);
+  if (!release) return failure(404, 'NOT_FOUND', CORS_HEADERS);
+  log({ event: 'installer.downloaded', reason: platform });
+  return sendFile(env, release, platform);
+}
 
 async function readLatest(request: Request, env: Env): Promise<Response> {
   const proof = await readBody(request, deviceProofSchema);
@@ -125,6 +153,8 @@ async function sendFile(env: Env, release: Release, platform: ReleasePlatform): 
     headers: {
       ...CORS_HEADERS,
       'Cache-Control': 'no-store',
+      // 이름은 `releaseFileSchema`가 영문, 숫자, `_.-`만 허용합니다.
+      'Content-Disposition': `attachment; filename="${name}"`,
       'Content-Length': String(file.size),
       'Content-Type': CONTENT_TYPES[platform],
     },
