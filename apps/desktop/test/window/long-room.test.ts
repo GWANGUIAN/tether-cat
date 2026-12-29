@@ -78,7 +78,8 @@ it(
     app.runner.script = async (turn) => {
       while (!writing.signal.aborted) {
         turn.write('새로 쓰는 글입니다.\n\n');
-        await turn.sleep(40);
+        // 느린 CI에서 화면이 따라오지 못하면 글이 끝없이 밀리므로, 화면이 답한 뒤에 이어서 씁니다.
+        await Promise.all([turn.sleep(40), page.evaluate(() => 0)]);
       }
       await turn.say('끝');
     };
