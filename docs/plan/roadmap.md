@@ -105,8 +105,13 @@
 
 - **병합 전에 Windows에서 `pnpm check`와 `test:app`을 실행합니다.** 함께 볼 것: 상단바 색과 트레이 왼쪽 클릭, 트레이 아이콘, 시작 시 실행, 창 닫기의 첫 질문, "안 열려요"의 명령 창 로그인, 이전에 등록한 키로 그대로 연결되는지, `pnpm dist:desktop`의 `TetherCat-Setup-버전.exe`.
 - Windows에서도 달라진 동작: 폴더를 추가할 때 읽을 수 있는지 먼저 보고, 대상이 없는 링크를 거부하고, 금지 폴더의 안내 문구가 바뀌었습니다.
-- 운영체제마다 다른 코드는 `main/platform/`, 문구는 `shared/platform-words.ts`에만 둡니다([ADR 0021](../adr/0021-macos.md)).
+- 운영체제마다 다른 코드는 `main/platform/`, 문구는 `shared/platform-words.ts`에만 둡니다([ADR 0022](../adr/0022-macos.md)).
 - 맥의 업데이트는 `releaseFile`이 없어 꺼져 있습니다. S22에서 `platform/macos/macos.ts`에 정하면 켜집니다. ad-hoc 서명은 다시 만들 때마다 바뀌어 키체인 암호를 다시 물을 수 있으니 S22에서 확인합니다.
+
+### 설치 파일 공개 (2026-12-29, 세션 밖)
+
+- 설치 페이지에서 누구나 최신 설치 파일을 받습니다([ADR 0021](../adr/0021-public-installers.md)). 새 중계 서버가 production에 배포되는 **다음 `v*` 배포 전까지는 다운로드 버튼이 보이지 않습니다.** 배포한 뒤 PC와 안드로이드에서 실제로 받아 확인합니다.
+- 지원 기기와 설치 페이지는 PC와 모바일로 나눴습니다. S22에서 맥을 더할 때 `installerRoutes`, `check-installers.ts`, `views/install.html`의 macOS 카드를 함께 고칩니다.
 
 ### S20 (2026-12-29)
 

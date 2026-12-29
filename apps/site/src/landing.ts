@@ -1,6 +1,7 @@
 import { detectDevice } from '@tethercat/ui/device';
 import { webAppUrl } from './deployment.js';
 import { downloadApp } from './download-app.js';
+import { showInstallers } from './installers.js';
 
 const { pathname, hash } = location;
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ko';
@@ -73,7 +74,15 @@ function enhancePage() {
   }
   const download = document.querySelector<HTMLButtonElement>('#download');
   const status = document.querySelector<HTMLElement>('#status');
-  if (download && status && token && android) {
+  const hasInstallLink = Boolean(token) && android;
+  void showInstallers();
+  if (download && status && hasInstallLink) {
+    // QR로 열었으면 진행률이 보이는 일회용 링크로 받습니다.
+    for (const item of document.querySelectorAll<HTMLElement>(
+      '[data-download="android"], [data-download-info="android"]',
+    )) {
+      item.hidden = true;
+    }
     download.hidden = false;
     download.scrollIntoView({ block: 'center' });
     const start = async () => {

@@ -59,6 +59,8 @@ type Frame = {
 | `POST /v1/downloads` | 발표한 버전의 설치 파일(`platform`, `version`). 등록된 기기만 |
 | `POST /v1/install-links` | 안드로이드 첫 설치용 일회용 링크 만들기. PC만 |
 | `POST /v1/install` | 일회용 값(`token`)으로 최신 APK 받기. 등록하지 않아도 됨 |
+| `GET /v1/installers` | 최신 버전과 파일 크기, 해시. 발표한 버전이 없으면 404. 누구나 |
+| `GET /v1/installers/windows`, `/android` | 최신 설치 파일. 누구나 |
 
 - 업데이트 요청은 WebSocket을 쓰지 않아 프로토콜 주 버전이 달라도 됩니다. 본문에 `pcDeviceId`, `deviceId`, `signedAt`과 기기 키의 서명을 넣고, 앱은 `link`의 `UpdateClient`를 씁니다. 형식은 `packages/protocol/src/release.ts`에 있습니다.
 - `401 CLOCK_SKEW`에는 서버 시각(`now`)이 있고, 앱이 그 시각으로 한 번 다시 보냅니다. `403`은 등록되지 않았거나 서명이 틀렸거나 링크를 쓸 수 없는 경우입니다.

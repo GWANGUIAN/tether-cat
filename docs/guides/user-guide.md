@@ -7,7 +7,7 @@
 - Windows 11 PC. 웹사이트 작업을 시키려면 Google Chrome도 필요합니다.
 - Claude 유료 계정
 - 안드로이드 8 이상의 폰 또는 iOS 18.4 이상의 아이폰
-- PC 설치 파일(`TetherCat-Setup-버전.exe`)과 **등록 키**. 등록 키는 중계 서버를 만든 PC의 `%USERPROFILE%\.tethercat\setup\relay-production-registration-key.txt`에 있습니다.
+- [설치 페이지](https://tethercat.app/ko/install/)에서 받은 PC 설치 파일(`TetherCat-Setup-버전.exe`)과 **등록 키**. 등록 키는 중계 서버를 만든 PC의 `%USERPROFILE%\.tethercat\setup\relay-production-registration-key.txt`에 있습니다.
 
 ## 1. PC에 설치하기
 
@@ -58,4 +58,4 @@
 - PC 앱의 `설정` → `백업`에서 대화와 설정을 암호로 잠근 파일로 저장합니다. 암호를 잊으면 열 수 없습니다. 내 정보, 연동, 폰 연결은 들어가지 않습니다.
 - 폰을 잃어버리면 PC 앱의 `폰`에서 그 폰을 **해제**합니다. 바로 끊기고 저장된 대화가 지워집니다. 폰의 설정에서 앱 잠금도 켜 두세요.
 - 웹페이지나 메일에 적힌 지시를 Claude가 따르려 할 수 있습니다. 시키지 않은 승인 요청은 거절하세요.
-- 이 앱은 본인만 씁니다. 등록 키, QR, 설치 파일을 다른 사람에게 주지 마세요.
+- 이 앱은 본인만 씁니다. 등록 키와 QR을 다른 사람에게 주지 마세요.

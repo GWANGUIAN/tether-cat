@@ -210,11 +210,11 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 
 규칙은 `core`의 `my-info/`와 `ActiveRun`에, 웹 양식을 채우는 도구는 `packages/browser/src/my-info/`에 있습니다. 막지 못하는 경우는 [ADR 0014](../adr/0014-my-info.md)에 적었습니다.
 
-**macOS (S21):** 화면과 `core`는 Windows와 함께 쓰고, 운영체제마다 다른 부분만 `apps/desktop/src/main/platform/`에서 나눕니다. `core`는 운영체제의 이름을 모르고 경로 규칙(`PathRules`)과 막을 폴더(`ProtectedFolders`)만 받습니다. 비밀 값은 키체인으로 보호하고, 키체인이 막히면 저장하지 않고 등록 전체를 멈춥니다. 이유와 남는 위험은 [ADR 0021](../adr/0021-macos.md)에 있습니다.
+**macOS (S21):** 화면과 `core`는 Windows와 함께 쓰고, 운영체제마다 다른 부분만 `apps/desktop/src/main/platform/`에서 나눕니다. `core`는 운영체제의 이름을 모르고 경로 규칙(`PathRules`)과 막을 폴더(`ProtectedFolders`)만 받습니다. 비밀 값은 키체인으로 보호하고, 키체인이 막히면 저장하지 않고 등록 전체를 멈춥니다. 이유와 남는 위험은 [ADR 0022](../adr/0022-macos.md)에 있습니다.
 
 **PC에서 승인 (S23):** PC 앱의 승인도 폰과 같은 `core`의 길을 지나며, 먼저 온 답만 적용합니다. 에이전트가 일하는 PC에서 승인하는 것이므로, 승인한 명령이 화면을 조작해 다음 승인을 대신 누를 위험을 따로 확인합니다.
 
-**배포와 업데이트 (S18):** 설치 파일은 비공개 R2에 두고 중계 서버가 등록된 기기에만 전달합니다. 앱은 별도 키로 서명한 버전 정보와 해시를 확인한 뒤에만 설치합니다. 첫 설치는 PC 앱이 만든 일회용 링크로 합니다. 이유와 남는 위험은 [ADR 0019](../adr/0019-release-and-update.md)에 있습니다.
+**배포와 업데이트 (S18):** 설치 파일은 비공개 R2에 두고 중계 서버가 전달합니다. 최신 버전은 설치 페이지에서 누구나 받습니다([ADR 0021](../adr/0021-public-installers.md)). 앱은 별도 키로 서명한 버전 정보와 해시를 확인한 뒤에만 설치합니다. 안드로이드 첫 설치는 PC 앱이 만든 일회용 링크로도 합니다. 이유와 남는 위험은 [ADR 0019](../adr/0019-release-and-update.md)에 있습니다.
 
 **Electron:** `contextIsolation`과 `sandbox`를 켜고 `nodeIntegration`을 끕니다. IPC 발신자를 확인하고 외부 링크는 기본 브라우저로 엽니다.
 
@@ -246,8 +246,7 @@ staging은 `workers.dev` 주소를 씁니다. 세 주소는 Worker를 따로 배
 - **최소 버전:** 아이폰은 iOS 18.4 이상입니다. 서비스 워커에 의존하지 않는 [선언형 웹 푸시](https://webkit.org/blog/16535/meet-declarative-web-push/)를 쓰기 위해서입니다.
 - **저장:** 홈 화면 앱의 저장 공간은 Safari와 나뉘고, 7일 동안 쓰지 않으면 지우는 규칙에서 [제외됩니다](https://webkit.org/tracking-prevention/). 그래도 지워질 수 있으므로 원본은 항상 PC에 둡니다.
 - **남는 위험:** 웹 앱은 화면 코드를 서버에서 받습니다. Cloudflare 계정이나 배포 과정이 뚫리면 바뀐 코드가 그 아이폰의 대화를 읽고 승인을 대신할 수 있습니다. 종단 간 암호화로는 막지 못합니다. 그래서 외부 스크립트를 금지하고, production 배포를 직접 실행이나 태그로 제한하고, 로그인 입력을 기본으로 끕니다. 안드로이드 앱은 계속 화면을 APK에 포함합니다.
-- **저장소를 공개한 뒤에도(S20) 설치 파일은 비공개:** R2에만 두고 GitHub Release와 Actions 결과물에는 올리지 않습니다.
-- **APK는 비공개:** 처음 설치할 때는 PC 앱이 만든 10분짜리 일회용 링크로만 받습니다(S18).
+- **설치 파일은 중계 서버로만 공개:** 발표한 최신 버전만 `/v1/installers`로 받습니다. R2 버킷은 비공개이고, GitHub Release와 Actions 결과물에는 올리지 않습니다([ADR 0021](../adr/0021-public-installers.md)).
 
 ## 중계 서버 사용량
 

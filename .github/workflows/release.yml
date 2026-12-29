@@ -1,11 +1,11 @@
 name: Release
 
 # v* 태그를 올리면 중계 서버와 아이폰 웹 앱을 production에 배포하고, 서명한 안드로이드 앱과
-# PC 설치 파일을 비공개 R2에 올린 뒤 새 버전을 알립니다. 알리는 일이 마지막이라, 중간에 실패하면 앱은 새 버전을
+# PC 설치 파일을 R2에 올린 뒤 새 버전을 알립니다. 알리는 일이 마지막이라, 중간에 실패하면 앱은 새 버전을
 # 모릅니다. 직접 실행하면 같은 과정을 staging에서 연습합니다.
 #
-# 설치 파일은 누구나 받을 수 있는 곳에 두지 않습니다. 저장소를 공개하면 GitHub Release와 Actions artifact도
-# 공개되므로 쓰지 않습니다. 다른 실행이 저장한 캐시도 복원하지 않습니다.
+# 설치 파일은 중계 서버의 /v1/installers로만 공개합니다(docs/adr/0021-public-installers.md). 발표하지 않은
+# 파일까지 공개되지 않게 GitHub Release와 Actions artifact는 쓰지 않습니다. 다른 실행이 저장한 캐시도 복원하지 않습니다.
 on:
   push:
     tags: ['v*']
@@ -220,3 +220,16 @@ jobs:
           WINDOWS_SHA256: ${{ needs.windows.outputs.sha256 }}
         working-directory: apps/relay
         run: node scripts/release.ts "$ENVIRONMENT" announce "$VERSION" "$RUNNER_TEMP/notes.md"
+      # 설치 안내 화면의 다운로드 링크가 방금 빌드한 파일을 주는지 봅니다.
+      - name: Check the public downloads
+        env:
+          ANDROID_SHA256: ${{ needs.android.outputs.sha256 }}
+          WINDOWS_SHA256: ${{ needs.windows.outputs.sha256 }}
+        working-directory: apps/relay
+        run: |
+          if [ "$ENVIRONMENT" = production ]; then
+            url=https://relay.tethercat.app
+          else
+            url=https://tethercat-relay-staging.bbaa3218.workers.dev
+          fi
+          node scripts/check-installers.ts "$url" "$VERSION"

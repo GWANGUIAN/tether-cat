@@ -4,7 +4,7 @@ import fontCharacters from './views/font-characters.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
 import { encode } from 'uqr';
 import type { Plugin } from 'vite';
-import { deviceList, deviceMenu } from './devices.js';
+import { deviceList } from './devices.js';
 import { headingText } from './headings.js';
 
 const languages = ['ko', 'en'] as const;
@@ -83,7 +83,7 @@ export function localizedPages(): Plugin {
           (missing
             ? message('not-found')
             : install
-              ? message('how-to-install')
+              ? message('install-title')
               : message('send-a-text') +
                 ' ' +
                 message('the-cat-in-your-pc') +
@@ -91,13 +91,14 @@ export function localizedPages(): Plugin {
                 message('gets-to-work')) +
           ' · ' +
           message('tethercat');
-        const description = message('one-message-is-enough-wherever-you');
+        const description = message(
+          install ? 'install-lead' : 'one-message-is-enough-wherever-you',
+        );
         const page = missing
           ? '<main class="wrap install"><h1>{{not-found}} <span lang="en">Page not found.</span></h1><a href="/ko/">한국어</a> · <a href="/en/">English</a></main>'
           : view(install ? 'install.html' : 'landing.html');
         const body = page
           .replace('{{devices}}', deviceList)
-          .replace('{{device-menu}}', deviceMenu)
           .replace(/\{\{([\w-]+)\}\}/g, (_, key: string) => {
             if (key === 'qr') return qr(message('qr-label'));
             if (key === 'lang') return lang;

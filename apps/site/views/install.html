@@ -4,49 +4,96 @@
   ><a class="lang" data-language href="/{{other}}/install/">{{language}}</a>
 </header>
 
-<main class="wrap install">
-  <h1>{{how-to-install}}</h1>
-  <p class="lead">{{choose}}</p>
-  <nav class="device-actions">{{device-menu}}</nav>
-  <article id="windows">
-    <h2>{{windows-pc}}</h2>
-    <p>{{windows-11}}</p>
-    <p>{{private-installer}}</p>
-  </article>
-  <article id="android">
-    <h2>{{android}}</h2>
-    <p>{{scan-the-qr-code-in-the}}</p>
-    <p>{{android-steps}}</p>
-    <button hidden class="btn" id="download">{{get-apk}}</button>
-    <p
-      aria-live="polite"
-      id="status"
-      data-expired="{{expired}}"
-      data-unavailable="{{unavailable}}"
-      data-network="{{network}}"
-      data-downloading="{{downloading}}"
-      data-downloaded="{{downloaded}}"
-    ></p>
-    <p>{{after-download}}</p>
-  </article>
-  <article id="ios">
-    <h2>{{iphone-and-ipad}}</h2>
-    <p>{{ios-18-4-or-later}}</p>
-    <div hidden id="in-app">
-      <p>{{in-app}}</p>
-      <a hidden>{{open-safari}}</a>
+<main class="setup">
+  <div class="setup-head">
+    <div class="wrap">
+      <div>
+        <h1>{{install-title}}</h1>
+        <p>{{install-lead}}</p>
+      </div>
+      <img src="/landing/goodbye.webp" width="1100" height="417" alt="" />
     </div>
-    <p>{{ios-steps}}</p>
-    <a data-web class="btn" href="https://app.tethercat.app/">{{open-the-web-app}}</a>
-  </article>
-  <article>
-    <h2>macOS</h2>
-    <p>{{planned}}</p>
-  </article>
+  </div>
+
+  <section class="wrap">
+    <h2>{{pc}}</h2>
+    <article id="windows" class="card">
+      <div class="get">
+        <h3>{{windows-pc}}</h3>
+        <p class="ver">{{windows-11}}</p>
+        <a
+          class="btn"
+          data-download="windows"
+          href="https://relay.tethercat.app/v1/installers/windows"
+          >{{download-windows}}</a
+        >
+        <p class="small" data-download-info="windows" data-unavailable="{{unavailable}}"></p>
+      </div>
+      <ol>
+        <li>{{windows-step-1}}</li>
+        <li>{{windows-step-2}}</li>
+        <li>{{windows-step-3}}</li>
+      </ol>
+    </article>
+    <article id="macos" class="card planned">
+      <h3>{{macos}}</h3>
+      <p class="badge">{{planned}}</p>
+    </article>
+  </section>
+
+  <section class="wrap">
+    <h2>{{mobile}}</h2>
+    <div class="phones">
+      <article id="android" class="card">
+        <div class="get">
+          <h3>{{android}}</h3>
+          <p class="ver">{{android-8-or-later}}</p>
+          <a
+            class="btn"
+            data-download="android"
+            href="https://relay.tethercat.app/v1/installers/android"
+            >{{download-android}}</a
+          >
+          <p class="small" data-download-info="android" data-unavailable="{{unavailable}}"></p>
+          <button hidden class="btn" id="download">{{get-apk}}</button>
+          <p
+            class="small"
+            aria-live="polite"
+            id="status"
+            data-expired="{{expired}}"
+            data-unavailable="{{unavailable}}"
+            data-network="{{network}}"
+            data-downloading="{{downloading}}"
+            data-downloaded="{{downloaded}}"
+          ></p>
+        </div>
+        <ol>
+          <li>{{android-step-1}}</li>
+          <li>{{android-step-2}}</li>
+          <li>{{android-step-3}}</li>
+        </ol>
+        <p class="small">{{android-qr}}</p>
+      </article>
+      <article id="ios" class="card">
+        <div class="get">
+          <h3>{{iphone-and-ipad}}</h3>
+          <p class="ver">{{ios-18-4-or-later}}</p>
+          <a data-web class="btn" href="https://app.tethercat.app/">{{open-the-web-app}}</a>
+          <div hidden id="in-app" class="small">
+            <p>{{in-app}}</p>
+            <a hidden>{{open-safari}}</a>
+          </div>
+        </div>
+        <ol>
+          <li>{{ios-step-1}}</li>
+          <li>{{ios-step-2}}</li>
+          <li>{{ios-step-3}}</li>
+        </ol>
+      </article>
+    </div>
+  </section>
 </main>
 <footer class="wrap">
-  <p>{{a-personal-project-built-for-its}}</p>
-  <p>{{claude-is-a-trademark-of-anthropic}}</p>
   <a class="github" href="https://github.com/GWANGUIAN/tether-cat" aria-label="{{github}}"
     ><img width="24" height="24" src="/landing/github.svg" alt=""
   /></a>

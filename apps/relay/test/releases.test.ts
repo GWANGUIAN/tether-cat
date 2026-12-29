@@ -4,6 +4,8 @@ import {
   DOWNLOAD_PATH,
   INSTALL_LINK_LIFETIME_MS,
   INSTALL_PATH,
+  INSTALLERS_PATH,
+  installersResponseSchema,
   PROOF_LIFETIME_MS,
   type Release,
   RELEASE_PATH,
@@ -139,6 +141,38 @@ describe('새 버전 확인과 내려받기', () => {
     await expect(pc.readRelease()).rejects.toMatchObject({
       appError: { code: 'PERMISSION_DENIED' },
     });
+  });
+});
+
+const getInstaller = (path = '') => fetch(relay.httpUrl + INSTALLERS_PATH + path);
+
+describe('설치 안내 화면의 다운로드', () => {
+  it('등록하지 않아도 최신 버전을 확인하고 받는다', async () => {
+    const response = await getInstaller();
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+    expect(installersResponseSchema.parse(await response.json())).toEqual({
+      version: release.version,
+      files: release.files,
+    });
+    for (const [platform, file] of [
+      ['windows', windowsFile],
+      ['android', androidFile],
+    ] as const) {
+      const download = await getInstaller(`/${platform}`);
+      expect(download.status).toBe(200);
+      expect(download.headers.get('content-disposition')).toBe(
+        `attachment; filename="${release.files[platform].name}"`,
+      );
+      expect(Buffer.from(await download.arrayBuffer())).toEqual(file);
+    }
+  });
+
+  it('발표한 버전이 없거나 모르는 주소면 받을 수 없다', async () => {
+    expect((await getInstaller('/macos')).status).toBe(404);
+    expect((await getInstaller('/windows/1.2.0')).status).toBe(404);
+    await relay.deleteFile('latest.json');
+    for (const path of ['', '/windows', '/android'])
+      expect((await getInstaller(path)).status).toBe(404);
   });
 });
 
