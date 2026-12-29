@@ -12,6 +12,7 @@ import type {
   AgentRunRequest,
   Authorization,
 } from '../ports/agent-runner.js';
+import { hostPathRules } from './host-path-rules.js';
 
 export interface AgentRunnerSetup {
   runner: AgentRunner;
@@ -43,7 +44,10 @@ export function describeAgentRunner(
       permissionMode: 'ask',
       authorize: async ({ risk }) => ({ outcome: risk === 'none' ? 'allowed' : 'cancelled' }),
       // 파일을 바꾸지 않으면 폴더도 만들지 않습니다.
-      changes: new ChangeStore(join(tmpdir(), 'tethercat-changes')).open(randomUUID(), folder),
+      changes: new ChangeStore(join(tmpdir(), 'tethercat-changes'), hostPathRules).open(
+        randomUUID(),
+        folder,
+      ),
       askQuestions: async () => ({ outcome: 'cancelled' }),
       ...options,
     });

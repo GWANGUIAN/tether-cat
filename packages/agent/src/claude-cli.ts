@@ -13,7 +13,7 @@ export interface ClaudeRuntime {
 
 /**
  * - `browser`: 실행 파일이 기본 브라우저를 엽니다.
- * - `console`: 명령 창을 띄웁니다. 브라우저가 열리지 않을 때 주소와 코드를 사용자와 공식 실행 파일만
+ * - `console`: 명령 창이나 터미널을 띄웁니다. 브라우저가 열리지 않을 때 주소와 코드를 사용자와 공식 실행 파일만
  *   주고받게 하려는 것입니다.
  */
 export type LoginMode = 'browser' | 'console';
@@ -22,6 +22,19 @@ export interface LoginProcess {
   /** 정상으로 끝나면 `true`입니다. */
   finished: Promise<boolean>;
   cancel(): void;
+}
+
+export interface LoginCommand {
+  executable: string;
+  args: string[];
+  env: Record<string, string>;
+}
+
+/** 로그인 명령을 띄우는 방법입니다. 운영체제마다 달라 PC 앱이 넘깁니다. */
+export interface LoginLauncher {
+  /** 없으면 실행 파일을 바로 실행합니다. */
+  browser?: (command: LoginCommand) => LoginProcess;
+  console: (command: LoginCommand) => LoginProcess;
 }
 
 export type ClaudeAccount = { signedIn: false } | { signedIn: true; email?: string; plan?: string };
@@ -40,7 +53,11 @@ const authStatusSchema = z.object({
   subscriptionType: z.string().nullish(),
 });
 
-export function createClaudeCli({ executable, configDir }: ClaudeRuntime): ClaudeCli {
+export function createClaudeCli(
+  { executable, configDir }: ClaudeRuntime,
+  login: LoginLauncher,
+): ClaudeCli {
+  const launcher = { browser: startBrowserLogin, ...login };
   const env = createClaudeEnv(process.env, configDir);
 
   const run = (args: string[]) =>
@@ -65,17 +82,7 @@ export function createClaudeCli({ executable, configDir }: ClaudeRuntime): Claud
       return parseAuthStatus(stdout);
     },
     startLogin: (mode) =>
-      watchLogin(
-        mode === 'console'
-          ? spawnConsoleLogin(executable, env)
-          : // 출력에는 로그인 주소가 있으므로 받지 않습니다.
-            spawn(executable, ['auth', 'login', '--claudeai'], {
-              env,
-              windowsHide: true,
-              stdio: 'ignore',
-            }),
-        mode,
-      ),
+      launcher[mode]({ executable, args: ['auth', 'login', '--claudeai'], env }),
     logout: async () => {
       const { exitCode } = await run(['auth', 'logout']);
       if (exitCode !== 0) throw new Error(`claude auth logout: ${String(exitCode)}`);
@@ -94,38 +101,17 @@ export function parseAuthStatus(stdout: string): ClaudeAccount {
   };
 }
 
-function spawnConsoleLogin(executable: string, env: Record<string, string>): ChildProcess {
-  // `start`만 새 명령 창에 입력을 연결해 줍니다. 경로의 기호가 명령으로 읽히지 않게 변수로 넘깁니다.
-  return spawn(
-    'cmd.exe',
-    ['/d', '/c', 'start "Claude 로그인" /wait "%TETHERCAT_CLAUDE%" auth login --claudeai'],
-    {
-      env: { ...env, TETHERCAT_CLAUDE: executable },
-      windowsHide: true,
-      windowsVerbatimArguments: true,
-      stdio: 'ignore',
-    },
-  );
-}
+const startBrowserLogin = ({ executable, args, env }: LoginCommand): LoginProcess => {
+  // 출력에는 로그인 주소가 있으므로 받지 않습니다.
+  const child = spawn(executable, args, { env, windowsHide: true, stdio: 'ignore' });
+  return watchLogin(child, () => child.kill());
+};
 
-function watchLogin(child: ChildProcess, mode: LoginMode): LoginProcess {
+/** 프로세스가 끝나기를 기다립니다. `cancel`은 띄운 방법에 맞게 끝내는 일입니다. */
+export function watchLogin(child: ChildProcess, cancel: () => void): LoginProcess {
   const finished = new Promise<boolean>((resolve) => {
     child.once('error', () => resolve(false));
     child.once('exit', (code) => resolve(code === 0));
   });
-  return {
-    finished,
-    cancel: () => {
-      if (mode === 'console' && child.pid !== undefined && child.exitCode === null) {
-        // 명령 창은 `start`가 따로 띄운 프로세스라 함께 끝내야 합니다.
-        const kill = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
-          windowsHide: true,
-          stdio: 'ignore',
-        });
-        kill.once('error', () => child.kill());
-      } else {
-        child.kill();
-      }
-    },
-  };
+  return { finished, cancel };
 }

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -11,7 +11,7 @@ import {
   systemClock,
   type ToolRequest,
 } from '@tethercat/core';
-import { MemorySecretStore } from '@tethercat/core/testing';
+import { hostPathRules, MemorySecretStore } from '@tethercat/core/testing';
 import type { ApprovalPreview } from '@tethercat/protocol';
 import { PlaywrightBrowser } from '../playwright-browser.js';
 import type { TestSite } from './test-site.js';
@@ -33,12 +33,14 @@ interface Answers {
 /** 화면 없는 Chromium으로 도구를 부르고, 승인과 입력을 대신합니다. */
 export async function startDriver(site: TestSite) {
   const root = await mkdtemp(join(tmpdir(), 'tethercat-browser-'));
-  const folder = await mkdtemp(join(tmpdir(), 'tethercat-work-'));
+  // macOS의 임시 폴더는 링크라서, 앱처럼 실제 경로를 넘깁니다.
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'tethercat-work-')));
   const { port } = new URL(site.url);
   const browser = new PlaywrightBrowser({
     profileDir: join(root, 'profile'),
     downloadDir: join(root, 'downloads'),
     clock: systemClock,
+    pathRules: hostPathRules,
     blockedSites: () => ['blocked.localhost'],
     testing: {
       trustedOrigins: [site.url, site.otherUrl, `http://blocked.localhost:${port}`],

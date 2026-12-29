@@ -221,7 +221,7 @@ async function savePose(name: string, square: Buffer): Promise<void> {
   await Promise.all(POSE_SIZES.map((size) => save(square, `cat/${name}-${size}.webp`, size)));
 }
 
-for (const folder of ['cat', 'app', 'tray', 'notification', 'android', 'web']) {
+for (const folder of ['cat', 'app', 'tray', 'menubar', 'notification', 'android', 'web']) {
   await mkdir(path.join(out, folder), { recursive: true });
 }
 
@@ -244,6 +244,9 @@ await Promise.all(
 const appIcon = repairEdge(await readRaw(path.join(docs, 'icon.png')), { rim: 6 });
 const appSquare = await squareCrop(appIcon, 0);
 await Promise.all([256, 512, 1024].map((size) => save(appSquare, `app/icon-${size}.png`, size)));
+
+// 맥의 아이콘은 둘레를 비워야 다른 앱과 크기가 맞습니다.
+await save(await onCanvas(appSquare, 824, 1024), 'app/icon-mac.png');
 
 /** 작은 아이콘은 밝은 작업 표시줄에서도 보이도록 파란 바탕을 유지하고 얼굴을 더 크게 채웁니다. */
 async function smallIcon(size: number, dot?: string): Promise<Buffer> {
@@ -288,6 +291,67 @@ const icoImages = await Promise.all(
 await writeFile(path.join(out, 'app/icon.ico'), toIco(icoImages));
 
 const mono = await squareCrop(silhouette(face), 0);
+
+/**
+ * 맥의 메뉴 막대 아이콘입니다. macOS가 투명도만 쓰고 색은 메뉴 막대에 맞추므로, 상태는 색 대신 모양으로
+ * 나눕니다. 끊기면 얼굴에 사선을 긋고, 작업 중이면 점을, 승인을 기다리면 느낌표를 붙입니다.
+ */
+const badge = (side: number, radius: number, more = '') =>
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}">
+      <circle cx="${side * 0.75}" cy="${side * 0.75}" r="${side * radius}"/>${more}
+    </svg>`,
+  );
+const slash = (side: number, width: number) =>
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}">
+      <path d="M${side * 0.1} ${side * 0.12}L${side * 0.9} ${side * 0.92}" stroke="#000" stroke-width="${side * width}" stroke-linecap="round"/>
+    </svg>`,
+  );
+/** 얼굴을 `hole` 모양으로 비운 뒤 `mark`를 그려 둘이 붙어 보이지 않게 합니다. */
+const menubarMarks = {
+  normal: () => [],
+  offline: (side: number) => [
+    { input: slash(side, 0.2), blend: 'dest-out' as const },
+    { input: slash(side, 0.085) },
+  ],
+  working: (side: number) => [
+    { input: badge(side, 0.26), blend: 'dest-out' as const },
+    { input: badge(side, 0.17) },
+  ],
+  approval: (side: number) => [
+    { input: badge(side, 0.32), blend: 'dest-out' as const },
+    { input: badge(side, 0.25) },
+    {
+      input: Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}">
+          <path d="M${side * 0.75} ${side * 0.61}V${side * 0.76}" stroke="#000" stroke-width="${side * 0.075}" stroke-linecap="round"/>
+          <circle cx="${side * 0.75}" cy="${side * 0.88}" r="${side * 0.043}"/>
+        </svg>`,
+      ),
+      blend: 'dest-out' as const,
+    },
+  ],
+};
+await Promise.all(
+  Object.entries(menubarMarks).flatMap(([status, marksOf]) =>
+    [1, 2].map(async (scale) => {
+      const size = 18 * scale;
+      const side = size * 8;
+      const image = await sharp(await onCanvas(mono, side, side))
+        .composite(marksOf(side))
+        .png()
+        .toBuffer();
+      const black = await sharp(image)
+        .resize(size, size)
+        .linear([0, 0, 0, 1], [0, 0, 0, 0])
+        .toBuffer();
+      const suffix = scale === 1 ? '' : `@${scale}x`;
+      await save(black, `menubar/menubar-${status}${suffix}.png`);
+    }),
+  ),
+);
+
 // 안드로이드 화면 밀도별 24dp 크기입니다.
 const densities = { mdpi: 24, hdpi: 36, xhdpi: 48, xxhdpi: 72, xxxhdpi: 96 };
 await Promise.all(
@@ -315,5 +379,5 @@ await save(webIcon, 'web/apple-touch-icon.png', 180);
 await Promise.all([192, 512].map((size) => save(webIcon, `web/icon-${size}.png`, size)));
 
 console.log(
-  `이미지를 만들었습니다: 고양이 ${poses.length + 1}종, 앱, 트레이, 알림, 안드로이드, 웹`,
+  `이미지를 만들었습니다: 고양이 ${poses.length + 1}종, 앱, 트레이, 메뉴 막대, 알림, 안드로이드, 웹`,
 );

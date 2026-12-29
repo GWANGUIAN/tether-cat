@@ -14,6 +14,7 @@ import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { MemorySecretStore } from '../testing/memory-secret-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { RoomService } from './room-service.js';
+import { hostPathRules } from '../testing/host-path-rules.js';
 
 const values = { name: '홍길동', phone: '+821012345678', birthDate: '1990-05-17' };
 
@@ -54,6 +55,7 @@ async function setUp(script: FakeScript, permissionMode: PermissionMode = 'auto_
       }),
   });
   const service = new RoomService({
+    pathRules: hostPathRules,
     rooms: store.rooms,
     settings: store.settings,
     runner,
@@ -62,7 +64,7 @@ async function setUp(script: FakeScript, permissionMode: PermissionMode = 'auto_
     browser,
     myInfo,
     blobs: new MemoryBlobStore(),
-    changes: new ChangeStore(join(tmpdir(), 'tethercat-changes')),
+    changes: new ChangeStore(join(tmpdir(), 'tethercat-changes'), hostPathRules),
     findFolder: async () => 'C:\\work',
     deletePrivateFolder: async () => {},
     onForked: () => {},

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryStore } from '../testing/memory-store.js';
+import { windowsPathRules } from '../workspaces/path-rules.js';
 import { findRoomFolder } from './room-folder.js';
 
 function setUp(realPath: string | undefined) {
@@ -13,7 +14,8 @@ function setUp(realPath: string | undefined) {
   });
   return {
     workspaces,
-    folders: { resolveFolder: async () => realPath },
+    folders: { resolveFolder: async () => realPath, assertReadable: async () => {} },
+    pathRules: windowsPathRules,
     createPrivateFolder: async (roomId: string) => `C:\\rooms\\${roomId}`,
   };
 }

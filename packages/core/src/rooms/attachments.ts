@@ -5,6 +5,7 @@ import type { AgentImage, AgentInput } from '../ports/agent-runner.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { PendingInput } from '../ports/store.js';
 import { FileAccess } from '../workspaces/file-access.js';
+import { foldName, type PathRules } from '../workspaces/path-rules.js';
 
 /** 폰이 보낸 파일을 두는 폴더입니다. 작업 폴더의 설정 파일과 섞이지 않게 따로 모읍니다. */
 export const ATTACHMENT_FOLDER = '받은 파일';
@@ -20,9 +21,11 @@ export interface ReceivedAttachments {
 /** 폰이 첨부한 파일을 Claude가 볼 수 있는 곳에 둡니다. */
 export class Attachments {
   readonly #blobs: BlobStore;
+  readonly #rules: PathRules;
 
-  constructor(blobs: BlobStore) {
+  constructor(blobs: BlobStore, rules: PathRules) {
     this.#blobs = blobs;
+    this.#rules = rules;
   }
 
   /** 다 받은 파일을 보관하고, 사진이 아니면 작업 폴더에도 저장합니다. */
@@ -38,7 +41,7 @@ export class Attachments {
         if (await this.#blobs.keepUpload(blobId)) kept.push(blobId);
         const data = await this.#blobs.readAll(blobId);
         if (toImage(data)) images.push(blobId);
-        else paths.push(await saveFile(folder, name, data));
+        else paths.push(await saveFile(new FileAccess(folder, this.#rules), name, data));
       }
     } catch (error) {
       await discard();
@@ -75,15 +78,15 @@ function toImage(data: Uint8Array): AgentImage | undefined {
 }
 
 /** 이미 있는 파일은 덮어쓰지 않고 이름에 번호를 붙입니다. 같은 내용이면 그 파일을 그대로 씁니다. */
-async function saveFile(folder: string, name: string, data: Uint8Array): Promise<string> {
-  const files = new FileAccess(folder);
+async function saveFile(files: FileAccess, name: string, data: Uint8Array): Promise<string> {
   const safeName = toSafeName(name);
   const { name: stem, ext } = win32.parse(safeName);
   for (let number = 1; ; number++) {
     const path = `${ATTACHMENT_FOLDER}/${number === 1 ? safeName : `${stem} (${String(number)})${ext}`}`;
     const target = await files.resolvePath(path).catch(() => undefined);
-    // `받은 파일`이 다른 곳을 가리키는 링크일 수 있습니다.
-    if (target === undefined || files.relative(target) !== path) {
+    // `받은 파일`이 다른 곳을 가리키는 링크일 수 있습니다. 같은 이름이 다른 표기(한글 자모의 분리,
+    // 대소문자)로 저장돼 있는 것은 괜찮습니다.
+    if (target === undefined || foldName(files.relative(target)) !== foldName(path)) {
       throw new AppErrorException(
         createAppError('PATH_NOT_ALLOWED', `'${safeName}' 파일을 작업 폴더에 저장할 수 없습니다.`),
       );

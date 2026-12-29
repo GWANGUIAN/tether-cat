@@ -18,15 +18,21 @@ export const appStateSchema = z.object({
   app: z.object({
     version: z.string(),
     pcName: z.string(),
+    /** 문구와 상단바의 모양을 고릅니다. */
+    platform: z.enum(['windows', 'macos']),
     /** 개발용 화면을 보일지입니다. 설치한 앱에서는 항상 `false`입니다. */
     devTools: z.boolean(),
   }),
   onboarding: z.enum(['relay', 'claude', 'workspace', 'phone', 'done']),
   relay: z.object({
-    /** `locked`는 저장한 기기 키를 풀 수 없어 다시 등록해야 하는 상태입니다. */
+    /**
+     * `locked`는 저장한 기기 키를 풀 수 없어 다시 등록해야 하는 상태이고, `secrets_unavailable`은 운영체제의
+     * 보관소만 열리면 그대로 이어지는 상태입니다.
+     */
     status: z.enum([
       'unregistered',
       'locked',
+      'secrets_unavailable',
       'connecting',
       'connected',
       'disconnected',
@@ -107,6 +113,8 @@ export const appStateSchema = z.object({
   }),
   /** 이 앱의 새 버전입니다. */
   update: z.discriminatedUnion('status', [
+    /** 이 운영체제에서는 앱 안에서 업데이트하지 않습니다. */
+    z.object({ status: z.literal('unsupported') }),
     /** 아직 확인하지 않았습니다. */
     z.object({ status: z.literal('idle') }),
     z.object({ status: z.literal('checking') }),

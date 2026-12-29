@@ -60,12 +60,15 @@ export function copyPlaywright(): void {
   });
 }
 
-/** 트레이와 창의 아이콘은 `ui`의 그림을 씁니다. */
+/** 트레이, 메뉴 막대, Dock, 창의 아이콘은 `ui`의 그림을 씁니다. */
 export function copyAssets(): void {
   const icon = createRequire(import.meta.url).resolve('@tethercat/ui/assets/app/icon.ico');
   const source = dirname(dirname(icon));
   const target = join(distDir, 'assets');
   mkdirSync(target, { recursive: true });
   cpSync(icon, join(target, 'icon.ico'));
-  cpSync(join(source, 'tray'), target, { recursive: true });
+  cpSync(join(source, 'app/icon-mac.png'), join(target, 'icon-mac.png'));
+  for (const folder of ['tray', 'menubar']) {
+    cpSync(join(source, folder), target, { recursive: true });
+  }
 }

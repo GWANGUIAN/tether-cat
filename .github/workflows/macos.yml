@@ -1,17 +1,42 @@
 name: macOS
 
-# 표준 macOS 실행 환경이 동작하는지 직접 실행해 봅니다. macOS 앱 검사는 S21에서 더합니다.
-# large, xlarge 같은 큰 실행 환경은 공개 저장소에서도 요금이 붙으므로 쓰지 않습니다.
+# PC 앱에 들어가는 코드가 바뀔 때만 맥에서 확인합니다. 설치 파일은 만들어 확인만 하고 올리지 않습니다.
 on:
   workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - apps/desktop/**
+      - apps/relay/**
+      - packages/protocol/**
+      - packages/link/**
+      - packages/core/**
+      - packages/agent/**
+      - packages/browser/**
+      - packages/connectors/**
+      - packages/ui/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - turbo.json
+      - tsconfig.base.json
+      - .node-version
+      - .github/workflows/macos.yml
+  push:
+    branches: [main]
+    paths: *paths
 
 permissions:
   contents: read
 
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
+    # 공개 저장소에서 무료인 표준 실행 환경입니다. `-large`나 `-xlarge`는 요금이 나옵니다.
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       TURBO_TELEMETRY_DISABLED: '1'
     steps:
@@ -22,6 +47,17 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          package-manager-cache: false
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec turbo run typecheck test --filter=@tethercat/protocol
+      - run: pnpm --filter @tethercat/browser exec playwright install --only-shell chromium
+      # `...`은 PC 앱이 쓰는 내부 패키지까지 뜻합니다.
+      - run: pnpm exec turbo run test --filter=@tethercat/desktop...
+      # 앱을 빌드해 실제로 켜고, 강제로 끝낸 뒤 남는 프로세스가 없는지까지 봅니다.
+      - run: pnpm exec turbo run build --filter=@tethercat/desktop...
+      - run: pnpm --filter @tethercat/desktop test:app
+      # DMG를 만들고, 함께 넣은 Claude가 원본과 같은지와 서명을 확인합니다.
+      # electron-builder는 인증서가 새지 않게 PR에서 서명을 건너뜁니다. 여기서는 인증서와 비밀 값 없이
+      # ad-hoc 서명만 하므로 PR에서도 서명합니다.
+      - run: pnpm dist:desktop
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'

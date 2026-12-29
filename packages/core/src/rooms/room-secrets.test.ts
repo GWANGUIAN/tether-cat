@@ -11,6 +11,7 @@ import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { SECRET_TIMEOUT_MS } from './pending-requests.js';
 import { RoomService } from './room-service.js';
+import { hostPathRules } from '../testing/host-path-rules.js';
 
 const PASSWORD = 'Mock-Pa55&word!';
 
@@ -20,6 +21,7 @@ async function setUp() {
   const browser = new FakeBrowser();
   const events: RoomEvent[] = [];
   const service = new RoomService({
+    pathRules: hostPathRules,
     rooms: store.rooms,
     settings: store.settings,
     runner: new FakeAgentRunner({
@@ -32,7 +34,7 @@ async function setUp() {
     tools: [],
     browser,
     blobs: new MemoryBlobStore(),
-    changes: new ChangeStore(join(tmpdir(), 'tethercat-changes')),
+    changes: new ChangeStore(join(tmpdir(), 'tethercat-changes'), hostPathRules),
     findFolder: async () => 'C:\\work',
     deletePrivateFolder: async () => {},
     onForked: () => {},

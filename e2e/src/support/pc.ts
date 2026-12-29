@@ -20,6 +20,7 @@ import {
   createMemoryStore,
   FakeAgentRunner,
   FakeBrowser,
+  hostPathRules,
   MemoryBlobStore,
   MemorySecretStore,
 } from '@tethercat/core/testing';
@@ -112,6 +113,7 @@ export async function startPc({
     settings: store.settings,
     runner,
     clock: systemClock,
+    pathRules: hostPathRules,
     tools: [],
     roomTools: (room) => [
       createScheduleTool({
@@ -127,7 +129,7 @@ export async function startPc({
     myInfo,
     connectors,
     blobs,
-    changes: new ChangeStore(join(root, 'changes')),
+    changes: new ChangeStore(join(root, 'changes'), hostPathRules),
     findFolder: async ({ workspaceId }) =>
       store.workspaces.list().find(({ id }) => id === workspaceId)?.path ?? root,
     deletePrivateFolder: async () => {},

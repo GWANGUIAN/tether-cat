@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { afterAll, beforeEach, expect, it } from 'vitest';
 import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { Attachments, toSafeName } from './attachments.js';
+import { hostPathRules } from '../testing/host-path-rules.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-attachments-')));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -24,7 +25,7 @@ let attachments: Attachments;
 beforeEach(() => {
   folder = mkdtempSync(join(root, 'work-'));
   blobs = new MemoryBlobStore();
-  attachments = new Attachments(blobs);
+  attachments = new Attachments(blobs, hostPathRules);
 });
 
 const upload = async (name: string, content: string | Uint8Array) => {

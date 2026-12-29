@@ -5,6 +5,7 @@ import { type AgentEvent, type AgentRunRequest, ChangeStore } from '@tethercat/c
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { findBundledExecutable } from '../bundled-executable.js';
 import { createClaudeRunner } from './claude-runner.js';
+import { hostPathRules } from '@tethercat/core/testing';
 
 // 로그인하지 않은 빈 폴더를 쓰므로 실제 요청을 보내지 않고 한도도 쓰지 않습니다.
 describe('로그인하지 않은 실행', () => {
@@ -19,6 +20,7 @@ describe('로그인하지 않은 실행', () => {
     const events: AgentEvent[] = [];
     const errors: unknown[] = [];
     const runner = createClaudeRunner({
+      pathRules: hostPathRules,
       assistantName: '테더캣',
       executable,
       configDir: join(root, 'claude'),
@@ -34,7 +36,7 @@ describe('로그인하지 않은 실행', () => {
       onEvent: (event) => events.push(event),
       permissionMode: 'ask',
       authorize: async () => ({ outcome: 'cancelled' }),
-      changes: new ChangeStore(join(root, 'changes')).open('run', root),
+      changes: new ChangeStore(join(root, 'changes'), hostPathRules).open('run', root),
       askQuestions: async () => ({ outcome: 'cancelled' }),
     };
     return { run: runner.start(request), events, errors };

@@ -98,7 +98,7 @@ export function SchedulesPage({ client, onOpenRoom, onClose }: SchedulesPageProp
             </List>
             <p className="px-1 text-caption text-text-muted">
               PC가 꺼져 있거나 절전 중이면 실행하지 못해요. PC의 설정에서 예약을 위해 절전하지 않게
-              할 수 있어요.
+              할 수 있어요. 노트북은 덮개를 닫으면 멈출 수 있어요.
             </p>
           </>
         )}

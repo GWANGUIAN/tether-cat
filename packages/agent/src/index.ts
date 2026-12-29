@@ -11,8 +11,11 @@ export {
   type ClaudeCli,
   type ClaudeRuntime,
   createClaudeCli,
+  type LoginCommand,
+  type LoginLauncher,
   type LoginMode,
   type LoginProcess,
+  watchLogin,
 } from './claude-cli.js';
 export { createClaudeConnectorDirectory } from './claude-connectors.js';
 export { createClaudeUsageReader } from './claude-usage.js';

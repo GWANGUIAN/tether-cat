@@ -50,15 +50,23 @@ describe('로그인 상태 읽기', () => {
 
 describe('공식 실행 파일', () => {
   const configDir = mkdtempSync(join(tmpdir(), 'tethercat-claude-'));
+  const launcher = {
+    console: () => {
+      throw new Error('쓰지 않습니다.');
+    },
+  };
   afterAll(() => rmSync(configDir, { recursive: true, force: true, maxRetries: 5 }));
 
   it('빈 전용 폴더에서는 이 PC의 다른 로그인과 관계없이 로그아웃 상태입니다', async () => {
-    const cli = createClaudeCli({ executable: findBundledExecutable(), configDir });
+    const cli = createClaudeCli({ executable: findBundledExecutable(), configDir }, launcher);
     expect(await cli.readAccount()).toEqual({ signedIn: false });
   }, 60_000);
 
   it('실행 파일이 없으면 오류를 냅니다', async () => {
-    const cli = createClaudeCli({ executable: join(configDir, 'missing.exe'), configDir });
+    const cli = createClaudeCli(
+      { executable: join(configDir, 'missing.exe'), configDir },
+      launcher,
+    );
     await expect(cli.readAccount()).rejects.toThrow('ENOENT');
     expect(await cli.startLogin('browser').finished).toBe(false);
   });

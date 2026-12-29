@@ -15,6 +15,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { bootstrap } from '../src/main/bootstrap.js';
 import { DiagnosticLog } from '../src/main/diagnostic-log.js';
 import { dispatch } from '../src/main/ipc/dispatch.js';
+import { currentPlatform } from '../src/main/platform/index.js';
 import { type AppState, appStateSchema } from '../src/shared/app-state.js';
 import type { IpcMethod } from '../src/shared/ipc-contract.js';
 import { FakeEncryption } from './fake-encryption.js';
@@ -84,6 +85,16 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
   const app = bootstrap({
     appName: '테더캣',
     version: '0.0.0',
+    platform: {
+      ...currentPlatform,
+      // 업데이트는 배포한 설치 파일이 있는 Windows의 흐름으로 확인합니다.
+      releaseFile: 'windows',
+      // 맥은 임시 폴더도 막으므로 시험용 폴더만 막습니다.
+      protectedFolders: (protectedData) => ({
+        ...currentPlatform.protectedFolders(protectedData),
+        system: [join(root, 'windows')],
+      }),
+    },
     devTools,
     paths,
     log,
@@ -94,6 +105,7 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
       pickBackupTarget: async () => backupFile,
       pickBackup: async () => backupFile,
       openFolder: async () => {},
+      openFolderPermissions: async () => {},
       openUrl: async () => {},
       applyTheme: () => {},
       launchAtLogin: () => launchAtLogin,

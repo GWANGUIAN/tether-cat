@@ -1,11 +1,13 @@
 import { FolderPlusIcon } from '@phosphor-icons/react';
+import { AppErrorException } from '@tethercat/protocol';
 import { Banner, Button } from '@tethercat/ui';
 import { useState } from 'react';
+import type { AppState } from '../../../shared/app-state.js';
 import { desktop, errorMessage, unwrap } from '../../lib/desktop.js';
 
-/** Windows의 폴더 선택 창을 엽니다. 왜 추가할 수 없는지는 사라지지 않는 안내로 보여 줍니다. */
-export function AddWorkspaceButton() {
-  const [error, setError] = useState<string>();
+/** 운영체제의 폴더 선택 창을 엽니다. 왜 추가할 수 없는지는 사라지지 않는 안내로 보여 줍니다. */
+export function AddWorkspaceButton({ app }: Pick<AppState, 'app'>) {
+  const [error, setError] = useState<{ message: string; needsPermission: boolean }>();
   const [pending, setPending] = useState(false);
   const add = async () => {
     setPending(true);
@@ -13,7 +15,11 @@ export function AddWorkspaceButton() {
     try {
       await unwrap(desktop.addWorkspace());
     } catch (reason) {
-      setError(errorMessage(reason));
+      setError({
+        message: errorMessage(reason),
+        needsPermission:
+          reason instanceof AppErrorException && reason.appError.code === 'PERMISSION_DENIED',
+      });
     } finally {
       setPending(false);
     }
@@ -29,7 +35,24 @@ export function AddWorkspaceButton() {
         폴더 추가
       </Button>
       {error !== undefined && (
-        <Banner role="alert" tone="danger" title={error} className="self-stretch" />
+        <Banner
+          role="alert"
+          tone="danger"
+          title={error.message}
+          className="self-stretch"
+          action={
+            app.platform === 'macos' &&
+            error.needsPermission && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void desktop.openFolderPermissions()}
+              >
+                설정 열기
+              </Button>
+            )
+          }
+        />
       )}
     </div>
   );

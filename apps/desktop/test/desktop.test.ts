@@ -90,6 +90,20 @@ describe('중계 서버 등록', () => {
     expect((await next.state()).relay.status).toBe('connected');
   });
 
+  it('키체인이 막혔으면 다시 등록하게 하지 않고, 풀리면 같은 키로 이어집니다', async () => {
+    const app = await restart();
+    await app.invoke('registerRelay', register);
+    const encryption = new FakeEncryption();
+    encryption.denied = true;
+    const next = await restart({ encryption });
+    expect((await next.state()).relay.status).toBe('secrets_unavailable');
+    expect(await next.invoke('registerRelay', register)).toMatchObject({ ok: false });
+    encryption.denied = false;
+    await next.invoke('reconnectRelay');
+    expect((await next.state()).relay.status).toBe('connected');
+    expect(next.links.at(-1)?.identity).toEqual(app.registered[0]);
+  });
+
   it('비밀 값, 등록 키, 계정 정보가 파일에 평문으로 남지 않습니다', async () => {
     const app = await restart();
     await app.invoke('registerRelay', register);

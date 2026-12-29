@@ -15,6 +15,7 @@ const methods: Record<IpcMethod, true> = {
   logoutClaude: true,
   refreshClaude: true,
   addWorkspace: true,
+  openFolderPermissions: true,
   updateWorkspace: true,
   removeWorkspace: true,
   updateSettings: true,

@@ -13,6 +13,7 @@ import type {
   AgentRunner,
   AgentRunRequest,
   AgentRunResult,
+  PathRules,
 } from '@tethercat/core';
 import { createAppError } from '@tethercat/protocol';
 import type { ClaudeRuntime } from '../claude-cli.js';
@@ -42,6 +43,7 @@ const KILLED_EXIT_MS = 3_000;
 export interface ClaudeRunnerOptions extends ClaudeRuntime {
   /** 에이전트가 자신을 부르는 이름입니다. */
   assistantName: string;
+  pathRules: PathRules;
   /** 제목을 만들 때 쓰는 빈 폴더입니다. */
   scratchFolder: string;
   /** 예상하지 못한 오류입니다. 내용이 들어 있을 수 있어 종류만 기록합니다. */
@@ -97,6 +99,7 @@ class ClaudeRun implements AgentRun {
     this.#toolNames = builtinToolNames(request.permissionMode === 'read_only');
     this.#guard = new ToolGuard({
       request,
+      pathRules: options.pathRules,
       runSignal: this.#abort.signal,
       lastText: () => this.#mapper.lastText,
       onRefused: (callId, reason) => this.#mapper.refused(callId, reason),

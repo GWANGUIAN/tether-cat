@@ -14,6 +14,7 @@ import { type AgentEvent, type AgentRunRequest, ChangeStore } from '@tethercat/c
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { startFakeClaude } from '../testing/fake-claude.js';
 import { createClaudeRunner } from './claude-runner.js';
+import { hostPathRules } from '@tethercat/core/testing';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-sessions-')));
 beforeAll(() => void vi.stubEnv('CLAUDE_CONFIG_DIR', undefined));
@@ -25,6 +26,7 @@ afterAll(() => {
 const configDir = join(root, 'claude');
 const setUp = (executable: string) => {
   const runner = createClaudeRunner({
+    pathRules: hostPathRules,
     assistantName: '테더캣',
     executable,
     configDir,
@@ -45,7 +47,7 @@ const setUp = (executable: string) => {
       onEvent: (event) => events.push(event),
       permissionMode: 'ask',
       authorize: async () => ({ outcome: 'cancelled' }),
-      changes: new ChangeStore(join(root, 'changes')).open(randomUUID(), folder),
+      changes: new ChangeStore(join(root, 'changes'), hostPathRules).open(randomUUID(), folder),
       askQuestions: async () => ({ outcome: 'cancelled' }),
     };
     expect(await runner.start(request).finished).toEqual({ status: 'done' });

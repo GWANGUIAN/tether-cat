@@ -127,6 +127,7 @@ export {
   isInsideFolder,
   type ProtectedFolders,
 } from './workspaces/folder-policy.js';
+export { macPathRules, type PathRules, windowsPathRules } from './workspaces/path-rules.js';
 export {
   type FolderLookup,
   WorkspaceService,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryStore } from '../testing/memory-store.js';
+import { windowsPathRules } from './path-rules.js';
 import { WorkspaceService } from './workspace-service.js';
 
 function setUp(folders: Record<string, string>) {
@@ -7,8 +8,16 @@ function setUp(folders: Record<string, string>) {
   const store = createMemoryStore();
   const service = new WorkspaceService(
     store.workspaces,
-    { resolveFolder: async (path) => existing.get(path) },
-    { windows: 'C:\\Windows', home: 'C:\\Users\\me', data: 'C:\\Users\\me\\.tethercat' },
+    { resolveFolder: async (path) => existing.get(path), assertReadable: async () => {} },
+    {
+      system: ['C:\\Windows'],
+      home: 'C:\\Users\\me',
+      personal: [],
+      mounts: [],
+      drives: [],
+      data: 'C:\\Users\\me\\.tethercat',
+    },
+    windowsPathRules,
   );
   return { service, existing };
 }

@@ -5,6 +5,7 @@ import { isNewerVersion, type UpdateClient } from '@tethercat/link';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { Release } from '@tethercat/protocol/relay';
 import type { AppState } from '../../shared/app-state.js';
+import type { Platform } from '../platform/index.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import type { DesktopShell } from '../shell/desktop-shell.js';
 import { downloadFile, matchesFile } from './download-file.js';
@@ -14,6 +15,8 @@ const FIRST_CHECK_MS = 60_000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60_000;
 
 export interface UpdateServiceOptions {
+  /** 이 운영체제의 설치 파일입니다. 없으면 확인하지 않습니다. */
+  releaseFile: Platform['releaseFile'];
   /** 지금 설치된 버전 */
   version: string;
   /** 설치 파일을 받아 두는 폴더 */
@@ -34,13 +37,14 @@ export interface UpdateServiceOptions {
  */
 export class UpdateService {
   readonly #options: UpdateServiceOptions;
-  #state: AppState['update'] = { status: 'idle' };
+  #state: AppState['update'];
   #release: Release | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #download: AbortController | undefined;
 
   constructor(options: UpdateServiceOptions) {
     this.#options = options;
+    this.#state = { status: options.releaseFile ? 'idle' : 'unsupported' };
   }
 
   get state(): AppState['update'] {
@@ -50,7 +54,7 @@ export class UpdateService {
   start(): void {
     // 설치를 마쳤거나 받다가 끝난 파일입니다.
     rmSync(this.#options.dir, { recursive: true, force: true });
-    this.#schedule(FIRST_CHECK_MS);
+    if (this.#options.releaseFile) this.#schedule(FIRST_CHECK_MS);
   }
 
   stop(): void {
@@ -59,7 +63,7 @@ export class UpdateService {
   }
 
   async check(): Promise<void> {
-    if (['checking', 'downloading', 'ready'].includes(this.#state.status)) return;
+    if (['unsupported', 'checking', 'downloading', 'ready'].includes(this.#state.status)) return;
     const { client: findClient, version, log } = this.#options;
     this.#set({ status: 'checking' });
     try {
@@ -82,8 +86,9 @@ export class UpdateService {
   async download(): Promise<void> {
     const release = this.#release;
     const client = this.#options.client();
-    if (!release || !client || ['downloading', 'ready'].includes(this.#state.status)) return;
-    const { dir, log } = this.#options;
+    const { dir, log, releaseFile } = this.#options;
+    if (!releaseFile || !release || !client) return;
+    if (['downloading', 'ready'].includes(this.#state.status)) return;
     const { version, notes, files } = release;
     const download = new AbortController();
     this.#download = download;
@@ -91,9 +96,9 @@ export class UpdateService {
     try {
       mkdirSync(dir, { recursive: true });
       await downloadFile({
-        request: client.downloadRequest('windows', version),
-        file: files.windows,
-        target: this.#installer(release),
+        request: client.downloadRequest(releaseFile, version),
+        file: files[releaseFile],
+        target: join(dir, files[releaseFile].name),
         signal: download.signal,
         onProgress: (percent) => this.#set({ status: 'downloading', version, percent }),
       });
@@ -107,12 +112,13 @@ export class UpdateService {
   /** 앱을 끝내고 설치합니다. 설치가 끝나면 새 버전이 저절로 켜집니다. */
   async install(): Promise<void> {
     const release = this.#release;
-    if (!release || this.#state.status !== 'ready') return;
-    const { shell, backUp, log } = this.#options;
+    const { dir, shell, backUp, log, releaseFile } = this.#options;
+    if (!releaseFile || !release || this.#state.status !== 'ready') return;
     this.#assertIdle();
-    const installer = this.#installer(release);
+    const file = release.files[releaseFile];
+    const installer = join(dir, file.name);
     // 받은 뒤에 다른 프로그램이 바꿨을 수 있어 실행하기 직전에 다시 확인합니다.
-    if (!(await matchesFile(installer, release.files.windows))) {
+    if (!(await matchesFile(installer, file))) {
       const error = failure('받은 파일이 바뀌어 설치하지 않았습니다. 다시 받아 주세요.');
       this.#fail(error, error.appError.message);
       return;
@@ -128,10 +134,6 @@ export class UpdateService {
     const { running, queued, paused } = this.#options.rooms.work();
     if (running + (paused ? 0 : queued) === 0) return;
     throw failure('진행 중인 작업이 끝난 뒤에 설치해 주세요.');
-  }
-
-  #installer({ files }: Release): string {
-    return join(this.#options.dir, files.windows.name);
   }
 
   #schedule(delay: number): void {

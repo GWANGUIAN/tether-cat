@@ -1,6 +1,7 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react';
 import { Banner, Button, Spinner } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
+import { platformWords } from '../../../shared/platform-words.js';
 import { appName } from '../../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 
@@ -11,7 +12,8 @@ const endedMessages = {
 } as const;
 
 /** 로그인 버튼과 진행 상태입니다. 로그인은 공식 Claude 프로그램과 브라우저에서 이루어집니다. */
-export function ClaudeLogin({ claude }: { claude: AppState['claude'] }) {
+export function ClaudeLogin({ claude, app }: Pick<AppState, 'claude' | 'app'>) {
+  const words = platformWords[app.platform];
   const login = useAction((mode: 'browser' | 'console') => unwrap(desktop.loginClaude({ mode })));
   const cancel = useAction(() => unwrap(desktop.cancelClaudeLogin()));
   const refresh = useAction(() => unwrap(desktop.refreshClaude()));
@@ -27,7 +29,7 @@ export function ClaudeLogin({ claude }: { claude: AppState['claude'] }) {
           </Button>
         }
       >
-        백신이 막았거나 파일이 지워졌을 수 있습니다. 계속되면 앱을 다시 설치해 주세요.
+        {words.claudeBlocked} 계속되면 앱을 다시 설치해 주세요.
       </Banner>
     );
   }
@@ -40,7 +42,9 @@ export function ClaudeLogin({ claude }: { claude: AppState['claude'] }) {
           <Spinner size="md" />
           <div>
             <p className="text-label font-semibold">
-              {inConsole ? '명령 창에서 로그인해 주세요' : '브라우저에서 로그인해 주세요'}
+              {inConsole
+                ? `${words.loginWindow}에서 로그인해 주세요`
+                : '브라우저에서 로그인해 주세요'}
             </p>
             <p className="text-caption text-text-muted">
               {inConsole

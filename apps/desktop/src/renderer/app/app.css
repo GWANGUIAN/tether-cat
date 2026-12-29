@@ -3,7 +3,7 @@
 @source '..';
 
 :root {
-  /* main-window.ts의 TITLE_BAR_HEIGHT와 같습니다. 대화상자와 알림도 상단바를 가리지 않습니다. */
+  /* window-state.ts의 TITLE_BAR_HEIGHT와 같습니다. 대화상자와 알림도 상단바를 가리지 않습니다. */
   --titlebar-height: 40px;
 }
 

@@ -32,6 +32,20 @@ describe('비밀 값 보관', () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it('암호화를 거부당하면 평문으로 저장하지 않고, 이미 저장한 값도 그대로 둡니다', async () => {
+    const encryption = new FakeEncryption();
+    const secrets = new FileSecretStore(dir, encryption);
+    await secrets.set('device-identity', 'my-secret');
+    encryption.denied = true;
+    await expect(secrets.set('device-identity', 'new-secret')).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+    await expect(secrets.get('device-identity')).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(readdirSync(dir)).toEqual(['device-identity.bin']);
+    encryption.denied = false;
+    expect(await secrets.get('device-identity')).toBe('my-secret');
+  });
+
   it('풀 수 없는 값은 없는 값과 구분합니다', async () => {
     const encryption = new FakeEncryption();
     const secrets = new FileSecretStore(dir, encryption);

@@ -1,4 +1,4 @@
-import type { Encryption } from '../src/main/adapters/secrets-windows/file-secret-store.js';
+import type { Encryption } from '../src/main/adapters/secrets/file-secret-store.js';
 
 const flip = (bytes: Buffer) => Buffer.from(bytes.map((byte) => byte ^ 0x5a));
 
@@ -8,9 +8,15 @@ export class FakeEncryption implements Encryption {
   broken = false;
 
   isAsyncEncryptionAvailable = async () => this.available;
-  encryptStringAsync = async (plainText: string) => flip(Buffer.from(plainText));
+  /** 사용자가 키체인 접근을 거부한 상태입니다. */
+  denied = false;
+
+  encryptStringAsync = async (plainText: string) => {
+    if (this.denied) throw new Error('encrypt failed');
+    return flip(Buffer.from(plainText));
+  };
   decryptStringAsync = async (encrypted: Buffer) => {
-    if (this.broken) throw new Error('decrypt failed');
+    if (this.broken || this.denied) throw new Error('decrypt failed');
     return { result: flip(encrypted).toString(), shouldReEncrypt: false };
   };
 }

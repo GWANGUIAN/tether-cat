@@ -25,7 +25,7 @@ export interface DataPaths {
   updates: string;
   /** 파일이 필요 없는 짧은 Claude 실행이 쓰는 빈 폴더 */
   scratch: string;
-  /** Electron이 쓰는 폴더. `secrets`를 푸는 열쇠도 Windows 계정으로 보호된 채 이곳에 있습니다. */
+  /** Electron이 쓰는 폴더. Windows에서는 `secrets`를 푸는 열쇠도 계정으로 보호된 채 이곳에 있습니다. */
   electron: string;
 }
 

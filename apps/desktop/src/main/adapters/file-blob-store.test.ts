@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppErrorException, MAX_FILE_BYTES } from '@tethercat/protocol';
 import { afterAll, describe, expect, it } from 'vitest';
+import { hostPathRules } from '@tethercat/core/testing';
 import { FileBlobStore } from './file-blob-store.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-blobs-')));
@@ -23,7 +24,7 @@ writeFileSync(join(folder, 'big.bin'), new Uint8Array(MAX_FILE_BYTES + 1));
 symlinkSync(outside, join(folder, 'link'), 'junction');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const blobs = new FileBlobStore(join(root, 'blobs'));
+const blobs = new FileBlobStore(join(root, 'blobs'), hostPathRules);
 
 it('폴더 안의 파일을 나눠 읽고, 보여 준 뒤에 원본이 바뀌어도 같은 내용을 보냅니다', async () => {
   const file = await blobs.addFile(folder, '요약.MD');
@@ -31,7 +32,7 @@ it('폴더 안의 파일을 나눠 읽고, 보여 준 뒤에 원본이 바뀌어
   writeFileSync(join(folder, '요약.MD'), '바뀐 내용');
 
   // 앱을 다시 켠 뒤에도 읽을 수 있습니다.
-  const reopened = new FileBlobStore(join(root, 'blobs'));
+  const reopened = new FileBlobStore(join(root, 'blobs'), hostPathRules);
   const first = await reopened.read(file.blobId, 0, 10);
   const second = await reopened.read(file.blobId, 10, 10);
   expect(first).toMatchObject({ totalSize: 13, sha256: second.sha256 });
@@ -79,7 +80,7 @@ describe('폰이 보내는 파일', () => {
   it('앱을 다시 켜도 받은 곳부터 이어 받고, 같은 조각이 두 번 와도 겹치지 않습니다', async () => {
     const blobId = crypto.randomUUID();
     expect(await Promise.all([write(blobId, 0, 4), write(blobId, 0, 4)])).toEqual([4, 4]);
-    const reopened = new FileBlobStore(join(root, 'blobs'));
+    const reopened = new FileBlobStore(join(root, 'blobs'), hostPathRules);
     expect(await write(blobId, 7, 10, reopened)).toBe(4);
     await expect(reopened.keepUpload(blobId)).rejects.toThrow('NOT_FOUND');
     expect(await write(blobId, 4, 10, reopened)).toBe(10);

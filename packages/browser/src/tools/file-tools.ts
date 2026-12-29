@@ -114,7 +114,9 @@ export const createFileTools = (session: PageSession): AgentTool[] => [
     label: '내려받은 파일을 저장하는 중',
     execute: async ({ name, path }) => {
       const { path: source } = findDownload(session, name);
-      const destination = await new FileAccess(session.host.folder).resolvePath(path);
+      const destination = await new FileAccess(session.host.folder, session.pathRules).resolvePath(
+        path,
+      );
       if (destination === undefined) {
         throw browserError('작업 폴더 밖에는 저장할 수 없습니다.', 'PATH_NOT_ALLOWED');
       }
@@ -140,7 +142,7 @@ interface Upload {
 }
 
 async function readUploads(session: PageSession, files: readonly string[]): Promise<Upload[]> {
-  const access = new FileAccess(session.host.folder);
+  const access = new FileAccess(session.host.folder, session.pathRules);
   const uploads: Upload[] = [];
   let total = 0;
   for (const file of files) {

@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { hostPathRules } from '../testing/host-path-rules.js';
 import { ChangeStore, type RunChanges } from './change-store.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-undo-')));
@@ -28,7 +29,7 @@ beforeEach(() => {
   folder = join(root, randomUUID());
   mkdirSync(folder);
   runId = randomUUID();
-  store = new ChangeStore(join(root, 'changes'));
+  store = new ChangeStore(join(root, 'changes'), hostPathRules);
   run = store.open(runId, folder);
   undone = [];
 });
@@ -82,7 +83,7 @@ describe('되돌리기', () => {
     await edit('a.txt', '바꿈');
     await edit('new.txt', '새 파일');
     await run.summarize();
-    const reopened = new ChangeStore(join(root, 'changes'));
+    const reopened = new ChangeStore(join(root, 'changes'), hostPathRules);
     expect(await undo(['a.txt', 'new.txt'], false, reopened)).toEqual({
       status: 'done',
       failed: [],

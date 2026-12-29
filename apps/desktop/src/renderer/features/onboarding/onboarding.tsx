@@ -61,12 +61,12 @@ function StepBody({ state, step }: { state: AppState; step: Step }): ReactNode {
     case 'relay':
       return <RelayForm url={state.relay.url} submitLabel="등록하고 계속" />;
     case 'claude':
-      return <ClaudeLogin claude={state.claude} />;
+      return <ClaudeLogin claude={state.claude} app={state.app} />;
     case 'workspace':
       return (
         <div className="flex flex-col gap-4">
           {state.workspaces.length > 0 && <WorkspaceList workspaces={state.workspaces} />}
-          <AddWorkspaceButton />
+          <AddWorkspaceButton app={state.app} />
           <FinishStepButton step="workspace">
             {state.workspaces.length > 0 ? '계속' : '나중에 추가'}
           </FinishStepButton>

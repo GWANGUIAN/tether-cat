@@ -105,6 +105,9 @@ export function createIpcHandlers({
       await workspaces.add(path);
       return { added: true };
     }),
+    openFolderPermissions: handle(ipcContract.openFolderPermissions, async () => {
+      await shell.openFolderPermissions();
+    }),
     updateWorkspace: handle(ipcContract.updateWorkspace, ({ id, name, permissionMode }) => {
       workspaces.update(id, {
         ...(name !== undefined && { name }),

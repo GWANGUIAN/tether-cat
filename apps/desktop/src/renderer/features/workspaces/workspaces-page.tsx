@@ -4,7 +4,7 @@ import { appName } from '../../lib/app-name.js';
 import { AddWorkspaceButton } from './add-workspace-button.js';
 import { WorkspaceList } from './workspace-list.js';
 
-export function WorkspacesPage({ state: { workspaces } }: { state: AppState }) {
+export function WorkspacesPage({ state: { app, workspaces } }: { state: AppState }) {
   return (
     <>
       <p className="text-label text-text-muted">
@@ -19,7 +19,7 @@ export function WorkspacesPage({ state: { workspaces } }: { state: AppState }) {
           description="폰에서 문서를 찾거나 정리하게 하려면 폴더를 추가해 주세요."
         />
       )}
-      <AddWorkspaceButton />
+      <AddWorkspaceButton app={app} />
     </>
   );
 }

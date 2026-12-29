@@ -1,4 +1,4 @@
-import type { BrowserHost, BrowserPort, BrowserSession, Clock } from '@tethercat/core';
+import type { BrowserHost, BrowserPort, BrowserSession, Clock, PathRules } from '@tethercat/core';
 import { BrowserLock } from './chrome/browser-lock.js';
 import { Chrome, type ChromeOptions } from './chrome/chrome.js';
 import { hasChrome } from './chrome/find-chrome.js';
@@ -17,6 +17,7 @@ export interface PlaywrightBrowserOptions {
   /** 내려받은 파일을 두는 곳입니다. */
   downloadDir: string;
   clock: Clock;
+  pathRules: PathRules;
   /** 부를 때마다 지금 설정을 돌려줍니다. */
   blockedSites: () => readonly string[];
   /** 이 PC의 테스트 사이트를 여는 테스트에서만 넣습니다. */
@@ -52,6 +53,7 @@ export class PlaywrightBrowser implements BrowserPort {
       host,
       policy: this.#policy,
       downloadDir: this.#options.downloadDir,
+      pathRules: this.#options.pathRules,
     });
     return {
       tools: [

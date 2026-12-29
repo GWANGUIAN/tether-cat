@@ -7,14 +7,16 @@ export interface Confirmation {
   actionLabel: string;
 }
 
-/** Windows와 Electron에 부탁하는 일입니다. 나머지 코드는 이것만 알아 Electron 없이 시험합니다. */
+/** 운영체제와 Electron에 부탁하는 일입니다. 나머지 코드는 이것만 알아 Electron 없이 시험합니다. */
 export interface DesktopShell {
   /** 고르지 않으면 `undefined`입니다. */
   pickFolder(): Promise<string | undefined>;
-  /** 백업을 저장할 곳을 고르게 합니다. 이미 있는 파일이면 바꿀지 Windows가 묻습니다. */
+  /** 백업을 저장할 곳을 고르게 합니다. 이미 있는 파일이면 바꿀지 운영체제가 묻습니다. */
   pickBackupTarget(defaultName: string): Promise<string | undefined>;
   pickBackup(): Promise<string | undefined>;
   openFolder(path: string): Promise<void>;
+  /** 이 앱의 폴더 접근을 허용하는 운영체제 설정을 엽니다. 그런 설정이 없으면 아무 일도 하지 않습니다. */
+  openFolderPermissions(): Promise<void>;
   /** 기본 브라우저로 엽니다. */
   openUrl(url: string): Promise<void>;
   applyTheme(theme: AppState['settings']['theme']): void;
