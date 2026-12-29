@@ -79,6 +79,8 @@ export class FakePc {
   beforeChunk: () => Promise<void> = async () => {};
   /** 이전 대화를 달라는 요청에 `releaseHistory`를 부를 때까지 답하지 않습니다. */
   holdHistory = false;
+  /** `holdHistory` 때문에 답을 기다리는 요청이 있습니다. */
+  isHoldingHistory = false;
   #held = Promise.withResolvers<void>();
   #link: LinkEvents | undefined;
   #online = false;
@@ -132,6 +134,7 @@ export class FakePc {
 
   releaseHistory(): void {
     this.holdHistory = false;
+    this.isHoldingHistory = false;
     this.#held.resolve();
     this.#held = Promise.withResolvers();
   }
@@ -356,7 +359,10 @@ export class FakePc {
         this.#link?.onSnapshot(this.#snapshot());
         return null;
       case 'room.history': {
-        if (this.holdHistory) await this.#held.promise;
+        if (this.holdHistory) {
+          this.isHoldingHistory = true;
+          await this.#held.promise;
+        }
         const end = request.beforeSeq - 1;
         const limit = Math.min(request.limit, PAGE);
         return { events: this.#room(request.roomId).events.slice(Math.max(0, end - limit), end) };
