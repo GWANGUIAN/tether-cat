@@ -1,5 +1,5 @@
 import type { ConnectorSummary } from '@tethercat/protocol';
-import { Switch } from '@tethercat/ui';
+import { ConnectorIcon, Switch } from '@tethercat/ui';
 
 export interface ConnectorSwitchesProps {
   connectors: readonly ConnectorSummary[];
@@ -25,7 +25,12 @@ export function ConnectorSwitches({ connectors, selected, onChange }: ConnectorS
       {usable.map(({ id, name, status }) => (
         <Switch
           key={id}
-          label={name}
+          label={
+            <span className="flex items-center gap-2.5">
+              <ConnectorIcon id={id} size="sm" />
+              {name}
+            </span>
+          }
           {...(status !== 'connected' && {
             description: '연동 화면에서 다시 연결해야 쓸 수 있어요',
           })}

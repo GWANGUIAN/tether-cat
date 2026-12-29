@@ -19,6 +19,7 @@ function setUp(work = idle, closeOnlyHides = false) {
     openFolder: vi.fn<DesktopShell['openFolder']>(),
     openFolderPermissions: vi.fn<DesktopShell['openFolderPermissions']>(),
     openUrl: vi.fn<(url: string) => Promise<void>>(),
+    isScreenLocked: () => false,
     applyTheme: vi.fn<DesktopShell['applyTheme']>(),
     launchAtLogin: vi.fn<DesktopShell['launchAtLogin']>(),
     setLaunchAtLogin: vi.fn<DesktopShell['setLaunchAtLogin']>(),

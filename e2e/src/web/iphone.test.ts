@@ -2,7 +2,13 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type BrowserContext, type Browser, devices, type Page, webkit } from 'playwright';
 import { afterEach, beforeAll, expect, inject, it, onTestFailed } from 'vitest';
-import { installPc, type PcInstallation, startPc, type TestPc } from '../support/pc.js';
+import {
+  APPROVAL_LINK,
+  installPc,
+  type PcInstallation,
+  startPc,
+  type TestPc,
+} from '../support/pc.js';
 
 const relayUrl = inject('relayUrl');
 const webAppUrl = inject('webAppUrl');
@@ -170,6 +176,33 @@ it('연결해 채팅하고, 끊긴 채 다시 열어도 대화가 보이며 보�
   await answered(page, '끊긴 동안 쓴 글');
   expect(pc.runner.requests.length - before).toBe(1);
   expect(violations).toEqual([]);
+});
+
+it('연동의 승인 화면을 새 창으로 열고, 돌아오면 다시 누르지 않아도 연결됩니다', async () => {
+  const page = await openPage();
+  await context?.route('https://claude.ai/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Claude</title>' }),
+  );
+  await pair(page);
+  await page.getByRole('button', { name: '연동', exact: true }).click();
+  await page.getByRole('tab', { name: '전체' }).click();
+  await page.getByRole('button', { name: /^문서/ }).click();
+  await page.getByRole('button', { name: '폰에서 연결' }).click();
+  await page.getByText('so***@example.com').waitFor();
+  await shot(page, '5-connector-approval');
+
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('button', { name: '승인 화면 열기' }).click();
+  expect((await popup).url()).toBe(APPROVAL_LINK);
+  await (await popup).close();
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await comeBack();
+  await page.getByText('찾지 못했어요').waitFor();
+  await shot(page, '5-connector-missing');
+  pc.claudeAccount.isApproved = true;
+  await comeBack();
+  await page.getByRole('button', { name: '연결 시험' }).waitFor();
+  await shot(page, '5-connector-connected');
 });
 
 it('저장소에서 기기 키를 평문으로 읽을 수 없고, 저장 공간이 지워지면 다시 연결하라고 합니다', async () => {

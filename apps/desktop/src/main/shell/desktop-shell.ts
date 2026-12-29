@@ -30,6 +30,7 @@ export interface DesktopShell {
   openFolderPermissions(): Promise<void>;
   /** 기본 브라우저로 엽니다. */
   openUrl(url: string): Promise<void>;
+  isScreenLocked(): boolean;
   applyTheme(theme: AppState['settings']['theme']): void;
   /** 등록할 수 없는 개발 실행이면 `null`입니다. */
   launchAtLogin(): boolean | null;

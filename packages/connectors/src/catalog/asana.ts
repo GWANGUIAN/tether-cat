@@ -9,7 +9,7 @@ export const asana: CatalogEntry = {
   category: '업무',
   description: '작업과 프로젝트를 찾고 만들고 고칩니다.',
   // 직접 로그인하려면 앱을 등록하고 돌아올 주소의 포트를 고정해야 해서 넣지 않았습니다.
-  methods: [{ kind: 'claude-ai', url: 'https://mcp.asana.com/v2/mcp' }],
+  methods: [{ kind: 'claude-ai', url: 'https://mcp.asana.com/v2/mcp', directory: 'asana' }],
   abilities: {
     read: ['작업, 프로젝트, 목표 찾기와 읽기', '알림 보기'],
     ask: ['작업과 프로젝트 만들기, 고치기', '댓글과 상태 글 쓰기', '작업 지우기'],

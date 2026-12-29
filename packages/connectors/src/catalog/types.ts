@@ -39,7 +39,12 @@ export interface ManualClient {
 
 export type ConnectionMethod =
   /** claude.ai에 이미 연결한 커넥터입니다. `url`의 호스트가 같은 것을 찾습니다. */
-  | { kind: 'claude-ai'; url: string }
+  | {
+      kind: 'claude-ai';
+      url: string;
+      /** claude.ai의 공식 목록에 있는 이름입니다. 공식 명령을 쓸 수 없을 때 이 화면을 엽니다. */
+      directory?: string;
+    }
   /** 공식 원격 MCP입니다. `oauth`가 없으면 서버가 로그인을 요구할 때만 로그인합니다. */
   | {
       kind: 'remote-mcp';

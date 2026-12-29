@@ -1,5 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Button, ConnectorBrowser, ConnectorDetail, EmptyState } from '@tethercat/ui';
+import {
+  Button,
+  ConnectorBrowser,
+  ConnectorDetail,
+  ConnectorIcon,
+  EmptyState,
+} from '@tethercat/ui';
 import { fn } from 'storybook/test';
 import { Page, Specimen } from '../layout.js';
 
@@ -18,7 +24,7 @@ export const Browser: Story = {
           labels={{ recommended: '추천', connected: '연결됨', all: '전체', search: '연동 검색' }}
           items={[
             {
-              id: 'gmail',
+              id: 'google-gmail',
               name: 'Gmail',
               description: '메일을 찾아 읽고 보냅니다.',
               category: '메일',
@@ -27,7 +33,7 @@ export const Browser: Story = {
               recommended: true,
             },
             {
-              id: 'calendar',
+              id: 'google-calendar',
               name: '캘린더',
               description: '일정을 찾고 만듭니다.',
               category: '일정',
@@ -45,6 +51,47 @@ export const Browser: Story = {
   ),
 };
 
+const services = [
+  'google-gmail',
+  'google-calendar',
+  'google-drive',
+  'notion',
+  'slack',
+  'kakaotalk',
+  'linear',
+  'atlassian',
+  'asana',
+  'todoist',
+  'airtable',
+  'github',
+  'vercel',
+  'cloudflare',
+  'supabase',
+  'sentry',
+  'figma',
+  'canva',
+  'stripe',
+  'custom',
+];
+
+export const Icons: Story = {
+  name: 'ConnectorIcon',
+  render: () => (
+    <Page>
+      <Specimen name="목록, 상세">
+        {services.map((id) => (
+          <ConnectorIcon key={id} id={id} />
+        ))}
+      </Specimen>
+      <Specimen name="채팅의 연동 선택">
+        {services.map((id) => (
+          <ConnectorIcon key={id} id={id} size="sm" />
+        ))}
+      </Specimen>
+    </Page>
+  ),
+};
+
 const sections = [
   { title: '바로 해요', items: ['메일 찾기와 읽기', '첨부 파일 받기'] },
   { title: '승인을 받고 해요', items: ['메일 보내기, 답장, 전달', '휴지통으로 옮기기'] },
@@ -56,6 +103,7 @@ export const Detail: Story = {
     <Page>
       <Specimen name="연결됨" className={column}>
         <ConnectorDetail
+          id="google-gmail"
           status="connected"
           statusLabel="연결됨"
           account="me@example.com"
@@ -69,9 +117,10 @@ export const Detail: Story = {
       </Specimen>
       <Specimen name="로그인을 기다리는 중" className={column}>
         <ConnectorDetail
+          id="google-gmail"
           status="attention"
           statusLabel="연결하는 중"
-          waiting="연결하고 있어요. PC에 브라우저가 열리면 로그인해 주세요."
+          waiting="claude.ai가 열리면 Gmail의 연결을 누르고 승인해 주세요. PC에서 쓰는 Claude 계정은 ab***@example.com예요."
           sections={[]}
         >
           <Button variant="secondary">연결 취소</Button>
@@ -79,6 +128,7 @@ export const Detail: Story = {
       </Specimen>
       <Specimen name="연결하지 못함" className={column}>
         <ConnectorDetail
+          id="google-gmail"
           status="disconnected"
           statusLabel="연결 안 됨"
           problem="로그인 화면에서 허용하지 않았습니다."

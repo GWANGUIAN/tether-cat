@@ -9,6 +9,7 @@ export const sentry: CatalogEntry = {
   category: '개발',
   description: '오류와 성능 기록을 찾아 살펴봅니다.',
   methods: directOrClaude('https://mcp.sentry.dev/mcp', {
+    directory: 'sentry',
     scopes: ['org:read', 'event:write', 'alerts:write', 'dashboard:read', 'dashboard:write'],
   }),
   abilities: {

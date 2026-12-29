@@ -5,6 +5,7 @@ import {
   type MessageBoxOptions,
   nativeTheme,
   Notification,
+  powerMonitor,
   powerSaveBlocker,
   shell,
 } from 'electron';
@@ -20,6 +21,9 @@ export function createElectronShell(
   look: DesktopLook,
 ): DesktopShell {
   let keepAwakeId: number | undefined;
+  let isLocked = false;
+  powerMonitor.on('lock-screen', () => (isLocked = true));
+  powerMonitor.on('unlock-screen', () => (isLocked = false));
   /** 참조가 없으면 메모리에서 지워져 눌러도 반응하지 않습니다. */
   const shown = new Set<Notification>();
   /** 창이 보이면 그 위에, 트레이에만 있으면 따로 띄웁니다. */
@@ -89,6 +93,7 @@ export function createElectronShell(
       if (!/^https?:$/.test(new URL(url).protocol)) throw new Error('unexpected url');
       await shell.openExternal(url);
     },
+    isScreenLocked: () => isLocked,
     applyTheme: (theme) => {
       nativeTheme.themeSource = theme;
     },

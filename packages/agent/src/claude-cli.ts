@@ -1,8 +1,7 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { z } from 'zod';
 import { createClaudeEnv } from './claude-env.js';
-
-const COMMAND_TIMEOUT_MS = 30_000;
+import { runClaude } from './run-claude.js';
 
 export interface ClaudeRuntime {
   /** 수정하지 않은 공식 실행 파일의 위치 */
@@ -53,27 +52,12 @@ const authStatusSchema = z.object({
   subscriptionType: z.string().nullish(),
 });
 
-export function createClaudeCli(
-  { executable, configDir }: ClaudeRuntime,
-  login: LoginLauncher,
-): ClaudeCli {
+export function createClaudeCli(runtime: ClaudeRuntime, login: LoginLauncher): ClaudeCli {
+  const { executable, configDir } = runtime;
   const launcher = { browser: startBrowserLogin, ...login };
   const env = createClaudeEnv(process.env, configDir);
 
-  const run = (args: string[]) =>
-    new Promise<{ exitCode: number; stdout: string }>((resolve, reject) => {
-      execFile(
-        executable,
-        args,
-        { env, windowsHide: true, timeout: COMMAND_TIMEOUT_MS },
-        (error, stdout) => {
-          if (!error) resolve({ exitCode: 0, stdout });
-          else if (typeof error.code === 'number') resolve({ exitCode: error.code, stdout });
-          // 원래 오류에는 출력이 들어 있을 수 있어 넘기지 않습니다.
-          else reject(new Error(`claude ${args.join(' ')}: ${error.code ?? 'killed'}`));
-        },
-      );
-    });
+  const run = (args: string[]) => runClaude(runtime, args);
 
   return {
     readAccount: async () => {

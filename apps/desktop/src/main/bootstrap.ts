@@ -150,6 +150,7 @@ export function bootstrap({
     directory:
       overrides.claudeConnectors ?? createClaudeConnectorDirectory(claudeRuntime, paths.scratch),
     openBrowser: (url) => shell.openUrl(url),
+    isScreenLocked: () => shell.isScreenLocked(),
     onChange: () => stateChanged(),
     onError: (error) => log.writeError('connector.failed', error),
     ...(overrides.connectorCatalog && { catalog: overrides.connectorCatalog }),

@@ -1,4 +1,4 @@
-import { claudeHelp, rulesFor } from './tool-rules.js';
+import { directHelp, directOrClaude, rulesFor } from './tool-rules.js';
 import type { CatalogEntry } from './types.js';
 
 const { read, change, send, publish, special } = rulesFor('Canva');
@@ -8,8 +8,7 @@ export const canva: CatalogEntry = {
   name: 'Canva',
   category: '디자인',
   description: '디자인을 찾고 만들고 파일로 내보냅니다.',
-  // Canva에 등록하고 검토받은 클라이언트만 직접 로그인할 수 있습니다.
-  methods: [{ kind: 'claude-ai', url: 'https://mcp.canva.com/mcp' }],
+  methods: directOrClaude('https://mcp.canva.com/mcp', { directory: 'canva' }),
   abilities: {
     read: ['디자인, 폴더, 댓글 찾기와 읽기'],
     ask: ['디자인 만들기, 고치기, 복사', '파일로 내보내기', '댓글 쓰기', '이미지 올리기'],
@@ -87,7 +86,7 @@ export const canva: CatalogEntry = {
     finalize: '할 일',
   },
   bodyFields: ['message', 'brief', 'code'],
-  help: [...claudeHelp('Canva'), '자동 채우기, 크기 변경, 브랜드 기능은 Canva Pro부터 됩니다.'],
+  help: [...directHelp('Canva'), '자동 채우기, 크기 변경, 브랜드 기능은 Canva Pro부터 됩니다.'],
   source: { url: 'https://www.canva.dev/docs/apps/mcp/tools/', checkedAt: '2026-12-29' },
   verifiedAt: '2026-12-29',
 };

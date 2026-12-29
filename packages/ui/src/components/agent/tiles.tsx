@@ -3,13 +3,13 @@ import {
   DeviceMobileIcon,
   FolderIcon,
   FolderDashedIcon,
-  PlugsIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import type { Tone } from '../../lib/variants.js';
 import { Avatar } from '../avatar.js';
 import { Badge } from '../badge.js';
 import { ListItem } from '../list.js';
+import { ConnectorIcon } from './connector-icon.js';
 
 /** `attention`은 다시 로그인하거나 폴더를 다시 찾아야 하는 상태입니다. */
 export type TileStatus = 'connected' | 'disconnected' | 'attention';
@@ -62,27 +62,15 @@ function Tile({
 }
 
 export interface ConnectorTileProps extends TileProps {
+  /** 공식 아이콘을 찾는 연동의 `id`입니다. */
+  id: string;
   description?: string;
-  /** 앱에 포함된 로고 주소입니다. */
-  logo?: string;
   /** 상태 옆에 보일 짧은 말입니다. 예: "확인 전" */
   note?: string | undefined;
 }
 
-export function ConnectorTile({ description, logo, ...props }: ConnectorTileProps) {
-  return (
-    <Tile
-      {...props}
-      detail={description}
-      leading={
-        <Avatar
-          alt=""
-          fallback={<PlugsIcon weight="fill" />}
-          {...(logo !== undefined && { src: logo })}
-        />
-      }
-    />
-  );
+export function ConnectorTile({ id, description, ...props }: ConnectorTileProps) {
+  return <Tile {...props} detail={description} leading={<ConnectorIcon id={id} />} />;
 }
 
 export interface WorkspaceTileProps extends TileProps {

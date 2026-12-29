@@ -1,9 +1,11 @@
 import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import type { ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
+import type { ApprovalDevice, ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
 import { Button, ConnectorDetail, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
+import { connectChoices, waitingText } from './connect-choices.js';
+import { PhoneApproval } from './phone-approval.js';
 import { tileState, unverifiedNote } from './tile-state.js';
 
 export interface ConnectorSheetProps {
@@ -13,7 +15,7 @@ export interface ConnectorSheetProps {
   onClose: () => void;
 }
 
-/** 연동 하나를 연결, 시험, 해제합니다. 로그인은 PC의 브라우저에서 합니다. */
+/** 연동 하나를 연결, 시험, 해제합니다. claude.ai의 승인은 폰에서도 할 수 있습니다. */
 export function ConnectorSheet({ client, connector, onClose }: ConnectorSheetProps) {
   useBack(connector !== undefined, onClose);
   return (
@@ -28,8 +30,8 @@ export function ConnectorSheet({ client, connector, onClose }: ConnectorSheetPro
 }
 
 function Detail({ client, connector }: { client: SyncClient; connector: ConnectorSummary }) {
-  const { id, description, account, problem, status, connecting = false } = connector;
-  const { permissions = [], methods = [], help = [] } = connector;
+  const { id, description, account, problem, status, approval, connecting = false } = connector;
+  const { permissions = [], help = [] } = connector;
   const toast = useToast();
   const [result, setResult] = useState<ConnectorTestResult>();
   const [pending, setPending] = useState<string>();
@@ -47,23 +49,34 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
     }
   };
   const disconnect = () => void run('disconnect', () => client.disconnectConnector(id));
-  const ready = methods.filter((method) => method.ready);
+  const connect = (method: string, openOn: ApprovalDevice) =>
+    void run(`${method} ${openOn}`, () => client.connectConnector(id, method, openOn));
 
   return (
     <ConnectorDetail
+      id={id}
       {...tileState(connector)}
       note={connector.unverified ? unverifiedNote : undefined}
       description={description}
       account={account}
       problem={problem}
       result={result}
-      waiting={connecting ? '연결하고 있어요. PC에 브라우저가 열리면 로그인해 주세요.' : undefined}
+      waiting={connecting ? waitingText(connector) : undefined}
       sections={[...permissions, { title: '연결 방법', items: help }]}
     >
       {connecting ? (
-        <Button block variant="secondary" loading={pending === 'disconnect'} onClick={disconnect}>
-          연결 취소
-        </Button>
+        <>
+          {approval?.openOn === 'phone' && (
+            <PhoneApproval
+              client={client}
+              connectorId={id}
+              onUsePc={() => connect('claude-ai', 'pc')}
+            />
+          )}
+          <Button block variant="secondary" loading={pending === 'disconnect'} onClick={disconnect}>
+            연결 취소
+          </Button>
+        </>
       ) : status === 'connected' ? (
         <>
           <Button
@@ -79,19 +92,15 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
           </Button>
         </>
       ) : (
-        ready.map((method, index) => (
+        connectChoices(connector).map(({ method, openOn, label }, index) => (
           <Button
-            key={method.id}
+            key={`${method} ${openOn}`}
             block
             variant={index === 0 ? 'primary' : 'secondary'}
-            loading={pending === method.id}
-            onClick={() => void run(method.id, () => client.connectConnector(id, method.id))}
+            loading={pending === `${method} ${openOn}`}
+            onClick={() => connect(method, openOn)}
           >
-            {status === 'auth_required' && method.active
-              ? '다시 연결'
-              : ready.length === 1
-                ? '연결'
-                : method.name}
+            {label}
           </Button>
         ))
       )}

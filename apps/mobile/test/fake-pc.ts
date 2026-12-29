@@ -43,6 +43,8 @@ interface FakeRoom {
 const PAGE = 50;
 const CHUNK = 192 * 1024;
 
+export const CONNECTOR_LINK = 'https://claude.ai/customize/connectors?needed=docs';
+
 /** 화면을 시험하는 PC입니다. 암호화와 전송은 `packages/link`에서 시험합니다. */
 export class FakePc {
   readonly rooms = new Map<string, FakeRoom>();
@@ -65,6 +67,8 @@ export class FakePc {
   release: Release | undefined;
   readonly workspaces: Snapshot['workspaces'] = [];
   readonly connectors: Snapshot['connectors'] = [];
+  /** claude.ai에서 PC와 같은 계정으로 승인했습니다. */
+  isApproved = false;
   templates: Snapshot['templates'] = [];
   schedules: Snapshot['schedules'] = [];
   scheduleRuns: ScheduleRun[] = [];
@@ -416,11 +420,40 @@ export class FakePc {
           sites: this.myInfo.sites.filter((site) => site !== request.site),
         };
         return null;
-      case 'connector.connect':
-        this.changeConnector(request.connectorId, { connecting: true });
+      case 'connector.connect': {
+        const { connectorId, method, openOn } = request;
+        const methods = this.connectors.find(({ id }) => id === connectorId)?.methods;
+        // 이전 버전의 PC는 승인 화면을 알리지 않습니다.
+        const isLatest = methods?.find(({ id }) => id === method)?.openOn !== undefined;
+        this.changeConnector(connectorId, {
+          connecting: true,
+          approval: isLatest && openOn ? { openOn, account: 'so***@example.com' } : undefined,
+        });
         return null;
+      }
+      case 'connector.link':
+        return { url: CONNECTOR_LINK };
+      case 'connector.check':
+        if (this.isApproved) {
+          this.changeConnector(request.connectorId, {
+            status: 'connected',
+            connecting: false,
+            approval: undefined,
+          });
+          return null;
+        }
+        throw new AppErrorException(
+          createAppError(
+            'CONNECTOR_NOT_FOUND_IN_ACCOUNT',
+            'PC의 Claude 계정에서 연결을 찾지 못했어요.',
+          ),
+        );
       case 'connector.disconnect':
-        this.changeConnector(request.connectorId, { status: 'disconnected', connecting: false });
+        this.changeConnector(request.connectorId, {
+          status: 'disconnected',
+          connecting: false,
+          approval: undefined,
+        });
         return null;
       case 'connector.test':
         return { ok: true, message: '연결됐습니다. 도구 3개를 쓸 수 있습니다.' };

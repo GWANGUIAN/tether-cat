@@ -1,3 +1,4 @@
+import { claudeHelp } from './tool-rules.js';
 import type { ConnectionMethod } from './types.js';
 
 export const GOOGLE_CHECKED_AT = '2026-12-29';
@@ -33,8 +34,4 @@ export const googleMethods = (service: string, scopes: readonly string[]): Conne
   },
 ];
 
-export const googleHelp = (name: string): string[] => [
-  `claude.ai의 설정 > 커넥터에서 ${name} 연결을 마친 뒤 여기에서 연결을 누릅니다.`,
-  '로그인이 풀리면 claude.ai에서 다시 연결합니다.',
-  '여기에서 해제해도 claude.ai의 연결은 그대로 남습니다.',
-];
+export const googleHelp = (name: string): string[] => [...claudeHelp(name)];

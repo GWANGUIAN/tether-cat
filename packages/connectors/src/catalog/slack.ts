@@ -10,7 +10,7 @@ export const slack: CatalogEntry = {
   description: '채널의 대화를 찾아 읽고 메시지를 보냅니다.',
   recommended: true,
   // 직접 로그인하려면 워크스페이스에 앱을 만들어 설치해야 해서 넣지 않았습니다.
-  methods: [{ kind: 'claude-ai', url: 'https://mcp.slack.com/mcp' }],
+  methods: [{ kind: 'claude-ai', url: 'https://mcp.slack.com/mcp', directory: 'slack' }],
   abilities: {
     read: ['메시지, 채널, 사람 찾기', '채널과 스레드 읽기'],
     ask: ['메시지 보내기와 예약', '채널 만들기', '캔버스와 목록 고치기', '파일 올리기'],

@@ -49,20 +49,31 @@ afterEach(async () => {
   await remote.close();
 });
 
-async function setUp(entries: CatalogEntry[] = [entryFor(remote.url)]) {
+const LINK = 'https://claude.ai/customize/connectors?needed=mail';
+
+async function setUp(
+  entries: CatalogEntry[] = [entryFor(remote.url)],
+  { watchMs = 10, watchTimeoutMs = 60_000 } = {},
+) {
   const secrets = memorySecrets();
   const settings = memorySettings();
   const errors: unknown[] = [];
   const list = vi.fn<ClaudeConnectorDirectory['list']>(async () => []);
+  const account = vi.fn<ClaudeConnectorDirectory['account']>(async () => ({
+    signedIn: true,
+    email: 'someone@example.com',
+  }));
+  const approvalLink = vi.fn<ClaudeConnectorDirectory['approvalLink']>(async () => LINK);
   const openBrowser = vi.fn<(url: string) => Promise<void>>(remote.openBrowser);
   const service = new ConnectorService({
     settings,
     secrets,
-    directory: { list },
+    directory: { list, account, approvalLink },
     openBrowser,
     onChange: () => {},
     onError: (error) => errors.push(error),
     catalog: entries,
+    watch: { intervalMs: watchMs, timeoutMs: watchTimeoutMs },
   });
   await service.start();
   const stateOf = (id: string) => service.list().find((connector) => connector.id === id);
@@ -76,7 +87,19 @@ async function setUp(entries: CatalogEntry[] = [entryFor(remote.url)]) {
     opened.push(session);
     return session;
   };
-  return { service, secrets, settings, errors, list, openBrowser, stateOf, connect, open };
+  return {
+    service,
+    secrets,
+    settings,
+    errors,
+    list,
+    account,
+    approvalLink,
+    openBrowser,
+    stateOf,
+    connect,
+    open,
+  };
 }
 
 type Outcome = 'allowed' | 'denied';
@@ -302,8 +325,8 @@ describe('꺼 둔 도구', () => {
 
 describe('목록', () => {
   it('목록의 연동과 직접 추가한 연동을 20개 넘게 연결해도 켠 것만 전달한다', async () => {
-    const claudeOnly = 'canva';
-    const url = 'https://mcp.canva.com/mcp';
+    const claudeOnly = 'figma';
+    const url = 'https://mcp.figma.com/mcp';
     const { service, connect, open, list, settings, stateOf } = await setUp(
       catalog.map((entry) =>
         entry.id === claudeOnly
@@ -311,7 +334,7 @@ describe('목록', () => {
           : { ...entry, methods: [{ kind: 'remote-mcp', url: remote.url, oauth: {} }] },
       ),
     );
-    list.mockResolvedValue([{ id: 'mcpsrv_1', url, name: 'Canva', status: 'connected' }]);
+    list.mockResolvedValue([{ id: 'mcpsrv_1', url, name: 'Figma', status: 'connected' }]);
     for (const { id } of catalog) expect((await connect(id))?.status).toBe('connected');
     for (const name of ['하나', '둘']) {
       const id = await service.addCustom({ name, target: { kind: 'remote', url: remote.url } });
@@ -417,13 +440,109 @@ describe('claude.ai 커넥터', () => {
     expect(stateOf('sample')?.status).toBe('auth_required');
   });
 
-  it('연결한 적이 없으면 claude.ai를 열고 할 일을 알린다', async () => {
-    const { connect, openBrowser } = await setUp([entryFor(remote.url, { methods })]);
-    openBrowser.mockResolvedValue();
-    const state = await connect();
-    expect(state).toMatchObject({ status: 'disconnected' });
-    expect(state?.problem).toContain('claude.ai');
-    expect(openBrowser).toHaveBeenCalledWith('https://claude.ai/settings/connectors');
+  const setUpClaude = async (options?: { watchMs?: number; watchTimeoutMs?: number }) => {
+    const context = await setUp([entryFor(remote.url, { methods })], options);
+    context.openBrowser.mockResolvedValue();
+    /** 승인 화면이 준비될 때까지 기다립니다. */
+    const start = async (openOn: 'pc' | 'phone') => {
+      await context.service.connect('sample', 'claude-ai', openOn);
+      await vi.waitFor(() => expect(context.stateOf('sample')?.approval).toBeDefined());
+    };
+    const settled = () =>
+      vi.waitFor(() => expect(context.stateOf('sample')?.connecting).toBeUndefined());
+    return { ...context, start, settled };
+  };
+
+  it('연결한 적이 없으면 그 서비스의 승인 화면을 열고, 다시 누르지 않아도 연결을 마친다', async () => {
+    const { start, settled, stateOf, openBrowser, approvalLink, list } = await setUpClaude();
+    await start('pc');
+    expect(approvalLink).toHaveBeenCalledWith({ name: 'sample', url: methods[0]?.url });
+    expect(openBrowser).toHaveBeenCalledExactlyOnceWith(LINK);
+    expect(stateOf('sample')?.approval).toEqual({ openOn: 'pc', account: 'so***@example.com' });
+    list.mockResolvedValue([found]);
+    await settled();
+    expect(stateOf('sample')).toMatchObject({ status: 'connected' });
+    expect(stateOf('sample')?.approval).toBeUndefined();
+  });
+
+  it('로그인이 풀린 커넥터는 로그인만 다시 한다', async () => {
+    const { start, settled, list, approvalLink } = await setUpClaude();
+    list.mockResolvedValue([{ ...found, status: 'auth_required' }]);
+    await start('pc');
+    expect(approvalLink).toHaveBeenCalledWith(expect.objectContaining({ added: '메일' }));
+    list.mockResolvedValue([found]);
+    await settled();
+  });
+
+  it('폰에서 누르면 PC의 브라우저를 열지 않고, 주소는 따로 요청해야만 준다', async () => {
+    const { start, settled, service, settings, openBrowser, list, errors } = await setUpClaude();
+    await start('phone');
+    expect(openBrowser).not.toHaveBeenCalled();
+    expect(service.approvalLink('sample')).toBe(LINK);
+    expect(JSON.stringify([service.list(), settings.get(), errors])).not.toContain(LINK);
+    list.mockResolvedValue([found]);
+    await settled();
+    expect(() => service.approvalLink('sample')).toThrow(AppErrorException);
+  });
+
+  it('PC에서 연 화면의 주소는 폰에 주지 않고 PC에서 다시 열 수 있다', async () => {
+    const { start, service, openBrowser } = await setUpClaude();
+    await start('pc');
+    expect(() => service.approvalLink('sample')).toThrow(AppErrorException);
+    await service.reopenBrowser('sample');
+    expect(openBrowser).toHaveBeenCalledTimes(2);
+    service.close();
+  });
+
+  it('돌아와서 확인하면 바로 찾고, 없으면 PC의 계정을 알려 준다', async () => {
+    const { start, settled, service, stateOf, list } = await setUpClaude({ watchMs: 60_000 });
+    await start('phone');
+    await expect(service.check('sample')).rejects.toMatchObject({
+      appError: { code: 'CONNECTOR_NOT_FOUND_IN_ACCOUNT' },
+    });
+    await expect(service.check('sample')).rejects.toThrow('so***@example.com');
+    expect(stateOf('sample')?.connecting).toBe(true);
+
+    // 승인하기 전에 시작한 확인이 끝나지 않았어도 새로 확인합니다.
+    const slow = Promise.withResolvers<[]>();
+    list.mockReturnValueOnce(slow.promise);
+    const early = service.check('sample').catch(() => 'missing');
+    list.mockResolvedValue([found]);
+    const late = service.check('sample');
+    slow.resolve([]);
+    expect(await early).toBe('missing');
+    await late;
+    await settled();
+    expect(stateOf('sample')?.status).toBe('connected');
+  });
+
+  it('시간이 지나거나 취소하면 기다리기를 그만둔다', async () => {
+    const { start, settled, service, stateOf, list } = await setUpClaude({ watchTimeoutMs: 50 });
+    await start('phone');
+    await settled();
+    expect(stateOf('sample')?.problem).toContain('so***@example.com');
+
+    await service.connect('sample', 'claude-ai', 'phone');
+    await service.disconnect('sample');
+    expect(stateOf('sample')).toMatchObject({ status: 'disconnected' });
+    expect(stateOf('sample')?.connecting).toBeUndefined();
+    const calls = list.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(list.mock.calls.length).toBeLessThanOrEqual(calls + 1);
+  });
+
+  it('PC에서 Claude에 로그인하지 않았으면 승인 화면을 열지 않는다', async () => {
+    const { connect, account, openBrowser } = await setUpClaude();
+    account.mockResolvedValue({ signedIn: false });
+    expect((await connect())?.problem).toContain('Claude에 로그인');
+    expect(openBrowser).not.toHaveBeenCalled();
+  });
+
+  it('직접 로그인은 폰에서 열지 않는다', async () => {
+    const { service } = await setUp();
+    await expect(service.connect('sample', 'remote-mcp', 'phone')).rejects.toBeInstanceOf(
+      AppErrorException,
+    );
   });
 });
 

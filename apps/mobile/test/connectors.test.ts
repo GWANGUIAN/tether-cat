@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { openRoom, send } from './chat-screen.js';
-import { FakePc } from './fake-pc.js';
+import { CONNECTOR_LINK, FakePc } from './fake-pc.js';
 import { openSyncedApp } from './render-app.js';
 
 const button = (name: string | RegExp) => page.getByRole('button', { name });
@@ -67,6 +67,70 @@ describe('연동 화면', () => {
     pc.changeConnector('mail', { status: 'auth_required' });
     await expect.element(page.getByRole('dialog').getByText('다시 연결 필요')).toBeVisible();
     await expect.element(connect()).toBeVisible();
+  });
+});
+
+const addClaude = () => {
+  const pc = createPc();
+  const method = { description: '', ready: true, active: false };
+  pc.connectors.push({
+    id: 'docs',
+    name: '문서',
+    status: 'disconnected',
+    recommended: true,
+    methods: [
+      { id: 'remote-mcp', name: '직접 로그인해서 연결', openOn: ['pc'], ...method },
+      { id: 'claude-ai', name: 'claude.ai', openOn: ['pc', 'phone'], ...method },
+    ],
+  });
+  return pc;
+};
+const setHidden = (value: boolean) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, value });
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+
+const startOnPhone = async () => {
+  const app = await openSyncedApp(addClaude());
+  await button('연동').click();
+  await button(/^문서/).click();
+  await button('폰에서 연결').click();
+  await expect.element(page.getByText(/so\*\*\*@example.com/)).toBeVisible();
+  return app;
+};
+
+describe('폰에서 연결하기', () => {
+  it('누를 때 폰의 브라우저로 열고, 승인하고 돌아오면 다시 누르지 않아도 연결됩니다', async () => {
+    const { pc, platform } = await startOnPhone();
+    expect(pc.requests).toContainEqual(
+      expect.objectContaining({ type: 'connector.connect', method: 'claude-ai', openOn: 'phone' }),
+    );
+    expect(platform.openLink).not.toHaveBeenCalled();
+    await button('승인 화면 열기').click();
+    expect(platform.openLink).toHaveBeenCalledExactlyOnceWith(CONNECTOR_LINK);
+    setHidden(true);
+    pc.isApproved = true;
+    setHidden(false);
+    await expect.element(button('연결 시험')).toBeVisible();
+  });
+
+  it('PC의 계정에 없으면 이유를 알리고, 다시 열거나 PC에서 연결할 수 있습니다', async () => {
+    const { pc } = await startOnPhone();
+    await button('승인 화면 열기').click();
+    await button('다시 확인').click();
+    await expect.element(page.getByText(/찾지 못했어요/)).toBeVisible();
+    await expect.element(page.getByText(/다른 계정에 연결했다면/)).toBeVisible();
+    await expect.element(button('승인 화면 다시 열기')).toBeVisible();
+    await button('PC에서 연결').click();
+    await expect.element(page.getByText(/PC의 브라우저에 승인 화면/)).toBeVisible();
+    expect(pc.requests.at(-1)).toMatchObject({ method: 'claude-ai', openOn: 'pc' });
+  });
+
+  it('폰에서 할 수 없는 방식은 PC에서 한다고 알립니다', async () => {
+    await openSyncedApp(addClaude());
+    await button('연동').click();
+    await button(/^문서/).click();
+    await expect.element(button('PC에서 직접 로그인')).toBeVisible();
   });
 });
 

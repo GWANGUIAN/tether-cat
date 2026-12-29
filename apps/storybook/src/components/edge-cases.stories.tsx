@@ -147,7 +147,7 @@ function Everything({ text }: { text: string }) {
           onSelect={fn()}
         />
         <WorkspaceTile name={text} path={text} status="connected" statusLabel="사용 가능" />
-        <ConnectorTile name={text} status="disconnected" statusLabel="연결 안 됨" />
+        <ConnectorTile id="custom" name={text} status="disconnected" statusLabel="연결 안 됨" />
       </List>
       <Composer
         labels={composerLabels}

@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import { Badge } from '../badge.js';
 import { Banner } from '../banner.js';
 import { Spinner } from '../spinner.js';
+import { ConnectorIcon } from './connector-icon.js';
 import { type TileStatus, tileTones } from './tiles.js';
 
 export interface ConnectorDetailProps {
+  id: string;
   status: TileStatus;
   statusLabel: string;
   /** 상태 옆에 보일 짧은 말과 그 뜻입니다. */
@@ -25,6 +27,7 @@ export interface ConnectorDetailProps {
 
 /** 연동 하나의 상태와 권한을 보여 줍니다. 폰의 판과 PC의 창에 함께 씁니다. */
 export function ConnectorDetail({
+  id,
   status,
   statusLabel,
   note,
@@ -40,6 +43,7 @@ export function ConnectorDetail({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col items-start gap-2">
         <span className="flex flex-wrap items-center gap-2">
+          <ConnectorIcon id={id} />
           <Badge tone={tileTones[status]} dot>
             {statusLabel}
           </Badge>

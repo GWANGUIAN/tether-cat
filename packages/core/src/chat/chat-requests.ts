@@ -159,7 +159,16 @@ export function createChatRequests({
           return null;
         }
         case 'connector.connect':
-          await requireConnectors(connectors).connect(request.connectorId, request.method);
+          await requireConnectors(connectors).connect(
+            request.connectorId,
+            request.method,
+            request.openOn,
+          );
+          return null;
+        case 'connector.link':
+          return { url: requireConnectors(connectors).approvalLink(request.connectorId) };
+        case 'connector.check':
+          await requireConnectors(connectors).check(request.connectorId);
           return null;
         case 'connector.disconnect':
           await requireConnectors(connectors).disconnect(request.connectorId);

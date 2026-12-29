@@ -72,6 +72,7 @@ export type {
   SecretRequest,
 } from './ports/browser.js';
 export type {
+  ClaudeApprovalTarget,
   ClaudeConnector,
   ClaudeConnectorDirectory,
   ConnectorPort,

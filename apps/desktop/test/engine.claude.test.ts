@@ -80,6 +80,7 @@ async function startApp() {
       openFolder: async () => {},
       openFolderPermissions: async () => {},
       openUrl: async () => {},
+      isScreenLocked: () => false,
       applyTheme: () => {},
       launchAtLogin: () => false,
       setLaunchAtLogin: () => {},

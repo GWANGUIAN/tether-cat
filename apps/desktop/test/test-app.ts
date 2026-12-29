@@ -124,6 +124,7 @@ function startApp(root: string, { encryption, data = 'data' }: AppOptions) {
       revealFile: (path) => void windowCalls.push(`reveal ${path}`),
       openFolderPermissions: async () => {},
       openUrl: async () => {},
+      isScreenLocked: () => false,
       applyTheme: () => {},
       launchAtLogin: () => launchAtLogin,
       setLaunchAtLogin: (enabled) => {
@@ -167,6 +168,8 @@ function startApp(root: string, { encryption, data = 'data' }: AppOptions) {
         },
       },
       claudeConnectors: {
+        account: async () => ({ signedIn: true, email: 'me@example.com' }),
+        approvalLink: async () => 'https://claude.ai/customize/connectors?needed=sample',
         list: async () => [
           {
             id: 'c1',
