@@ -24,7 +24,17 @@ import {
   MemoryBlobStore,
   MemorySecretStore,
 } from '@tethercat/core/testing';
-import { createDeviceIdentity, PcLink, registerPc, RelayClient } from '@tethercat/link';
+import { openLocalLink, SyncClient, withMemoryCache } from '@tethercat/client';
+import { createMemoryLocalStore } from '@tethercat/client/testing';
+import {
+  createDeviceIdentity,
+  LocalEndpoint,
+  PcLink,
+  registerPc,
+  RelayClient,
+  type Transport,
+  type TransportHandlers,
+} from '@tethercat/link';
 import { MemoryRequestLedger } from '@tethercat/link/testing';
 import { REGISTRATION_KEY } from './relay-process.js';
 
@@ -65,6 +75,7 @@ export async function startPc({
 }: PcInstallation) {
   const relay = new RelayClient({ relayUrl, pcDeviceId: identity.deviceId, identity });
   const connected = Promise.withResolvers<void>();
+  const network = createNetwork(relay.connect);
   /** 시험이 바꿔 가며 확인 숫자에 답합니다. */
   const screen = { confirmDigits: async (_digits: string) => true };
   /** 시간을 앞당겨 QR 만료를 시험합니다. */
@@ -133,14 +144,21 @@ export async function startPc({
     findFolder: async ({ workspaceId }) =>
       store.workspaces.list().find(({ id }) => id === workspaceId)?.path ?? root,
     deletePrivateFolder: async () => {},
-    onForked: (roomId) => link.notifyEvents(roomId),
+    onForked: (roomId) => {
+      link.notifyEvents(roomId);
+      window.notifyEvents(roomId);
+    },
     onEvent: (event) => {
       link.notifyEvents(event.roomId);
+      window.notifyEvents(event.roomId);
       notifier.onEvent(event);
       schedules.onEvent(event);
       void publish();
     },
-    onEphemeral: (item) => link.sendEphemeral(item),
+    onEphemeral: (item) => {
+      link.sendEphemeral(item);
+      window.sendEphemeral(item);
+    },
     onError: (error) => {
       throw error;
     },
@@ -170,21 +188,35 @@ export async function startPc({
     isClaudeReady: () => true,
     isBrowserReady: () => browser.isAvailable(),
   });
-  const publish = async () => link.sendSnapshot(await phone.snapshot());
+  const publish = async () => {
+    const snapshot = await phone.snapshot();
+    link.sendSnapshot(snapshot);
+    window.sendSnapshot(snapshot);
+  };
+  const handler = {
+    ...phone,
+    execute: async (...args: Parameters<typeof phone.execute>) => {
+      const result = await phone.execute(...args);
+      await publish();
+      return result;
+    },
+  };
+  /** PC 앱의 창에 뜬 채팅입니다. 폰과 같은 규칙을 쓰지만 중계 서버를 거치지 않습니다. */
+  let showInWindow: ((bytes: Uint8Array) => void) | undefined;
+  const window = new LocalEndpoint({
+    deviceId: 'this-pc',
+    handler,
+    ledger,
+    send: (bytes) => showInWindow?.(bytes),
+    log: () => {},
+  });
 
   const link: PcLink = new PcLink({
     identity,
-    connect: relay.connect,
+    connect: network.connect,
     ledger,
     clock,
-    handler: {
-      ...phone,
-      execute: async (request, context) => {
-        const result = await phone.execute(request, context);
-        await publish();
-        return result;
-      },
-    },
+    handler,
     findPhone: (id) => {
       const device = store.devices.get(id);
       return device?.revokedAt === undefined ? toPhone(device) : undefined;
@@ -227,6 +259,34 @@ export async function startPc({
     screen,
     pushes,
     clock,
+    /** 인터넷이 끊기거나 돌아온 것을 흉내 냅니다. */
+    setOnline: (isOnline: boolean) => {
+      network.setOnline(isOnline);
+      if (isOnline) link.reconnectNow();
+    },
+    /** 창에 채팅 화면을 띄웁니다. */
+    openWindow: async () => {
+      const client = new SyncClient({
+        store: withMemoryCache(createMemoryLocalStore()),
+        openLink: (events) =>
+          openLocalLink(
+            {
+              send: (bytes) => window.receive(bytes),
+              listen: (receive) => {
+                showInWindow = receive;
+                return () => {
+                  showInWindow = undefined;
+                };
+              },
+            },
+            events,
+          ),
+        onRevoked: () => {},
+        log: () => {},
+      });
+      await client.start();
+      return client;
+    },
     /** 새 방을 만들어 메시지를 보내고, 작업이 끝날 때까지 기다리지 않습니다. */
     say: async (text: string, roomId?: string) => {
       const target = roomId ?? rooms.create({ permissionMode: 'ask', connectorIds: [] }).id;
@@ -261,8 +321,30 @@ export async function startPc({
       notifier.stop();
       await rooms.stop();
       link.stop();
+      window.close();
       connectors.close();
       await service.close();
+    },
+  };
+}
+
+/** 중계 서버까지의 연결을 끊고 막을 수 있게 합니다. */
+function createNetwork(connect: RelayClient['connect']) {
+  let isOnline = true;
+  let current: { transport: Transport; handlers: TransportHandlers } | undefined;
+  return {
+    connect: async (handlers: TransportHandlers) => {
+      if (!isOnline) throw new Error('인터넷이 끊겼습니다.');
+      const transport = await connect(handlers);
+      current = { transport, handlers };
+      return transport;
+    },
+    setOnline: (value: boolean) => {
+      isOnline = value;
+      if (value) return;
+      current?.transport.close();
+      current?.handlers.onClose();
+      current = undefined;
     },
   };
 }
