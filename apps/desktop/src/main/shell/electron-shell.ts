@@ -1,5 +1,3 @@
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import {
   app,
   dialog,
@@ -123,11 +121,11 @@ export function createElectronShell(
     installUpdate: (installer) => {
       // 개발 실행에서 설치하면 이 PC에 설치한 앱을 바꿉니다.
       if (!app.isPackaged) return;
-      // 연결과 DB를 정리한 뒤에 실행합니다. 설치 파일은 이 앱이 끝날 때까지 기다립니다.
+      // 연결과 DB를 정리한 뒤에 실행합니다. 앱이 켜져 있으면 바꿀 수 없습니다.
       app.once('will-quit', (event) => {
         event.preventDefault();
-        void runInstaller(installer).then((started) => {
-          // 백신 등이 막아 설치하지 못하면 지금 버전을 다시 켭니다.
+        void look.startInstaller(installer).then((started) => {
+          // 백신 등이 막아 열지 못하면 지금 버전을 다시 켭니다.
           if (!started) app.relaunch();
           app.exit();
         });
@@ -135,20 +133,4 @@ export function createElectronShell(
       app.quit();
     },
   };
-}
-
-/** 화면 없이 설치하고 새 버전을 켭니다. 실행하지 못하면 `false`입니다. */
-async function runInstaller(installer: string): Promise<boolean> {
-  const child = spawn(installer, ['--updated', '/S', '--force-run'], {
-    detached: true,
-    stdio: 'ignore',
-  });
-  child.unref();
-  try {
-    await once(child, 'spawn');
-    return true;
-  } catch {
-    // 이 앱의 정리가 이미 끝나 다시 켜는 것으로 알립니다.
-    return false;
-  }
 }

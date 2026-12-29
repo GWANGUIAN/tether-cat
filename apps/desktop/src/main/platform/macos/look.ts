@@ -49,4 +49,6 @@ export const macosLook: DesktopLook = {
   setLaunchAtLogin: (enabled) => app.setLoginItemSettings({ openAtLogin: enabled }),
   relaunchArgs: () => process.argv.slice(1),
   openFolderPermissions: () => shell.openExternal(PRIVACY_SETTINGS),
+  // 인증서로 서명하지 않은 앱은 스스로 바꿔 설치하지 않습니다. DMG만 열고 사용자가 바꿉니다.
+  startInstaller: async (installer) => (await shell.openPath(installer)) === '',
 };

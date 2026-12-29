@@ -19,7 +19,7 @@
 | S19 | 폰을 USB로 연결하고, 시안과 녹화 장면에 개인정보가 없는지 확인 | 필수 |
 | S20 | [이메일 공개 여부 결정과 저장소 공개](#저장소-공개-s20) | 필수 |
 | S21 전 | [맥북 준비](#맥북과-apple-s21-s22) | 필수 |
-| S22 전 | [Apple Developer Program 가입 여부 결정](#맥북과-apple-s21-s22) | 결정 필수, 가입 선택 |
+| S22 | [맥 앱을 배포하고 첫 실행 확인](#맥북과-apple-s21-s22) | 필수 |
 | S22b | 안드로이드 폰을 USB로 연결하고, 안드로이드와 아이폰에서 채팅이 이전과 같은지 확인 | 필수 |
 | S23 | PC 채팅 시안 확인, 안드로이드와 아이폰에서 기존 채팅 확인, 맥북에서 PC 채팅 확인 | 필수 |
 
@@ -189,8 +189,7 @@ node scripts/protect-repo.mjs
 1. 맥북에 Xcode 명령줄 도구, Git, Node.js, pnpm, GitHub CLI, Chrome, Claude Code를 설치하고 로그인합니다. 필요한 버전은 저장소의 `.node-version`과 `package.json`에 있습니다.
 2. 저장소를 새로 받습니다. Windows PC의 `.tethercat` 폴더와 서명 키는 복사하지 않습니다.
 3. PC 등록 키는 비밀번호 관리자처럼 안전한 방법으로 옮겨 맥북 앱에 직접 입력합니다.
-4. [Apple Developer Program](https://developer.apple.com/programs/) 가입 여부를 정합니다. 가입하지 않아도 쓸 수 있지만 첫 실행 때 직접 허용해야 하고 자동 업데이트가 되지 않습니다. S21까지는 필요 없습니다.
-5. 가입했다면 S22의 안내에 따라 인증서를 만들고 GitHub Secrets에 직접 등록합니다. 인증서도 안전한 곳에 백업합니다.
+4. [Apple Developer Program](https://developer.apple.com/programs/)에는 가입하지 않기로 했습니다(2026-12-29). 그래서 등록할 인증서나 비밀번호가 없습니다. 나중에 가입하면 [ADR 0023](../adr/0023-macos-release.md#남는-위험)의 "가입하면 바꿀 것"을 따릅니다.
 
 **S21 PR을 병합하기 전에:**
 
@@ -198,3 +197,12 @@ node scripts/protect-repo.mjs
 2. 맥에서 `pnpm dist:desktop`으로 DMG를 만들어 설치합니다. 중계 서버 주소를 staging으로 바꾸고 등록 키를 입력합니다.
 3. Claude에 로그인하고 폰을 연결합니다. 폰은 PC 한 대와만 연결되므로 쓰던 폰이면 먼저 `이 폰에서 연결 지우기`를 누릅니다. 아직 보내지 못한 메시지는 지워집니다.
 4. 문서 폴더를 추가하며 권한을 거부했다가 다시 허용해 봅니다. 폴더 작업, 브라우저 작업, 연동 1개, 예약을 하나씩 실행합니다.
+
+**맥 앱을 배포할 때 (S22):**
+
+1. 앱·배포 PR을 병합하고 GitHub Actions에서 `Release`를 직접 실행해 staging에서 연습합니다.
+2. 맥의 Safari나 Chrome으로 `https://tethercat-relay-staging.bbaa3218.workers.dev/v1/installers/macos`를 열어 DMG를 받습니다. `curl`로 받으면 첫 실행을 막는 화면이 나오지 않아 시험이 되지 않습니다.
+3. 앱을 Applications로 옮겨 열고, macOS가 막으면 `시스템 설정` → `개인정보 보호 및 보안`에서 `그래도 열기`를 누릅니다. 맥의 암호가 필요해 직접 해야 합니다.
+4. 중계 서버를 staging으로 바꿔 등록하고 Claude 로그인, 폰 연결까지 해 봅니다.
+5. 문제가 없으면 배포를 준비하고 태그를 요청합니다. production에 배포된 **뒤에** 랜딩 페이지 PR을 병합합니다.
+6. 그다음 버전을 배포하면 맥에서 업데이트해 대화와 연결이 남는지, 키체인을 다시 묻는지 봅니다.

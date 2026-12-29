@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { app, nativeImage, nativeTheme, Notification, shell } from 'electron';
@@ -71,4 +73,21 @@ export const windowsLook: DesktopLook = {
   setLaunchAtLogin: (enabled) => app.setLoginItemSettings({ ...loginItem, openAtLogin: enabled }),
   relaunchArgs: () => process.argv.slice(1).filter((arg) => arg !== HIDDEN_FLAG),
   openFolderPermissions: async () => {},
+  startInstaller: runInstaller,
 };
+
+/** 화면 없이 설치하고 새 버전을 켭니다. 실행하지 못하면 `false`입니다. */
+async function runInstaller(installer: string): Promise<boolean> {
+  const child = spawn(installer, ['--updated', '/S', '--force-run'], {
+    detached: true,
+    stdio: 'ignore',
+  });
+  child.unref();
+  try {
+    await once(child, 'spawn');
+    return true;
+  } catch {
+    // 이 앱의 정리가 이미 끝나 다시 켜는 것으로 알립니다.
+    return false;
+  }
+}

@@ -1,5 +1,5 @@
-// 이 컴퓨터의 운영체제에 맞는 개인용 설치 파일을 만듭니다. 돈을 내는 인증서로 서명하지 않으므로 다른
-// 사람에게 주지 않습니다.
+// 이 컴퓨터의 운영체제에 맞는 설치 파일을 만듭니다. 돈을 내는 인증서로 서명하지 않아 처음 열 때
+// 운영체제가 막고, 사용자가 직접 허용해야 합니다.
 import type { Configuration } from 'electron-builder';
 import { build } from 'electron-builder';
 import { appDir } from './vite-config.ts';

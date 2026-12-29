@@ -29,7 +29,7 @@
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 완료* | [36](https://github.com/GWANGUIAN/tether-cat/pull/36) |
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 완료* | [38](https://github.com/GWANGUIAN/tether-cat/pull/38) |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | 완료* | [41](https://github.com/GWANGUIAN/tether-cat/pull/41), [47](https://github.com/GWANGUIAN/tether-cat/pull/47) |
-| [S21](sessions/S21.md) | macOS 앱 | S20 | PR | [43](https://github.com/GWANGUIAN/tether-cat/pull/43) |
+| [S21](sessions/S21.md) | macOS 앱 | S20 | 완료* | [43](https://github.com/GWANGUIAN/tether-cat/pull/43) |
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 대기 | |
 | [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 대기 | |
 | [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 대기 | |
@@ -46,8 +46,12 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S22:** 아래는 아직 확인하지 못했습니다. 로컬 중계 서버와 R2, 시험용 서명 키로 만든 1.0.0과 1.0.1의 실제 앱으로 발표 전 거부, 공개 다운로드의 해시, 새 버전 확인, 변조한 DMG 거부, 종료와 백업 뒤 DMG 열기, 앱을 바꾼 뒤 다시 등록하지 않고 연결되는 것을 확인했습니다. 키체인은 가짜를 썼습니다(2026-12-29).
+  - `Release`의 맥 작업과 staging, production 배포: `main`에 병합해야 실행할 수 있습니다.
+  - 브라우저로 받은 앱의 첫 실행 허용, 등록, Claude 로그인, 폰 연결: 맥의 암호와 등록 키가 필요합니다([직접 할 일](manual-tasks.md#맥북과-apple-s21-s22)).
+  - 업데이트한 뒤 실제 키체인의 비밀 값과 폴더 권한: 맥 앱을 두 번 배포해야 확인할 수 있습니다.
 - **S21:** 아래는 아직 확인하지 못했습니다. macOS 26.6.2(M1 Pro)에서 `pnpm check`, `e2e`, `test:app`, DMG의 Claude 해시와 서명, 링크·대소문자·한글 자모로 폴더 보호 우회, 창 버튼·메뉴·종료를 확인했습니다. 강제 종료는 로그인하던 Claude와 Chrome으로 확인했습니다(2026-12-29).
-  - **Windows에서 다시 확인할 것**(병합 전 필수): 아래 인수인계의 목록
+  - **Windows에서 다시 확인할 것**(다음 `v*` 배포 전 필수): 아래 인수인계의 목록
   - 등록 키와 Claude 로그인이 필요한 것: 외부망에서 폰 연결, 폴더 작업과 승인, 브라우저 작업, 연동 1개, 예약, 작업 중 강제 종료([직접 할 일](manual-tasks.md#맥북과-apple-s21-s22))
   - macOS가 묻는 창에서 폴더 권한이나 키체인을 실제로 거부하기: 거부와 무응답은 단위 테스트로만 확인했습니다.
   - 로그인 시 열기, 로그아웃과 재시동, 터미널 로그인, 보이스오버, 메뉴 막대 아이콘을 직접 보기, 실제 잠자기 방지
@@ -99,12 +103,19 @@
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
 
+### S22 (2026-12-29)
+
+- 맥 앱도 **공개 다운로드**입니다. 일회용 코드는 만들지 않았고 Apple에 가입하지 않아 새 비밀 값도 없습니다([ADR 0023](../adr/0023-macos-release.md)).
+- **순서:** 앱·배포 PR 병합 → `Release`를 staging에서 연습 → 사용자가 첫 실행 확인 → 배포 준비와 태그 → 랜딩 페이지 PR 병합. 랜딩 페이지를 먼저 병합하면 맥 버튼이 받을 수 없다고 나옵니다.
+- `release.files.macos`는 없을 수 있습니다. 1.0.0의 정보도 읽어야 해서 필수로 바꾸지 않습니다.
+- DMG가 272MiB입니다. Claude를 올려 300MiB를 넘으면 배포가 멈춥니다.
+- 업데이트 시험은 시험용 키를 `update-key.ts`에 넣은 임시 worktree에서 두 버전을 만들고 `release.ts local`로 발표하면 됩니다. 앱은 `TETHERCAT_DATA_DIR`와 `--use-mock-keychain`으로 켭니다.
+
 ### S21 (2026-12-29)
 
-- **병합 전에 Windows에서 `pnpm check`와 `test:app`을 실행합니다.** 함께 볼 것: 상단바 색과 트레이 왼쪽 클릭, 트레이 아이콘, 시작 시 실행, 창 닫기의 첫 질문, "안 열려요"의 명령 창 로그인, 이전에 등록한 키로 그대로 연결되는지, `pnpm dist:desktop`의 `TetherCat-Setup-버전.exe`.
+- **다음 `v*` 배포 전에 Windows에서 `pnpm check`와 `test:app`을 실행합니다.** 함께 볼 것: 상단바 색과 트레이 왼쪽 클릭, 트레이 아이콘, 시작 시 실행, 창 닫기의 첫 질문, "안 열려요"의 명령 창 로그인, 이전에 등록한 키로 그대로 연결되는지, `pnpm dist:desktop`의 `TetherCat-Setup-버전.exe`.
 - Windows에서도 달라진 동작: 폴더를 추가할 때 읽을 수 있는지 먼저 보고, 대상이 없는 링크를 거부하고, 금지 폴더의 안내 문구가 바뀌었습니다.
 - 운영체제마다 다른 코드는 `main/platform/`, 문구는 `shared/platform-words.ts`에만 둡니다([ADR 0022](../adr/0022-macos.md)).
-- 맥의 업데이트는 `releaseFile`이 없어 꺼져 있습니다. S22에서 `platform/macos/macos.ts`에 정하면 켜집니다. ad-hoc 서명은 다시 만들 때마다 바뀌어 키체인 암호를 다시 물을 수 있으니 S22에서 확인합니다.
 
 ### 설치 파일 공개 (2026-12-29, 세션 밖)
 

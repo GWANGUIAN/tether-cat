@@ -15,6 +15,8 @@ export interface PlatformWords {
   claudeBlocked: string;
   /** 로그인 값을 보관하는 곳을 쓸 수 없을 때 */
   secretsUnavailable: { label: string; detail: string };
+  /** 받아 둔 새 버전을 설치하는 버튼과, 누르기 전에 알아야 할 것 */
+  installUpdate: { label: string; hint: string };
   updateUnsupported?: string;
 }
 
@@ -30,6 +32,7 @@ export const platformWords: Record<AppState['app']['platform'], PlatformWords> =
       label: '기기 키를 읽을 수 없음',
       detail: 'Windows의 암호화 기능을 쓸 수 없어요. PC를 다시 시작한 뒤 시도해 주세요',
     },
+    installUpdate: { label: '다시 시작하고 설치', hint: '하던 작업이 끝난 뒤에 눌러 주세요.' },
   },
   macos: {
     background: '메뉴 막대',
@@ -46,7 +49,11 @@ export const platformWords: Record<AppState['app']['platform'], PlatformWords> =
       detail:
         '저장한 기기 키는 그대로 있어요. 다시 시도를 누르고, 키체인 접근을 묻는 창에서 허용해 주세요',
     },
+    installUpdate: {
+      label: '종료하고 설치 파일 열기',
+      hint: '하던 작업이 끝난 뒤에 눌러 주세요. 열린 창에서 테더캣을 Applications 폴더로 끌어 ‘대치’를 누르고 다시 열면 됩니다. 처음 열 때 키체인 암호를 물으면 맥의 로그인 암호를 넣고 ‘항상 허용’을 누르세요.',
+    },
     updateUnsupported:
-      '맥에서는 아직 앱 안에서 업데이트할 수 없습니다. 새 설치 파일을 만들어 바꿔 설치해 주세요.',
+      '이 맥의 칩에 맞는 설치 파일은 배포하지 않습니다. 새 설치 파일을 직접 만들어 바꿔 설치해 주세요.',
   },
 };

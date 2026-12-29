@@ -34,6 +34,6 @@ export interface DesktopShell {
   notifyHidden(): void;
   quit(): void;
   restart(): void;
-  /** 앱을 끝낸 뒤 설치 파일을 실행합니다. 설치가 끝나면 새 버전을 켭니다. */
+  /** 앱을 끝낸 뒤 설치 파일을 엽니다. Windows는 설치하고 새 버전을 켜고, 맥은 사용자가 앱을 바꿉니다. */
   installUpdate(installer: string): void;
 }

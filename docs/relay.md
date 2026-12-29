@@ -95,6 +95,8 @@ pnpm exec wrangler r2 object get tethercat-releases/releases/1.0.0/TetherCat-Set
 3. `%USERPROFILE%\.tethercat\backups`에서 업데이트 직전에 만든 파일을 `tethercat.db`라는 이름으로 복사합니다. 새 버전이 쓴 DB는 이전 버전이 열지 않습니다. 업데이트한 뒤의 대화는 옮긴 파일에만 남습니다.
 4. 받은 설치 파일을 실행합니다.
 
+맥은 파일 이름이 `TetherCat-1.0.0-arm64.dmg`이고 데이터는 `~/.tethercat`에 있습니다. 메뉴 막대에서 앱을 종료하고 위의 2, 3번을 그 폴더에서 한 뒤, DMG를 열어 앱을 바꿉니다.
+
 폰은 안드로이드가 낮은 버전의 설치를 막습니다. 앱을 지우고 이전 APK를 설치한 뒤 다시 연결합니다. 대화는 PC에서 다시 받지만 보내지 못한 메시지는 사라집니다.
 
 ## 서버를 이전 버전으로 되돌리기

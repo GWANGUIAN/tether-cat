@@ -15,7 +15,7 @@ const FIRST_CHECK_MS = 60_000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60_000;
 
 export interface UpdateServiceOptions {
-  /** 이 운영체제의 설치 파일입니다. 없으면 확인하지 않습니다. */
+  /** 이 컴퓨터에 맞는 설치 파일입니다. 없으면 확인하지 않습니다. */
   releaseFile: Platform['releaseFile'];
   /** 지금 설치된 버전 */
   version: string;
@@ -32,7 +32,7 @@ export interface UpdateServiceOptions {
 }
 
 /**
- * 새 버전을 확인하고, 사용자가 누르면 받아서 설치합니다. 서명한 정보에 적힌 크기와 해시가 맞는 파일만
+ * 새 버전을 확인하고, 사용자가 누르면 받아서 설치 파일을 엽니다. 서명한 정보에 적힌 크기와 해시가 맞는 파일만
  * 실행합니다. 하던 작업이 있으면 설치하지 않습니다.
  */
 export class UpdateService {
@@ -64,14 +64,18 @@ export class UpdateService {
 
   async check(): Promise<void> {
     if (['unsupported', 'checking', 'downloading', 'ready'].includes(this.#state.status)) return;
-    const { client: findClient, version, log } = this.#options;
+    const { client: findClient, version, log, releaseFile } = this.#options;
     this.#set({ status: 'checking' });
     try {
       const client = findClient();
       if (!client) throw failure('중계 서버에 등록하면 업데이트를 확인할 수 있습니다.');
       const release = await client.readRelease();
       log.write('update.checked', { version: release?.version });
-      const isNewer = release !== undefined && isNewerVersion(release.version, version);
+      // 이 컴퓨터에 맞는 파일이 없는 버전은 알리지 않습니다.
+      const isNewer =
+        releaseFile !== undefined &&
+        release?.files[releaseFile] !== undefined &&
+        isNewerVersion(release.version, version);
       this.#release = isNewer ? release : undefined;
       this.#set(
         isNewer
@@ -87,9 +91,10 @@ export class UpdateService {
     const release = this.#release;
     const client = this.#options.client();
     const { dir, log, releaseFile } = this.#options;
-    if (!releaseFile || !release || !client) return;
+    const file = releaseFile && release?.files[releaseFile];
+    if (!file || !client) return;
     if (['downloading', 'ready'].includes(this.#state.status)) return;
-    const { version, notes, files } = release;
+    const { version, notes } = release;
     const download = new AbortController();
     this.#download = download;
     this.#set({ status: 'downloading', version, percent: 0 });
@@ -97,8 +102,8 @@ export class UpdateService {
       mkdirSync(dir, { recursive: true });
       await downloadFile({
         request: client.downloadRequest(releaseFile, version),
-        file: files[releaseFile],
-        target: join(dir, files[releaseFile].name),
+        file,
+        target: join(dir, file.name),
         signal: download.signal,
         onProgress: (percent) => this.#set({ status: 'downloading', version, percent }),
       });
@@ -109,13 +114,13 @@ export class UpdateService {
     }
   }
 
-  /** 앱을 끝내고 설치합니다. 설치가 끝나면 새 버전이 저절로 켜집니다. */
+  /** 앱을 끝내고 설치 파일을 엽니다. */
   async install(): Promise<void> {
     const release = this.#release;
     const { dir, shell, backUp, log, releaseFile } = this.#options;
-    if (!releaseFile || !release || this.#state.status !== 'ready') return;
+    const file = releaseFile && release?.files[releaseFile];
+    if (!file || this.#state.status !== 'ready') return;
     this.#assertIdle();
-    const file = release.files[releaseFile];
     const installer = join(dir, file.name);
     // 받은 뒤에 다른 프로그램이 바꿨을 수 있어 실행하기 직전에 다시 확인합니다.
     if (!(await matchesFile(installer, file))) {
