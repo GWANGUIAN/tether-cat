@@ -202,13 +202,6 @@ function world() {
           reconnectNow: () => link.reconnectNow(),
           request: (request, schema) => link.request(request, schema),
           readBlobChunk: (blobId, offset) => link.readBlobChunk(blobId, offset),
-          // 푸시 등록은 중계 서버와 직접 하며 `packages/link`에서 시험합니다.
-          readPushSupport: async () => ({ fcm: false }),
-          setPushTarget: async () => {},
-          updates: {
-            readRelease: async () => undefined,
-            downloadRequest: () => ({ url: '', body: '' }),
-          },
         };
       },
     });

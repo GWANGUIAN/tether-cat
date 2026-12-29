@@ -54,7 +54,7 @@ import {
 } from './cache-reader.js';
 import { CacheWriter, MAX_ROOM_EVENTS } from './cache-writer.js';
 import { Observable } from './observable.js';
-import type { ClientLink, LinkEvents } from './open-phone-link.js';
+import type { ClientLink, LinkEvents, RelayFeatures } from './open-phone-link.js';
 import { Outbox, type OutboxOptions } from './outbox.js';
 import { ReadTracker } from './read-tracker.js';
 import { RoomSession } from './room-session.js';
@@ -471,16 +471,22 @@ export class SyncClient {
   }
 
   /** 연결을 시작하기 전에는 `undefined`입니다. PC와 버전이 달라 연결되지 않아도 쓸 수 있습니다. */
-  get updates(): ClientLink['updates'] | undefined {
-    return this.#link?.updates;
+  get updates(): RelayFeatures['updates'] | undefined {
+    return this.#link?.relay?.updates;
   }
 
   readPushSupport(): Promise<PushSupport> {
-    return this.#online().readPushSupport();
+    return this.#relay().readPushSupport();
   }
 
   setPushTarget(target: PushTarget | undefined): Promise<void> {
-    return this.#online().setPushTarget(target);
+    return this.#relay().setPushTarget(target);
+  }
+
+  #relay(): RelayFeatures {
+    const { relay } = this.#online();
+    if (!relay) throw new Error('중계 서버를 거치지 않는 연결입니다.');
+    return relay;
   }
 
   #sendView(): void {

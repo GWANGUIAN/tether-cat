@@ -32,7 +32,7 @@ const risks: Record<ApprovalRequest['risk'], { label: string; allow: string }> =
 
 /** 허용하기 전에는 PC에서 실행되지 않습니다. */
 export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemProps) {
-  const { client, report, copy, NoteInput } = useChatActions();
+  const { client, report, copy, texts, NoteInput, ApprovalFrame } = useChatActions();
   const [submitting, setSubmitting] = useState<ApprovalAnswer['decision']>();
   const [isWriting, setIsWriting] = useState(false);
   const { requestId, risk, title, preview, expiresAt, canAllowEdits, canAllowSite } = request;
@@ -47,49 +47,57 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
     });
   };
 
+  const card = (
+    <ApprovalCard
+      risk={risk}
+      riskLabel={risks[risk].label}
+      title={title}
+      facts={preview.facts}
+      body={preview.body}
+      state={state}
+      statusText={
+        state === 'checking' && isOnline
+          ? '앞의 요청에 먼저 답해 주세요'
+          : state === 'checking'
+            ? texts.answerLater
+            : statusText(state, item, expiresAt)
+      }
+      labels={{
+        allow: preview.diff?.change === 'added' ? '만들기' : risks[risk].allow,
+        deny: '거절',
+      }}
+      copy={copy}
+      onAllow={() => respond({ decision: 'allow' })}
+      onDeny={() => respond({ decision: 'deny' })}
+      actions={[
+        ...(canAllowEdits
+          ? [
+              {
+                label: '이번 작업 동안 이 폴더의 편집 허용',
+                allows: true,
+                onSelect: () => respond({ decision: 'allow', allowEdits: true }),
+              },
+            ]
+          : []),
+        ...(canAllowSite
+          ? [
+              {
+                label: '허용하고 다음부터 이 사이트에는 묻지 않기',
+                allows: true,
+                onSelect: () => respond({ decision: 'allow', allowSite: true }),
+              },
+            ]
+          : []),
+        { label: '거절하고 지시하기', onSelect: () => setIsWriting(true) },
+      ]}
+    >
+      {preview.diff && <FileDiff diff={preview.diff} />}
+    </ApprovalCard>
+  );
+
   return (
     <>
-      <ApprovalCard
-        risk={risk}
-        riskLabel={risks[risk].label}
-        title={title}
-        facts={preview.facts}
-        body={preview.body}
-        state={state}
-        statusText={
-          state === 'checking' && isOnline
-            ? '앞의 요청에 먼저 답해 주세요'
-            : statusText(state, item, expiresAt)
-        }
-        labels={{
-          allow: preview.diff?.change === 'added' ? '만들기' : risks[risk].allow,
-          deny: '거절',
-        }}
-        copy={copy}
-        onAllow={() => respond({ decision: 'allow' })}
-        onDeny={() => respond({ decision: 'deny' })}
-        actions={[
-          ...(canAllowEdits
-            ? [
-                {
-                  label: '이번 작업 동안 이 폴더의 편집 허용',
-                  onSelect: () => respond({ decision: 'allow', allowEdits: true }),
-                },
-              ]
-            : []),
-          ...(canAllowSite
-            ? [
-                {
-                  label: '허용하고 다음부터 이 사이트에는 묻지 않기',
-                  onSelect: () => respond({ decision: 'allow', allowSite: true }),
-                },
-              ]
-            : []),
-          { label: '거절하고 지시하기', onSelect: () => setIsWriting(true) },
-        ]}
-      >
-        {preview.diff && <FileDiff diff={preview.diff} />}
-      </ApprovalCard>
+      {ApprovalFrame ? <ApprovalFrame isPending={state === 'pending'}>{card}</ApprovalFrame> : card}
       <NoteInput
         isOpen={isWriting && state === 'pending'}
         onClose={() => setIsWriting(false)}
@@ -119,15 +127,13 @@ function approvalState(
 }
 
 function statusText(
-  state: ApprovalState,
+  state: Exclude<ApprovalState, 'checking'>,
   { note, allowedEdits, allowedSite }: RequestItem,
   expiresAt: number,
 ): string {
   switch (state) {
     case 'pending':
       return `${formatTime(expiresAt)}까지 답해 주세요`;
-    case 'checking':
-      return 'PC와 연결되면 답할 수 있어요';
     case 'allowing':
     case 'denying':
       return '답을 전하고 있어요';

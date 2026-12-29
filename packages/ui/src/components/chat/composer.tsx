@@ -11,7 +11,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { ContextMenu } from 'radix-ui';
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { cn } from '../../lib/cn.js';
 import {
   DropdownMenu,
@@ -67,6 +67,10 @@ export interface ComposerProps {
   above?: ReactNode;
   /** 키보드가 있는 PC에서 Enter로 보냅니다. 폰에서는 Enter가 줄바꿈입니다. */
   sendOnEnter?: boolean;
+  /** 복사한 파일이나 화면을 붙여 넣으면 부릅니다. */
+  onPasteFiles?: (files: File[]) => void;
+  /** 입력창입니다. 앱이 초점을 옮길 때 씁니다. */
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
   className?: string;
 }
 
@@ -83,27 +87,32 @@ export function Composer({
   hint,
   above,
   sendOnEnter = false,
+  onPasteFiles,
+  inputRef,
   className,
 }: ComposerProps) {
   const isPreparing = attachments.some((attachment) => attachment.loading);
   const hasContent = value.trim() !== '' || attachments.length > 0;
   const canSend = hasContent && !isPreparing;
 
-  const input = useRef<HTMLTextAreaElement>(null);
+  const ownRef = useRef<HTMLTextAreaElement>(null);
+  const input = inputRef ?? ownRef;
   useLayoutEffect(() => {
     const element = input.current;
     // 내용에 맞춰 늘어나는 CSS(field-sizing)를 모르는 아이폰에서는 높이를 직접 맞춥니다.
     if (element?.value !== value || CSS.supports('field-sizing', 'content')) return;
     element.style.height = 'auto';
     element.style.height = `${String(element.scrollHeight)}px`;
-  }, [value]);
+  }, [input, value]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!sendOnEnter || event.key !== 'Enter' || event.shiftKey) return;
     // 한글을 조합하는 중의 Enter는 글자를 확정할 뿐입니다. 229는 조합 중임을 알리는 옛 방식입니다.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    if (canSend) onSend();
+    if (!canSend) return;
+    if (run && (event.ctrlKey || event.metaKey)) run.onSendNow();
+    else onSend();
   };
 
   return (
@@ -142,6 +151,18 @@ export function Composer({
               onValueChange(event.target.value);
             }}
             onKeyDown={handleKeyDown}
+            onPaste={(event) => {
+              const files = [...event.clipboardData.files];
+              // 글과 함께 복사한 그림은 글로 붙여 넣습니다.
+              if (
+                !onPasteFiles ||
+                files.length === 0 ||
+                event.clipboardData.types.includes('text/plain')
+              )
+                return;
+              event.preventDefault();
+              onPasteFiles(files);
+            }}
             enterKeyHint={sendOnEnter ? 'send' : 'enter'}
             className={cn(
               'field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[calc((44px-1lh)/2)] text-chat outline-none placeholder:text-text-muted compact:min-h-9 compact:py-[calc((36px-1lh)/2)]',

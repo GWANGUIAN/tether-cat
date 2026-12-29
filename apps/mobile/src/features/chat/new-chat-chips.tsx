@@ -1,5 +1,11 @@
 import { CaretDownIcon, FolderIcon, PlugsIcon, ShieldCheckIcon } from '@phosphor-icons/react';
-import { type NewChatChoice, permissionOptions } from '@tethercat/chat';
+import {
+  ConnectorSwitches,
+  type ConnectorSwitchesProps,
+  models,
+  type NewChatChoice,
+  permissionOptions,
+} from '@tethercat/chat';
 import type { Snapshot } from '@tethercat/protocol';
 import {
   Button,
@@ -11,17 +17,11 @@ import {
 } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { ConnectorSwitches, type ConnectorSwitchesProps } from '../connectors/index.js';
 
 /** Radix는 빈 문자열을 값으로 쓸 수 없습니다. */
 const NONE = 'none';
 
-const models = [
-  { value: NONE, label: '기본', description: 'Claude가 권하는 모델' },
-  { value: 'opus', label: 'Opus', description: '어려운 일에 알맞고 한도를 많이 써요' },
-  { value: 'sonnet', label: 'Sonnet', description: '대부분의 일에 알맞아요' },
-  { value: 'haiku', label: 'Haiku', description: '간단한 일을 빠르게 해요' },
-] as const;
+const modelOptions = models.map(({ value = NONE, ...rest }) => ({ value, ...rest }));
 
 export interface NewChatChipsProps {
   workspaces: Snapshot['workspaces'];
@@ -33,7 +33,7 @@ export interface NewChatChipsProps {
 /** 첫 메시지를 보내기 전에 폴더, 권한, 모델, 연동을 고르는 작은 버튼입니다. */
 export function NewChatChips({ workspaces, connectors, choice, onChange }: NewChatChipsProps) {
   const folder = workspaces.find(({ id }) => id === choice.workspaceId);
-  const model = models.find(({ value }) => value === (choice.model ?? NONE));
+  const model = models.find(({ value }) => value === choice.model);
   return (
     <div className="flex flex-wrap gap-2 px-1">
       <ChoiceChip
@@ -66,13 +66,13 @@ export function NewChatChips({ workspaces, connectors, choice, onChange }: NewCh
       <ChoiceChip
         title="모델"
         icon={<ClaudeIcon />}
-        text={model?.value === NONE ? '기본 모델' : (model?.label ?? '기본 모델')}
-        options={models}
+        text={model?.value === undefined ? '기본 모델' : model.label}
+        options={modelOptions}
         value={model?.value ?? NONE}
         onSelect={(value) => {
           const { model: _, ...rest } = choice;
           const next = models.find((option) => option.value === value)?.value;
-          onChange(next === undefined || next === NONE ? rest : { ...rest, model: next });
+          onChange(next === undefined ? rest : { ...rest, model: next });
         }}
       />
       {/* 연동을 모르는 PC에는 보이지 않습니다. */}

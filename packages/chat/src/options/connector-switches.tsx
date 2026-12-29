@@ -16,7 +16,7 @@ export function ConnectorSwitches({ connectors, selected, onChange }: ConnectorS
   if (usable.length === 0) {
     return (
       <p className="pb-4 text-label text-text-muted">
-        연결한 서비스가 없어요. 연동 탭에서 먼저 연결해 주세요.
+        연결한 서비스가 없어요. 연동 화면에서 먼저 연결해 주세요.
       </p>
     );
   }
@@ -26,7 +26,9 @@ export function ConnectorSwitches({ connectors, selected, onChange }: ConnectorS
         <Switch
           key={id}
           label={name}
-          {...(status !== 'connected' && { description: '연동 탭에서 다시 연결해야 쓸 수 있어요' })}
+          {...(status !== 'connected' && {
+            description: '연동 화면에서 다시 연결해야 쓸 수 있어요',
+          })}
           checked={selected.includes(id)}
           onCheckedChange={(checked) =>
             onChange(checked ? [...selected, id] : selected.filter((other) => other !== id))

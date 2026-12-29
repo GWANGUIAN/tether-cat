@@ -25,7 +25,9 @@ function world() {
   const logs: LinkLogEntry[] = [];
   const clock = new FakeClock();
   const page: { receive: ((bytes: Uint8Array) => void) | undefined } = { receive: undefined };
-  const behavior = { execute: async (_: ExecutableRequest): Promise<unknown> => null };
+  const behavior: { execute: (request: ExecutableRequest) => Promise<unknown> } = {
+    execute: async () => null,
+  };
   const snapshot = (): Snapshot => ({
     rooms: [
       {

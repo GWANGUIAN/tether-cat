@@ -1,12 +1,16 @@
 import { ArrowLeftIcon, ChatCircleIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
-import { errorMessage, formatRoomTime, toPlainText } from '@tethercat/chat';
+import {
+  errorMessage,
+  formatRoomTime,
+  Highlighted,
+  toPlainText,
+  useMessageSearch,
+} from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { SearchHit } from '@tethercat/protocol';
 import { IconButton, List, ListItem, Spinner, TextField } from '@tethercat/ui';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { Highlighted } from './highlighted.js';
-import { useMessageSearch } from './use-message-search.js';
 
 export interface SearchPageProps {
   client: SyncClient;

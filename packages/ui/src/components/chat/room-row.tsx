@@ -40,6 +40,8 @@ export function RoomRow({
   const hasUnread = unread !== undefined && unread.count > 0;
   const Icon = hasFolder ? FolderIcon : ChatCircleIcon;
   return (
+    // 같은 메뉴를 여는 버튼이 줄 안에 따로 있습니다.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <li
       onContextMenu={onContextMenu}
       className={cn(

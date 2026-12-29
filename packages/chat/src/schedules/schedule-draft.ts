@@ -5,7 +5,7 @@ import {
   type ScheduleSummary,
   type ScheduleTiming,
 } from '@tethercat/protocol';
-import { createId } from '@tethercat/link';
+import { createId } from '@tethercat/client';
 
 export type Repeat = ScheduleTiming['kind'];
 

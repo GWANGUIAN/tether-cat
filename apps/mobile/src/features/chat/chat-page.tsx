@@ -8,6 +8,7 @@ import {
   errorMessage,
   isActiveStatus,
   MessageList,
+  planTemplate,
   type RowFocus,
   type RunTab,
   sendDraft,
@@ -26,6 +27,7 @@ import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js
 import { useNotifications } from '../notifications/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
 import { TemplatePicker } from '../templates/index.js';
+import { chatTexts } from './chat-texts.js';
 import { ChatComposer, type ComposerHandle } from './chat-composer.js';
 import { FileSheet } from './file-sheet.js';
 import { headerStatus } from './header-status.js';
@@ -142,33 +144,27 @@ export function ChatPage({
       },
       openFile: setOpenedFile,
       openRun: (id, tab = 'process') => setOpenedRun({ id, tab }),
+      texts: chatTexts,
       NoteInput: NoteSheet,
     }),
     [roomId, client, session, platform, canEnterSecrets, report, toast, onOpenRoom, composer],
   );
 
   /** 입력창에 넣기만 하고, 함께 쓸 폴더와 연동을 맞춥니다. */
-  const applyTemplate = ({ workspaceId, connectorIds }: Template, text: string) => {
+  const applyTemplate = (template: Template, text: string) => {
     composer.current?.put(text, []);
-    const connected = (snapshot?.connectors ?? []).filter(({ status: s }) => s !== 'disconnected');
-    const wanted = connected.map(({ id }) => id).filter((id) => connectorIds.includes(id));
-    const folder = snapshot?.workspaces.find(({ id }) => id === workspaceId);
+    const plan = planTemplate(template, { snapshot, choice, room: summary });
     if (isNew) {
-      setChoice({
-        ...choice,
-        connectorIds: [...new Set([...choice.connectorIds, ...wanted])],
-        ...(folder && { workspaceId: folder.id }),
-      });
+      setChoice(plan.choice);
       return;
     }
     if (!summary) return;
-    const merged = [...new Set([...summary.connectorIds, ...wanted])];
-    if (merged.length > summary.connectorIds.length) {
-      client.updateRoom(roomId, { connectorIds: merged }).catch(report);
+    if (plan.connectorIds) {
+      client.updateRoom(roomId, { connectorIds: plan.connectorIds }).catch(report);
     }
-    if (folder && folder.id !== summary.workspaceId) {
+    if (plan.otherFolder !== undefined) {
       toast({
-        title: `'${folder.name}' 폴더에서 쓰는 지시예요`,
+        title: `'${plan.otherFolder}' 폴더에서 쓰는 지시예요`,
         description: '이 채팅의 폴더는 바꿀 수 없어요. 새 채팅에서 쓰면 그 폴더로 시작해요.',
       });
     }

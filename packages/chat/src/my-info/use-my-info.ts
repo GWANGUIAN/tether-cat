@@ -1,4 +1,4 @@
-import { errorMessage } from '@tethercat/chat';
+import { errorMessage } from '../errors.js';
 import type { SyncClient } from '@tethercat/client';
 import type { MyInfo } from '@tethercat/protocol';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -14,7 +14,7 @@ export interface MyInfoState {
   reload: () => void;
 }
 
-/** 화면을 여는 동안만 메모리에 둡니다. 닫으면 버리고, 폰의 저장소에는 넣지 않습니다. */
+/** 화면을 여는 동안만 메모리에 둡니다. 닫으면 버리고, 기기의 저장소에는 넣지 않습니다. */
 export function useMyInfo(client: SyncClient, isOpen: boolean): MyInfoState {
   const { synced, connection } = useSyncExternalStore(client.subscribe, client.getState);
   const isOnline = synced && connection.status === 'online';

@@ -11,8 +11,7 @@ export interface SecretItemProps extends Pick<RequestItem, 'outcome'> {
   isOnline: boolean;
 }
 
-const statusTexts: Record<Exclude<SecretInputState, 'pending'>, string> = {
-  checking: 'PC와 연결되면 입력할 수 있어요',
+const statusTexts: Record<Exclude<SecretInputState, 'pending' | 'checking'>, string> = {
   submitting: '값을 전하고 있어요',
   submitted: '입력했어요. 값은 저장하지 않았어요',
   cancelled: '입력하지 않고 넘어갔어요',
@@ -21,7 +20,7 @@ const statusTexts: Record<Exclude<SecretInputState, 'pending'>, string> = {
 
 /** 로그인 값을 PC로 바로 보냅니다. 폰의 미전송함이나 저장소에 넣지 않습니다. */
 export function SecretItem({ request, outcome, isOnline }: SecretItemProps) {
-  const { client, report, sendText, canEnterSecrets: canInput } = useChatActions();
+  const { client, report, sendText, canEnterSecrets: canInput, texts } = useChatActions();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { requestId, host, reason, fields, expiresAt } = request;
   const state = secretState(outcome, isOnline, isSubmitting);
@@ -48,11 +47,13 @@ export function SecretItem({ request, outcome, isOnline }: SecretItemProps) {
       fields={fields}
       state={state}
       statusText={
-        state === 'pending' && !canInput
-          ? `${formatTime(expiresAt)}까지 고를 수 있어요`
-          : state === 'pending'
-            ? `${formatTime(expiresAt)}까지 입력할 수 있어요. 값은 저장하지 않아요`
-            : statusTexts[state]
+        state === 'checking'
+          ? texts.inputLater
+          : state === 'pending' && !canInput
+            ? `${formatTime(expiresAt)}까지 고를 수 있어요`
+            : state === 'pending'
+              ? `${formatTime(expiresAt)}까지 입력할 수 있어요. 값은 저장하지 않아요`
+              : statusTexts[state]
       }
       labels={secretLabels}
       {...(!canInput && {

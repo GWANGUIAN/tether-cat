@@ -1,10 +1,10 @@
-import { errorMessage } from '@tethercat/chat';
-import { createId } from '@tethercat/link';
+import { errorMessage } from '../errors.js';
+import { createId } from '@tethercat/client';
 import { type Snapshot, type Template, templateBlanks } from '@tethercat/protocol';
 import { Banner, Button, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
-import { ConnectorSwitches } from '../connectors/index.js';
-import { FolderSelect } from '../rooms/index.js';
+import { ConnectorSwitches } from '../options/connector-switches.js';
+import { FolderSelect } from '../options/folder-select.js';
 
 const MAX_NAME = 60;
 const MAX_TEXT = 4000;

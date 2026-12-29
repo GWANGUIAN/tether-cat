@@ -1,4 +1,5 @@
 import { ClockIcon, IdentificationCardIcon, NotePencilIcon } from '@phosphor-icons/react';
+import { UsageLimits } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import {
   AlertDialog,
@@ -23,7 +24,6 @@ import type { ConnectionSummary } from '../connection/index.js';
 import { MyInfoSheet } from '../my-info/index.js';
 import { NotificationSettings } from '../notifications/index.js';
 import { UpdateSettings } from '../updates/index.js';
-import { UsageLimits } from '../usage/index.js';
 
 const themes = [
   { value: 'system', label: '폰 설정 따르기' },

@@ -11,7 +11,7 @@ import {
   TrashIcon,
   TrayArrowUpIcon,
 } from '@phosphor-icons/react';
-import { errorMessage, permissionOptions } from '@tethercat/chat';
+import { ConnectorSwitches, ContextUsage, errorMessage, permissionOptions } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
 import {
@@ -26,9 +26,7 @@ import {
 } from '@tethercat/ui';
 import { type SubmitEvent, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { ConnectorSwitches } from '../connectors/index.js';
 import { useNotifications } from '../notifications/index.js';
-import { ContextUsage } from '../usage/index.js';
 import { ExportForm } from './export-form.js';
 
 const MAX_TITLE_LENGTH = 60;

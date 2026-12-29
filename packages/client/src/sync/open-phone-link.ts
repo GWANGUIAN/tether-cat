@@ -21,13 +21,18 @@ export type ClientLink = Pick<
   PhoneLink,
   'start' | 'stop' | 'reconnectNow' | 'request' | 'readBlobChunk'
 > & {
+  /** 중계 서버를 거치는 폰에만 있습니다. */
+  relay?: RelayFeatures;
+};
+
+export interface RelayFeatures {
   /** 중계 서버가 보낼 수 있는 푸시입니다. */
   readPushSupport: () => Promise<PushSupport>;
   /** 이 폰의 푸시를 받을 주소를 중계 서버에 등록하거나, 없으면 지웁니다. */
   setPushTarget: (target: PushTarget | undefined) => Promise<void>;
   /** 앱의 새 버전입니다. PC와 연결되지 않아도 쓸 수 있습니다. */
   updates: Pick<UpdateClient, 'readRelease' | 'downloadRequest'>;
-};
+}
 
 /** 중계 서버를 거쳐 PC에 접속하는 연결을 만듭니다. */
 export function openPhoneLink(
@@ -59,8 +64,10 @@ export function openPhoneLink(
     reconnectNow: () => link.reconnectNow(),
     request: (request, schema) => link.request(request, schema),
     readBlobChunk: (blobId, offset) => link.readBlobChunk(blobId, offset),
-    readPushSupport: () => readPushSupport(relayUrl),
-    setPushTarget: (target) => relay.setPushTarget(target),
-    updates: new UpdateClient({ relayUrl, pcDeviceId: pc.deviceId, identity }),
+    relay: {
+      readPushSupport: () => readPushSupport(relayUrl),
+      setPushTarget: (target) => relay.setPushTarget(target),
+      updates: new UpdateClient({ relayUrl, pcDeviceId: pc.deviceId, identity }),
+    },
   };
 }

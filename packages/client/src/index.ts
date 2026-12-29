@@ -19,7 +19,13 @@ export type {
 export { withMemoryCache } from './storage/memory-cache.js';
 export type { SecretVault } from './storage/secret-vault.js';
 export { Observable } from './sync/observable.js';
-export { type ClientLink, type LinkEvents, openPhoneLink } from './sync/open-phone-link.js';
+export { openLocalLink } from './sync/open-local-link.js';
+export {
+  type ClientLink,
+  type LinkEvents,
+  openPhoneLink,
+  type RelayFeatures,
+} from './sync/open-phone-link.js';
 export type { OutboxMessage } from './sync/outbox.js';
 export type { RoomOpening, RoomSession, RoomView } from './sync/room-session.js';
 export type { StreamingAnswer } from './sync/streaming-answers.js';

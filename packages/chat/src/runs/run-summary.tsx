@@ -102,7 +102,7 @@ function visiblePlan(plan: readonly PlanItem[]): readonly PlanItem[] {
 }
 
 function FailedRun({ run, canRetry }: Pick<RunSummaryProps, 'run' | 'canRetry'>) {
-  const { sendText, appName } = useChatActions();
+  const { sendText, appName, texts } = useChatActions();
   const { error } = run;
   return (
     <Banner
@@ -118,7 +118,7 @@ function FailedRun({ run, canRetry }: Pick<RunSummaryProps, 'run' | 'canRetry'>)
         )
       }
     >
-      {error && nextStep(error, appName)}
+      {error && nextStep(error, { appName, texts })}
       {error?.code === 'INTERNAL' && ` (진단 번호 ${run.id.slice(0, 8)})`}
     </Banner>
   );

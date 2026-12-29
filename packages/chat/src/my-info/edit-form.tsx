@@ -1,14 +1,14 @@
-import { errorMessage } from '@tethercat/chat';
+import { errorMessage } from '../errors.js';
 import { formatMyInfo, type MyInfoItem, myInfoLabels, readMyInfo } from '@tethercat/protocol';
 import { Button, TextField } from '@tethercat/ui';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
 
-export interface EditFormProps {
+export interface MyInfoFormProps {
   item: MyInfoItem;
   value: string | undefined;
   isOnline: boolean;
-  /** 화면을 인터넷에서 받아 오는 아이폰 웹 앱입니다. */
-  isFromWeb: boolean;
+  /** 값을 어디에 보관하는지와 이 기기에서 주의할 점입니다. */
+  notes: readonly string[];
   onSave: (value: string) => Promise<void>;
   onDelete: () => void;
   onCancel: () => void;
@@ -39,15 +39,15 @@ const texts: Record<MyInfoItem, FieldText> = {
 };
 
 /** 저장하기 전에 무엇에 쓰고 어디에 두는지 알리고, 쓸 수 없는 값은 보내지 않습니다. */
-export function EditForm({
+export function MyInfoForm({
   item,
   value,
   isOnline,
-  isFromWeb,
+  notes,
   onSave,
   onDelete,
   onCancel,
-}: EditFormProps) {
+}: MyInfoFormProps) {
   const [text, setText] = useState(() => (value === undefined ? '' : editable(item, value)));
   const [error, setError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
@@ -77,7 +77,7 @@ export function EditForm({
         hint={hint}
         value={text}
         maxLength={60}
-        // 폰의 자동 완성 기록에 남기지 않습니다.
+        // 자동 완성 기록에 남기지 않습니다.
         autoComplete="off"
         enterKeyHint="done"
         onChange={(event) => setText(event.target.value)}
@@ -86,17 +86,13 @@ export function EditForm({
       />
       <div className="flex flex-col gap-2 text-caption text-text-muted">
         <p>예약이나 회원 가입처럼 부탁한 일에 필요할 때 씁니다.</p>
-        <p>이 폰이 아니라 PC에만 암호화해서 저장합니다.</p>
+        {notes.map((note) => (
+          <p key={note}>{note}</p>
+        ))}
         <p>
           웹 양식은 PC가 직접 입력합니다. 글로 적어야 하는 일에는 값이 Claude에 전달되고 대화에 남을
           수 있습니다.
         </p>
-        {isFromWeb && (
-          <p>
-            아이폰은 앱의 화면을 인터넷에서 받아 옵니다. 그 서버가 해킹되면 여기에 적은 값이 새어
-            나갈 수 있습니다.
-          </p>
-        )}
       </div>
       <Button type="submit" block loading={isSaving} disabled={!isOnline || text.trim() === ''}>
         저장

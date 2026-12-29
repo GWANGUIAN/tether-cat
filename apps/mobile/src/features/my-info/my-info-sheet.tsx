@@ -1,4 +1,4 @@
-import { errorMessage } from '@tethercat/chat';
+import { errorMessage, MyInfoForm, MyInfoOverview, useMyInfo } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import { MY_INFO_ITEMS, type MyInfoItem, myInfoLabels } from '@tethercat/protocol';
 import {
@@ -14,9 +14,6 @@ import {
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { usePlatform } from '../../lib/platform-context.js';
-import { EditForm } from './edit-form.js';
-import { MyInfoOverview } from './my-info-overview.js';
-import { useMyInfo } from './use-my-info.js';
 
 export interface MyInfoSheetProps {
   client: SyncClient;
@@ -25,6 +22,10 @@ export interface MyInfoSheetProps {
 }
 
 const all = [...MY_INFO_ITEMS];
+const storageNote = '이 폰이 아니라 PC에만 암호화해서 저장합니다.';
+/** 화면을 인터넷에서 받아 오는 아이폰 웹 앱에만 보입니다. */
+const webNote =
+  '아이폰은 앱의 화면을 인터넷에서 받아 옵니다. 그 서버가 해킹되면 여기에 적은 값이 새어 나갈 수 있습니다.';
 
 /** 이름, 전화번호, 생년월일을 등록해 두고 에이전트가 쓸 수 있는지 정합니다. */
 export function MyInfoSheet({ client, isOpen, onClose }: MyInfoSheetProps) {
@@ -76,12 +77,12 @@ export function MyInfoSheet({ client, isOpen, onClose }: MyInfoSheetProps) {
             </div>
           )}
           {info && editing !== undefined && (
-            <EditForm
+            <MyInfoForm
               key={editing}
               item={editing}
               value={info.values[editing]}
               isOnline={isOnline}
-              isFromWeb={secretInput !== 'always'}
+              notes={secretInput === 'always' ? [storageNote] : [storageNote, webNote]}
               onSave={async (value) => {
                 await change(() => client.saveMyInfo({ [editing]: value }));
                 setEditing(undefined);

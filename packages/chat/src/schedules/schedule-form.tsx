@@ -1,4 +1,3 @@
-import { errorMessage, permissionOptions } from '@tethercat/chat';
 import {
   countRuns,
   describeMoment,
@@ -12,9 +11,11 @@ import {
 } from '@tethercat/protocol';
 import { Banner, Button, RadioGroup, Select, Switch, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
-import { phoneTimeZone } from '../../lib/time-zone.js';
-import { ConnectorSwitches } from '../connectors/index.js';
-import { FolderSelect } from '../rooms/index.js';
+import { errorMessage } from '../errors.js';
+import { permissionOptions } from '../rooms/permission-options.js';
+import { deviceTimeZone } from '../time-zone.js';
+import { ConnectorSwitches } from '../options/connector-switches.js';
+import { FolderSelect } from '../options/folder-select.js';
 import { type Repeat, type ScheduleDraft, toInput, toTiming } from './schedule-draft.js';
 import { WeekdayPicker } from './weekday-picker.js';
 
@@ -38,6 +39,8 @@ export interface ScheduleFormProps {
   workspaces: Snapshot['workspaces'];
   connectors: Snapshot['connectors'];
   isOnline: boolean;
+  /** 이 화면을 쓰는 기기입니다. 예: "이 폰" */
+  deviceName: string;
   onSave: (schedule: ScheduleInput) => Promise<void>;
 }
 
@@ -48,6 +51,7 @@ export function ScheduleForm({
   workspaces,
   connectors,
   isOnline,
+  deviceName,
   onSave,
 }: ScheduleFormProps) {
   const [draft, setDraft] = useState(initial);
@@ -123,7 +127,11 @@ export function ScheduleForm({
         value={draft.time}
         onChange={(event) => change({ time: event.target.value })}
       />
-      <TimeZoneSelect value={draft.timeZone} onChange={(timeZone) => change({ timeZone })} />
+      <TimeZoneSelect
+        value={draft.timeZone}
+        deviceName={deviceName}
+        onChange={(timeZone) => change({ timeZone })}
+      />
       <FolderSelect
         workspaces={workspaces}
         value={draft.workspaceId}
@@ -132,7 +140,7 @@ export function ScheduleForm({
       />
       <RadioGroup
         label="권한"
-        hint="보내기, 결제, 삭제, 게시는 어떤 권한이든 폰에서 승인해야 실행해요."
+        hint="보내기, 결제, 삭제, 게시는 어떤 권한이든 승인해야 실행해요."
         options={permissionOptions}
         value={draft.permissionMode}
         onValueChange={(value) => {
@@ -165,23 +173,25 @@ export function ScheduleForm({
   );
 }
 
-/** 여행 중에 만든 예약처럼 폰과 시간대가 다를 때만 고르게 합니다. */
+/** 여행 중에 만든 예약처럼 기기와 시간대가 다를 때만 고르게 합니다. */
 function TimeZoneSelect({
   value,
+  deviceName,
   onChange,
 }: {
   value: string;
+  deviceName: string;
   onChange: (timeZone: string) => void;
 }) {
-  const [zones] = useState(() => [...new Set([value, phoneTimeZone()])]);
+  const [zones] = useState(() => [...new Set([value, deviceTimeZone()])]);
   if (zones.length === 1) return null;
   return (
     <Select
       label="시간대"
-      hint="예약과 이 폰의 시간대가 달라요."
+      hint={`예약과 ${deviceName}의 시간대가 달라요.`}
       options={zones.map((zone) => ({
         value: zone,
-        label: zone === phoneTimeZone() ? `${zone} (이 폰)` : zone,
+        label: zone === deviceTimeZone() ? `${zone} (${deviceName})` : zone,
       }))}
       value={value}
       onValueChange={onChange}
