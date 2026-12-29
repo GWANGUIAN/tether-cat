@@ -29,7 +29,7 @@
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 완료* | [36](https://github.com/GWANGUIAN/tether-cat/pull/36) |
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 완료* | [38](https://github.com/GWANGUIAN/tether-cat/pull/38) |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | PR | [41](https://github.com/GWANGUIAN/tether-cat/pull/41) |
-| [S21](sessions/S21.md) | macOS 앱 | S20 | PR | PRLINK |
+| [S21](sessions/S21.md) | macOS 앱 | S20 | PR | [43](https://github.com/GWANGUIAN/tether-cat/pull/43) |
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 대기 | |
 | [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 대기 | |
 | [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 대기 | |
