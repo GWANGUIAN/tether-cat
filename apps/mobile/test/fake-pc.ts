@@ -1,4 +1,4 @@
-import type { PushSupport, PushTarget } from '@tethercat/protocol/relay';
+import type { PushSupport, PushTarget, Release } from '@tethercat/protocol/relay';
 import type { ClientLink, LinkEvents } from '@tethercat/client';
 import { createId, type ExecutableRequest } from '@tethercat/link';
 import {
@@ -61,6 +61,8 @@ export class FakePc {
   /** 폰에서 등록한 내 정보입니다. */
   myInfo: MyInfo = { enabled: true, values: {}, sites: [], uses: [] };
   usage: UsageLimit[] = [];
+  /** 배포한 새 버전입니다. */
+  release: Release | undefined;
   readonly workspaces: Snapshot['workspaces'] = [];
   readonly connectors: Snapshot['connectors'] = [];
   templates: Snapshot['templates'] = [];
@@ -99,6 +101,10 @@ export class FakePc {
       readPushSupport: async () => this.pushSupport,
       setPushTarget: async (target) => {
         this.pushTarget = target;
+      },
+      updates: {
+        readRelease: async () => this.release,
+        downloadRequest: (platform, version) => ({ url: `${platform}/${version}`, body: '{}' }),
       },
     };
   };

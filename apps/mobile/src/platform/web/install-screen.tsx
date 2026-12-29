@@ -11,9 +11,16 @@ import { appName } from '../../lib/app-name.js';
 
 /** 홈 화면의 앱이 아닌 곳에서 열었을 때의 화면입니다. 여기서는 PC와 연결할 수 없습니다. */
 export function InstallScreen({ device }: { device: Device }) {
-  // APK 내려받기는 S18에서 연결합니다.
-  if (device.os === 'android')
-    return <AppDownload appName={appName} iconUrl="/icon-512.png" label="앱 다운로드 준비 중" />;
+  if (device.os === 'android') {
+    return (
+      <AppDownload appName={appName} iconUrl="/icon-512.png">
+        <p className="text-label text-text-muted">
+          안드로이드 앱은 PC의 {appName}에서 &lsquo;폰 연결&rsquo;을 누르고, 나온 QR을 폰의 기본
+          카메라로 비추면 받을 수 있습니다.
+        </p>
+      </AppDownload>
+    );
+  }
   if (device.os === 'other') {
     return (
       <Guide

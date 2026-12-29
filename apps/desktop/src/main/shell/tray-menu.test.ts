@@ -16,6 +16,7 @@ const ready: AppState = {
   workspaces: [],
   work: { running: 0, queued: 0, approvals: 0, paused: false },
   restoreNotice: false,
+  update: { status: 'idle' },
   settings: {
     theme: 'system',
     closeAction: 'ask',
@@ -50,6 +51,7 @@ function open(state: AppState | undefined) {
     reconnect: vi.fn<TrayActions['reconnect']>(),
     setLaunchAtLogin: vi.fn<TrayActions['setLaunchAtLogin']>(),
     openLogs: vi.fn<TrayActions['openLogs']>(),
+    checkForUpdate: vi.fn<TrayActions['checkForUpdate']>(),
     restart: vi.fn<TrayActions['restart']>(),
     quit: vi.fn<TrayActions['quit']>(),
   } satisfies TrayActions;
@@ -91,6 +93,7 @@ describe('트레이 메뉴', () => {
       '진단 로그',
       '---',
       '버전 1.2.3',
+      '업데이트 확인',
       '다시 시작',
       '종료',
     ]);
@@ -129,6 +132,7 @@ describe('트레이 메뉴', () => {
       ['진행 중인 작업 모두 중단', actions.interruptAll],
       ['다시 연결', actions.reconnect],
       ['진단 로그', actions.openLogs],
+      ['업데이트 확인', actions.checkForUpdate],
       ['다시 시작', actions.restart],
       ['종료', actions.quit],
     ] as const) {
@@ -143,7 +147,7 @@ describe('트레이 메뉴', () => {
       onboarding: 'relay',
       relay: { status: 'unregistered', url: null },
     });
-    for (const label of ['폰 연결', '설정', '새 작업 받지 않기', '다시 연결']) {
+    for (const label of ['폰 연결', '설정', '새 작업 받지 않기', '다시 연결', '업데이트 확인']) {
       expect(item(label).enabled).toBe(false);
     }
     expect(item('설정을 마쳐 주세요')).toBeDefined();
@@ -162,6 +166,14 @@ describe('트레이 메뉴', () => {
     click('Windows 시작 시 실행');
     expect(actions.setPaused).toHaveBeenCalledWith(false);
     expect(actions.setLaunchAtLogin).toHaveBeenCalledWith(false);
+  });
+
+  it('새 버전이 있으면 설정 화면에서 설치하게 합니다', () => {
+    const update = { status: 'available', version: '1.3.0', notes: '' } as const;
+    const { actions, click } = open({ ...ready, update });
+    click('새 버전 설치');
+    expect(actions.open).toHaveBeenCalledWith('settings');
+    expect(actions.checkForUpdate).not.toHaveBeenCalled();
   });
 
   it('멈출 작업이 있을 때만 중단할 수 있습니다', () => {

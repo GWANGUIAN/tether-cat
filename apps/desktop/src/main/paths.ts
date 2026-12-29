@@ -21,6 +21,8 @@ export interface DataPaths {
   browser: string;
   /** 작업이 웹사이트에서 내려받은 파일 */
   downloads: string;
+  /** 이 앱의 새 버전 설치 파일. 켤 때마다 비웁니다. */
+  updates: string;
   /** 파일이 필요 없는 짧은 Claude 실행이 쓰는 빈 폴더 */
   scratch: string;
   /** Electron이 쓰는 폴더. `secrets`를 푸는 열쇠도 Windows 계정으로 보호된 채 이곳에 있습니다. */
@@ -48,6 +50,7 @@ export function resolveDataPaths(isPackaged: boolean): DataPaths {
     changes: join(root, 'changes'),
     browser: join(root, 'browser'),
     downloads: join(root, 'downloads'),
+    updates: join(root, 'updates'),
     scratch: join(root, 'scratch'),
     electron: join(root, 'electron'),
   };

@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { app, dialog, Notification, powerMonitor, safeStorage, shell as system } from 'electron';
 import { appNameFor } from '../shared/app-name.js';
 import { STATE_CHANNEL } from '../shared/ipc-channels.js';
-import { NewerDatabaseError } from './adapters/store-sqlite/database.js';
+import { MigrationError, NewerDatabaseError } from './adapters/store-sqlite/database.js';
 import { RestoreError } from './backup/restore-backup.js';
 import { bootstrap, type DesktopApp } from './bootstrap.js';
 import { DiagnosticLog } from './diagnostic-log.js';
@@ -80,6 +80,10 @@ async function run(log: DiagnosticLog): Promise<void> {
       reconnect: () => perform(() => desktop.relay.reconnect()),
       setLaunchAtLogin: (enabled) => perform(() => shell.setLaunchAtLogin(enabled)),
       openLogs: () => perform(() => shell.openFolder(log.dir)),
+      checkForUpdate: () => {
+        window.show('settings');
+        perform(() => desktop.updates.check());
+      },
       restart: () => perform(() => desktop.actions.restart()),
       quit: () => perform(() => desktop.actions.quit()),
     },
@@ -186,6 +190,9 @@ function stopBeforeQuit(desktop: DesktopApp, log: DiagnosticLog): void {
 function startFailureMessage(error: unknown): string {
   if (error instanceof NewerDatabaseError) {
     return '저장된 데이터가 이 버전보다 새 버전입니다. 최신 버전을 설치해 주세요.';
+  }
+  if (error instanceof MigrationError) {
+    return `저장된 데이터를 새 버전에 맞게 바꾸지 못했습니다. 데이터는 바꾸기 전 그대로이니 이전 버전을 다시 설치하면 이어서 쓸 수 있습니다.\n${paths.backups}`;
   }
   if (error instanceof RestoreError) {
     return `백업으로 되돌리는 일을 끝내지 못했습니다. 열려 있는 파일을 닫거나 PC를 다시 시작한 뒤 앱을 켜면 이어서 합니다.\n${paths.root}`;

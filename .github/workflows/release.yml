@@ -1,0 +1,208 @@
+name: Release
+
+# v* 태그를 올리면 중계 서버, 아이폰 웹 앱, 설치 안내 화면을 production에 배포하고, 서명한 안드로이드 앱과
+# PC 설치 파일을 비공개 R2에 올린 뒤 새 버전을 알립니다. 알리는 일이 마지막이라, 중간에 실패하면 앱은 새 버전을
+# 모릅니다. 직접 실행하면 같은 과정을 staging에서 연습합니다.
+#
+# 설치 파일은 누구나 받을 수 있는 곳에 두지 않습니다. 저장소를 공개하면 GitHub Release와 Actions artifact도
+# 공개되므로 쓰지 않습니다. 다른 실행이 저장한 캐시도 복원하지 않습니다.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 버전 목록을 함께 고치지 않게 하나씩 실행합니다.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  WRANGLER_HIDE_BANNER: 'true'
+  ENVIRONMENT: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      environment: ${{ env.ENVIRONMENT }}
+    steps:
+      - name: Check secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_SIGNING_PROPERTIES: ${{ secrets.ANDROID_SIGNING_PROPERTIES }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          for name in CLOUDFLARE_API_TOKEN UPDATE_SIGNING_KEY ANDROID_KEYSTORE_BASE64 ANDROID_SIGNING_PROPERTIES GOOGLE_SERVICES_JSON; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name이 없습니다. docs/plan/manual-tasks.md의 배포 항목을 확인하세요."
+              missing=1
+            fi
+          done
+          exit "${missing:-0}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the commit and the version
+        id: version
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::main에 병합된 커밋만 배포할 수 있습니다."
+            exit 1
+          fi
+          if [ "$ENVIRONMENT" = production ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version=$(jq -r .version apps/desktop/package.json)
+          fi
+          node scripts/release-notes.mjs "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tethercat/storybook exec playwright install --with-deps --only-shell chromium
+      - run: pnpm check
+      - run: pnpm build
+      - run: pnpm e2e
+      # 이미 알린 버전이면 여기서 멈춥니다.
+      - name: Begin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        working-directory: apps/relay
+        run: node scripts/release.ts "$ENVIRONMENT" begin "$VERSION"
+
+  android:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.upload.outputs.sha256 }}
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      # PC에서 만든 서명 키의 인증서입니다. 다른 키로 서명하면 설치한 앱을 업데이트할 수 없습니다.
+      CERTIFICATE_SHA256: 45dee54025884d2be1e7145757910910c67b848f73e9149b1b3875f1c5f8140f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@tethercat/mobile^... --filter=@tethercat/relay^...
+      # 서명 키는 이 단계에서만 파일로 두고, 끝나면 실패해도 지웁니다.
+      - name: Build and sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_SIGNING_PROPERTIES: ${{ secrets.ANDROID_SIGNING_PROPERTIES }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          signing=$(mktemp -d)
+          trap 'rm -rf "$signing"' EXIT
+          tr -d "\r\n" <<< "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$signing/android-release.jks"
+          printf '%s\n' "$ANDROID_SIGNING_PROPERTIES" > "$signing/android.properties"
+          printf '%s\n' "$GOOGLE_SERVICES_JSON" > apps/mobile/android/app/google-services.json
+          unset ANDROID_KEYSTORE_BASE64 ANDROID_SIGNING_PROPERTIES GOOGLE_SERVICES_JSON
+          export JAVA_HOME="$JAVA_HOME_25_X64" TETHERCAT_SIGNING_PROPERTIES="$signing/android.properties"
+          pnpm --filter @tethercat/mobile android:release
+      - name: Check the signed app
+        run: |
+          apk=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs "$apk" | grep -qi "SHA-256 digest: $CERTIFICATE_SHA256"
+          "$tools/aapt2" dump badging "$apk" | grep -q "^package: name='com.tethercat.app' .*versionName='$VERSION'"
+          echo "APK=$PWD/$apk" >> "$GITHUB_ENV"
+      - name: Upload
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: apps/relay
+        run: node scripts/release.ts "$ENVIRONMENT" upload "$VERSION" android "$APK"
+
+  windows:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 40
+    outputs:
+      sha256: ${{ steps.upload.outputs.sha256 }}
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist:desktop
+      - run: pnpm exec turbo run build --filter=@tethercat/relay^...
+      - name: Upload
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: apps/relay
+        run: node scripts/release.ts "$ENVIRONMENT" upload "$VERSION" windows "../desktop/release/TetherCat-Setup-$VERSION.exe"
+
+  # 새 앱이 쓰는 기능이 먼저 있도록 서버부터 배포합니다. 이전 버전의 앱도 새 서버와 계속 이어져야 합니다.
+  relay:
+    needs: [verify, android, windows]
+    uses: ./.github/workflows/deploy-relay.yml
+    with:
+      environment: ${{ needs.verify.outputs.environment }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  web:
+    needs: [verify, relay]
+    uses: ./.github/workflows/deploy-web.yml
+    with:
+      environment: ${{ needs.verify.outputs.environment }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  announce:
+    needs: [verify, android, windows, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@tethercat/relay^...
+      - run: node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/notes.md"
+      - name: Sign and announce
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          ANDROID_SHA256: ${{ needs.android.outputs.sha256 }}
+          WINDOWS_SHA256: ${{ needs.windows.outputs.sha256 }}
+        working-directory: apps/relay
+        run: node scripts/release.ts "$ENVIRONMENT" announce "$VERSION" "$RUNNER_TEMP/notes.md"

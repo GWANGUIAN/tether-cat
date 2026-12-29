@@ -57,6 +57,7 @@ async function startApp() {
       browser: join(dataDir, 'browser'),
       downloads: join(dataDir, 'downloads'),
       changes: join(dataDir, 'changes'),
+      updates: join(dataDir, 'updates'),
       rooms: join(dataDir, 'rooms'),
       scratch: join(dataDir, 'scratch'),
       electron: join(dataDir, 'electron'),
@@ -80,6 +81,7 @@ async function startApp() {
       notifyHidden: () => {},
       quit: () => {},
       restart: () => {},
+      installUpdate: () => {},
     },
     onState: () => {},
     overrides: {

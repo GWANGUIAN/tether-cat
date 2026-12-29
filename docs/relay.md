@@ -5,7 +5,7 @@
 | 환경 | Worker | 주소 | 배포 시점 |
 |---|---|---|---|
 | staging | `tethercat-relay-staging` | `wss://tethercat-relay-staging.bbaa3218.workers.dev` | `main`에 병합할 때 자동 |
-| production | `tethercat-relay` | `wss://relay.tethercat.app` (아직 배포하지 않음) | GitHub Actions의 `Deploy relay`를 직접 실행하거나 `v*` 태그를 올릴 때 |
+| production | `tethercat-relay` | `wss://relay.tethercat.app` (아직 배포하지 않음) | `v*` 태그를 올릴 때([앱 배포](#앱-배포)). 급하면 GitHub Actions의 `Deploy relay`를 직접 실행 |
 
 production은 `workers.dev` 주소를 끄고 `relay.tethercat.app`만 씁니다. PC 앱과 폰 앱의 기본 주소도 이 주소입니다. 이미 설정한 PC는 저장된 주소를 그대로 쓰므로, 옮길 때는 아래 "기기를 새 주소로 옮기기"를 따릅니다.
 
@@ -22,6 +22,17 @@ pnpm run setup production
 ```
 
 등록 키를 바꾸려면 파일을 지우고 다시 실행합니다. 이미 등록한 PC와 폰에는 영향이 없습니다. 웹 푸시 키를 바꾸면 아이폰은 앱을 다시 열 때까지 알림을 받지 못합니다.
+
+설치 파일을 두는 R2 버킷도 배포하기 전에 있어야 합니다. **공개 주소(`r2.dev`)나 도메인을 연결하지 않습니다.** 누구나 설치 파일을 받을 수 있게 됩니다.
+
+```powershell
+pnpm exec wrangler r2 bucket create tethercat-releases --profile default
+```
+
+| 환경 | 버킷 |
+|---|---|
+| staging | `tethercat-releases-staging` (2026-12-29에 만듦) |
+| production | `tethercat-releases` (아직 만들지 않음) |
 
 **S15 이전에 만든 환경도 이 명령을 한 번 더 실행해야 합니다.** 푸시의 비밀 값(`FCM_SERVICE_ACCOUNT`, `VAPID_PRIVATE_KEY`)이 없으면 자동 배포가 실패합니다.
 
@@ -51,7 +62,7 @@ staging은 그대로 두고 시험에만 씁니다.
 | 환경 | 웹 앱 | 설치 안내 | 배포 시점 |
 |---|---|---|---|
 | staging | `https://tethercat-app-staging.bbaa3218.workers.dev` | `https://tethercat-site-staging.bbaa3218.workers.dev` | `main`에 병합할 때 자동 |
-| production | `https://app.tethercat.app` | `https://tethercat.app` | GitHub Actions의 `Deploy web`을 직접 실행하거나 `v*` 태그를 올릴 때 |
+| production | `https://app.tethercat.app` | `https://tethercat.app` | `v*` 태그를 올릴 때. 급하면 GitHub Actions의 `Deploy web`을 직접 실행 |
 
 서버 코드 없이 빌드한 파일만 올립니다. 비밀 값이 필요 없어 "새 환경 만들기"는 없습니다. 직접 배포할 때는 저장소 루트에서 `pnpm build`를 한 뒤 실행합니다.
 
@@ -68,7 +79,33 @@ pnpm smoke:web --app https://tethercat-app-staging.bbaa3218.workers.dev/ --site 
 
 되돌릴 때는 아래와 같은 명령을 각 앱의 폴더(`apps/mobile`, `apps/site`)에서 실행합니다. 아이폰은 새 버전을 받아 두었다가 쉬고 있을 때 바꾸므로, 되돌린 버전도 다음에 앱을 열 때 적용됩니다.
 
-## 이전 버전으로 되돌리기
+## 앱 배포
+
+PC 앱과 폰 앱은 버전이 같고 함께 배포합니다. 처음 배포하기 전에 [직접 할 일](plan/manual-tasks.md#배포-s18-전)의 키 백업과 등록을 마칩니다.
+
+1. `apps/desktop/package.json`과 `apps/mobile/package.json`의 버전을 함께 올리고, [CHANGELOG.md](../CHANGELOG.md)에 바뀐 점을 적어 `main`에 병합합니다.
+2. 연습하려면 GitHub Actions에서 `Release`를 직접 실행합니다. staging에 같은 과정으로 배포하고 알립니다.
+3. 병합한 커밋에 `v1.0.0` 같은 태그를 만들어 올립니다. production에 배포됩니다.
+
+`Release`는 검사, 앱 빌드와 R2 업로드, 중계 서버, 웹 화면, 발표 순서로 실행합니다. **실패하면 앱에는 새 버전이 보이지 않습니다.** 원인을 고친 뒤 실패한 작업만 다시 실행하거나, 코드를 고쳤으면 버전을 올려 새 태그를 만듭니다. 이미 알린 버전은 다시 올릴 수 없습니다. 최근 3개 버전만 남습니다.
+
+## 앱을 이전 버전으로 되돌리기
+
+앱은 더 높은 버전만 받습니다. 문제가 있으면 **고친 코드를 더 높은 버전으로 배포하는 것**이 가장 안전합니다. 급하면 아래 순서로 이전 설치 파일을 씁니다.
+
+1. 이전 설치 파일을 받습니다. `apps/relay`에서 실행합니다.
+
+```powershell
+pnpm exec wrangler r2 object get tethercat-releases/releases/1.0.0/TetherCat-Setup-1.0.0.exe --file "$HOME\Downloads\TetherCat-Setup-1.0.0.exe" --remote --profile default
+```
+
+2. PC 앱을 트레이 메뉴에서 종료하고, `%USERPROFILE%\.tethercat\tethercat.db`와 이름이 같은 `-wal`, `-shm` 파일을 다른 폴더로 옮깁니다.
+3. `%USERPROFILE%\.tethercat\backups`에서 업데이트 직전에 만든 파일을 `tethercat.db`라는 이름으로 복사합니다. 새 버전이 쓴 DB는 이전 버전이 열지 않습니다. 업데이트한 뒤의 대화는 옮긴 파일에만 남습니다.
+4. 받은 설치 파일을 실행합니다.
+
+폰은 안드로이드가 낮은 버전의 설치를 막습니다. 앱을 지우고 이전 APK를 설치한 뒤 다시 연결합니다. 대화는 PC에서 다시 받지만 보내지 못한 메시지는 사라집니다.
+
+## 서버를 이전 버전으로 되돌리기
 
 1. 되돌릴 버전 ID를 찾습니다.
 

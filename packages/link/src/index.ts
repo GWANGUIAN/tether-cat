@@ -30,3 +30,10 @@ export {
   type TransportHandlers,
   TransportRejectedError,
 } from './transport.js';
+export { isNewerVersion, signRelease, verifyRelease } from './updates/release-signature.js';
+export {
+  type DownloadRequest,
+  UpdateClient,
+  type UpdateClientOptions,
+} from './updates/update-client.js';
+export { UPDATE_PUBLIC_KEY } from './updates/update-key.js';

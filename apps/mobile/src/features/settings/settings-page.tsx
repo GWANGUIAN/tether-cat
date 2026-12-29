@@ -22,6 +22,7 @@ import { type AppLock, LockSettings } from '../app-lock/index.js';
 import type { ConnectionSummary } from '../connection/index.js';
 import { MyInfoSheet } from '../my-info/index.js';
 import { NotificationSettings } from '../notifications/index.js';
+import { UpdateSettings } from '../updates/index.js';
 import { UsageLimits } from '../usage/index.js';
 
 const themes = [
@@ -138,6 +139,7 @@ export function SettingsPage({
         />
       )}
       <UsageLimits client={client} />
+      <UpdateSettings />
       {!dictation && (
         <section className="flex flex-col gap-1">
           <h2 className="text-label font-bold text-text-muted">음성으로 입력하기</h2>

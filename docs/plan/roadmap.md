@@ -25,8 +25,8 @@
 | [S14](sessions/S14.md) | 연동 확장 | S13 | 완료* | [32](https://github.com/GWANGUIAN/tether-cat/pull/32), [34](https://github.com/GWANGUIAN/tether-cat/pull/34) |
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 완료* | [31](https://github.com/GWANGUIAN/tether-cat/pull/31) |
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 완료* | [33](https://github.com/GWANGUIAN/tether-cat/pull/33) |
-| [S17](sessions/S17.md) | 자동화 | S15, S16 | PR | [35](https://github.com/GWANGUIAN/tether-cat/pull/35) |
-| [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 대기 | |
+| [S17](sessions/S17.md) | 자동화 | S15, S16 | 완료* | [35](https://github.com/GWANGUIAN/tether-cat/pull/35) |
+| [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | PR | |
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 대기 | |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | 대기 | |
 | [S21](sessions/S21.md) | macOS 앱 | S20 | 대기 | |
@@ -43,6 +43,13 @@
 ## 미확인 항목
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
+
+- **S18:** 아래는 아직 확인하지 못했습니다. 로컬 중계 서버와 R2에서 설치 파일의 업로드·발표·보관 개수, 일회용 링크(재사용·만료·링크 없음), 등록되지 않은 기기 거부를 확인했습니다. 안드로이드 실기기(디버그 앱)에서 변조한 APK 거부, 정상 APK의 해시·서명 확인, 설치 허용 화면, `adb`로 새 버전을 설치한 뒤의 연결과 대화 유지를 확인했습니다(2026-12-29).
+  - 태그로 하는 배포 전체: `release.yml`은 한 번도 실행하지 않았습니다. 키 백업, GitHub Secrets, production 준비가 먼저입니다([직접 할 일](manual-tasks.md#배포-s18-전)).
+  - 설치한 PC 앱이 실제로 새 버전으로 바뀌는 것: 쓰고 있는 앱을 덮어쓰므로 시험하지 않았습니다. 확인과 거부 규칙은 단위 테스트로 확인했습니다.
+  - 폰의 설치 허용을 켜고 설치 화면에서 업데이트를 누르는 것, 새 폰이 PC의 QR로 설치하고 연결하는 것
+  - 아이폰 실기기의 버전 교체. WebKit 시험(`e2e:web`)만 통과했습니다.
+  - 다른 Windows 계정에서 설명서만 보고 설치하기, 24시간 실행(`node scripts/watch-app.mjs`). 대신 PC 연결 12개를 약 1분 동안 계속 끊어 모두 다시 이어지는 것만 봤고, 긴 시간의 메모리는 모릅니다. 그 전에 실제 Electron으로 한 첫 시험은 8번째 끊김 뒤 40초 안에 다시 연결되지 않아 실패했습니다. 같은 시험을 다시 했을 때는 재현되지 않았고 원인은 찾지 못했습니다
 
 - **S17:** 아래는 아직 확인하지 못했습니다. 예약의 시각·중복·놓친 실행·재시작은 가짜 시계로, 승인은 `e2e`와 PC 앱 코드로, 절전 방지와 백업·복원은 실제 Electron(`test:app`)으로 확인했습니다. 에이전트는 시험용 실행기를 썼습니다(2026-12-29).
   - 설치한 PC 앱과 PC를 다시 시작한 뒤의 예약 실행: PC 재시작은 사용자가 직접 해야 합니다([직접 할 일](manual-tasks.md#자동화-s17)).
@@ -77,6 +84,14 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S18 (2026-12-29)
+
+- 병합하기 **전에** Cloudflare 토큰의 R2 편집 권한을 확인합니다. 없으면 staging 중계 서버 배포가 실패할 수 있습니다. production 버킷은 아직 없습니다.
+- 버전은 `apps/desktop`과 `apps/mobile`의 `package.json`을 함께 올리고 `CHANGELOG.md`에 적습니다. 다르면 배포가 멈춥니다.
+- 업데이트 키는 `~/.tethercat/signing/update-key.txt`입니다. 잃어버리면 설치한 앱을 업데이트할 수 없습니다([ADR 0019](../adr/0019-release-and-update.md)).
+- 0.1.0에는 업데이트 기능이 없어 1.0.0은 PC와 폰에 직접 설치합니다.
+- PC 앱을 띄우는 시험은 사용자의 화면에 창이 보입니다. 직접 만든 시험에는 `check-app.ts`처럼 `BROWSER`를 바꿔 실제 로그인을 막습니다.
 
 ### S17 (2026-12-29)
 

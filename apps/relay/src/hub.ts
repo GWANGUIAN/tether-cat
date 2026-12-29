@@ -1,11 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
-import { bytesToHex, hexToBytes, verifyAuthProof } from '@tethercat/link/device-auth';
+import {
+  bytesToHex,
+  type DeviceRequestContext,
+  hexToBytes,
+  verifyAuthProof,
+  verifyDeviceRequest,
+} from '@tethercat/link/device-auth';
 import {
   decodeFrame,
   MAX_FRAME_BYTES,
   PAIRING_WINDOW_MS,
   type PhoneRelayRequest,
   phoneRelayRequestSchema,
+  PROOF_LIFETIME_MS,
   type PushTarget,
   pushTargetSchema,
   RELAY_PING,
@@ -16,7 +23,7 @@ import {
   type RelayRequest,
   relayRequestSchema,
 } from '@tethercat/protocol/relay';
-import type { Env, HubApi } from './env.js';
+import type { AuthorizeResult, Env, HubApi } from './env.js';
 import { log } from './log.js';
 import { pairingDirectory } from './pairing-directory.js';
 import { sendPush } from './push/send-push.js';
@@ -43,12 +50,19 @@ const LIMITS: Record<PeerRole, BucketOptions> = {
 
 const PC_KEY = 'pc';
 const PAIRING_KEY = 'pairingUntil';
+const INSTALL_KEY = 'install';
 const PHONE_PREFIX = 'phone:';
 const PUSH_PREFIX = 'push:';
 
 interface PcRecord {
   deviceId: string;
   publicKey: string;
+}
+
+/** 한 번만 쓸 수 있는 설치 링크입니다. */
+interface InstallRecord {
+  tokenHash: string;
+  expiresAt: number;
 }
 
 /**
@@ -80,6 +94,32 @@ export class Hub extends DurableObject<Env> implements HubApi {
     this.ctx.storage.kv.put(PC_KEY, record);
     log({ event: 'pc.registered', deviceId });
     return true;
+  }
+
+  /** 채팅 연결 없이 온 요청이 이 PC나 등록된 폰의 것인지 확인합니다. */
+  authorize(context: DeviceRequestContext, signature: string): AuthorizeResult {
+    const known = this.#identify(context.deviceId);
+    if (!known) return { error: 'NOT_REGISTERED' };
+    if (!verifyDeviceRequest(context, signature, hexToBytes(known.publicKey))) {
+      return { error: 'UNAUTHORIZED' };
+    }
+    const isFresh = Math.abs(Date.now() - context.signedAt) <= PROOF_LIFETIME_MS;
+    return isFresh ? { role: known.role } : { error: 'CLOCK_SKEW' };
+  }
+
+  /** 링크는 PC마다 하나입니다. 새로 만들면 이전 링크는 쓸 수 없습니다. */
+  openInstall(tokenHash: string, expiresAt: number): void {
+    const record: InstallRecord = { tokenHash, expiresAt };
+    this.ctx.storage.kv.put(INSTALL_KEY, record);
+  }
+
+  /** 쓸 수 있는 링크인지 확인하고, `consume`이면 바로 못 쓰게 합니다. */
+  useInstall(tokenHash: string, consume: boolean): boolean {
+    const record = this.ctx.storage.kv.get<InstallRecord>(INSTALL_KEY);
+    if (record?.tokenHash !== tokenHash) return false;
+    const isValid = Date.now() < record.expiresAt;
+    if (consume || !isValid) this.ctx.storage.kv.delete(INSTALL_KEY);
+    return isValid;
   }
 
   override async fetch(request: Request): Promise<Response> {

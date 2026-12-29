@@ -14,6 +14,7 @@ import { androidDictation } from './android-dictation.js';
 import { saveFile, shareFile } from './android-files.js';
 import { androidLock } from './android-lock.js';
 import { androidNotifications } from './android-notifications.js';
+import { androidUpdater } from './android-updater.js';
 import { listenForShares } from './shared-content.js';
 import { stopLater } from './stop-later.js';
 import { openIdbLocalStore } from '../storage/idb-local-store.js';
@@ -55,6 +56,7 @@ export const androidPlatform: Platform = {
   lock: androidLock,
   onShare: (listener) => stopLater(listenForShares(listener)),
   dictation: androidDictation,
+  updater: androidUpdater,
   // 앱을 새로 설치할 때만 버전이 바뀝니다.
   setBusy: () => {},
   applyTheme: (theme) => {

@@ -12,7 +12,9 @@
 | [plan/contracts.md](plan/contracts.md) | 메시지, 이벤트, 응답 카드, 오류 코드 |
 | [plan/design.md](plan/design.md) | 화면, 컴포넌트, 디자인 토큰 |
 | [guides/connectors/](guides/connectors/README.md) | 연동을 연결하거나 더할 때. 확인 결과, 뺀 후보, 앱 등록 방법 |
-| [relay.md](relay.md) | 중계 서버를 배포하거나 되돌릴 때 |
+| [guides/user-guide.md](guides/user-guide.md) | 설치하고 쓰는 방법 |
+| [guides/troubleshooting.md](guides/troubleshooting.md) | 문제가 생겼을 때 |
+| [relay.md](relay.md) | 중계 서버와 앱을 배포하거나 되돌릴 때 |
 | `plan/sessions/` | 세션별 작업과 완료 기준 |
 | `adr/` | 되돌리기 어려운 기술 결정과 이유 |
 

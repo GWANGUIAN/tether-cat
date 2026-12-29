@@ -25,10 +25,12 @@
     // 이 PC에서만 씁니다. 통합 테스트는 1분에 120번 가까이 연결합니다.
     { "name": "IP_LIMITER", "namespace_id": "1001", "simple": { "limit": 1000, "period": 60 } },
   ],
+  // 설치 파일이 든 버킷입니다. 공개 주소를 켜지 않습니다.
+  "r2_buckets": [{ "binding": "RELEASES", "bucket_name": "tethercat-releases-dev" }],
   "version_metadata": { "binding": "VERSION" },
   "secrets": { "required": ["REGISTRATION_KEY"] },
-  // 아이폰에서 알림을 누르면 여는 웹 앱입니다.
-  "vars": { "WEB_APP_URL": "http://localhost:5173/" },
+  // 아이폰에서 알림을 누르면 여는 웹 앱과, 안드로이드 앱을 처음 받는 설치 안내 화면입니다.
+  "vars": { "WEB_APP_URL": "http://localhost:5173/", "SITE_URL": "http://localhost:5175/" },
 
   "env": {
     "staging": {
@@ -42,9 +44,13 @@
       "ratelimits": [
         { "name": "IP_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
       ],
+      "r2_buckets": [{ "binding": "RELEASES", "bucket_name": "tethercat-releases-staging" }],
       "version_metadata": { "binding": "VERSION" },
       "secrets": { "required": ["REGISTRATION_KEY", "FCM_SERVICE_ACCOUNT", "VAPID_PRIVATE_KEY"] },
-      "vars": { "WEB_APP_URL": "https://tethercat-app-staging.bbaa3218.workers.dev/" },
+      "vars": {
+        "WEB_APP_URL": "https://tethercat-app-staging.bbaa3218.workers.dev/",
+        "SITE_URL": "https://tethercat-site-staging.bbaa3218.workers.dev/",
+      },
     },
     "production": {
       "name": "tethercat-relay",
@@ -59,9 +65,10 @@
       "ratelimits": [
         { "name": "IP_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
       ],
+      "r2_buckets": [{ "binding": "RELEASES", "bucket_name": "tethercat-releases" }],
       "version_metadata": { "binding": "VERSION" },
       "secrets": { "required": ["REGISTRATION_KEY", "FCM_SERVICE_ACCOUNT", "VAPID_PRIVATE_KEY"] },
-      "vars": { "WEB_APP_URL": "https://app.tethercat.app/" },
+      "vars": { "WEB_APP_URL": "https://app.tethercat.app/", "SITE_URL": "https://tethercat.app/" },
     },
   },
 }

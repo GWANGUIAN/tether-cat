@@ -12,6 +12,7 @@ import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { RelayForm } from '../relay/index.js';
+import { UpdateRow } from '../updates/index.js';
 import { BackupRows } from './backup-rows.js';
 import { BlockedSites } from './blocked-sites.js';
 import { DiagnosticLogDialog } from './diagnostic-log-dialog.js';
@@ -92,6 +93,11 @@ export function SettingsPage({ state }: { state: AppState }) {
       <Section title="백업">
         <BackupRows />
       </Section>
+      <Section title="업데이트">
+        <List variant="card">
+          <UpdateRow app={state.app} update={state.update} />
+        </List>
+      </Section>
       <Section title="진단">
         <List variant="card">
           <ListItem
@@ -99,7 +105,6 @@ export function SettingsPage({ state }: { state: AppState }) {
             description="문제가 생겼을 때 원인을 찾는 기록입니다. 대화 내용과 로그인 정보는 없습니다."
             trailing={<DiagnosticLogDialog />}
           />
-          <ListItem title="버전" meta={state.app.version} />
         </List>
       </Section>
     </>

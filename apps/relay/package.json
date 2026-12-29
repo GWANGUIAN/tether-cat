@@ -7,10 +7,12 @@
     "dev": "wrangler dev --var REGISTRATION_KEY:local-development-key",
     "build": "wrangler deploy --dry-run --env staging --outdir dist",
     "lint": "oxlint --config ../../.oxlintrc.json --type-aware --deny-warnings",
-    "typecheck": "tsc && tsc -p test",
+    "typecheck": "tsc && tsc -p test && tsc -p scripts",
     "test": "vitest run",
     "smoke": "node test/smoke.ts",
     "setup": "node scripts/setup.mjs",
+    "update-key": "node scripts/create-update-key.mjs",
+    "publish-release": "node scripts/release.ts",
     "release:staging": "wrangler deploy --env staging",
     "release:production": "wrangler deploy --env production"
   },

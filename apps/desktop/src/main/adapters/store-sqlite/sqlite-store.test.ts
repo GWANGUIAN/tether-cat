@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describeStore } from '@tethercat/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { NewerDatabaseError, openDatabase } from './database.js';
+import { MigrationError, NewerDatabaseError, openDatabase } from './database.js';
 import { migrations } from './migrations.js';
 import { createSqliteRequestLedger } from './sqlite-request-ledger.js';
 import { createSqliteStore } from './sqlite-store.js';
@@ -125,10 +125,17 @@ describe('마이그레이션', () => {
     old.close();
     expect(() =>
       open([...migrations, `${addNote}; DELETE FROM rooms; SELECT * FROM nowhere;`]),
-    ).toThrow('nowhere');
+    ).toThrow(MigrationError);
     const store = createSqliteStore(open());
     expect(store.rooms.list()).toHaveLength(1);
     store.close();
+  });
+
+  it('여러 단계를 바꾸다 실패해도 이전 버전의 앱이 열 수 있습니다', () => {
+    open().close();
+    expect(() => open([...migrations, addNote, 'SELECT * FROM nowhere;'])).toThrow(MigrationError);
+    open().close();
+    expect(backups()).toHaveLength(1);
   });
 
   it('백업은 최근 5개만 남깁니다', () => {

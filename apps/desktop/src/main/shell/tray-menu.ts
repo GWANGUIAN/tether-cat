@@ -11,6 +11,7 @@ export interface TrayActions {
   reconnect(): void;
   setLaunchAtLogin(enabled: boolean): void;
   openLogs(): void;
+  checkForUpdate(): void;
   restart(): void;
   quit(): void;
 }
@@ -37,6 +38,7 @@ export function buildTrayMenu(
   const { work, relay, settings, workspaces, devices } = state;
   const isReady = state.onboarding === 'done';
   const online = devices.filter((device) => device.online).length;
+  const hasUpdate = ['available', 'downloading', 'ready'].includes(state.update.status);
   // 새 작업을 받지 않는 동안 보관한 메시지는 멈출 작업이 아닙니다.
   const canInterrupt = work.running > 0 || (work.queued > 0 && !work.paused);
   return [
@@ -86,6 +88,11 @@ export function buildTrayMenu(
     { label: '진단 로그', click: () => actions.openLogs() },
     { type: 'separator' },
     info(`버전 ${state.app.version}`),
+    {
+      label: hasUpdate ? '새 버전 설치' : '업데이트 확인',
+      enabled: isReady,
+      click: () => (hasUpdate ? actions.open('settings') : actions.checkForUpdate()),
+    },
     // 개발 실행은 앱이 꺼지면 화면 서버도 끝나 다시 켤 수 없습니다.
     { label: '다시 시작', enabled: !state.app.devTools, click: () => actions.restart() },
     quit,

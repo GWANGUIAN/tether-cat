@@ -20,12 +20,12 @@ export async function connectPc(relay: TestRelay) {
       if ((reply.type === 'ack' || reply.type === 'error') && reply.id === id) return reply;
     }
   };
-  return { pc, pcId: identity.deviceId, request };
+  return { pc, pcId: identity.deviceId, pcIdentity: identity, request };
 }
 
 /** PC와 그 PC에 등록하고 접속한 폰입니다. */
 export async function connectPair(relay: TestRelay) {
-  const { pc, pcId, request } = await connectPc(relay);
+  const { pc, pcId, pcIdentity, request } = await connectPc(relay);
   const identity = createDeviceIdentity('폰');
   const phoneId = identity.deviceId;
   await request({
@@ -37,5 +37,5 @@ export async function connectPair(relay: TestRelay) {
   expect(await phone.authenticate()).toEqual({ type: 'auth.ok' });
   expect(await phone.next()).toEqual({ type: 'presence', deviceId: pcId, online: true });
   expect(await pc.next()).toEqual({ type: 'presence', deviceId: phoneId, online: true });
-  return { pc, pcId, phone, phoneId, request };
+  return { pc, pcId, pcIdentity, phone, phoneId, phoneIdentity: identity, request };
 }

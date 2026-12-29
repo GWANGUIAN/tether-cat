@@ -7,7 +7,7 @@ import {
 } from '@noble/hashes/utils.js';
 import { z } from 'zod';
 
-export { bytesToHex, concatBytes, randomBytes, utf8ToBytes };
+export { bytesToHex, concatBytes, hexToBytes, randomBytes, utf8ToBytes };
 
 export interface KeyPair {
   publicKey: Uint8Array;

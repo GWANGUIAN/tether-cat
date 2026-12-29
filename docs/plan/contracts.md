@@ -55,6 +55,14 @@ type Frame = {
 | `POST /v1/pairing/lookup` | 8자리 코드로 PC 찾기. 코드마다 5번, IP마다 5분에 10번 |
 | `GET /v1/pcs/<PC ID>/connect` | WebSocket 접속 |
 | `GET /v1/push` | 보낼 수 있는 푸시(`fcm`)와 웹 푸시 공개 키(`vapidPublicKey`). 이전 서버에는 없음 |
+| `POST /v1/releases/latest` | 서명된 최신 버전 정보. 없으면 `null`. 등록된 기기만 |
+| `POST /v1/downloads` | 발표한 버전의 설치 파일(`platform`, `version`). 등록된 기기만 |
+| `POST /v1/install-links` | 안드로이드 첫 설치용 일회용 링크 만들기. PC만 |
+| `POST /v1/install` | 일회용 값(`token`)으로 최신 APK 받기. 등록하지 않아도 됨 |
+
+- 업데이트 요청은 WebSocket을 쓰지 않아 프로토콜 주 버전이 달라도 됩니다. 본문에 `pcDeviceId`, `deviceId`, `signedAt`과 기기 키의 서명을 넣고, 앱은 `link`의 `UpdateClient`를 씁니다. 형식은 `packages/protocol/src/release.ts`에 있습니다.
+- `401 CLOCK_SKEW`에는 서버 시각(`now`)이 있고, 앱이 그 시각으로 한 번 다시 보냅니다. `403`은 등록되지 않았거나 서명이 틀렸거나 링크를 쓸 수 없는 경우입니다.
+- 버전 정보는 업데이트 키로 서명한 문자열입니다. 앱은 서명을 확인하기 전에는 내용을 믿지 않습니다([ADR 0019](../adr/0019-release-and-update.md)).
 
 ## 2. 폰 → PC 요청
 

@@ -9,6 +9,8 @@ const headers = {
     `style-src 'self' 'unsafe-inline'`,
     `font-src 'self'`,
     `img-src 'self'`,
+    // 안드로이드 앱을 받는 중계 서버입니다(`src/deployment.ts`).
+    `connect-src https://relay.tethercat.app https://tethercat-relay-staging.bbaa3218.workers.dev`,
     `base-uri 'none'`,
     `form-action 'none'`,
     `frame-ancestors 'none'`,

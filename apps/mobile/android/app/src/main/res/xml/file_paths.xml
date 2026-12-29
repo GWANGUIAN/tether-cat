@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 다른 앱에 잠깐 읽게 해 줄 수 있는 폴더입니다. 나머지 파일은 가리킬 수 없습니다. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <!-- 첨부할 사진을 카메라 앱이 저장하는 곳(Capacitor) -->
+    <external-files-path name="camera" path="Pictures/" />
+    <!-- 저장하거나 공유하는 결과 파일(FilesPlugin) -->
+    <cache-path name="shared" path="shared/" />
+    <!-- 앱의 새 버전(UpdatePlugin) -->
+    <cache-path name="updates" path="updates/" />
 </paths>

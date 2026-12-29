@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import type { Platform } from './platform.js';
+export type { UpdateDownload, Updater } from './updater.js';
 
 export type { DeviceLock } from './device-lock.js';
 export type { Dictation, DictationEnd, DictationSession } from './dictation.js';

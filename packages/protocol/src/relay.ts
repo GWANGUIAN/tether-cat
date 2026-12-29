@@ -7,6 +7,7 @@ import { bytesSchema, type DeviceId, deviceIdSchema, uuidSchema } from './ids.js
  * WebSocket에서 봉투는 바이너리, 중계 서버 자체 메시지는 JSON 문자열로 보냅니다.
  */
 export { deviceIdSchema, type DeviceId } from './ids.js';
+export * from './release.js';
 
 export const FRAME_VERSION = 1;
 

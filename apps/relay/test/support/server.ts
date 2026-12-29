@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createPushSecrets } from './push-keys.ts';
 
 export const REGISTRATION_KEY = 'test-registration-key';
+export const SITE_URL = 'https://site.test/';
 
 const pushesSchema = z.array(
   z.object({
@@ -14,8 +15,14 @@ const pushesSchema = z.array(
 
 /** 배포 설정 그대로 실제 Workers 런타임(workerd)에서 중계 서버를 띄웁니다. */
 export async function startRelay() {
-  const { durable_objects, migrations, ratelimits, version_metadata, compatibility_date } =
-    unstable_readConfig({ config: 'wrangler.jsonc' }, { hideWarnings: true });
+  const {
+    durable_objects,
+    migrations,
+    ratelimits,
+    version_metadata,
+    compatibility_date,
+    r2_buckets,
+  } = unstable_readConfig({ config: 'wrangler.jsonc' }, { hideWarnings: true });
   const { vapidPublicKey, vars } = createPushSecrets();
   const harness = createTestHarness({
     workers: [
@@ -32,7 +39,8 @@ export async function startRelay() {
             simple: { limit: 10_000, period: 60 as const },
           })),
           version_metadata,
-          vars: { REGISTRATION_KEY, ...vars },
+          r2_buckets,
+          vars: { REGISTRATION_KEY, SITE_URL, ...vars },
         },
       },
     ],
@@ -68,6 +76,13 @@ export async function startRelay() {
     storageText: async (pcDeviceId: string) => {
       const response = await fetch(`${httpUrl}/test/storage?pc=${pcDeviceId}`);
       return response.text();
+    },
+    /** R2에 파일을 넣습니다. */
+    putFile: async (key: string, body: string | Uint8Array<ArrayBuffer>) => {
+      await fetch(`${httpUrl}/test/files?key=${encodeURIComponent(key)}`, { method: 'PUT', body });
+    },
+    deleteFile: async (key: string) => {
+      await fetch(`${httpUrl}/test/files?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
     },
     logText: () => JSON.stringify(harness.getLogs()),
     close: () => harness.close(),
