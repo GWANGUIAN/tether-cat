@@ -101,7 +101,7 @@ export function ConnectorIcon({ id, size = 'md' }: ConnectorIconProps) {
         'squircle relative flex shrink-0 items-center justify-center overflow-hidden',
         size === 'md' ? 'size-11 rounded-md' : 'size-6 rounded-sm',
         icon
-          ? 'bg-brand-plate after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-line'
+          ? 'bg-brand-plate after:absolute after:inset-0 after:rounded-[inherit] after:[corner-shape:inherit] after:inset-ring after:inset-ring-line'
           : 'bg-surface-strong text-text-muted',
       )}
     >
