@@ -30,9 +30,9 @@
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 완료* | [38](https://github.com/GWANGUIAN/tether-cat/pull/38) |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | 완료* | [41](https://github.com/GWANGUIAN/tether-cat/pull/41), [47](https://github.com/GWANGUIAN/tether-cat/pull/47) |
 | [S21](sessions/S21.md) | macOS 앱 | S20 | 완료* | [43](https://github.com/GWANGUIAN/tether-cat/pull/43) |
-| [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | PR | [48](https://github.com/GWANGUIAN/tether-cat/pull/48), [49](https://github.com/GWANGUIAN/tether-cat/pull/49) |
-| [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | PR | [51](https://github.com/GWANGUIAN/tether-cat/pull/51) |
-| [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 대기 | |
+| [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 완료* | [48](https://github.com/GWANGUIAN/tether-cat/pull/48), [49](https://github.com/GWANGUIAN/tether-cat/pull/49) |
+| [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 완료* | [51](https://github.com/GWANGUIAN/tether-cat/pull/51) |
+| [S23](sessions/S23.md) | PC 채팅 | S22, S22b | PR | [PRNUM](https://github.com/GWANGUIAN/tether-cat/pull/PRNUM) |
 | [S24](sessions/S24.md) | 연동 바로 연결 | S23 | 대기 | |
 
 ## 진행 방법
@@ -47,6 +47,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S23:** 아래는 아직 확인하지 못했습니다. Windows에서 자동 테스트와 실제 앱, 안드로이드 실기기는 시험용 실행기로 확인했습니다(2026-12-29).
+  - macOS의 PC 채팅: 단축키(`⌘`), 한글 조합 중 Enter, 알림, 파일 끌어다 놓기, "Finder에서 보기", `pnpm check`와 `test:app`
+  - 아이폰 실기기의 채팅: 시험할 아이폰이 없습니다. WebKit 통합 테스트는 통과했습니다.
+  - 실제 Claude와 연결한 PC 채팅, 실제 Windows 알림을 눌러 방 열기, 내레이터로 듣기: [직접 할 일](manual-tasks.md)로 남겼습니다.
 - **S22b:** 아이폰 실기기의 채팅 스크롤, 승인, 파일 공유는 시험할 아이폰이 없어 확인하지 못했습니다. WebKit 통합 테스트(`e2e:web`)는 통과했습니다. 안드로이드 실기기는 시험용 실행기로 모두 확인했습니다(2026-12-29).
 - **S22:** 아래는 아직 확인하지 못했습니다. 로컬 중계 서버와 R2, 시험용 서명 키로 만든 1.0.0과 1.0.1의 실제 앱으로 발표 전 거부, 공개 다운로드의 해시, 새 버전 확인, 변조한 DMG 거부, 종료와 백업 뒤 DMG 열기, 앱을 바꾼 뒤 다시 등록하지 않고 연결되는 것을 확인했습니다. 키체인은 가짜를 썼습니다(2026-12-29).
   - `Release`의 맥 작업과 staging, production 배포: `main`에 병합해야 실행할 수 있습니다.
@@ -105,11 +109,18 @@
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
 
+### S23 (2026-12-29)
+
+- 설명서, README, 랜딩 페이지는 **PC 채팅을 배포한 뒤 병합할 PR**로 나눴습니다. 먼저 병합하면 아직 받을 수 없는 기능이 공개됩니다.
+- 승인 카드를 PC에 더하거나 고칠 때는 허용 버튼에 `data-allows`가 있어야 `ApprovalGuard`가 막습니다. 빠뜨리면 Enter로도 허용됩니다([ADR 0024](../adr/0024-desktop-chat.md)).
+- 화면 테스트는 `apps/desktop/test/window/`에서 실제 main 코드와 Chromium을 이어 실행합니다. Playwright로 켠 창은 숨겨도 `visibilityState`가 `visible`이라 숨김 동작을 확인할 수 없습니다.
+- 예약, 지시 모음, 내 정보의 입력 양식은 이제 `packages/chat`에 있습니다. 폰에서만 고치지 않습니다.
+- "연동 탭"은 "연동 화면"으로, "폰에서 승인해야"는 "승인해야"로 바꿨습니다. 폰에도 같은 문구가 보입니다.
+
 ### S22b (2026-12-29)
 
 - PC 앱에서 `packages/chat`을 쓰려면 앱의 CSS에 `@import '@tethercat/chat/styles.css'`를 넣습니다. 빠뜨리면 빌드는 되는데 모양이 깨집니다.
 - 앱마다 다른 것은 `ChatActions`로 넘깁니다. 메시지 메뉴(`MessageMenu`)와 거절할 때 쓰는 입력(`NoteInput`)은 앱이 만든 컴포넌트를 받습니다.
-- 폰 문구가 그대로 들어 있습니다("폰에서 적으면 PC가 작업합니다" 등). S23에서 앱이 넘기게 바꿉니다.
 - 발견했지만 고치지 않은 것: `browser-view.tsx`의 `useIsAppVisible`은 `usePageVisible`과 같은 일을 합니다.
 - 입력창의 문구, 모델 목록, 메시지와 방의 메뉴는 폰에 남아 있습니다. 이유는 [S22b](sessions/S22b.md#정한-것)에 있습니다.
 
