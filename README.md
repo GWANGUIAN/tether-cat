@@ -121,6 +121,6 @@ pnpm build                          # 전체 빌드
 
 ## 사용과 권리
 
-혼자 쓰려고 만든 프로젝트라 **앱과 지원을 제공하지 않고 외부 기여도 받지 않습니다.** 코드는 살펴볼 수 있도록 공개하며, 라이선스를 정하지 않아 모든 권리를 보유합니다. 글꼴과 외부 코드는 각자의 라이선스를 따릅니다. 취약점은 [SECURITY.md](SECURITY.md)의 방법으로 알려 주세요.
+혼자 쓰려고 만든 프로젝트라 **지원을 제공하지 않고 외부 기여도 받지 않습니다.** 코드는 살펴볼 수 있도록 공개하며, 라이선스를 정하지 않아 모든 권리를 보유합니다. 글꼴과 외부 코드는 각자의 라이선스를 따릅니다. 취약점은 [SECURITY.md](SECURITY.md)의 방법으로 알려 주세요.
 
 <sub>글꼴: 제목 [학교안심 둥근미소](https://cdn.jsdelivr.net/gh/projectnoonnu/2408-5@1.0/HakgyoansimDunggeunmisoTTF-B.woff2) © KERIS, 본문 [Pretendard](apps/site/public/landing/Pretendard-LICENSE.txt)</sub>
