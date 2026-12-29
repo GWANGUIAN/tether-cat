@@ -86,7 +86,8 @@ it(
     const sent = app.store.rooms.get(roomId)?.lastSeq ?? 0;
     await sendText(page, '이어서');
     // 보내면 맨 아래로 내려갑니다. 내려가는 중이라도 휠을 굴리면 그 자리에 멈춥니다.
-    await page.waitForTimeout(100);
+    // 느린 CI에서 내려가기 전에 굴리면 멈출 것이 없으므로, 맨 아래 근처로 옮긴 것을 보고 굴립니다.
+    await waitUntil(async () => expect(await distanceFromBottom(page)).toBeLessThan(2000));
     await page.mouse.wheel(0, -1500);
     await page.waitForTimeout(600);
     expect(await distanceFromBottom(page)).toBeGreaterThan(500);
