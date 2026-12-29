@@ -1,3 +1,13 @@
+import {
+  countSteps,
+  formatDuration,
+  groupSteps,
+  markdownLabels,
+  planStatusLabels,
+  type ProcessItem,
+  stepKindLabels,
+  stepStatusLabels,
+} from '@tethercat/chat';
 import type { RoomState, RunState, TimelineItem } from '@tethercat/protocol';
 import {
   Markdown,
@@ -17,10 +27,6 @@ import { BrowserView } from './browser-view.js';
 import { CardView } from './cards/card-view.js';
 import { ChangesPanel } from './changes/changes-panel.js';
 import { type RunTab, useChatActions } from './chat-actions.js';
-import { formatDuration } from './format-duration.js';
-import { groupSteps, type ProcessItem } from './group-steps.js';
-import { markdownLabels, planStatusLabels, stepKindLabels, stepStatusLabels } from './labels.js';
-import { countSteps } from './rows.js';
 
 export interface RunSheetProps {
   room: RoomState;

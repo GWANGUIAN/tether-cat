@@ -1,10 +1,10 @@
+import { formatTime } from '@tethercat/chat';
 import type { TimelineItem } from '@tethercat/protocol';
 import { ApprovalCard, type ApprovalState } from '@tethercat/ui';
 import { useState } from 'react';
 import type { ApprovalAnswer } from '@tethercat/client';
 import { FileDiff } from './changes/file-diff.js';
 import { useChatActions } from './chat-actions.js';
-import { formatTime } from './labels.js';
 import { NoteSheet } from './note-sheet.js';
 
 type RequestItem = Extract<TimelineItem, { kind: 'request' }>;

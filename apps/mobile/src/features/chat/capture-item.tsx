@@ -1,7 +1,7 @@
+import { errorMessage } from '@tethercat/chat';
 import type { TimelineItem } from '@tethercat/protocol';
 import { Button } from '@tethercat/ui';
 import { useState } from 'react';
-import { errorMessage } from '../../lib/errors.js';
 import { useChatActions } from './chat-actions.js';
 import { BytesImage } from './files/bytes-image.js';
 import { FileSheet } from './files/file-sheet.js';

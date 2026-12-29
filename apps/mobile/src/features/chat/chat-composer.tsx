@@ -1,6 +1,6 @@
 import type { SyncClient } from '@tethercat/client';
 import { AppErrorException, createAppError, type FileRef } from '@tethercat/protocol';
-import { Composer } from '@tethercat/ui';
+import { Composer, type ComposerLabels } from '@tethercat/ui';
 import {
   type ReactNode,
   type Ref,
@@ -12,7 +12,20 @@ import {
 import { DictationNotice, useDictation } from '../dictation/index.js';
 import { type AttachmentDrafts, AttachSheet, type DraftAttachment } from '../attachments/index.js';
 import { BytesImage } from './files/bytes-image.js';
-import { composerLabels } from './labels.js';
+
+const composerLabels: ComposerLabels = {
+  input: '메시지',
+  placeholder: '무엇을 도와드릴까요?',
+  attach: '파일 첨부',
+  send: '보내기',
+  sendNow: '지금 바로 반영',
+  stop: '작업 중단',
+  stopping: '중단하는 중',
+  startVoice: '음성으로 입력',
+  stopVoice: '음성 입력 끝내기',
+  attachments: '첨부한 파일',
+  getRemoveAttachment: (name) => `${name} 첨부 취소`,
+};
 
 export interface ComposerHandle {
   /** 쓰던 글 앞에 넣습니다. 보내지는 않습니다. */

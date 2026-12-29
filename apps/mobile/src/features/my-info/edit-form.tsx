@@ -1,7 +1,7 @@
+import { errorMessage } from '@tethercat/chat';
 import { formatMyInfo, type MyInfoItem, myInfoLabels, readMyInfo } from '@tethercat/protocol';
 import { Button, TextField } from '@tethercat/ui';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
-import { errorMessage } from '../../lib/errors.js';
 
 export interface EditFormProps {
   item: MyInfoItem;

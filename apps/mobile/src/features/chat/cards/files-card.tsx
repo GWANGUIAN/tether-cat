@@ -1,9 +1,8 @@
+import { formatBytes, showMoreLabels } from '@tethercat/chat';
 import type { FileRef } from '@tethercat/protocol';
 import { FilesCard } from '@tethercat/ui';
 import { useState } from 'react';
 import { FileSheet } from '../files/file-sheet.js';
-import { formatBytes } from '../files/format-bytes.js';
-import { showMoreLabels } from '../labels.js';
 import type { CardProps } from './card-props.js';
 
 export function FilesCardView({ card }: CardProps<'files'>) {

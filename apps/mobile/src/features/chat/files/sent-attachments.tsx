@@ -1,10 +1,10 @@
 import { FileIcon } from '@phosphor-icons/react';
+import { formatBytes } from '@tethercat/chat';
 import type { FileRef } from '@tethercat/protocol';
 import { useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
 import { BytesImage } from './bytes-image.js';
 import { FileSheet } from './file-sheet.js';
-import { formatBytes } from './format-bytes.js';
 import { useDownload } from './use-download.js';
 
 /** 메시지에 첨부한 사진과 파일입니다. 누르면 크게 보거나 저장할 수 있습니다. */

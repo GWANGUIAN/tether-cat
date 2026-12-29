@@ -1,9 +1,9 @@
+import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
 import { Button, ConnectorDetail, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { errorMessage } from '../../lib/errors.js';
 import { tileState, unverifiedNote } from './tile-state.js';
 
 export interface ConnectorSheetProps {

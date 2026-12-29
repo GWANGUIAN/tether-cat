@@ -1,7 +1,7 @@
+import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { MyInfo } from '@tethercat/protocol';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { errorMessage } from '../../lib/errors.js';
 
 export interface MyInfoState {
   /** PC에서 받기 전이면 `undefined`입니다. */

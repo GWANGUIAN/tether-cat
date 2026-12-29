@@ -6,14 +6,11 @@ import {
   PencilSimpleIcon,
   TextTIcon,
 } from '@phosphor-icons/react';
+import { errorMessage, findLinks, markdownLabels, type Resend } from '@tethercat/chat';
 import { Button, List, ListItem, Markdown, Sheet, SheetContent } from '@tethercat/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { errorMessage } from '../../lib/errors.js';
 import { useChatActions } from './chat-actions.js';
-import { markdownLabels } from './labels.js';
-import { findLinks } from './message-links.js';
-import type { Resend } from './resend.js';
 
 export interface MenuTarget {
   text: string;

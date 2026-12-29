@@ -1,7 +1,7 @@
+import { errorMessage } from '@tethercat/chat';
 import type { RoomSession } from '@tethercat/client';
 import { Button, Spinner } from '@tethercat/ui';
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { errorMessage } from '../../lib/errors.js';
 
 export interface OlderMessagesProps {
   session: RoomSession;

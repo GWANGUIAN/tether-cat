@@ -1,5 +1,4 @@
 import { type AppError, AppErrorException, type ErrorCode } from '@tethercat/protocol';
-import { appName } from './app-name.js';
 
 export function errorMessage(error: unknown): string {
   return error instanceof AppErrorException
@@ -7,10 +6,8 @@ export function errorMessage(error: unknown): string {
     : '문제가 생겼습니다. 잠시 뒤 다시 해 주세요.';
 }
 
-/** 오류마다 사용자가 다음에 할 일입니다. 오류의 원인은 `AppError.message`에 있습니다. */
-const nextSteps: Record<ErrorCode, string> = {
+const nextSteps: Record<Exclude<ErrorCode, 'CLAUDE_LOGIN_REQUIRED'>, string> = {
   PC_OFFLINE: 'PC가 켜져 있고 인터넷에 연결됐는지 확인해 주세요.',
-  CLAUDE_LOGIN_REQUIRED: `PC의 ${appName}에서 Claude에 로그인한 뒤 다시 시도해 주세요.`,
   USAGE_LIMIT: '한도가 초기화된 뒤 다시 시도해 주세요.',
   RUN_FAILED: '다시 시도하면 하던 대화에 이어서 작업합니다.',
   RUN_TIMEOUT: '일을 나눠서 부탁하거나 다시 시도해 주세요.',
@@ -28,4 +25,8 @@ const nextSteps: Record<ErrorCode, string> = {
   INTERNAL: 'PC 앱을 껐다 켠 뒤에도 계속되면 진단 로그를 확인해 주세요.',
 };
 
-export const nextStep = ({ code }: Pick<AppError, 'code'>): string => nextSteps[code];
+/** 오류마다 사용자가 다음에 할 일입니다. 오류의 원인은 `AppError.message`에 있습니다. */
+export const nextStep = ({ code }: Pick<AppError, 'code'>, appName: string): string =>
+  code === 'CLAUDE_LOGIN_REQUIRED'
+    ? `PC의 ${appName}에서 Claude에 로그인한 뒤 다시 시도해 주세요.`
+    : nextSteps[code];

@@ -28,6 +28,7 @@
 | `packages/link` | 페어링, 암호화, 재연결 | `protocol` |
 | `packages/core` | 채팅방·실행·승인 규칙, 포트 | `protocol` |
 | `packages/client` | 폰의 동기화, 캐시, 미전송함 (화면 없음) | `protocol`, `link` |
+| `packages/chat` | 폰과 PC가 함께 쓰는 채팅 화면. 플랫폼 기능은 앱이 넘김 | `protocol`, `client`, `ui` |
 | `packages/agent` | Agent SDK 실행기, Claude 로그인 | `protocol`, `core` |
 | `packages/browser` | Playwright 조작, 도메인 정책, 비밀 값 가리기 | `protocol`, `core` |
 | `packages/connectors` | 연동 목록, 연결 방식, 내장 연동 도구 | `protocol`, `core` |

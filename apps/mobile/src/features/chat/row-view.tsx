@@ -1,3 +1,4 @@
+import { formatDay, isSameRow, type Row } from '@tethercat/chat';
 import { cn } from '@tethercat/ui';
 import { memo } from 'react';
 import { AnswerMessage } from './answer-message.js';
@@ -5,9 +6,7 @@ import { ApprovalItem } from './approval-item.js';
 import { CaptureItem } from './capture-item.js';
 import { CardView } from './cards/card-view.js';
 import { ChangesItem } from './changes/changes-item.js';
-import { formatDay } from './labels.js';
 import { QuestionItem } from './question-item.js';
-import { isSameRow, type Row } from './rows.js';
 import { RunSummary } from './run-summary.js';
 import { SecretItem } from './secret-item.js';
 import { UserMessage } from './user-message.js';

@@ -1,10 +1,10 @@
 import type { ClientState, RoomView } from '@tethercat/client';
 import type { RoomState, RoomStatus, RoomSummary } from '@tethercat/protocol';
 import type { MascotState } from '@tethercat/ui';
-import type { ConnectionSummary } from '../connection/index.js';
 import { isRunShown } from './rows.js';
 
-const statuses: Record<RoomStatus, { state: MascotState; text: string }> = {
+/** 방의 상태마다 고양이의 모습과 문구입니다. */
+export const roomStatuses: Record<RoomStatus, { state: MascotState; text: string }> = {
   idle: { state: 'idle', text: '대기 중' },
   queued: { state: 'thinking', text: '순서를 기다리는 중' },
   running: { state: 'working', text: '작업 중' },
@@ -24,17 +24,6 @@ export function currentStatus(
   summary: Pick<RoomSummary, 'lastSeq' | 'status'> | undefined,
 ): RoomStatus {
   return !summary || room.lastSeq > summary.lastSeq ? room.status : summary.status;
-}
-
-/** 채팅 머리글에 보일 상태입니다. */
-export function headerStatus(
-  status: RoomStatus,
-  connection: ConnectionSummary,
-): { state: MascotState; text: string } {
-  if (connection.status === 'online') return statuses[status];
-  if (connection.isNoticeable) return { state: 'offline', text: connection.text };
-  // 저장된 "작업 중"은 이미 끝났을 수 있어 확인하기 전에는 그대로 보이지 않습니다.
-  return isActiveStatus(status) ? { state: 'idle', text: '확인하는 중' } : statuses[status];
 }
 
 /**

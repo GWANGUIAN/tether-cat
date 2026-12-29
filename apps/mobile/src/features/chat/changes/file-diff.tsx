@@ -1,6 +1,6 @@
+import { changeLabels, diffLabels, omittedLabels } from '@tethercat/chat';
 import type { FileDiff as Diff } from '@tethercat/protocol';
 import { DiffView } from '@tethercat/ui';
-import { changeLabels, diffLabels, omittedLabels } from '../labels.js';
 
 /** 파일 하나가 어떻게 바뀌는지 보여 줍니다. */
 export function FileDiff({ diff, note }: { diff: Diff; note?: string | undefined }) {

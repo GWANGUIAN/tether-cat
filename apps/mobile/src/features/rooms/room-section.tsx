@@ -1,6 +1,5 @@
+import { formatRoomTime, type RoomEntry } from '@tethercat/chat';
 import { List, RoomListItem } from '@tethercat/ui';
-import type { RoomEntry } from './room-list.js';
-import { formatRoomTime } from './room-time.js';
 
 export function RoomSection({
   name,

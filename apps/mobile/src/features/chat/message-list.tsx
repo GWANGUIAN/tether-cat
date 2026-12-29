@@ -1,3 +1,13 @@
+import {
+  buildRows,
+  findPendingRequest,
+  findResend,
+  isActiveStatus,
+  isAnswer,
+  liveStatusText,
+  type Row,
+  usePageVisible,
+} from '@tethercat/chat';
 import type { RoomSession, SyncClient } from '@tethercat/client';
 import type { RoomStatus } from '@tethercat/protocol';
 import { Button, EmptyState, Mascot, ScrollToBottom, Skeleton } from '@tethercat/ui';
@@ -11,16 +21,12 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { usePageVisible } from '../../lib/page-visible.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { AnswerAnnouncer } from './answer-announcer.js';
-import { isActiveStatus, liveStatusText } from './chat-status.js';
 import { LiveStatus } from './live-status.js';
 import { type MenuTarget, MessageMenu } from './message-menu.js';
 import { OlderMessages } from './older-messages.js';
-import { findResend } from './resend.js';
 import { RowView } from './row-view.js';
-import { buildRows, findPendingRequest, isAnswer, type Row } from './rows.js';
 import { useChatScroll } from './use-chat-scroll.js';
 import { type RowFocus, useRowFocus } from './use-row-focus.js';
 

@@ -1,8 +1,8 @@
+import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
 import { Banner, Button, Spinner, useToast } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
-import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { phoneTimeZone } from '../../lib/time-zone.js';
 

@@ -1,8 +1,8 @@
+import { errorMessage } from '@tethercat/chat';
 import { createId } from '@tethercat/link';
 import { type Snapshot, type Template, templateBlanks } from '@tethercat/protocol';
 import { Banner, Button, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
-import { errorMessage } from '../../lib/errors.js';
 import { ConnectorSwitches } from '../connectors/index.js';
 import { FolderSelect } from '../rooms/index.js';
 

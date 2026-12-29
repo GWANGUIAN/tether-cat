@@ -1,8 +1,8 @@
+import { errorMessage } from '@tethercat/chat';
 import { type ClientLink, Observable } from '@tethercat/client';
 import { isNewerVersion } from '@tethercat/link';
 import type { Release } from '@tethercat/protocol/relay';
 import type { Updater } from '../../platform/index.js';
-import { errorMessage } from '../../lib/errors.js';
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60_000;
 

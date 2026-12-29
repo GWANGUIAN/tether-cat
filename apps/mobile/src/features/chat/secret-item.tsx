@@ -1,9 +1,9 @@
+import { formatTime, secretLabels } from '@tethercat/chat';
 import type { TimelineItem } from '@tethercat/protocol';
 import { SecretInputCard, type SecretInputState } from '@tethercat/ui';
 import { useState } from 'react';
 import { useSecretInput } from '../../lib/secret-input.js';
 import { useChatActions } from './chat-actions.js';
-import { formatTime, secretLabels } from './labels.js';
 
 type RequestItem = Extract<TimelineItem, { kind: 'request' }>;
 
