@@ -1,4 +1,4 @@
-import { createId } from '@tethercat/link';
+import { createId } from '@tethercat/client';
 import { type FileRef, MAX_FILE_BYTES } from '@tethercat/protocol';
 
 /** Claude가 보는 크기보다 조금 큽니다. 글자가 있는 화면도 읽을 수 있습니다. */

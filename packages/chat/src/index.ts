@@ -5,6 +5,11 @@ export {
   type RunTab,
   useChatActions,
 } from './chat-actions.js';
+export { AttachmentDrafts, type DraftAttachment } from './compose/attachment-drafts.js';
+export { type NewChatChoice, useNewChatChoice } from './compose/new-chat-options.js';
+export { sendDraft } from './compose/send-draft.js';
+export { type MessageDraftOptions, useMessageDraft } from './compose/use-message-draft.js';
+export { useStop } from './compose/use-stop.js';
 export { currentStatus, isActiveStatus, roomStatuses } from './conversation/chat-status.js';
 export { findLinks } from './conversation/message-links.js';
 export { MessageList } from './conversation/message-list.js';

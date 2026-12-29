@@ -1,23 +1,27 @@
 import { ArrowLeftIcon, DotsThreeVerticalIcon } from '@phosphor-icons/react';
 import {
+  type AttachmentDrafts,
   type ChatActions,
   ChatActionsContext,
   currentStatus,
+  type DraftAttachment,
   errorMessage,
   isActiveStatus,
   MessageList,
   type RowFocus,
   type RunTab,
+  sendDraft,
+  useNewChatChoice,
+  useStop,
 } from '@tethercat/chat';
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import type { FileRef, RoomState, Template } from '@tethercat/protocol';
+import type { FileRef, Template } from '@tethercat/protocol';
 import { ChatHeader, IconButton, useToast } from '@tethercat/ui';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { appName } from '../../lib/app-name.js';
 import { useBack } from '../../lib/back-stack.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { useSecretInput } from '../../lib/secret-input.js';
-import { type AttachmentDrafts, type DraftAttachment, toOutgoing } from '../attachments/index.js';
 import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js';
 import { useNotifications } from '../notifications/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
@@ -27,7 +31,6 @@ import { FileSheet } from './file-sheet.js';
 import { headerStatus } from './header-status.js';
 import { MessageMenu } from './message-menu.js';
 import { NewChatChips } from './new-chat-chips.js';
-import { toRoomOptions, useNewChatChoice } from './new-chat-options.js';
 import { NoteSheet } from './note-sheet.js';
 import { RunSheet } from './run-sheet.js';
 
@@ -89,19 +92,15 @@ export function ChatPage({
     delivery: 'next' | 'now',
     drafts: readonly DraftAttachment[],
   ) => {
-    // PC에 방이 생긴 것을 확인할 때까지는 방을 만드는 데 필요한 것도 함께 보관합니다.
-    const newRoom = waiting.find((message) => message.newRoom)?.newRoom ?? toRoomOptions(choice);
-    const outgoing = toOutgoing(drafts);
-    await client.outbox.add(
-      {
-        roomId,
-        text,
-        delivery,
-        ...(!summary && { newRoom }),
-        ...(outgoing.attachments.length > 0 && { attachments: outgoing.attachments }),
-      },
-      outgoing.files,
-    );
+    await sendDraft({
+      client,
+      roomId,
+      isOnPc: summary !== undefined,
+      choice,
+      text,
+      delivery,
+      drafts,
+    });
     notifications.askOnce();
   };
 
@@ -253,27 +252,4 @@ export function ChatPage({
       </main>
     </ChatActionsContext>
   );
-}
-
-/** 누른 즉시 "중단하는 중"으로 바꾸고, 그 실행이 끝날 때까지 유지합니다. */
-function useStop(
-  client: SyncClient,
-  roomId: string,
-  room: RoomState,
-  report: (error: unknown) => void,
-): [stopping: boolean, stop: () => void] {
-  const runId = Object.values(room.runs).findLast(({ status }) => status === 'running')?.id;
-  const [target, setTarget] = useState<{ runId: string | undefined }>();
-  const stop = () => {
-    setTarget({ runId });
-    client.interrupt(roomId, runId).then(
-      // 기다리던 실행은 ID가 없어 끝났는지 이벤트로 가릴 수 없습니다.
-      () => runId === undefined && setTarget(undefined),
-      (error: unknown) => {
-        setTarget(undefined);
-        report(error);
-      },
-    );
-  };
-  return [target !== undefined && target.runId === runId, stop];
 }

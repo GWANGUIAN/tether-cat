@@ -1,5 +1,4 @@
-import { Observable, type UploadFile } from '@tethercat/client';
-import { createId } from '@tethercat/link';
+import { createId, Observable, type UploadFile } from '@tethercat/client';
 import { type FileRef, MAX_ATTACHMENTS } from '@tethercat/protocol';
 import { type PreparedFile, prepareFile, UnusableFileError } from './prepare-file.js';
 
