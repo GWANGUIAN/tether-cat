@@ -31,7 +31,7 @@ const keptStores = ['outbox', 'uploads', 'drafts', 'views'] as const;
 /** 저장소의 구조를 바꿀 때 올립니다. 저장한 내용의 형식 버전은 `client`가 따로 관리합니다. */
 const DB_VERSION = 3;
 
-/** WebView의 IndexedDB에 저장합니다. 고른 이유는 docs/adr/0007-mobile-app.md에 있습니다. */
+/** 화면의 IndexedDB에 저장합니다. 고른 이유는 docs/adr/0007-mobile-app.md에 있습니다. */
 export async function openIdbLocalStore(name = 'tethercat'): Promise<LocalStore> {
   const db = await openDB<Schema>(name, DB_VERSION, {
     upgrade: (upgraded, oldVersion) => {

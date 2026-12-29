@@ -8,10 +8,8 @@ import {
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { Clock } from '../clock.js';
-import type { PairedPhone } from '../identity.js';
 import type { LinkLog } from '../log.js';
 import { decodeMessage, encodeMessage } from '../message-codec.js';
-import type { SecureChannel } from '../secure-channel.js';
 import { EphemeralBatch } from './ephemeral-batch.js';
 import type { PcLinkHandler } from './pc-link-handler.js';
 import { failure, type RequestExecutor } from './request-executor.js';
@@ -20,20 +18,20 @@ const EVENTS_PER_READ = 200;
 /** 조각 하나의 크기입니다. 큰 파일을 보내는 동안에도 채팅이 사이사이 전달됩니다. */
 export const BLOB_CHUNK_BYTES = 192 * 1024;
 
-interface PhoneSessionOptions {
-  phone: PairedPhone;
-  channel: SecureChannel;
+interface ClientSessionOptions {
+  deviceId: string;
+  /** 인코딩한 메시지를 화면에 보냅니다. */
+  send: (bytes: Uint8Array) => void;
   clock: Clock;
   log: LinkLog;
   handler: PcLinkHandler;
   executor: RequestExecutor;
 }
 
-/** PC에 연결된 폰 하나의 동기화 상태와 요청을 맡습니다. */
-export class PhoneSession {
-  readonly phone: PairedPhone;
-  readonly channel: SecureChannel;
-  readonly #options: PhoneSessionOptions;
+/** 폰이나 PC 화면 하나의 동기화 상태와 요청을 맡습니다. */
+export class ClientSession {
+  readonly deviceId: string;
+  readonly #options: ClientSessionOptions;
   readonly #ephemeral: EphemeralBatch;
   /** 방마다 폰에 보낸 마지막 순번입니다. 동기화가 끝나기 전에는 `undefined`입니다. */
   #sent: Map<string, number> | undefined;
@@ -46,10 +44,9 @@ export class PhoneSession {
   #syncNumber = 0;
   #closed = false;
 
-  constructor(options: PhoneSessionOptions) {
+  constructor(options: ClientSessionOptions) {
     this.#options = options;
-    this.phone = options.phone;
-    this.channel = options.channel;
+    this.deviceId = options.deviceId;
     this.#ephemeral = new EphemeralBatch(options.clock, (items) => {
       this.send({ type: 'ephemeral', items });
     });
@@ -62,7 +59,7 @@ export class PhoneSession {
   }
 
   send(message: PcMessage | { type: 'room.event'; event: RoomEvent }): void {
-    if (!this.#closed) this.channel.sendMessage(encodeMessage(message));
+    if (!this.#closed) this.#options.send(encodeMessage(message));
   }
 
   sendSnapshot(snapshot: Snapshot): void {
@@ -96,7 +93,7 @@ export class PhoneSession {
 
   async #handleRequest(request: PhoneRequest): Promise<void> {
     const { executor, handler } = this.#options;
-    const { deviceId } = this.phone;
+    const { deviceId } = this;
     if (request.type === 'sync.start') return this.#sync(request);
     if (request.type === 'file.read') return this.#sendBlobChunk(request);
     const outcome = await executor.execute(deviceId, request, () =>
@@ -174,7 +171,7 @@ export class PhoneSession {
     offset,
   }: Extract<PhoneRequest, { type: 'file.read' }>): Promise<void> {
     const { executor, handler } = this.#options;
-    const outcome = await executor.read(this.phone.deviceId, { id, type: 'file.read' }, () =>
+    const outcome = await executor.read(this.deviceId, { id, type: 'file.read' }, () =>
       handler.readBlob(blobId, offset, BLOB_CHUNK_BYTES),
     );
     if (outcome.ok) {
@@ -191,7 +188,7 @@ export class PhoneSession {
   #log(event: string, reason?: string, roomId?: string): void {
     this.#options.log({
       event,
-      deviceId: this.phone.deviceId,
+      deviceId: this.deviceId,
       ...(reason !== undefined && { reason }),
       ...(roomId !== undefined && { roomId }),
     });

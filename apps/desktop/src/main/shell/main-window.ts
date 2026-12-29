@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, nativeTheme, screen, session } from 'electron';
-import type { PageId } from '../../shared/app-state.js';
+import type { Destination } from '../../shared/app-state.js';
 import { NAVIGATE_CHANNEL } from '../../shared/ipc-channels.js';
 import type { DesktopLook } from '../platform/desktop-look.js';
 import { type Bounds, fitToScreens, loadWindowState, saveWindowState } from './window-state.js';
@@ -14,9 +14,11 @@ export interface MainWindowOptions {
   stateFile: string;
   /** 닫기 버튼이나 닫는 단축키(Alt+F4, ⌘W)를 눌렀을 때 부릅니다. 창은 저절로 닫히지 않습니다. */
   onClose: () => void;
+  /** 화면을 처음 불러오거나 새로 고칩니다. 이전 화면에 보내던 것을 멈춰야 합니다. */
+  onLoad: () => void;
 }
 
-const DEFAULT_SIZE = { width: 920, height: 680 };
+const DEFAULT_SIZE = { width: 1200, height: 800 };
 /** 이동하거나 크기를 바꾸는 동안 계속 쓰지 않습니다. */
 const SAVE_DELAY_MS = 500;
 
@@ -34,19 +36,22 @@ export class MainWindow {
       this.#save();
     });
     nativeTheme.on('updated', () => this.#paintButtons());
-    // 화면은 알림, 카메라, 위치 같은 권한을 쓰지 않습니다.
-    session.defaultSession.setPermissionRequestHandler((_contents, _permission, respond) =>
-      respond(false),
+    // 화면은 글을 복사하는 것 말고는 알림, 카메라, 위치 같은 권한을 쓰지 않습니다.
+    const isAllowed = (permission: string) => permission === 'clipboard-sanitized-write';
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, respond) =>
+      respond(isAllowed(permission)),
     );
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    session.defaultSession.setPermissionCheckHandler((_contents, permission) =>
+      isAllowed(permission),
+    );
   }
 
   get current(): BrowserWindow | undefined {
     return this.#window;
   }
 
-  /** `page`를 주면 그 화면으로 옮깁니다. 최초 설정 중에는 설정이 끝난 뒤에 보입니다. */
-  show(page?: PageId): void {
+  /** `destination`을 주면 그곳으로 옮깁니다. 최초 설정 중에는 설정이 끝난 뒤에 보입니다. */
+  show(destination?: Destination): void {
     const window = (this.#window ??= this.#create());
     if (window.isMinimized()) window.restore();
     if (!window.isVisible() && !window.isMaximized()) {
@@ -57,8 +62,8 @@ export class MainWindow {
     }
     window.show();
     window.focus();
-    if (page === undefined) return;
-    const navigate = () => window.webContents.send(NAVIGATE_CHANNEL, page);
+    if (destination === undefined) return;
+    const navigate = () => window.webContents.send(NAVIGATE_CHANNEL, destination);
     if (window.webContents.isLoading()) window.webContents.once('did-finish-load', navigate);
     else navigate();
   }
@@ -73,7 +78,7 @@ export class MainWindow {
   }
 
   #create(): BrowserWindow {
-    const { appName, url, assetsDir, stateFile, look, onClose } = this.#options;
+    const { appName, url, assetsDir, stateFile, look, onClose, onLoad } = this.#options;
     const saved = loadWindowState(stateFile);
     const bounds = saved && fitToScreens(saved.bounds, workAreas());
     const window = new BrowserWindow({
@@ -98,6 +103,9 @@ export class MainWindow {
     window.removeMenu();
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
+    window.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+      if (isMainFrame && !isSameDocument) onLoad();
+    });
     window.webContents.on('will-attach-webview', (event) => event.preventDefault());
     // 화면의 제목이 언어에 맞춘 이름을 덮어쓰지 않게 합니다.
     window.on('page-title-updated', (event) => event.preventDefault());

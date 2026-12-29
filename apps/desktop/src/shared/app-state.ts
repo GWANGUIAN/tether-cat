@@ -11,6 +11,9 @@ export const MIN_BACKUP_PASSWORD = 8;
 /** main이 열 수 있는 화면입니다. */
 export type PageId = 'status' | 'devices' | 'workspaces' | 'connectors' | 'settings';
 
+/** main이 여는 곳입니다. 트레이는 설정 창의 화면을, 알림은 채팅방을 엽니다. */
+export type Destination = { page: PageId } | { roomId: string };
+
 const loginModeSchema = z.enum(['browser', 'console']);
 
 /** renderer가 그리는 모든 정보입니다. 비밀 값과 로그인 주소는 넣지 않습니다. */
@@ -143,6 +146,8 @@ export const appStateSchema = z.object({
     launchAtLogin: z.boolean().nullable(),
     /** 켜 둔 예약이 있는 동안 PC가 절전하지 않게 합니다. */
     keepAwakeForSchedules: z.boolean(),
+    /** 창을 보고 있지 않을 때 확인할 일과 끝난 작업을 이 PC에 알립니다. */
+    notifications: z.boolean(),
     /** 작업에 쓰는 브라우저가 열지 않는 사이트입니다. */
     blockedSites: z.array(z.string()),
   }),

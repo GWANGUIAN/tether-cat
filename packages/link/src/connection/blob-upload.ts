@@ -6,7 +6,7 @@ import {
 } from '@tethercat/protocol';
 import type { z } from 'zod';
 import { createId } from '../bytes.js';
-import { BLOB_CHUNK_BYTES } from './phone-session.js';
+import { BLOB_CHUNK_BYTES } from './client-session.js';
 
 export interface BlobUploadOptions {
   blobId: string;

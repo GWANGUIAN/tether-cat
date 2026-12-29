@@ -11,6 +11,10 @@ function setUp(work = idle, closeOnlyHides = false) {
   const shell = {
     pickFolder: vi.fn<DesktopShell['pickFolder']>(),
     pickBackupTarget: vi.fn<DesktopShell['pickBackupTarget']>(),
+    pickSaveTarget: vi.fn<DesktopShell['pickSaveTarget']>(),
+    revealFile: vi.fn<DesktopShell['revealFile']>(),
+    isWindowFocused: vi.fn<DesktopShell['isWindowFocused']>(),
+    notify: vi.fn<DesktopShell['notify']>(),
     pickBackup: vi.fn<DesktopShell['pickBackup']>(),
     openFolder: vi.fn<DesktopShell['openFolder']>(),
     openFolderPermissions: vi.fn<DesktopShell['openFolderPermissions']>(),

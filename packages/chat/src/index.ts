@@ -28,4 +28,5 @@ export { permissionOptions } from './rooms/permission-options.js';
 export type { RoomEntry } from './rooms/room-list.js';
 export { formatRoomTime } from './rooms/room-time.js';
 export { useRoomList } from './rooms/use-room-list.js';
+export { openIdbLocalStore } from './storage/idb-local-store.js';
 export { RunDetails, describeRun } from './runs/run-details.js';

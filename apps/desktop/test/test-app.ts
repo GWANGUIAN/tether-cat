@@ -16,6 +16,7 @@ import { bootstrap } from '../src/main/bootstrap.js';
 import { DiagnosticLog } from '../src/main/diagnostic-log.js';
 import { dispatch } from '../src/main/ipc/dispatch.js';
 import { currentPlatform } from '../src/main/platform/index.js';
+import type { DesktopNotification } from '../src/main/shell/desktop-shell.js';
 import { type AppState, appStateSchema } from '../src/shared/app-state.js';
 import type { IpcMethod } from '../src/shared/ipc-contract.js';
 import { FakeEncryption } from './fake-encryption.js';
@@ -72,7 +73,17 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     downloadRequest: vi.fn<UpdateClient['downloadRequest']>(),
     createInstallLink: async () => ({ url: INSTALL_URL, expiresAt: 1 }),
   };
-  const picked: { path: string | undefined } = { path: undefined };
+  const picked: { path: string | undefined; saveTo: string | undefined } = {
+    path: undefined,
+    saveTo: undefined,
+  };
+  /** 저장할 곳을 물을 때 넘긴 파일 이름입니다. */
+  const saveNames: string[] = [];
+  const windowFocus = { isFocused: false };
+  /** 지금 떠 있는 Windows 알림입니다. */
+  const notifications: DesktopNotification[] = [];
+  /** 화면이 받는 채팅 메시지입니다. */
+  const chatPage: { receive: ((bytes: Uint8Array) => void) | undefined } = { receive: undefined };
   const claude: { account: ClaudeAccount } = { account: { signedIn: false } };
   let launchAtLogin = false;
   const windowCalls: string[] = [];
@@ -103,8 +114,13 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     shell: {
       pickFolder: async () => picked.path,
       pickBackupTarget: async () => backupFile,
+      pickSaveTarget: async (name) => {
+        saveNames.push(name);
+        return picked.saveTo;
+      },
       pickBackup: async () => backupFile,
       openFolder: async () => {},
+      revealFile: (path) => void windowCalls.push(`reveal ${path}`),
       openFolderPermissions: async () => {},
       openUrl: async () => {},
       applyTheme: () => {},
@@ -121,12 +137,18 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
         if (awake.at(-1) !== enabled) awake.push(enabled);
       },
       hideWindow: () => void windowCalls.push('hide'),
+      isWindowFocused: () => windowFocus.isFocused,
+      notify: (notification) => {
+        notifications.push(notification);
+        return () => void notifications.splice(notifications.indexOf(notification), 1);
+      },
       notifyHidden: () => {},
       quit: () => {},
       restart: () => void windowCalls.push('restart'),
       installUpdate: (installer) => void windowCalls.push(`install ${installer}`),
     },
     onState: (state) => states.push(state),
+    sendChat: (bytes) => chatPage.receive?.(bytes),
     overrides: {
       agentRunner: runner,
       browser: Object.assign(browser, { stop: async () => {} }),
@@ -208,6 +230,10 @@ function startApp(root: string, { encryption, devTools = true, data = 'data' }: 
     network,
     updateRequests: updates,
     picked,
+    saveNames,
+    windowFocus,
+    notifications,
+    chatPage,
     claude,
     windowCalls,
     confirmed,

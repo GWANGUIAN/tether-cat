@@ -16,6 +16,7 @@ export type {
   StoredView,
   UploadFile,
 } from './storage/local-store.js';
+export { withMemoryCache } from './storage/memory-cache.js';
 export type { SecretVault } from './storage/secret-vault.js';
 export { Observable } from './sync/observable.js';
 export { type ClientLink, type LinkEvents, openPhoneLink } from './sync/open-phone-link.js';

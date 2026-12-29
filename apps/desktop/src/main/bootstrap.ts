@@ -14,9 +14,9 @@ import {
   type BrowserPort,
   ChangeStore,
   type ClaudeConnectorDirectory,
-  createPhoneRequests,
+  createChatRequests,
   createScheduleTool,
-  type PhoneRequestsOptions,
+  type ChatRequestsOptions,
   findRoomFolder,
   MyInfoService,
   Notifier,
@@ -26,6 +26,7 @@ import {
   TemplateService,
   WorkspaceService,
 } from '@tethercat/core';
+import { LocalEndpoint } from '@tethercat/link';
 import type { RoomEvent } from '@tethercat/protocol';
 import type { AppState } from '../shared/app-state.js';
 import { type Encryption, FileSecretStore } from './adapters/secrets/file-secret-store.js';
@@ -41,14 +42,19 @@ import { finishRestore } from './backup/restore-backup.js';
 import { describeConnectors } from './connectors/describe-connectors.js';
 import { DevChat } from './dev/dev-chat.js';
 import type { DiagnosticLog } from './diagnostic-log.js';
+import { FileSaver } from './files/file-saver.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import type { DataPaths } from './paths.js';
 import type { Platform } from './platform/index.js';
 import { RelayService, type RelayServiceOptions } from './relay/relay-service.js';
 import { createAppActions } from './shell/app-actions.js';
+import { DesktopNotifier } from './shell/desktop-notifier.js';
 import type { DesktopShell } from './shell/desktop-shell.js';
 import { StatePublisher } from './state-publisher.js';
 import { UpdateService } from './updates/update-service.js';
+
+/** 요청 기록과 보고 있는 화면에서 이 PC의 창을 폰과 구별하는 이름입니다. */
+const THIS_PC = 'this-pc';
 
 export interface BootstrapOptions {
   /** 언어에 맞춘 앱 이름. 에이전트도 자신을 이 이름으로 부릅니다. */
@@ -64,13 +70,15 @@ export interface BootstrapOptions {
   encryption: Encryption;
   shell: DesktopShell;
   onState: (state: AppState) => void;
+  /** 채팅의 메시지를 화면에 보냅니다. 화면이 없으면 버려도 됩니다. */
+  sendChat: (bytes: Uint8Array) => void;
   /** 테스트에서만 바꿉니다. */
   overrides?: {
     claudeCli?: ClaudeCli;
     agentRunner?: AgentRunner;
     browser?: BrowserPort & { stop: () => Promise<void> };
     claudeConnectors?: ClaudeConnectorDirectory;
-    readUsage?: PhoneRequestsOptions['readUsage'];
+    readUsage?: ChatRequestsOptions['readUsage'];
     connectorCatalog?: readonly CatalogEntry[];
     network?: RelayServiceOptions['network'];
   };
@@ -88,6 +96,7 @@ export function bootstrap({
   encryption,
   shell,
   onState,
+  sendChat,
   overrides = {},
 }: BootstrapOptions) {
   // DB를 열기 전에 바꿔야 합니다.
@@ -187,7 +196,9 @@ export function bootstrap({
     onEvent: (event) => {
       devChat?.onEvent(event);
       relay.notifyEvents(event.roomId);
+      chat.notifyEvents(event.roomId);
       notifier.onEvent(event);
+      desktopNotifier.onEvent(event);
       schedules.onEvent(event);
       if (changesRoomList(event)) stateChanged();
       if (event.type !== 'run.finished') return;
@@ -206,11 +217,13 @@ export function bootstrap({
     },
     onForked: (roomId) => {
       relay.notifyEvents(roomId);
+      chat.notifyEvents(roomId);
       stateChanged();
     },
     onEphemeral: (item) => {
       devChat?.onEphemeral(item);
       relay.sendEphemeral(item);
+      chat.sendEphemeral(item);
     },
     onError: (error) => log.writeError('run.failed', error),
   });
@@ -233,7 +246,9 @@ export function bootstrap({
     onError: (error) => log.writeError('notify.failed', error),
   });
 
-  const phone = createPhoneRequests({
+  const desktopNotifier = new DesktopNotifier({ shell, settings: store.settings });
+
+  const requests = createChatRequests({
     pcName,
     store,
     rooms,
@@ -251,29 +266,43 @@ export function bootstrap({
     isClaudeReady: () => claude.state.account.status === 'signed_in',
     isBrowserReady: () => browser.isAvailable(),
   });
-  /** 방 목록과 PC 상태가 바뀔 때마다 연결된 폰에 알립니다. */
+  /** 방 목록과 PC 상태가 바뀔 때마다 연결된 폰과 이 PC의 화면에 알립니다. */
   const snapshots = new StatePublisher(
-    phone.snapshot,
-    (snapshot) => relay.sendSnapshot(snapshot),
+    requests.snapshot,
+    (snapshot) => {
+      relay.sendSnapshot(snapshot);
+      chat.sendSnapshot(snapshot);
+    },
     (error) => log.writeError('snapshot.failed', error),
   );
+
+  /** 폰과 이 PC의 화면이 같은 규칙을 지나고, 누가 바꿔도 양쪽에 알립니다. */
+  const handler = {
+    ...requests,
+    execute: async (...args: Parameters<typeof requests.execute>) => {
+      try {
+        return await requests.execute(...args);
+      } finally {
+        snapshots.changed();
+      }
+    },
+  };
+  const ledger = createSqliteRequestLedger(db);
+  const chat = new LocalEndpoint({
+    deviceId: THIS_PC,
+    handler,
+    ledger,
+    send: sendChat,
+    log: ({ event, ...details }) => log.write(event, details),
+  });
 
   const relay = new RelayService({
     pcName,
     encryptionUnavailable: messages.encryptionUnavailable,
     store,
     secrets,
-    ledger: createSqliteRequestLedger(db),
-    handler: {
-      ...phone,
-      execute: async (request, context) => {
-        try {
-          return await phone.execute(request, context);
-        } finally {
-          snapshots.changed();
-        }
-      },
-    },
+    ledger,
+    handler,
     log: log.write,
     onChange: () => publisher.changed(),
     onPhoneOffline: (deviceId) => {
@@ -363,8 +392,17 @@ export function bootstrap({
       shell,
       actions,
       readState,
+      files: new FileSaver(shell, blobs),
       devChat,
     }),
+    chat: {
+      receive: (bytes: Uint8Array): void => chat.receive(bytes),
+      /** 화면을 새로 불러옵니다. 이전 화면이 보던 브라우저도 그만 찍습니다. */
+      reset: (): void => {
+        chat.reset();
+        rooms.watch.leave(THIS_PC);
+      },
+    },
     /** 화면의 요청을 처리한 뒤 부릅니다. */
     stateChanged,
     start: async (): Promise<void> => {
@@ -382,7 +420,9 @@ export function bootstrap({
     stop: async (): Promise<void> => {
       publisher.stop();
       snapshots.stop();
+      chat.close();
       notifier.stop();
+      desktopNotifier.stop();
       schedules.stop();
       updates.stop();
       await rooms.stop();

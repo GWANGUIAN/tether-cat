@@ -5,7 +5,7 @@ import { type CatalogEntry, ConnectorService } from '@tethercat/connectors';
 import { FakeService } from '@tethercat/connectors/testing';
 import {
   ChangeStore,
-  createPhoneRequests,
+  createChatRequests,
   createScheduleTool,
   Notifier,
   type PhoneNotification,
@@ -156,7 +156,7 @@ export async function startPc({
       throw error;
     },
   });
-  const phone = createPhoneRequests({
+  const phone = createChatRequests({
     pcName: identity.name,
     store,
     rooms,

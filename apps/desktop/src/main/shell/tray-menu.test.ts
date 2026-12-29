@@ -22,6 +22,7 @@ const ready: AppState = {
     closeAction: 'ask',
     launchAtLogin: false,
     keepAwakeForSchedules: false,
+    notifications: true,
     blockedSites: [],
   },
 };

@@ -20,7 +20,7 @@ import type { Notifier } from '../notifications/notifier.js';
 import { toSearchHit } from '../rooms/message-search.js';
 import type { RoomService } from '../rooms/room-service.js';
 
-export interface PhoneRequestsOptions {
+export interface ChatRequestsOptions {
   pcName: string;
   store: Pick<Store, 'rooms' | 'workspaces' | 'devices'>;
   rooms: RoomService;
@@ -41,10 +41,13 @@ export interface PhoneRequestsOptions {
 }
 
 /** 이어받기와 파일 조각은 `link`가 처리하고, 나머지 요청만 넘깁니다. */
-export type ExecutablePhoneRequest = Exclude<PhoneRequest, { type: 'sync.start' | 'file.read' }>;
+export type ExecutableChatRequest = Exclude<PhoneRequest, { type: 'sync.start' | 'file.read' }>;
 
-/** 폰의 요청을 실행하고 폰이 볼 상태를 만듭니다. `link`의 `PcLinkHandler`로 그대로 쓸 수 있습니다. */
-export function createPhoneRequests({
+/**
+ * 폰과 PC 화면의 요청을 실행하고 화면이 볼 상태를 만듭니다. `link`의 `PcLinkHandler`로 그대로 쓸 수
+ * 있습니다.
+ */
+export function createChatRequests({
   pcName,
   store,
   rooms,
@@ -57,7 +60,7 @@ export function createPhoneRequests({
   readUsage,
   isClaudeReady,
   isBrowserReady,
-}: PhoneRequestsOptions) {
+}: ChatRequestsOptions) {
   const history = (
     roomId: string,
     beforeSeq: number,
@@ -72,7 +75,7 @@ export function createPhoneRequests({
 
   return {
     execute: async (
-      request: ExecutablePhoneRequest,
+      request: ExecutableChatRequest,
       { deviceId }: { deviceId: string },
     ): Promise<unknown> => {
       switch (request.type) {
@@ -125,7 +128,7 @@ export function createPhoneRequests({
           return { limits: isClaudeReady() ? await readUsage() : [] };
         case 'message.send': {
           const { id, roomId, text, delivery, attachments } = request;
-          // 폰은 요청의 `id`로 자신이 보낸 메시지를 알아봅니다.
+          // 화면은 요청의 `id`로 자신이 보낸 메시지를 알아봅니다.
           await rooms.send({ roomId, text, attachments, delivery, clientMessageId: id });
           return null;
         }
@@ -287,7 +290,7 @@ function toSummary(room: Room): RoomSummary {
   };
 }
 
-function requireRoom(store: PhoneRequestsOptions['store'], roomId: string): void {
+function requireRoom(store: ChatRequestsOptions['store'], roomId: string): void {
   if (!store.rooms.get(roomId)) throw failure('NOT_FOUND', '채팅방을 찾지 못했습니다.');
 }
 

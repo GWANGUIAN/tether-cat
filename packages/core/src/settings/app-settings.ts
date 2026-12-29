@@ -43,6 +43,8 @@ export const appSettingsSchema = z.object({
   newRunsPaused: z.boolean().default(false),
   /** 켜 둔 예약이 있으면 작업이 없을 때도 PC가 절전하지 않게 합니다. 전기를 더 씁니다. */
   keepAwakeForSchedules: z.boolean().default(false),
+  /** 창을 보고 있지 않을 때 확인할 일과 끝난 작업을 이 PC에 알립니다. */
+  notifications: z.boolean().default(true),
   /** 백업에서 복원한 뒤 다시 해야 하는 일을 아직 안내하고 있습니다. */
   restoreNotice: z.boolean().default(false),
   /** 연결한 연동입니다. 토큰은 `SecretStore`에만 둡니다. */

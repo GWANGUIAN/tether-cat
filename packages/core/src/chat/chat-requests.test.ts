@@ -15,7 +15,7 @@ import { FakeClock } from '../testing/fake-clock.js';
 import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { MemorySecretStore } from '../testing/memory-secret-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
-import { createPhoneRequests, type ExecutablePhoneRequest } from './phone-requests.js';
+import { createChatRequests, type ExecutableChatRequest } from './chat-requests.js';
 import { hostPathRules } from '../testing/host-path-rules.js';
 
 /** 파일을 바꾸지 않는 시험에서는 만들지 않습니다. */
@@ -63,7 +63,7 @@ function setUp(script: FakeScript = echoScript) {
     onError: () => {},
   });
   const views: unknown[] = [];
-  const requests = createPhoneRequests({
+  const requests = createChatRequests({
     pcName: 'PC',
     store,
     rooms,
@@ -78,7 +78,7 @@ function setUp(script: FakeScript = echoScript) {
   });
   const phone = {
     ...requests,
-    execute: (request: ExecutablePhoneRequest) => requests.execute(request, { deviceId: 'phone' }),
+    execute: (request: ExecutableChatRequest) => requests.execute(request, { deviceId: 'phone' }),
   };
   const create = async (roomId: string = randomUUID()) => {
     await phone.execute({
@@ -159,7 +159,7 @@ it('기다리는 승인을 상태에 넣고, 답하면 뺍니다', async () => {
   await send(roomId, '지워 줘');
   const [request] = (await phone.snapshot()).pendingRequests;
   expect(request).toMatchObject({ type: 'approval.requested', roomId, risk: 'delete' });
-  const answer: ExecutablePhoneRequest = {
+  const answer: ExecutableChatRequest = {
     id: randomUUID(),
     type: 'approval.respond',
     requestId: request?.requestId ?? '',
@@ -234,7 +234,7 @@ it('질문에 답하고, 결과 파일을 조각으로 줍니다', async () => {
   });
   await send(await create(), '골라 줘');
   const [request] = (await phone.snapshot()).pendingRequests;
-  const answer = (value: string): ExecutablePhoneRequest => ({
+  const answer = (value: string): ExecutableChatRequest => ({
     id: randomUUID(),
     type: 'question.respond',
     requestId: request?.requestId ?? '',

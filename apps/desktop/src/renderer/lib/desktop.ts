@@ -38,7 +38,9 @@ export const openPage = (page: PageId | 'dev') => {
   currentPage = page;
   for (const listener of listeners) listener();
 };
-desktop.onNavigate(openPage);
+desktop.onNavigate((destination) => {
+  if ('page' in destination) openPage(destination.page);
+});
 export const useCurrentPage = () => useSyncExternalStore(subscribe, () => currentPage);
 
 function subscribe(listener: () => void) {

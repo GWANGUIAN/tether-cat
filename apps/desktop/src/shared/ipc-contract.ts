@@ -1,6 +1,7 @@
 import {
   type AppError,
   connectorTestResultSchema,
+  fileRefSchema,
   permissionModeSchema,
   uuidSchema,
 } from '@tethercat/protocol';
@@ -10,7 +11,7 @@ import {
   appStateSchema,
   closeActionSchema,
   MIN_BACKUP_PASSWORD,
-  type PageId,
+  type Destination,
   themeSchema,
 } from './app-state.js';
 import { devChatRequestSchema, devChatViewSchema } from './dev-chat.js';
@@ -19,6 +20,10 @@ const none = z.undefined();
 const connectorId = z.string().min(1).max(100);
 const backupPassword = z.string().min(MIN_BACKUP_PASSWORD).max(200);
 const connectorName = z.string().trim().min(1).max(60);
+
+const fileName = z.string().trim().min(1).max(255);
+/** 경로는 화면에 알리지 않습니다. */
+const savedSchema = z.object({ savedId: uuidSchema.optional() });
 
 /** renderer가 부를 수 있는 기능 전부입니다. main은 입력과 출력을 이 형식으로 검증합니다. */
 export const ipcContract = {
@@ -70,6 +75,7 @@ export const ipcContract = {
       closeAction: closeActionSchema.optional(),
       launchAtLogin: z.boolean().optional(),
       keepAwakeForSchedules: z.boolean().optional(),
+      notifications: z.boolean().optional(),
     }),
     output: none,
   },
@@ -127,6 +133,20 @@ export const ipcContract = {
   downloadUpdate: { input: none, output: none },
   /** 하던 작업이 있으면 실패합니다. 성공하면 앱을 끝내고 설치합니다. */
   installUpdate: { input: none, output: none },
+  /**
+   * 채팅에서 받은 파일을 저장합니다. 저장할 곳은 main이 묻고, 파일의 내용도 main이 읽습니다. 취소하면
+   * `savedId`가 없습니다.
+   */
+  saveFile: {
+    input: z.strictObject({ blobId: fileRefSchema.shape.blobId, name: fileName }),
+    output: savedSchema,
+  },
+  /** 내보낸 대화를 저장합니다. */
+  saveText: { input: z.strictObject({ name: fileName, text: z.string() }), output: savedSchema },
+  /** 방금 저장한 파일을 폴더에서 보여 줍니다. 파일을 열거나 실행하지 않습니다. */
+  revealSaved: { input: z.strictObject({ savedId: uuidSchema }), output: none },
+  /** 대화의 링크를 기본 브라우저로 엽니다. */
+  openLink: { input: z.strictObject({ url: z.url({ protocol: /^https?$/ }) }), output: none },
   readLog: { input: none, output: z.object({ lines: z.array(z.string()) }) },
   openLogFolder: { input: none, output: none },
   /** 개발 실행에서만 받습니다. */
@@ -148,5 +168,7 @@ type IpcFunction<M extends IpcMethod> = (
 export type DesktopApi = { [M in IpcMethod]: IpcFunction<M> } & {
   /** 돌려받은 함수로 그만 받습니다. */
   onState(listener: (state: AppState) => void): () => void;
-  onNavigate(listener: (page: PageId) => void): () => void;
+  onNavigate(listener: (destination: Destination) => void): () => void;
+  sendChat(bytes: Uint8Array): void;
+  onChat(listener: (bytes: Uint8Array) => void): () => void;
 };

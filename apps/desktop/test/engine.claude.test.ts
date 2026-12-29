@@ -70,6 +70,10 @@ async function startApp() {
     shell: {
       pickFolder: async () => workspace,
       pickBackupTarget: async () => undefined,
+      pickSaveTarget: async () => undefined,
+      revealFile: () => {},
+      isWindowFocused: () => true,
+      notify: () => () => {},
       pickBackup: async () => undefined,
       openFolder: async () => {},
       openFolderPermissions: async () => {},
@@ -86,6 +90,7 @@ async function startApp() {
       restart: () => {},
       installUpdate: () => {},
     },
+    sendChat: () => {},
     onState: () => {},
     overrides: {
       // 이 PC의 테스트 사이트를 열 수 있는 것만 다릅니다.

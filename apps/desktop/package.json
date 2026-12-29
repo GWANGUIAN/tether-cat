@@ -22,6 +22,8 @@
     "@tailwindcss/vite": "catalog:",
     "@tethercat/agent": "workspace:*",
     "@tethercat/browser": "workspace:*",
+    "@tethercat/chat": "workspace:*",
+    "@tethercat/client": "workspace:*",
     "@tethercat/connectors": "workspace:*",
     "@tethercat/core": "workspace:*",
     "@tethercat/link": "workspace:*",
