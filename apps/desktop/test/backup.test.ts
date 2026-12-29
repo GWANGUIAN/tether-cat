@@ -17,6 +17,9 @@ import { unpackFiles } from '../src/main/backup/file-bundle.js';
 import { finishRestore } from '../src/main/backup/restore-backup.js';
 import { RELAY_URL, useTestApp } from './test-app.js';
 
+// 암호를 추측하기 어렵게 키를 일부러 느리게 만듭니다. 느린 CI에서는 한 번에 1초가 넘기도 합니다.
+vi.setConfig({ testTimeout: 30_000 });
+
 const { inRoot, restart, startWithPhone, stop } = useTestApp();
 const password = '고양이 암호 1234';
 const phone = createDeviceIdentity('내 폰');
