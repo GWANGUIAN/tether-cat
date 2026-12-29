@@ -30,7 +30,7 @@
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 완료* | [38](https://github.com/GWANGUIAN/tether-cat/pull/38) |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | 완료* | [41](https://github.com/GWANGUIAN/tether-cat/pull/41), [47](https://github.com/GWANGUIAN/tether-cat/pull/47) |
 | [S21](sessions/S21.md) | macOS 앱 | S20 | 완료* | [43](https://github.com/GWANGUIAN/tether-cat/pull/43) |
-| [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 대기 | |
+| [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | PR | [48](https://github.com/GWANGUIAN/tether-cat/pull/48), [49](https://github.com/GWANGUIAN/tether-cat/pull/49) |
 | [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 대기 | |
 | [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 대기 | |
 
