@@ -105,7 +105,7 @@ export function localizedPages(): Plugin {
             return message(key);
           });
         requireCharacters(headingText(body).replace(/[^가-힣]/g, ''), fontCharacters.heading);
-        const fonts = ['pretendard', 'chab-latin', ...(lang === 'ko' ? ['chab-korean'] : [])]
+        const fonts = ['pretendard', 'smile-latin', ...(lang === 'ko' ? ['smile-korean'] : [])]
           .map(
             (font) =>
               `<link rel="preload" as="font" href="/landing/${font}.woff2" type="font/woff2" crossorigin>`,

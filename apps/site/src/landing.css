@@ -5,14 +5,16 @@
   font-display: swap;
 }
 @font-face {
-  font-family: Chab;
-  src: url(/landing/chab-latin.woff2);
+  font-family: Smile;
+  font-weight: 700;
+  src: url(/landing/smile-latin.woff2);
   font-display: swap;
   unicode-range: U+0-2FFF;
 }
 @font-face {
-  font-family: Chab;
-  src: url(/landing/chab-korean.woff2);
+  font-family: Smile;
+  font-weight: 700;
+  src: url(/landing/smile-korean.woff2);
   font-display: swap;
   unicode-range: U+AC00-D7A3;
 }
@@ -52,8 +54,8 @@ a {
 h1,
 h2,
 .brand {
-  font-family: Chab, Pre, sans-serif;
-  font-weight: 400;
+  font-family: Smile, Pre, sans-serif;
+  font-weight: 700;
   letter-spacing: -0.015em;
   text-wrap: balance;
 }

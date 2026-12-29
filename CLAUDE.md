@@ -73,7 +73,7 @@
 | `pnpm e2e` | 가짜 실행기를 쓰는 통합 테스트 |
 | `pnpm --filter @tethercat/e2e e2e:web` | 아이폰 웹 앱을 WebKit으로 여는 통합 테스트. 웹 앱을 고치면 PR 전에 실행 |
 | `pnpm smoke:web --app <주소> --site <주소>` | 배포한 아이폰 웹 앱과 랜딩 페이지 확인. 하나만 줘도 됨 |
-| `pnpm --filter @tethercat/site font` | 랜딩 페이지의 글꼴을 문구에 맞게 다시 만듦. 새 글자가 없다며 빌드가 멈추면 실행. 저장소에 없는 `apps/site/fonts/chab.otf`(롯데리아 촵땡겨체)가 필요 |
+| `pnpm --filter @tethercat/site font` | 랜딩 페이지의 글꼴을 문구에 맞게 다시 만듦. 새 글자가 없다며 빌드가 멈추면 실행. 제목 글꼴 원본을 인터넷에서 받음 |
 | `pnpm smoke:connectors [연동 이름]` | 로그인 없이 연동의 문서, 주소, 로그인 정보 점검. 연동 목록을 고치면 PR 전에 실행 |
 | `node scripts/release-notes.mjs <버전>` | 배포할 버전과 `CHANGELOG.md`가 맞는지 확인. 배포 방법은 [release.md](docs/release.md) |
 | `pnpm e2e:claude` | 실제 Claude 테스트. Pro 한도를 쓰므로 꼭 필요할 때만 실행 |

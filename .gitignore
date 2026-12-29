@@ -26,9 +26,6 @@ local.properties
 *.msi
 *.blockmap
 
-# 재배포할 수 없는 글꼴 원본
-apps/site/fonts/
-
 # 비밀 값
 .env
 .env.*

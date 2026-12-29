@@ -119,4 +119,4 @@ pnpm build                          # 전체 빌드
 
 **더 읽기:** [문서 목차](docs/README.md) · [구조와 데이터 흐름](docs/plan/architecture.md) · [중계 서버 운영](docs/relay.md) · [배포](docs/release.md)
 
-<sub>글꼴: 제목 [롯데리아 촵땡겨체](apps/site/public/landing/chab-LICENSE.txt), 본문 [Pretendard](apps/site/public/landing/Pretendard-LICENSE.txt)</sub>
+<sub>글꼴: 제목 [학교안심 둥근미소](https://cdn.jsdelivr.net/gh/projectnoonnu/2408-5@1.0/HakgyoansimDunggeunmisoTTF-B.woff2) © KERIS, 본문 [Pretendard](apps/site/public/landing/Pretendard-LICENSE.txt)</sub>
