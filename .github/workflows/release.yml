@@ -25,8 +25,19 @@ env:
   ENVIRONMENT: ${{ github.event_name == 'push' && 'production' || 'staging' }}
 
 jobs:
-  verify:
+  # production은 사용자가 승인해야 시작합니다. staging 연습은 바로 지나갑니다.
+  approve:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ github.event_name == 'push' && 'production' || 'deploy' }}
+    steps:
+      - run: echo "배포를 시작합니다."
+
+  # 비밀 값을 쓰는 작업은 모두 main과 v* 태그에서만 열리는 deploy 환경을 씁니다.
+  verify:
+    needs: approve
+    runs-on: ubuntu-latest
+    environment: deploy
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -86,6 +97,7 @@ jobs:
   android:
     needs: verify
     runs-on: ubuntu-latest
+    environment: deploy
     timeout-minutes: 30
     outputs:
       sha256: ${{ steps.upload.outputs.sha256 }}
@@ -136,6 +148,7 @@ jobs:
   windows:
     needs: verify
     runs-on: windows-latest
+    environment: deploy
     timeout-minutes: 40
     outputs:
       sha256: ${{ steps.upload.outputs.sha256 }}
@@ -169,8 +182,7 @@ jobs:
     uses: ./.github/workflows/deploy-relay.yml
     with:
       environment: ${{ needs.verify.outputs.environment }}
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    secrets: inherit
 
   # tethercat.app은 main에 병합할 때 배포합니다. 태그로 함께 배포하면 더 새로운 화면을 되돌릴 수 있습니다.
   web:
@@ -179,12 +191,12 @@ jobs:
     with:
       target: app
       environment: ${{ needs.verify.outputs.environment }}
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    secrets: inherit
 
   announce:
     needs: [verify, android, windows, web]
     runs-on: ubuntu-latest
+    environment: deploy
     timeout-minutes: 15
     env:
       VERSION: ${{ needs.verify.outputs.version }}

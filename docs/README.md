@@ -16,6 +16,7 @@
 | [guides/troubleshooting.md](guides/troubleshooting.md) | 문제가 생겼을 때 |
 | [release.md](release.md) | **브랜치를 만들거나 새 버전을 배포할 때.** 브랜치, 버전, 태그, 배포 규칙 |
 | [relay.md](relay.md) | 서버를 설정하거나 확인할 때, 이전 버전으로 되돌릴 때 |
+| [../SECURITY.md](../SECURITY.md) | 취약점을 신고받는 방법 |
 | `plan/sessions/` | 세션별 작업과 완료 기준 |
 | `adr/` | 되돌리기 어려운 기술 결정과 이유 |
 

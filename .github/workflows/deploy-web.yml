@@ -14,9 +14,6 @@ on:
         description: all, app(웹 앱), site(tethercat.app)
         type: string
         required: true
-    secrets:
-      CLOUDFLARE_API_TOKEN:
-        required: false
   workflow_dispatch:
     inputs:
       environment:
@@ -38,10 +35,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # production을 직접 배포할 때는 승인을 기다립니다. release.yml은 처음에 한 번 승인받고 부릅니다.
+  approve:
     # 검토하지 않은 브랜치를 배포하지 않습니다.
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environment == 'production' && 'production' || 'deploy' }}
+    steps:
+      - run: echo "배포를 시작합니다."
+
+  deploy:
+    needs: approve
+    runs-on: ubuntu-latest
+    # 배포용 비밀 값은 main과 v* 태그에서만 열리는 이 환경에 있습니다.
+    environment: deploy
     timeout-minutes: 15
     env:
       TURBO_TELEMETRY_DISABLED: '1'
