@@ -1,9 +1,9 @@
+import { errorMessage } from '@tethercat/chat';
 import { type PairingRecord, pairByCode, pairByQr } from '@tethercat/client';
 import { Banner, Button, Mascot, Spinner } from '@tethercat/ui';
 import { useEffect, useRef, useState } from 'react';
 import { appName } from '../../lib/app-name.js';
 import { useBack } from '../../lib/back-stack.js';
-import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { CodeForm } from './code-form.js';
 import { ConfirmDigits } from './confirm-digits.js';

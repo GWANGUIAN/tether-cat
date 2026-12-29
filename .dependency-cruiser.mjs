@@ -50,6 +50,27 @@ export default {
       to: { path: anyInternal, pathNot: internal('client|protocol|link') },
     },
     {
+      name: 'chat-only-uses-protocol-client-and-ui',
+      comment: 'chat은 protocol, client, ui에만 의존합니다. 암호화와 연결(link)은 모릅니다.',
+      severity: 'error',
+      from: { path: '^packages/chat/' },
+      to: { path: anyInternal, pathNot: internal('chat|protocol|client|ui') },
+    },
+    {
+      name: 'chat-has-no-platform-deps',
+      comment: 'chat은 폰과 PC가 함께 씁니다. 플랫폼 기능은 앱이 ChatActions로 넘깁니다.',
+      severity: 'error',
+      from: { path: '^packages/chat/' },
+      to: { path: platform },
+    },
+    {
+      name: 'chat-has-no-node-builtins',
+      comment: 'chat은 화면 코드라 Node 내장 모듈을 쓰지 않습니다.',
+      severity: 'error',
+      from: { path: '^packages/chat/' },
+      to: { dependencyTypes: ['core'] },
+    },
+    {
       name: 'adapters-only-use-protocol-and-core',
       comment: 'agent, browser, connectors는 protocol과 core에만 의존하고 서로 참조하지 않습니다.',
       severity: 'error',

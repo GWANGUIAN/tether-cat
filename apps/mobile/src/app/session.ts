@@ -1,3 +1,4 @@
+import { AttachmentDrafts } from '@tethercat/chat';
 import {
   decodePairingRecord,
   encodePairingRecord,
@@ -8,7 +9,6 @@ import {
   SyncClient,
 } from '@tethercat/client';
 import type { LinkLogEntry } from '@tethercat/link';
-import { AttachmentDrafts } from '../features/attachments/index.js';
 import { AppLock } from '../features/app-lock/index.js';
 import { clearPreferences, NotificationCenter } from '../features/notifications/index.js';
 import type { Platform } from '../platform/index.js';

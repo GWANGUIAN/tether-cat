@@ -1,3 +1,5 @@
+// 화면이 `link`에 직접 의존하지 않고 같은 방법으로 ID를 만듭니다.
+export { createId } from '@tethercat/link';
 export { findBlobIds } from './storage/blob-ids.js';
 export { type CodePairingRequest, pairByCode, pairByQr } from './pairing/pair.js';
 export {

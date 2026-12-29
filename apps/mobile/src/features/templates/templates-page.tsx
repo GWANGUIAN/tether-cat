@@ -1,4 +1,5 @@
 import { ArrowLeftIcon, PlusIcon } from '@phosphor-icons/react';
+import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { Template } from '@tethercat/protocol';
 import {
@@ -16,7 +17,6 @@ import {
 } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { errorMessage } from '../../lib/errors.js';
 import { useSynced } from '../../lib/online.js';
 import { TemplateForm } from './template-form.js';
 

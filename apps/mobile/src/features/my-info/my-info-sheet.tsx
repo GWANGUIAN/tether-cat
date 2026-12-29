@@ -1,3 +1,4 @@
+import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import { MY_INFO_ITEMS, type MyInfoItem, myInfoLabels } from '@tethercat/protocol';
 import {
@@ -12,7 +13,6 @@ import {
 } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { EditForm } from './edit-form.js';
 import { MyInfoOverview } from './my-info-overview.js';

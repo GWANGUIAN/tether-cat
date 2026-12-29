@@ -27,6 +27,7 @@
     "@capacitor/network": "9.0.3",
     "@capacitor/push-notifications": "9.0.3",
     "@phosphor-icons/react": "2.1.10",
+    "@tethercat/chat": "workspace:*",
     "@tethercat/client": "workspace:*",
     "@tethercat/link": "workspace:*",
     "@tethercat/protocol": "workspace:*",

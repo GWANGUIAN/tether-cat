@@ -5,6 +5,7 @@ import {
   PlayIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
+import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import { describeTiming, type ScheduleSummary, type Snapshot } from '@tethercat/protocol';
 import {
@@ -21,7 +22,6 @@ import {
 } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { errorMessage } from '../../lib/errors.js';
 import { ScheduleHistory } from './schedule-history.js';
 import { describeNext } from './schedule-text.js';
 

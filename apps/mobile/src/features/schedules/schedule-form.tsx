@@ -1,3 +1,4 @@
+import { errorMessage, permissionOptions } from '@tethercat/chat';
 import {
   countRuns,
   describeMoment,
@@ -11,10 +12,9 @@ import {
 } from '@tethercat/protocol';
 import { Banner, Button, RadioGroup, Select, Switch, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
-import { errorMessage } from '../../lib/errors.js';
 import { phoneTimeZone } from '../../lib/time-zone.js';
 import { ConnectorSwitches } from '../connectors/index.js';
-import { FolderSelect, permissionOptions } from '../rooms/index.js';
+import { FolderSelect } from '../rooms/index.js';
 import { type Repeat, type ScheduleDraft, toInput, toTiming } from './schedule-draft.js';
 import { WeekdayPicker } from './weekday-picker.js';
 

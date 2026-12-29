@@ -6,24 +6,18 @@ import {
   PencilSimpleIcon,
   TextTIcon,
 } from '@phosphor-icons/react';
+import {
+  errorMessage,
+  findLinks,
+  markdownLabels,
+  type MessageMenuProps,
+  type MessageTarget,
+  type Resend,
+  useChatActions,
+} from '@tethercat/chat';
 import { Button, List, ListItem, Markdown, Sheet, SheetContent } from '@tethercat/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
-import { errorMessage } from '../../lib/errors.js';
-import { useChatActions } from './chat-actions.js';
-import { markdownLabels } from './labels.js';
-import { findLinks } from './message-links.js';
-import type { Resend } from './resend.js';
-
-export interface MenuTarget {
-  text: string;
-  /** 에이전트가 쓴 글은 마크다운입니다. */
-  isMarkdown: boolean;
-  /** 다시 보낼 수 있는 메시지일 때만 있습니다. */
-  resend?: Resend;
-  /** 대화를 나눌 수 있는 답변이면 그 ID입니다. */
-  forkFrom?: string;
-}
 
 type ResendAction = 'send' | 'edit';
 /** `send`와 `edit`는 이미 한 일이 있어 확인받는 화면입니다. */
@@ -38,13 +32,7 @@ const titles = {
 } satisfies Record<View, string>;
 
 /** 메시지를 길게 누르면 나오는 메뉴입니다. */
-export function MessageMenu({
-  target,
-  onClose,
-}: {
-  target: MenuTarget | undefined;
-  onClose: () => void;
-}) {
+export function MessageMenu({ target, onClose }: MessageMenuProps) {
   const { sendText, putInComposer } = useChatActions();
   const [view, setView] = useState<View>('menu');
   const close = () => {
@@ -152,7 +140,7 @@ function MenuItems({
   onResend,
   onClose,
 }: {
-  target: MenuTarget;
+  target: MessageTarget;
   onSelectText: () => void;
   onFork: () => void;
   onResend: (resend: Resend, action: ResendAction) => void;
@@ -212,7 +200,7 @@ function MenuItems({
   );
 }
 
-function SelectableText({ text, isMarkdown }: MenuTarget) {
+function SelectableText({ text, isMarkdown }: MessageTarget) {
   const { openLink } = useChatActions();
   return (
     <div className="pb-4 select-text">

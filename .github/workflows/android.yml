@@ -8,6 +8,7 @@ on:
       - packages/protocol/**
       - packages/link/**
       - packages/client/**
+      - packages/chat/**
       - packages/ui/**
       - package.json
       - pnpm-lock.yaml

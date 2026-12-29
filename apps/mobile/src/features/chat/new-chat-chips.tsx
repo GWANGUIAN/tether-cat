@@ -1,4 +1,5 @@
 import { CaretDownIcon, FolderIcon, PlugsIcon, ShieldCheckIcon } from '@phosphor-icons/react';
+import { type NewChatChoice, permissionOptions } from '@tethercat/chat';
 import type { Snapshot } from '@tethercat/protocol';
 import {
   Button,
@@ -11,8 +12,6 @@ import {
 import { type ReactNode, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { ConnectorSwitches, type ConnectorSwitchesProps } from '../connectors/index.js';
-import { permissionOptions } from '../rooms/index.js';
-import type { NewChatChoice } from './new-chat-options.js';
 
 /** Radix는 빈 문자열을 값으로 쓸 수 없습니다. */
 const NONE = 'none';

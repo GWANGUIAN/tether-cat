@@ -1,4 +1,11 @@
 import { ChatCircleIcon, GearSixIcon, MagnifyingGlassIcon, PlugsIcon } from '@phosphor-icons/react';
+import {
+  type AttachmentDrafts,
+  errorMessage,
+  isActiveStatus,
+  type RowFocus,
+  usePageVisible,
+} from '@tethercat/chat';
 import type { RoomSession, SyncClient } from '@tethercat/client';
 import { cn, IconButton, useToast } from '@tethercat/ui';
 import {
@@ -10,9 +17,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import type { AttachmentDrafts } from '../features/attachments/index.js';
 import type { AppLock } from '../features/app-lock/index.js';
-import { ChatPage, isActiveStatus, NEW_CHAT_DRAFT, type RowFocus } from '../features/chat/index.js';
+import { ChatPage, NEW_CHAT_DRAFT } from '../features/chat/index.js';
 import { ConnectionBanner, useConnection } from '../features/connection/index.js';
 import { ConnectorsPage } from '../features/connectors/index.js';
 import {
@@ -28,8 +34,6 @@ import { ShareSheet } from '../features/share/index.js';
 import { TemplatesPage } from '../features/templates/index.js';
 import { UpdateBanner, UpdateContext, usePhoneUpdate } from '../features/updates/index.js';
 import { useBack } from '../lib/back-stack.js';
-import { errorMessage } from '../lib/errors.js';
-import { usePageVisible } from '../lib/page-visible.js';
 import { usePlatform } from '../lib/platform-context.js';
 import type { Arrival } from './arrival.js';
 
