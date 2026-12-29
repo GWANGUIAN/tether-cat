@@ -285,15 +285,41 @@ function processTree(pid: number): number[] {
   return [pid, ...stdout.split('\n').filter(Boolean).map(Number).flatMap(processTree)];
 }
 
+/** Dock이나 시스템이 종료를 요청해도 정리한 뒤 끝나는지 봅니다. */
+async function checkRequestedQuit(): Promise<void> {
+  const { app, page } = await launch(join(root, 'requested'));
+  current = app;
+  await page.getByLabel('등록 키').waitFor();
+  const main = app.process();
+  const exited = new Promise((resolve) => main.once('exit', resolve));
+  main.kill('SIGTERM');
+  const late = new Promise((resolve) => {
+    setTimeout(resolve, 10_000, '끝나지 않음');
+  });
+  assert.equal(await Promise.race([exited, late]), 0);
+  current = undefined;
+  step('시스템이 종료를 요청해도 정리한 뒤 끝납니다');
+}
+
 const commandOf = (pid: number) =>
   spawnSync('/bin/ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout;
 
-/** 앱을 강제로 끝내도 로그인하던 Claude가 남지 않는지 봅니다. */
+/** 앱을 강제로 끝내도 로그인하던 Claude와 Chrome이 남지 않는지 봅니다. */
 async function checkForcedQuit(): Promise<void> {
   const { app, page } = await launch(join(root, 'killed'));
   current = app;
   await page.getByLabel('등록 키').waitFor();
   await page.evaluate(`window.tethercat.loginClaude({ mode: 'browser' })`);
+  await app.evaluate(
+    async ({ app: electronApp }, profile) => {
+      const main = `${electronApp.getAppPath()}/dist/main.js`;
+      const load = process.getBuiltinModule('node:module').createRequire(main);
+      // oxlint-disable-next-line typescript/no-unsafe-assignment -- require는 형식을 알 수 없습니다.
+      const { chromium }: typeof import('playwright-core') = load('playwright-core');
+      await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: true });
+    },
+    join(root, 'killed-chrome'),
+  );
   const main = app.process();
   assert(main.pid !== undefined);
   let tree: number[] = [];
@@ -306,6 +332,10 @@ async function checkForcedQuit(): Promise<void> {
     tree.some((pid) => /claude auth login/.test(commandOf(pid))),
     '로그인하는 Claude를 찾지 못했습니다.',
   );
+  assert(
+    tree.some((pid) => commandOf(pid).includes('Google Chrome')),
+    '켜 둔 Chrome을 찾지 못했습니다.',
+  );
   main.kill('SIGKILL');
   current = undefined;
   let left = tree;
@@ -316,7 +346,7 @@ async function checkForcedQuit(): Promise<void> {
     left = left.filter(isRunning);
   }
   assert.deepEqual(left.map(commandOf), []);
-  step('앱을 강제로 끝내도 Claude와 다른 프로세스가 남지 않습니다');
+  step('앱을 강제로 끝내도 로그인하던 Claude와 Chrome이 남지 않습니다');
 }
 
 /** 상단바의 자리와 버튼, 창 위치 기억을 확인합니다. */
@@ -674,7 +704,10 @@ try {
   if (!isMac) await checkCloseChoice(app, page);
   await app.close();
   current = undefined;
-  if (isMac) await checkForcedQuit();
+  if (isMac) {
+    await checkRequestedQuit();
+    await checkForcedQuit();
+  }
   await checkRestore(backupFile, '안녕하세요');
 
   const log = readFileSync(join(dataDir, 'logs', 'desktop.log'), 'utf8');

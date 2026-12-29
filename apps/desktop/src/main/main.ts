@@ -117,8 +117,6 @@ async function run(log: DiagnosticLog): Promise<void> {
   app.on('second-instance', () => window.show());
   // 맥에서 Dock의 아이콘을 눌렀을 때입니다.
   app.on('activate', () => window.show());
-  // 창이 없어도 트레이나 메뉴 막대에서 계속 동작합니다.
-  app.on('window-all-closed', () => {});
   powerMonitor.on('resume', () => {
     desktop.schedules.wake();
     desktop.relay.reconnect().catch((error: unknown) => log.writeError('relay.failed', error));
@@ -186,6 +184,11 @@ function stopBeforeQuit(desktop: DesktopApp, log: DiagnosticLog): void {
         log.write('app.stopped');
         app.quit();
       });
+  });
+  // 창이 없어도 트레이나 메뉴 막대에서 계속 동작합니다. macOS가 종료를 요청하면 Electron이 창을 닫은 뒤
+  // 종료하던 것을 잊어, 정리를 마쳤으면 다시 요청합니다.
+  app.on('window-all-closed', () => {
+    if (state === 'stopped') app.quit();
   });
 }
 

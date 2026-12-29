@@ -23,7 +23,8 @@ PC 앱 (Electron main)
 apps/
   desktop/src/
     main/          시작과 조립만 담당 (bootstrap.ts)
-      adapters/    store-sqlite/ secrets-windows/. Electron이나 이 앱에만 필요한 구현
+      adapters/    store-sqlite/ secrets/. Electron이나 이 앱에만 필요한 구현
+      platform/    windows/ macos/. 운영체제마다 다른 코드. 시작할 때 한 번 고름
       ipc/         renderer의 요청을 검증하고 담당 서비스로 넘김
       backup/      암호화한 백업과 복원
       relay/       중계 서버 등록과 연결
@@ -209,7 +210,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 
 규칙은 `core`의 `my-info/`와 `ActiveRun`에, 웹 양식을 채우는 도구는 `packages/browser/src/my-info/`에 있습니다. 막지 못하는 경우는 [ADR 0014](../adr/0014-my-info.md)에 적었습니다.
 
-**macOS (S21):** 화면과 `core`는 Windows와 함께 쓰고, 운영체제마다 다른 부분만 `apps/desktop/src/main/platform/`에서 나눕니다. 경로 비교, 보호할 폴더, 메뉴, 자동 실행, 설치 파일이 해당합니다. 비밀 값은 키체인으로 보호합니다.
+**macOS (S21):** 화면과 `core`는 Windows와 함께 쓰고, 운영체제마다 다른 부분만 `apps/desktop/src/main/platform/`에서 나눕니다. `core`는 운영체제의 이름을 모르고 경로 규칙(`PathRules`)과 막을 폴더(`ProtectedFolders`)만 받습니다. 비밀 값은 키체인으로 보호하고, 키체인이 막히면 저장하지 않고 등록 전체를 멈춥니다. 이유와 남는 위험은 [ADR 0021](../adr/0021-macos.md)에 있습니다.
 
 **PC에서 승인 (S23):** PC 앱의 승인도 폰과 같은 `core`의 길을 지나며, 먼저 온 답만 적용합니다. 에이전트가 일하는 PC에서 승인하는 것이므로, 승인한 명령이 화면을 조작해 다음 승인을 대신 누를 위험을 따로 확인합니다.
 

@@ -36,6 +36,7 @@
 | `e2e` | 폰–중계 서버–PC 통합 테스트 | 모든 패키지. 앱은 import하지 않고 실행만 함 |
 
 - `core`는 Electron, Agent SDK, Playwright, SQLite를 import하지 않습니다. `agent`, `browser`, `connectors`가 포트를 구현하고, SQLite와 Electron 전용 구현은 `apps/desktop/src/main/adapters/`에 둡니다.
+- 운영체제마다 다른 코드는 `apps/desktop/src/main/platform/`에, 문구는 `apps/desktop/src/shared/platform-words.ts`에만 둡니다. 다른 곳에서 `process.platform`으로 나누지 않습니다([ADR 0021](docs/adr/0021-macos.md)).
 - 새 패키지를 만들기 전에 [ADR 0002](docs/adr/0002-package-split.md)의 분리 기준을 확인합니다.
 - 앱 코드는 `features/<기능>/` 단위로 나누고, 다른 기능은 그 기능의 `index.ts`로만 참조합니다.
 - `poc/`는 참고용입니다. 수정하거나 import하지 않습니다.
@@ -67,7 +68,7 @@
 | `pnpm check` | 형식, lint, 의존 방향, 워크플로 규칙, 타입, 단위 테스트. PR 전에 반드시 통과 |
 | `pnpm dev:desktop`, `dev:mobile`, `dev:relay`, `dev:ui` | 개발 실행 |
 | `pnpm build` | 전체 빌드 |
-| `pnpm dist:desktop` | PC 설치 파일을 `apps/desktop/release/`에 만듦 |
+| `pnpm dist:desktop` | 실행한 운영체제의 PC 설치 파일(Windows는 EXE, 맥은 그 맥의 칩에 맞는 DMG)을 `apps/desktop/release/`에 만듦 |
 | `pnpm --filter @tethercat/mobile android:debug`, `android:release` | 안드로이드 앱 빌드. 결과는 `apps/mobile/android/app/build/outputs/apk/`. 릴리스는 이 PC의 서명 키를 씀 |
 | `pnpm --filter @tethercat/desktop test:app` | 실제 Electron으로 PC 앱 확인. PC 앱을 고치면 PR 전에 실행 |
 | `pnpm e2e` | 가짜 실행기를 쓰는 통합 테스트 |

@@ -189,3 +189,10 @@ node scripts/protect-repo.mjs
 3. PC 등록 키는 비밀번호 관리자처럼 안전한 방법으로 옮겨 맥북 앱에 직접 입력합니다.
 4. [Apple Developer Program](https://developer.apple.com/programs/) 가입 여부를 정합니다. 가입하지 않아도 쓸 수 있지만 첫 실행 때 직접 허용해야 하고 자동 업데이트가 되지 않습니다. S21까지는 필요 없습니다.
 5. 가입했다면 S22의 안내에 따라 인증서를 만들고 GitHub Secrets에 직접 등록합니다. 인증서도 안전한 곳에 백업합니다.
+
+**S21 PR을 병합하기 전에:**
+
+1. Windows PC에서 브랜치를 받아 `pnpm check`와 `pnpm --filter @tethercat/desktop test:app`을 실행합니다. 확인할 것은 [S21 인수인계](roadmap.md#s21-2026-12-29)에 있습니다.
+2. 맥에서 `pnpm dist:desktop`으로 DMG를 만들어 설치합니다. 중계 서버 주소를 staging으로 바꾸고 등록 키를 입력합니다.
+3. Claude에 로그인하고 폰을 연결합니다. 폰은 PC 한 대와만 연결되므로 쓰던 폰이면 먼저 `이 폰에서 연결 지우기`를 누릅니다. 아직 보내지 못한 메시지는 지워집니다.
+4. 문서 폴더를 추가하며 권한을 거부했다가 다시 허용해 봅니다. 폴더 작업, 브라우저 작업, 연동 1개, 예약을 하나씩 실행합니다.
