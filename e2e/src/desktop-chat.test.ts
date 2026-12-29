@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import { type PairingRecord, pairByQr } from '@tethercat/client';
+import { type PairingRecord, pairByQr, type RoomSession } from '@tethercat/client';
 import { createMemoryLocalStore } from '@tethercat/client/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from 'vitest';
 import { installPc, type PcInstallation, startPc, type TestPc } from './support/pc.js';
@@ -39,6 +39,9 @@ async function openBoth() {
   };
 }
 
+/** 작업이 끝났습니다. 바뀐 파일은 마지막 답변보다 늦게 옵니다. */
+const isDone = (session: RoomSession) => session.getView().room.status === 'done';
+
 it('폰과 PC에서 번갈아 써도 같은 대화를 같은 순서로 봅니다', async () => {
   const { phone, window, stop } = await openBoth();
   const onPhone = phone.openNewRoom();
@@ -54,6 +57,7 @@ it('폰과 PC에서 번갈아 써도 같은 대화를 같은 순서로 봅니다
   const expected = ['폰 하나', '답변: 폰 하나', 'PC 하나', '답변: PC 하나', '폰 둘', '답변: 폰 둘'];
   expect(texts(onPhone)).toEqual(expected);
   expect(texts(onWindow)).toEqual(expected);
+  await until(() => isDone(onPhone) && isDone(onWindow));
   expect(onPhone.getView().room.items).toEqual(onWindow.getView().room.items);
   await stop();
 });
@@ -107,6 +111,7 @@ it('폰과 PC에서 같은 승인에 동시에 답하면 먼저 온 답만 쓰�
     window.respondToApproval(requestId, { decision: 'allow' }),
   ]);
   await until(() => texts(onPhone).length === 2 && texts(onWindow).length === 2);
+  await until(() => isDone(onPhone) && isDone(onWindow));
   expect(outcomes).toHaveLength(1);
   expect(
     pc.store.rooms.eventsAfter(roomId, 0, 100).filter(({ type }) => type === 'request.resolved'),
