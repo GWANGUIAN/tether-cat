@@ -8,6 +8,8 @@ const lang = document.documentElement.lang === 'en' ? 'en' : 'ko';
 const device = detectDevice(navigator);
 const ios = device.os === 'ios';
 const android = device.os === 'android';
+// 아이패드도 `Macintosh`라고 알려 줍니다.
+const mac = !ios && /Macintosh/.test(navigator.userAgent);
 // PC 앱의 QR에 든 일회용 값입니다. 형식은 `packages/protocol`의 `installTokenSchema`와 같습니다.
 const token = /^[\w-]+\.[\w-]{43}$/.test(hash.slice(1)) ? hash.slice(1) : '';
 let preferred = navigator.language.toLowerCase().startsWith('ko') ? 'ko' : 'en';
@@ -53,25 +55,15 @@ function enhancePage() {
     if (ios) {
       link.href = appUrl;
       link.textContent = document.querySelector('[data-web]')?.textContent ?? link.textContent;
-    } else if (android) {
-      link.hash = 'android';
+    } else if (android || mac) {
+      const id = android ? 'android' : 'macos';
+      link.hash = id;
       link.textContent =
-        document.querySelector('.devices a[href$="#android"]')?.textContent ?? link.textContent;
+        document.querySelector(`.devices a[href$="#${id}"]`)?.textContent ?? link.textContent;
     } else if (/Windows/.test(navigator.userAgent)) link.hash = 'windows';
   }
   const qr = document.querySelector<HTMLElement>('.qr');
   if (qr && (ios || android)) qr.hidden = true;
-  if (qr && !ios && /Macintosh/.test(navigator.userAgent)) {
-    const badge = document.querySelector('[data-device="macos"] .badge');
-    if (badge)
-      qr.insertAdjacentElement(
-        'afterend',
-        Object.assign(document.createElement('p'), {
-          className: 'small',
-          textContent: 'macOS · ' + badge.textContent,
-        }),
-      );
-  }
   const download = document.querySelector<HTMLButtonElement>('#download');
   const status = document.querySelector<HTMLElement>('#status');
   const hasInstallLink = Boolean(token) && android;

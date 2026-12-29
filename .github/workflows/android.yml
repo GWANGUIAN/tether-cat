@@ -16,6 +16,7 @@ on:
       - tsconfig.base.json
       - .node-version
       - .github/workflows/android.yml
+      - '!**/*.md'
   push:
     branches: [main]
     paths: *paths

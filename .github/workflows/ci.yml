@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    # 문서만 바뀌면 배포할 것이 없습니다. 문서의 형식은 PR에서 검사합니다.
+    # 문서만 바뀌면 검사하거나 배포할 것이 없습니다.
     paths-ignore: ['**/*.md']
 
 permissions:
@@ -24,36 +24,56 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          # 바뀐 파일을 보려면 PR을 합친 커밋과 그 앞의 main이 필요합니다.
+          fetch-depth: 2
+      # check는 병합에 꼭 필요한 검사라 paths-ignore로 빼면 PR이 계속 기다립니다. 작업은 성공시키고
+      # 단계만 건너뜁니다. 바뀐 파일을 알 수 없으면 모두 검사합니다.
+      - name: Check whether only Markdown changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- . ':(exclude)*.md'; then
+            echo 'docs_only=true' >> "$GITHUB_OUTPUT"
+            echo 'Markdown 파일만 바뀌어 나머지 검사를 건너뜁니다.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.changes.outputs.docs_only != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.changes.outputs.docs_only != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
       # 다시 실행할 때마다 새 키로 저장하고, 가장 최근 결과를 복원합니다.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: steps.changes.outputs.docs_only != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: turbo-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             turbo-${{ runner.os }}-${{ github.run_id }}-
             turbo-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm install --frozen-lockfile
       # 브라우저 테스트가 모두 캐시에 있으면 받지 않습니다. 알 수 없으면 받습니다.
       - name: Check whether browser tests will run
         id: chromium
+        if: steps.changes.outputs.docs_only != 'true'
         run: |
           pnpm exec turbo run test --dry=json > "$RUNNER_TEMP/turbo-test.json" || true
           echo "needed=$(node scripts/needs-chromium.mjs < "$RUNNER_TEMP/turbo-test.json")" >> "$GITHUB_OUTPUT"
       # 스토리의 상호작용, 접근성, 잘림 검사와 link 테스트를 실제 브라우저에서 실행합니다.
-      - if: steps.chromium.outputs.needed != 'false'
+      - if: steps.changes.outputs.docs_only != 'true' && steps.chromium.outputs.needed != 'false'
         run: pnpm --filter @tethercat/storybook exec playwright install --with-deps --only-shell chromium
       # 바뀌지 않은 작업은 캐시로 건너뜁니다. --affected는 루트의 .oxlintrc.json 변경을 놓쳐 쓰지 않습니다.
-      - run: pnpm check
-      - run: pnpm build
+      - if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm check
+      - if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm build
       # 폰, 실제 중계 서버, PC를 이어 시험합니다.
-      - run: pnpm e2e
+      - if: steps.changes.outputs.docs_only != 'true'
+        run: pnpm e2e
       # 검사가 실패해도 성공한 작업의 결과는 저장합니다. 실패한 작업은 Turborepo가 저장하지 않습니다.
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.changes.outputs.docs_only != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
