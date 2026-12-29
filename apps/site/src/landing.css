@@ -252,14 +252,14 @@ h3 {
   display: grid;
   gap: 20px;
 }
-.mac-app {
+.pc-app {
   display: grid;
   gap: 16px;
   justify-items: center;
   margin-top: clamp(48px, 7vw, 88px);
   text-align: center;
 }
-.mac-app img {
+.pc-app img {
   width: min(100%, 960px);
   filter: drop-shadow(0 24px 40px rgb(30 58 138/0.18));
 }
