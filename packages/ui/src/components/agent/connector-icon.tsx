@@ -98,9 +98,11 @@ export function ConnectorIcon({ id, size = 'md' }: ConnectorIconProps) {
     <span
       aria-hidden
       className={cn(
-        'squircle grid shrink-0 place-items-center overflow-hidden',
+        'squircle relative flex shrink-0 items-center justify-center overflow-hidden',
         size === 'md' ? 'size-11 rounded-md' : 'size-6 rounded-sm',
-        icon ? 'bg-brand-plate inset-ring inset-ring-line' : 'bg-surface-strong text-text-muted',
+        icon
+          ? 'bg-brand-plate after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-line'
+          : 'bg-surface-strong text-text-muted',
       )}
     >
       {icon ? (

@@ -14,10 +14,10 @@ export interface ConnectorDialogProps {
   onClose: () => void;
 }
 
-function waitingText({ name, approval }: ConnectorSummary): string {
+function waitingText({ approval }: ConnectorSummary): string {
   if (!approval) return '연결을 준비하고 있어요.';
   if (approval.account === undefined) return '브라우저가 열리면 로그인해 주세요.';
-  return `브라우저에 claude.ai가 열리면 ${name} 연결을 누르고 승인해 주세요. 이 앱에서 쓰는 Claude 계정(${approval.account})으로 로그인해야 해요.`;
+  return `브라우저에 claude.ai가 열리면 맨 위에 있는 서비스의 연결을 누르고 승인해 주세요. 이 앱에서 쓰는 Claude 계정(${approval.account})으로 로그인해야 해요.`;
 }
 
 /** 연동 하나를 연결, 시험, 해제합니다. */

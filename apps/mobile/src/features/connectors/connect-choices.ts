@@ -34,7 +34,7 @@ export function connectChoices({ status, methods = [] }: ConnectorSummary): Conn
     }));
 }
 
-export function waitingText({ name, approval, methods = [] }: ConnectorSummary): string {
+export function waitingText({ approval, methods = [] }: ConnectorSummary): string {
   if (!approval) {
     return methods.some(({ openOn }) => openOn !== undefined)
       ? '연결을 준비하고 있어요.'
@@ -44,9 +44,9 @@ export function waitingText({ name, approval, methods = [] }: ConnectorSummary):
   const sameAccount =
     account === undefined
       ? ''
-      : ` PC에서 쓰는 Claude 계정은 ${account}예요. 브라우저에서도 이 계정으로 로그인해 주세요.`;
+      : ` PC에서 쓰는 Claude 계정은 ${account}이에요. 브라우저에서도 이 계정으로 로그인해 주세요.`;
   if (openOn === 'phone') {
-    return `claude.ai가 열리면 ${name}의 연결을 누르고 승인해 주세요.${sameAccount}`;
+    return `claude.ai가 열리면 맨 위에 있는 서비스의 연결을 누르고 승인해 주세요.${sameAccount}`;
   }
   return locked
     ? `PC 화면이 잠겨 있어요. 잠금을 풀고 브라우저에서 승인해 주세요.${sameAccount}`

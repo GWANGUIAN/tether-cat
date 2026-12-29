@@ -88,6 +88,11 @@ export function PhoneApproval({ client, connectorId, onUsePc }: PhoneApprovalPro
             '다른 계정에 연결했다면, 그 계정에 남은 연결은 claude.ai에서 지워 주세요.'}
         </Banner>
       )}
+      {isOpened && (
+        <Button block loading={isChecking} onClick={check}>
+          다시 확인
+        </Button>
+      )}
       {link === undefined && problem ? (
         <Button
           block
@@ -110,11 +115,6 @@ export function PhoneApproval({ client, connectorId, onUsePc }: PhoneApprovalPro
           }}
         >
           {isOpened ? '승인 화면 다시 열기' : '승인 화면 열기'}
-        </Button>
-      )}
-      {isOpened && (
-        <Button block loading={isChecking} onClick={check}>
-          다시 확인
         </Button>
       )}
       <Button block variant="ghost" onClick={onUsePc}>

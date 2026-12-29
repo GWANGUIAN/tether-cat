@@ -1,14 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { z } from 'zod';
 import { createClaudeEnv } from './claude-env.js';
-import { runClaude } from './run-claude.js';
-
-export interface ClaudeRuntime {
-  /** 수정하지 않은 공식 실행 파일의 위치 */
-  executable: string;
-  /** TetherCat만 쓰는 `CLAUDE_CONFIG_DIR`. 로그인 값은 실행 파일이 이곳에 저장하고 앱은 읽지 않습니다. */
-  configDir: string;
-}
+import { type ClaudeRuntime, runClaude } from './run-claude.js';
 
 /**
  * - `browser`: 실행 파일이 기본 브라우저를 엽니다.

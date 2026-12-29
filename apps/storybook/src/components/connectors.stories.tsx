@@ -120,7 +120,7 @@ export const Detail: Story = {
           id="google-gmail"
           status="attention"
           statusLabel="연결하는 중"
-          waiting="claude.ai가 열리면 Gmail의 연결을 누르고 승인해 주세요. PC에서 쓰는 Claude 계정은 ab***@example.com예요."
+          waiting="claude.ai가 열리면 Gmail의 연결을 누르고 승인해 주세요. PC에서 쓰는 Claude 계정은 ab***@example.com이에요."
           sections={[]}
         >
           <Button variant="secondary">연결 취소</Button>

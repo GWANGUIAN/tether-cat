@@ -1,6 +1,12 @@
 import { execFile } from 'node:child_process';
-import type { ClaudeRuntime } from './claude-cli.js';
 import { createClaudeEnv } from './claude-env.js';
+
+export interface ClaudeRuntime {
+  /** 수정하지 않은 공식 실행 파일의 위치 */
+  executable: string;
+  /** TetherCat만 쓰는 `CLAUDE_CONFIG_DIR`. 로그인 값은 실행 파일이 이곳에 저장하고 앱은 읽지 않습니다. */
+  configDir: string;
+}
 
 const COMMAND_TIMEOUT_MS = 30_000;
 

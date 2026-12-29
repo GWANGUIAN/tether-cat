@@ -1,8 +1,8 @@
 import { type McpServerStatus, query } from '@anthropic-ai/claude-agent-sdk';
 import type { ClaudeConnector, ClaudeConnectorDirectory } from '@tethercat/core';
 import { readApprovalLink } from './claude-approval-link.js';
-import { type ClaudeRuntime, parseAuthStatus } from './claude-cli.js';
-import { runClaude } from './run-claude.js';
+import { parseAuthStatus } from './claude-cli.js';
+import { type ClaudeRuntime, runClaude } from './run-claude.js';
 import { baseOptions } from './runner/base-options.js';
 import { silence } from './silence.js';
 

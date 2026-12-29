@@ -16,7 +16,7 @@ import type {
   PathRules,
 } from '@tethercat/core';
 import { createAppError } from '@tethercat/protocol';
-import type { ClaudeRuntime } from '../claude-cli.js';
+import type { ClaudeRuntime } from '../run-claude.js';
 import { createSystemPrompt } from '../prompt/system-prompt.js';
 import { askUserQuestion } from './ask-user-question.js';
 import { appToolName, createAppTools } from './app-tools.js';
