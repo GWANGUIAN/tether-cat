@@ -11,6 +11,7 @@ import {
   type AgentRunRequest,
   type Authorization,
   FileAccess,
+  type PathRules,
   rawPreview,
   refusalForAgent,
   refusalForUser,
@@ -29,6 +30,7 @@ const MAX_REASON_LENGTH = 200;
 
 export interface ToolGuardOptions {
   request: Pick<AgentRunRequest, 'folder' | 'tools' | 'authorize' | 'changes' | 'connectors'>;
+  pathRules: PathRules;
   /** 실행 전체가 끝나면 울립니다. */
   runSignal: AbortSignal;
   /** Claude가 마지막으로 쓴 글입니다. 왜 하려는지 보여 줍니다. */
@@ -59,7 +61,7 @@ export class ToolGuard {
 
   constructor(options: ToolGuardOptions) {
     this.#options = options;
-    this.#files = new FileAccess(options.request.folder);
+    this.#files = new FileAccess(options.request.folder, options.pathRules);
   }
 
   /** 훅이 실제로 불렸습니다. 조직 정책처럼 앱 밖의 설정이 훅을 꺼 두면 `false`로 남습니다. */

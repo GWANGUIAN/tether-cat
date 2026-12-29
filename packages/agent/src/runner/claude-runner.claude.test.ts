@@ -13,7 +13,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type AgentEvent, type Authorization, ChangeStore, decideApproval } from '@tethercat/core';
-import { describeAgentRunner } from '@tethercat/core/testing';
+import { describeAgentRunner, hostPathRules } from '@tethercat/core/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findBundledExecutable } from '../bundled-executable.js';
 import { createClaudeRunner } from './claude-runner.js';
@@ -29,6 +29,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retr
 
 const errors: unknown[] = [];
 const runner = createClaudeRunner({
+  pathRules: hostPathRules,
   assistantName: '테더캣',
   executable: findBundledExecutable(),
   // 이미 로그인한 전용 폴더입니다. 다른 폴더를 쓰려면 변수로 바꿉니다.
@@ -38,7 +39,7 @@ const runner = createClaudeRunner({
 });
 
 const openChanges = (path: string) =>
-  new ChangeStore(join(root, 'changes')).open(randomUUID(), path);
+  new ChangeStore(join(root, 'changes'), hostPathRules).open(randomUUID(), path);
 
 describeAgentRunner('Agent SDK', { runner, folder, model: 'haiku', timeoutMs: 40_000 });
 

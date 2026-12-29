@@ -6,13 +6,14 @@ import type { DesktopShell } from './desktop-shell.js';
 
 const idle = { running: 0, queued: 0, approvals: 0, paused: false };
 
-function setUp(work = idle) {
+function setUp(work = idle, closeOnlyHides = false) {
   const { settings } = createMemoryStore();
   const shell = {
     pickFolder: vi.fn<DesktopShell['pickFolder']>(),
     pickBackupTarget: vi.fn<DesktopShell['pickBackupTarget']>(),
     pickBackup: vi.fn<DesktopShell['pickBackup']>(),
     openFolder: vi.fn<DesktopShell['openFolder']>(),
+    openFolderPermissions: vi.fn<DesktopShell['openFolderPermissions']>(),
     openUrl: vi.fn<(url: string) => Promise<void>>(),
     applyTheme: vi.fn<DesktopShell['applyTheme']>(),
     launchAtLogin: vi.fn<DesktopShell['launchAtLogin']>(),
@@ -31,6 +32,7 @@ function setUp(work = idle) {
     rooms: { work: () => work, interruptAll },
     settings,
     shell,
+    closeOnlyHides,
   });
   return { actions, settings, shell, interruptAll };
 }
@@ -112,6 +114,15 @@ describe('창 닫기', () => {
     shell.confirm.mockResolvedValue(true);
     await actions.close();
     expect(shell.quit).toHaveBeenCalledOnce();
+  });
+
+  it('맥에서는 설정과 관계없이 묻지 않고 숨기기만 합니다', async () => {
+    const { actions, settings, shell } = setUp(working, true);
+    settings.update({ closeAction: 'quit' });
+    await actions.close();
+    expect(shell.hideWindow).toHaveBeenCalledOnce();
+    expect(shell.chooseCloseAction).not.toHaveBeenCalled();
+    expect(shell.quit).not.toHaveBeenCalled();
   });
 
   it('트레이로 내리기는 닫기 설정과 관계없이 트레이로 보내고 처음 한 번만 알립니다', async () => {

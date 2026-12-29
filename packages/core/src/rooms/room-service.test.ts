@@ -15,6 +15,7 @@ import { createMemoryStore } from '../testing/memory-store.js';
 import { INTERRUPT_GRACE_MS, RUN_TIMEOUT_MS } from './active-run.js';
 import { APPROVAL_TIMEOUT_MS, QUESTION_TIMEOUT_MS } from './pending-requests.js';
 import { RoomService } from './room-service.js';
+import { hostPathRules } from '../testing/host-path-rules.js';
 
 /** 파일을 바꾸지 않는 시험에서는 만들지 않습니다. */
 const changesRoot = join(tmpdir(), 'tethercat-changes');
@@ -58,13 +59,14 @@ function setUp({
   const deletedFolders: string[] = [];
   const forked: string[] = [];
   const service = new RoomService({
+    pathRules: hostPathRules,
     rooms: store.rooms,
     settings: store.settings,
     runner,
     clock,
     tools: [sendMail],
     blobs,
-    changes: new ChangeStore(changes),
+    changes: new ChangeStore(changes, hostPathRules),
     findFolder: () => folder.find(),
     deletePrivateFolder: async (roomId) => void deletedFolders.push(roomId),
     onForked: (roomId) => forked.push(roomId),

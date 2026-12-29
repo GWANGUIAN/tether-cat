@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 import { FileAccess } from '../workspaces/file-access.js';
 import { isInsideFolder } from '../workspaces/folder-policy.js';
+import type { PathRules } from '../workspaces/path-rules.js';
 import { diffFile } from './diff-file.js';
 import { looksSecret } from './file-rules.js';
 
@@ -41,13 +42,15 @@ type Manifest = z.infer<typeof manifestSchema>;
  */
 export class ChangeStore {
   readonly #root: string;
+  readonly #rules: PathRules;
 
-  constructor(root: string) {
+  constructor(root: string, rules: PathRules) {
     this.#root = root;
+    this.#rules = rules;
   }
 
   open(runId: string, folder: string): RunChanges {
-    return new RunChanges(join(this.#root, runId), folder);
+    return new RunChanges(join(this.#root, runId), new FileAccess(folder, this.#rules));
   }
 
   /** 보관한 내용을 지웁니다. 그 뒤로는 되돌릴 수 없습니다. 이미 없으면 아무 일도 하지 않습니다. */
@@ -65,8 +68,8 @@ export class ChangeStore {
   ): Promise<UndoResult> {
     const directory = join(this.#root, runId);
     const manifest = await readManifest(directory);
-    if (!manifest || !isSameFolder(manifest.folder, folder)) throw notUndoable();
-    const files = new FileAccess(folder);
+    if (!manifest || !this.#isSameFolder(manifest.folder, folder)) throw notUndoable();
+    const files = new FileAccess(folder, this.#rules);
     const targets = await Promise.all(
       [...new Set(paths)].map(async (path) => {
         const entry = manifest.entries.find((candidate) => candidate.path === path);
@@ -106,6 +109,10 @@ export class ChangeStore {
     }
     return { status: 'done', failed };
   }
+
+  #isSameFolder(a: string, b: string): boolean {
+    return isInsideFolder(a, b, this.#rules) && isInsideFolder(b, a, this.#rules);
+  }
 }
 
 export interface UndoRequest {
@@ -125,9 +132,9 @@ export class RunChanges {
   readonly #open = new Set<string>();
   #saving: Promise<void> = Promise.resolve();
 
-  constructor(directory: string, folder: string) {
+  constructor(directory: string, files: FileAccess) {
     this.#directory = directory;
-    this.#files = new FileAccess(folder);
+    this.#files = files;
   }
 
   /** 도구가 파일을 바꾸기 직전에 부릅니다. 원래 내용을 보관하지 못하면 던집니다. */
@@ -213,8 +220,6 @@ export class RunChanges {
     return this.#saving;
   }
 }
-
-const isSameFolder = (a: string, b: string) => isInsideFolder(a, b) && isInsideFolder(b, a);
 
 const hashOf = (data: Uint8Array | undefined): string | null =>
   data === undefined ? null : createHash('sha256').update(data).digest('hex');

@@ -5,10 +5,12 @@ export interface AppActionsOptions {
   rooms: Pick<RoomService, 'work' | 'interruptAll'>;
   settings: SettingsStore;
   shell: DesktopShell;
+  /** 맥 앱처럼 창을 닫으면 묻지 않고 숨기기만 합니다. */
+  closeOnlyHides: boolean;
 }
 
 /** 창을 닫거나 앱을 끝내는 일입니다. 하던 작업이 끊기면 먼저 물어봅니다. */
-export function createAppActions({ rooms, settings, shell }: AppActionsOptions) {
+export function createAppActions({ rooms, settings, shell, closeOnlyHides }: AppActionsOptions) {
   let isAsking = false;
   /** 대화상자를 하나만 띄웁니다. 이미 묻고 있으면 아무 일도 하지 않습니다. */
   const ask = async <T>(question: () => Promise<T>): Promise<T | undefined> => {
@@ -56,6 +58,10 @@ export function createAppActions({ rooms, settings, shell }: AppActionsOptions) 
     },
     /** 창의 닫기 버튼을 눌렀습니다. */
     close: async (): Promise<void> => {
+      if (closeOnlyHides) {
+        shell.hideWindow();
+        return;
+      }
       let { closeAction } = settings.get();
       if (closeAction === 'ask') {
         const chosen = await ask(() => shell.chooseCloseAction());

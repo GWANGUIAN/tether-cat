@@ -1,4 +1,4 @@
-import type { BrowserHost } from '@tethercat/core';
+import type { BrowserHost, PathRules } from '@tethercat/core';
 import { AppErrorException } from '@tethercat/protocol';
 import type { BrowserContext, ElementHandle, Page } from 'playwright-core';
 import { attempt, browserError } from '../browser-error.js';
@@ -21,6 +21,7 @@ export interface PageSessionOptions {
   host: BrowserHost;
   policy: () => AddressPolicy;
   downloadDir: string;
+  pathRules: PathRules;
 }
 
 /** 작업 하나가 쓰는 브라우저 화면입니다. 도구들이 함께 쓰는 확인과 가림을 이곳에만 둡니다. */
@@ -28,6 +29,7 @@ export class PageSession {
   readonly host: BrowserHost;
   readonly vault = new SecretVault();
   readonly downloadDir: string;
+  readonly pathRules: PathRules;
   /** 승인 없이 하려다 막힌 동작입니다. 같은 동작을 다시 하면 승인받습니다. */
   readonly escalations = new Map<string, Escalation>();
   readonly #options: PageSessionOptions;
@@ -42,6 +44,7 @@ export class PageSession {
     this.#options = options;
     this.host = options.host;
     this.downloadDir = options.downloadDir;
+    this.pathRules = options.pathRules;
   }
 
   /** 다른 도구가 끝난 뒤에 실행합니다. 예상하지 못한 오류의 글은 비밀 값이 있을 수 있어 버립니다. */

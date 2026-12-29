@@ -1,8 +1,9 @@
 import type { TileStatus } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
+import { platformWords } from '../../../shared/platform-words.js';
 
 const summaries: Record<
-  AppState['relay']['status'],
+  Exclude<AppState['relay']['status'], 'secrets_unavailable'>,
   { status: TileStatus; label: string; detail: string }
 > = {
   unregistered: {
@@ -29,4 +30,7 @@ const summaries: Record<
   },
 };
 
-export const relaySummary = ({ status }: AppState['relay']) => summaries[status];
+export const relaySummary = ({ app, relay: { status } }: Pick<AppState, 'app' | 'relay'>) =>
+  status === 'secrets_unavailable'
+    ? { status: 'attention' as const, ...platformWords[app.platform].secretsUnavailable }
+    : summaries[status];

@@ -10,6 +10,7 @@ import {
 } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
+import { platformWords } from '../../../shared/platform-words.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { RelayForm } from '../relay/index.js';
 import { UpdateRow } from '../updates/index.js';
@@ -23,11 +24,12 @@ type Changes = Partial<Pick<Settings, 'theme' | 'closeAction'>> & {
   keepAwakeForSchedules?: boolean;
 };
 
-const themeOptions = [
-  { value: 'system', label: 'Windows 설정 따르기' },
-  { value: 'light', label: '밝게' },
-  { value: 'dark', label: '어둡게' },
-] satisfies { value: Settings['theme']; label: string }[];
+const themeOptions = (systemTheme: string) =>
+  [
+    { value: 'system', label: systemTheme },
+    { value: 'light', label: '밝게' },
+    { value: 'dark', label: '어둡게' },
+  ] satisfies { value: Settings['theme']; label: string }[];
 
 const closeOptions = [
   { value: 'ask', label: '물어보기' },
@@ -37,35 +39,41 @@ const closeOptions = [
 
 export function SettingsPage({ state }: { state: AppState }) {
   const { theme, closeAction, launchAtLogin, keepAwakeForSchedules } = state.settings;
+  const words = platformWords[state.app.platform];
+  const themes = themeOptions(words.systemTheme);
   const update = useAction((changes: Changes) => unwrap(desktop.updateSettings(changes)));
   return (
     <>
       <Section title="일반">
         <Select
           label="화면 테마"
-          options={themeOptions}
+          options={themes}
           value={theme}
           onValueChange={(value) => {
-            const selected = themeOptions.find((option) => option.value === value);
+            const selected = themes.find((option) => option.value === value);
             if (selected) update.run({ theme: selected.value });
           }}
         />
-        <Select
-          label="창을 닫을 때"
-          hint="완전히 종료하면 다시 켤 때까지 폰에서 이 PC를 쓸 수 없습니다."
-          options={closeOptions}
-          value={closeAction}
-          onValueChange={(value) => {
-            const selected = closeOptions.find((option) => option.value === value);
-            if (selected) update.run({ closeAction: selected.value });
-          }}
-        />
+        {words.closeHint === undefined ? (
+          <Select
+            label="창을 닫을 때"
+            hint="완전히 종료하면 다시 켤 때까지 폰에서 이 PC를 쓸 수 없습니다."
+            options={closeOptions}
+            value={closeAction}
+            onValueChange={(value) => {
+              const selected = closeOptions.find((option) => option.value === value);
+              if (selected) update.run({ closeAction: selected.value });
+            }}
+          />
+        ) : (
+          <p className="text-caption text-text-muted">{words.closeHint}</p>
+        )}
         <Switch
-          label="Windows를 시작할 때 자동 실행"
+          label={words.launchAtLoginSetting}
           description={
             launchAtLogin === null
               ? '설치한 앱에서만 켤 수 있습니다.'
-              : '창을 띄우지 않고 트레이에서 시작합니다.'
+              : `창을 띄우지 않고 ${words.background}에서 시작합니다.`
           }
           checked={launchAtLogin === true}
           disabled={launchAtLogin === null}
@@ -73,7 +81,7 @@ export function SettingsPage({ state }: { state: AppState }) {
         />
         <Switch
           label="예약을 위해 절전하지 않기"
-          description="켜 둔 예약이 있으면 PC가 저절로 절전하지 않아 전기를 더 씁니다. 꺼 두면 절전 중에 지난 예약은 PC를 켰을 때 알려 드립니다. 작업하는 동안에는 이 설정과 상관없이 절전하지 않습니다."
+          description={`켜 둔 예약이 있으면 PC가 저절로 절전하지 않아 전기를 더 씁니다. 꺼 두면 절전 중에 지난 예약은 PC를 켰을 때 알려 드립니다. 작업하는 동안에는 이 설정과 상관없이 절전하지 않습니다.${words.keepAwakeNote ? ` ${words.keepAwakeNote}` : ''}`}
           checked={keepAwakeForSchedules}
           onCheckedChange={(checked) => update.run({ keepAwakeForSchedules: checked })}
         />

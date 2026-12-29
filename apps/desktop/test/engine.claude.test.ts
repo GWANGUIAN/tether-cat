@@ -20,6 +20,7 @@ import { type ApprovalAnswer, systemClock } from '@tethercat/core';
 import { AppErrorException, type FileRef, type RoomEvent } from '@tethercat/protocol';
 import { afterAll, expect, it, vi } from 'vitest';
 import { bootstrap } from '../src/main/bootstrap.js';
+import { currentPlatform } from '../src/main/platform/index.js';
 import { DiagnosticLog } from '../src/main/diagnostic-log.js';
 import { dispatch } from '../src/main/ipc/dispatch.js';
 import { type DevChatRequest, devChatViewSchema } from '../src/shared/dev-chat.js';
@@ -44,6 +45,7 @@ async function startApp() {
   const app = bootstrap({
     appName: '테더캣',
     version: '0.0.0',
+    platform: currentPlatform,
     devTools: true,
     paths: {
       root: dataDir,
@@ -70,6 +72,7 @@ async function startApp() {
       pickBackupTarget: async () => undefined,
       pickBackup: async () => undefined,
       openFolder: async () => {},
+      openFolderPermissions: async () => {},
       openUrl: async () => {},
       applyTheme: () => {},
       launchAtLogin: () => false,
@@ -91,6 +94,7 @@ async function startApp() {
         downloadDir: join(dataDir, 'downloads'),
         clock: systemClock,
         blockedSites: () => [],
+        pathRules: currentPlatform.pathRules,
         testing: { trustedOrigins: [site.url] },
       }),
     },

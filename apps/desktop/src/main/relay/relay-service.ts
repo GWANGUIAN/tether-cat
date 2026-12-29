@@ -25,6 +25,7 @@ import {
   type Ephemeral,
   type Snapshot,
 } from '@tethercat/protocol';
+import type { AppState } from '../../shared/app-state.js';
 import type { WriteLog } from '../diagnostic-log.js';
 import { loadIdentity, saveIdentity } from './device-identity.js';
 import { DeviceService } from './device-service.js';
@@ -35,11 +36,12 @@ import { normalizeRelayUrl } from './relay-url.js';
 /** 규격이 받는 가장 큰 개수입니다. */
 const MAX_BADGE = 99;
 
-export type RelayStatus =
-  'unregistered' | 'locked' | 'connecting' | 'connected' | 'disconnected' | 'rejected';
+export type RelayStatus = AppState['relay']['status'];
 
 export interface RelayServiceOptions {
   pcName: string;
+  /** 기기 키를 암호화하지 못했을 때 보일 안내 */
+  encryptionUnavailable: string;
   store: Store;
   secrets: SecretStore;
   ledger: RequestLedger;
@@ -106,7 +108,7 @@ export class RelayService {
       identity = await loadIdentity(this.#options.secrets);
     } catch (error) {
       this.#logLocked(error);
-      this.#setStatus('locked');
+      this.#setStatus(isUnavailable(error) ? 'secrets_unavailable' : 'locked');
       return;
     }
     if (identity) this.#open(url, identity);
@@ -187,9 +189,7 @@ export class RelayService {
       const saved = await loadIdentity(secrets);
       if (saved) return saved;
     } catch (error) {
-      if (error instanceof SecretStoreError && error.reason === 'unavailable') {
-        throw encryptionUnavailable();
-      }
+      if (isUnavailable(error)) throw this.#encryptionUnavailable();
       // 풀 수 없는 키는 되살릴 방법이 없어 새로 만듭니다. 연결했던 폰은 다시 연결해야 합니다.
       this.#logLocked(error);
     }
@@ -197,7 +197,7 @@ export class RelayService {
     try {
       await saveIdentity(secrets, identity);
     } catch (error) {
-      throw error instanceof SecretStoreError ? encryptionUnavailable() : error;
+      throw error instanceof SecretStoreError ? this.#encryptionUnavailable() : error;
     }
     this.devices.forgetAll();
     return identity;
@@ -248,17 +248,18 @@ export class RelayService {
     this.#options.onChange();
   }
 
+  #encryptionUnavailable(): AppErrorException {
+    return failure('INTERNAL', this.#options.encryptionUnavailable);
+  }
+
   #logLocked(error: unknown): void {
     const reason = error instanceof SecretStoreError ? error.reason : 'invalid';
     this.#options.log('relay.identity_unreadable', { reason });
   }
 }
 
-const encryptionUnavailable = () =>
-  failure(
-    'INTERNAL',
-    'Windows의 암호화 기능을 쓸 수 없어 기기 키를 저장하지 않았습니다. PC를 다시 시작한 뒤 시도해 주세요.',
-  );
+const isUnavailable = (error: unknown) =>
+  error instanceof SecretStoreError && error.reason === 'unavailable';
 
 function failure(...args: Parameters<typeof createAppError>): AppErrorException {
   return new AppErrorException(createAppError(...args));

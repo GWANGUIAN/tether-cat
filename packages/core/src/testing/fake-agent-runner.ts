@@ -18,6 +18,7 @@ import type {
   QuestionOutcome,
 } from '../ports/agent-runner.js';
 import { type Clock, systemClock } from '../ports/clock.js';
+import { hostPathRules } from './host-path-rules.js';
 
 /**
  * 에이전트가 할 일입니다. 오류를 던지면 실패, `AppErrorException`이면 그 오류로 끝납니다.
@@ -252,7 +253,7 @@ async function editFile(
   path: string,
   text: string,
 ): Promise<Authorization> {
-  const file = await new FileAccess(folder).resolvePath(path);
+  const file = await new FileAccess(folder, hostPathRules).resolvePath(path);
   const authorization = await authorize({
     risk: 'edit',
     isOutsideFolder: file === undefined,

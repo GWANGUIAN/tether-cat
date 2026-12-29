@@ -1,6 +1,5 @@
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { app, dialog, Notification, powerMonitor, safeStorage, shell as system } from 'electron';
+import { app, dialog, powerMonitor, safeStorage } from 'electron';
 import { appNameFor } from '../shared/app-name.js';
 import { STATE_CHANNEL } from '../shared/ipc-channels.js';
 import { MigrationError, NewerDatabaseError } from './adapters/store-sqlite/database.js';
@@ -9,7 +8,9 @@ import { bootstrap, type DesktopApp } from './bootstrap.js';
 import { DiagnosticLog } from './diagnostic-log.js';
 import { registerIpc } from './ipc/register-ipc.js';
 import { resolveDataPaths } from './paths.js';
-import { createElectronShell, HIDDEN_FLAG } from './shell/electron-shell.js';
+import { currentPlatform } from './platform/index.js';
+import { currentLook as look } from './platform/look.js';
+import { createElectronShell } from './shell/electron-shell.js';
 import { MainWindow } from './shell/main-window.js';
 import {
   declareRendererScheme,
@@ -23,10 +24,8 @@ const STOP_TIMEOUT_MS = 5_000;
 // 아래 설정은 앱이 준비되기 전에 끝나야 합니다. 하나만 실행하는 잠금도 이 폴더를 기준으로 합니다.
 const paths = resolveDataPaths(app.isPackaged);
 app.setPath('userData', paths.electron);
-// 개발 실행이 설치한 앱과 같은 ID를 쓰면 알림을 띄울 때 Electron이 만드는 바로 가기 때문에 설치한 앱의
-// 작업 표시줄 아이콘까지 Electron으로 바뀝니다(ADR 0010).
 const appId = app.isPackaged ? 'com.tethercat.desktop' : 'com.tethercat.desktop.development';
-app.setAppUserModelId(appId);
+look.setAppId(appId);
 app.enableSandbox();
 declareRendererScheme();
 
@@ -53,15 +52,16 @@ async function run(log: DiagnosticLog): Promise<void> {
   serveRenderer(join(import.meta.dirname, 'renderer'));
 
   const assetsDir = join(import.meta.dirname, 'assets');
-  if (!app.isPackaged) await writeDevShortcut(assetsDir);
+  if (!app.isPackaged) await look.showDevIcon(assetsDir, appId);
   const window = new MainWindow({
     appName: appName(),
     url: `${rendererUrl}/index.html`,
     assetsDir,
+    look,
     stateFile: paths.windowState,
     onClose: () => perform(() => desktop.actions.close()),
   });
-  const shell = createElectronShell(appName(), window);
+  const shell = createElectronShell(appName(), window, look);
   /** 메뉴나 창에서 시킨 일입니다. 실패해도 앱은 계속 동작하고, 끝나면 상태를 다시 알립니다. */
   const perform = (action: () => void | Promise<void>) => {
     Promise.resolve()
@@ -72,6 +72,7 @@ async function run(log: DiagnosticLog): Promise<void> {
   const tray = createTray({
     appName: appName(),
     assetsDir,
+    look,
     actions: {
       open: (page) => window.show(page),
       openFolder: (path) => perform(() => shell.openFolder(path)),
@@ -88,15 +89,20 @@ async function run(log: DiagnosticLog): Promise<void> {
       quit: () => perform(() => desktop.actions.quit()),
     },
   });
+  look.installAppMenu(appName(), {
+    open: (page) => window.show(page),
+    quit: () => perform(() => desktop.actions.quit()),
+  });
   const desktop = bootstrap({
     appName: appName(),
     version: app.getVersion(),
+    platform: currentPlatform,
     devTools: !app.isPackaged,
     paths,
     log,
     claudeExecutable:
       devSetting('TETHERCAT_CLAUDE_EXECUTABLE') ??
-      join(process.resourcesPath, 'claude', 'claude.exe'),
+      join(process.resourcesPath, 'claude', currentPlatform.claudeFile),
     encryption: safeStorage,
     shell,
     onState: (state) => {
@@ -109,37 +115,23 @@ async function run(log: DiagnosticLog): Promise<void> {
   stopBeforeQuit(desktop, log);
 
   app.on('second-instance', () => window.show());
-  // 창이 없어도 트레이에서 계속 동작합니다.
+  // 맥에서 Dock의 아이콘을 눌렀을 때입니다.
+  app.on('activate', () => window.show());
+  // 창이 없어도 트레이나 메뉴 막대에서 계속 동작합니다.
   app.on('window-all-closed', () => {});
   powerMonitor.on('resume', () => {
     desktop.schedules.wake();
     desktop.relay.reconnect().catch((error: unknown) => log.writeError('relay.failed', error));
   });
 
-  if (!process.argv.includes(HIDDEN_FLAG)) window.show();
+  if (!look.startedAtLogin()) window.show();
+  await currentPlatform.prepareEnvironment();
   await desktop.start();
 }
 
-/** Windows 표시 언어에 맞춘 이름입니다. 앱이 준비된 뒤에 부릅니다. */
+/** 운영체제의 표시 언어에 맞춘 이름입니다. 앱이 준비된 뒤에 부릅니다. */
 function appName(): string {
   return appNameFor(app.getLocale());
-}
-
-/**
- * 작업 표시줄은 창의 아이콘보다 앱 ID가 같은 시작 메뉴 바로 가기의 아이콘을 먼저 씁니다. Electron은 알림을
- * 처음 쓸 때 이 바로 가기를 자기 아이콘으로 만들므로, 먼저 만들게 한 뒤 고양이 아이콘으로 바꿉니다.
- */
-async function writeDevShortcut(assetsDir: string): Promise<void> {
-  Notification.isSupported();
-  // 만드는 일이 끝났는지 알 방법이 없어 넉넉히 기다립니다. 재 보니 20ms쯤 걸렸습니다.
-  await sleep(300);
-  const programs = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
-  system.writeShortcutLink(join(programs, 'Electron.lnk'), {
-    target: process.execPath,
-    appUserModelId: appId,
-    icon: join(assetsDir, 'icon.ico'),
-    iconIndex: 0,
-  });
 }
 
 /** 개발 실행의 설정입니다. 설치한 앱에서는 환경 변수로 실행 파일이나 화면을 바꿀 수 없습니다. */
@@ -168,19 +160,29 @@ function withStateUpdates({ handlers, stateChanged }: DesktopApp) {
   };
 }
 
-/** 연결과 DB를 정리한 뒤 끝냅니다. 정리가 멈춰도 정해진 시간 뒤에는 끝냅니다. */
+/**
+ * 연결과 DB를 정리한 뒤 끝냅니다. 정리가 멈춰도 정해진 시간 뒤에는 끝냅니다. macOS는 종료를 한 번이라도
+ * 미루면 로그아웃을 취소하므로, 컴퓨터를 끄는 중이면 미리 정리를 시작하고 종료 요청은 막지 않습니다.
+ */
 function stopBeforeQuit(desktop: DesktopApp, log: DiagnosticLog): void {
-  let stopped = false;
+  let state: 'running' | 'stopping' | 'stopped' = 'running';
+  let isShuttingDown = false;
+  powerMonitor.on('shutdown', () => {
+    isShuttingDown = true;
+    app.quit();
+  });
   app.on('before-quit', (event) => {
-    if (stopped) return;
+    if (state === 'stopped' || (state === 'stopping' && isShuttingDown)) return;
     event.preventDefault();
+    if (state === 'stopping') return;
+    state = 'stopping';
     const timeout = new Promise((resolve) => {
       setTimeout(resolve, STOP_TIMEOUT_MS);
     });
     Promise.race([desktop.stop(), timeout])
       .catch((error: unknown) => log.writeError('app.stop_failed', error))
       .finally(() => {
-        stopped = true;
+        state = 'stopped';
         log.write('app.stopped');
         app.quit();
       });

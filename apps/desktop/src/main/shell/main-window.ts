@@ -2,29 +2,23 @@ import { join } from 'node:path';
 import { app, BrowserWindow, nativeTheme, screen, session } from 'electron';
 import type { PageId } from '../../shared/app-state.js';
 import { NAVIGATE_CHANNEL } from '../../shared/ipc-channels.js';
+import type { DesktopLook } from '../platform/desktop-look.js';
 import { type Bounds, fitToScreens, loadWindowState, saveWindowState } from './window-state.js';
 
 export interface MainWindowOptions {
   appName: string;
   url: string;
   assetsDir: string;
+  look: DesktopLook;
   /** 크기와 위치를 기억하는 파일 */
   stateFile: string;
-  /** 닫기 버튼이나 Alt+F4를 눌렀을 때 부릅니다. 창은 저절로 닫히지 않습니다. */
+  /** 닫기 버튼이나 닫는 단축키(Alt+F4, ⌘W)를 눌렀을 때 부릅니다. 창은 저절로 닫히지 않습니다. */
   onClose: () => void;
 }
 
-/** renderer의 상단바 높이와 같습니다(`app.css`의 `--titlebar-height`). */
-const TITLE_BAR_HEIGHT = 40;
 const DEFAULT_SIZE = { width: 920, height: 680 };
 /** 이동하거나 크기를 바꾸는 동안 계속 쓰지 않습니다. */
 const SAVE_DELAY_MS = 500;
-
-/** Windows가 그리는 버튼의 색입니다. 상단바의 `surface`, 글자의 `text`, `text-muted` 토큰과 맞춥니다. */
-const buttonColors = {
-  light: { color: '#f8fafc', active: '#1e293b', inactive: '#94a3b8' },
-  dark: { color: '#1e293b', active: '#f1f5f9', inactive: '#64748b' },
-};
 
 /** 창은 하나만 만들고, 닫으면 숨깁니다. 앱을 끝낼 때만 실제로 닫힙니다. */
 export class MainWindow {
@@ -71,7 +65,7 @@ export class MainWindow {
 
   hide(): void {
     this.#save();
-    this.#window?.hide();
+    if (this.#window) this.#options.look.hideWindow(this.#window);
   }
 
   send(channel: string, value: unknown): void {
@@ -79,7 +73,7 @@ export class MainWindow {
   }
 
   #create(): BrowserWindow {
-    const { appName, url, assetsDir, stateFile, onClose } = this.#options;
+    const { appName, url, assetsDir, stateFile, look, onClose } = this.#options;
     const saved = loadWindowState(stateFile);
     const bounds = saved && fitToScreens(saved.bounds, workAreas());
     const window = new BrowserWindow({
@@ -88,10 +82,7 @@ export class MainWindow {
       minHeight: 520,
       show: false,
       title: appName,
-      icon: join(assetsDir, 'icon.ico'),
-      // 최소화, 최대화, 닫기는 Windows가 그려야 창 맞춤 메뉴가 나옵니다.
-      titleBarStyle: 'hidden',
-      titleBarOverlay: { ...this.#buttonColors(true), height: TITLE_BAR_HEIGHT },
+      ...look.windowOptions(assetsDir),
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#0F172A' : '#FFFFFF',
       webPreferences: {
         preload: join(import.meta.dirname, 'preload.cjs'),
@@ -128,14 +119,8 @@ export class MainWindow {
     return window;
   }
 
-  #buttonColors(isActive: boolean): { color: string; symbolColor: string } {
-    const { color, active, inactive } =
-      buttonColors[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'];
-    return { color, symbolColor: isActive ? active : inactive };
-  }
-
   #paintButtons(): void {
-    this.#window?.setTitleBarOverlay(this.#buttonColors(this.#window.isFocused()));
+    if (this.#window) this.#options.look.paintButtons(this.#window);
   }
 
   #saveSoon(): void {

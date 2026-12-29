@@ -1,5 +1,4 @@
-import { mkdirSync, realpathSync } from 'node:fs';
-import { homedir, hostname } from 'node:os';
+import { mkdirSync } from 'node:fs';
 import {
   ClaudeAuth,
   type ClaudeCli,
@@ -29,9 +28,9 @@ import {
 } from '@tethercat/core';
 import type { RoomEvent } from '@tethercat/protocol';
 import type { AppState } from '../shared/app-state.js';
-import { type Encryption, FileSecretStore } from './adapters/secrets-windows/file-secret-store.js';
+import { type Encryption, FileSecretStore } from './adapters/secrets/file-secret-store.js';
 import { FileBlobStore } from './adapters/file-blob-store.js';
-import { nodeFolderLookup } from './adapters/node-folder-lookup.js';
+import { createFolderLookup } from './adapters/folder-lookup.js';
 import { privateFolders } from './adapters/private-folders.js';
 import { backUp, openDatabase } from './adapters/store-sqlite/database.js';
 import { createSqliteRequestLedger } from './adapters/store-sqlite/sqlite-request-ledger.js';
@@ -44,6 +43,7 @@ import { DevChat } from './dev/dev-chat.js';
 import type { DiagnosticLog } from './diagnostic-log.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import type { DataPaths } from './paths.js';
+import type { Platform } from './platform/index.js';
 import { RelayService, type RelayServiceOptions } from './relay/relay-service.js';
 import { createAppActions } from './shell/app-actions.js';
 import type { DesktopShell } from './shell/desktop-shell.js';
@@ -54,6 +54,7 @@ export interface BootstrapOptions {
   /** 언어에 맞춘 앱 이름. 에이전트도 자신을 이 이름으로 부릅니다. */
   appName: string;
   version: string;
+  platform: Platform;
   /** 개발용 화면을 켭니다. 설치한 앱에서는 `false`여야 합니다. */
   devTools: boolean;
   paths: DataPaths;
@@ -79,6 +80,7 @@ export interface BootstrapOptions {
 export function bootstrap({
   appName,
   version,
+  platform,
   devTools,
   paths,
   log,
@@ -91,13 +93,14 @@ export function bootstrap({
   // DB를 열기 전에 바꿔야 합니다.
   if (finishRestore(paths)) log.write('backup.restored');
   for (const folder of [paths.claude, paths.scratch]) mkdirSync(folder, { recursive: true });
-  const pcName = hostname();
+  const { pathRules, messages } = platform;
+  const pcName = platform.computerName();
   const claudeRuntime = { executable: claudeExecutable, configDir: paths.claude };
   const db = openDatabase({ file: paths.database, backupDir: paths.backups });
   const store = createSqliteStore(db);
 
   const claude = new ClaudeAuth({
-    cli: overrides.claudeCli ?? createClaudeCli(claudeRuntime),
+    cli: overrides.claudeCli ?? createClaudeCli(claudeRuntime, platform.login),
     onChange: ({ account, login }) => {
       // 계정 정보는 남기지 않습니다.
       log.write('claude.state', {
@@ -108,11 +111,13 @@ export function bootstrap({
     },
   });
 
-  const workspaces = new WorkspaceService(store.workspaces, nodeFolderLookup, {
-    windows: realpathSync(process.env['SystemRoot'] ?? 'C:\\Windows'),
-    home: realpathSync(homedir()),
-    data: realpathSync(paths.root),
-  });
+  const folderLookup = createFolderLookup({ messages });
+  const workspaces = new WorkspaceService(
+    store.workspaces,
+    folderLookup,
+    platform.protectedFolders(paths.root),
+    pathRules,
+  );
 
   const secrets = new FileSecretStore(paths.secrets, encryption);
   const myInfo = new MyInfoService({
@@ -120,7 +125,7 @@ export function bootstrap({
     clock: systemClock,
     onError: (error) => log.writeError('my_info.failed', error),
   });
-  const blobs = new FileBlobStore(paths.blobs);
+  const blobs = new FileBlobStore(paths.blobs, pathRules);
   const folders = privateFolders(paths.rooms);
   const browser =
     overrides.browser ??
@@ -128,6 +133,7 @@ export function bootstrap({
       profileDir: paths.browser,
       downloadDir: paths.downloads,
       clock: systemClock,
+      pathRules,
       blockedSites: () => store.settings.get().blockedSites,
     });
   const connectors = new ConnectorService({
@@ -148,10 +154,12 @@ export function bootstrap({
       createClaudeRunner({
         assistantName: appName,
         ...claudeRuntime,
+        pathRules,
         scratchFolder: paths.scratch,
         onError: (error) => log.writeError('agent.failed', error),
       }),
     clock: systemClock,
+    pathRules,
     tools: [],
     roomTools: (room) => [
       createScheduleTool({
@@ -167,11 +175,12 @@ export function bootstrap({
     myInfo,
     connectors,
     blobs,
-    changes: new ChangeStore(paths.changes),
+    changes: new ChangeStore(paths.changes, pathRules),
     findFolder: (room) =>
       findRoomFolder(room, {
         workspaces: store.workspaces,
-        folders: nodeFolderLookup,
+        folders: folderLookup,
+        pathRules,
         createPrivateFolder: folders.create,
       }),
     deletePrivateFolder: folders.delete,
@@ -251,6 +260,7 @@ export function bootstrap({
 
   const relay = new RelayService({
     pcName,
+    encryptionUnavailable: messages.encryptionUnavailable,
     store,
     secrets,
     ledger: createSqliteRequestLedger(db),
@@ -274,6 +284,7 @@ export function bootstrap({
   });
 
   const updates = new UpdateService({
+    releaseFile: platform.releaseFile,
     version,
     dir: paths.updates,
     client: () => relay.updates,
@@ -286,7 +297,7 @@ export function bootstrap({
 
   const readState = async (): Promise<AppState> =>
     buildAppState({
-      app: { version, pcName, devTools },
+      app: { version, pcName, platform: platform.id, devTools },
       relay: relay.state,
       devices: relay.devices.list(),
       pairing: relay.pairing.state,
@@ -315,7 +326,12 @@ export function bootstrap({
     snapshots.changed();
   };
 
-  const actions = createAppActions({ rooms, settings: store.settings, shell });
+  const actions = createAppActions({
+    rooms,
+    settings: store.settings,
+    shell,
+    closeOnlyHides: platform.closeOnlyHides,
+  });
   const backup = new BackupService({
     db,
     store,

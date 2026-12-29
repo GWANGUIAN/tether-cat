@@ -29,7 +29,11 @@ const electronPath: unknown = createRequire(import.meta.url)('electron');
 assert(typeof electronPath === 'string');
 const executablePath = electronPath;
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-check-')));
+const isMac = process.platform === 'darwin';
+// 맥에서는 임시 폴더도 작업 폴더로 쓸 수 없어 저장소 안에 만듭니다.
+const parent = isMac ? join(appDir, 'release') : tmpdir();
+mkdirSync(parent, { recursive: true });
+const root = realpathSync(mkdtempSync(join(parent, 'tethercat-check-')));
 const dataDir = join(root, 'data');
 const screenshots = join(appDir, 'release', 'screenshots');
 mkdirSync(screenshots, { recursive: true });
@@ -61,7 +65,8 @@ function stopTree(child: ChildProcess): void {
 async function launch(folder = dataDir): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await _electron.launch({
     executablePath,
-    args: [appDir],
+    // 시험할 때마다 이 맥의 키체인에 항목을 만들지 않습니다.
+    args: [appDir, ...(isMac ? ['--use-mock-keychain'] : [])],
     // 앱이 정한 테마를 Playwright가 덮어쓰지 않게 합니다.
     colorScheme: null,
     env: {
@@ -208,6 +213,112 @@ const shownDialogs = (app: ElectronApplication): Promise<unknown> =>
 const closeWindow = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
 
+/** 맥의 상단바, 메뉴, 창을 닫는 방식을 확인합니다. */
+async function checkMacWindow(app: ElectronApplication, page: Page): Promise<void> {
+  const bar: unknown = await page.evaluate(`(() => {
+    const area = navigator.windowControlsOverlay.getTitlebarAreaRect();
+    const { height } = document.querySelector('header').getBoundingClientRect();
+    const logo = document.querySelector('header img').getBoundingClientRect();
+    return {
+      visible: navigator.windowControlsOverlay.visible,
+      sameHeight: Math.abs(area.height - height) <= 1,
+      leavesRoomForButtons: area.x > 50 && logo.left >= area.x,
+      hasTrayButton: document.querySelector('[aria-label="트레이로 내리기"]') !== null,
+      page: document.documentElement.scrollHeight <= innerHeight,
+    };
+  })()`);
+  assert.deepEqual(bar, {
+    visible: true,
+    sameHeight: true,
+    leavesRoomForButtons: true,
+    hasTrayButton: false,
+    page: true,
+  });
+
+  const menu = await app.evaluate(({ app: electronApp, Menu }) => ({
+    items: (Menu.getApplicationMenu()?.items ?? []).flatMap(({ submenu }) =>
+      (submenu?.items ?? []).map(({ role, accelerator }) => [role, accelerator] as const),
+    ),
+    hasDockIcon: electronApp.dock?.isVisible(),
+  }));
+  const roles = menu.items.map(([role]) => role?.toLowerCase());
+  for (const role of ['undo', 'cut', 'copy', 'paste', 'selectall', 'close', 'minimize', 'hide']) {
+    assert(roles.includes(role), role);
+  }
+  const keys = menu.items.map(([, accelerator]) => accelerator);
+  assert(keys.includes('Cmd+Q') && keys.includes('Cmd+,'));
+  assert.equal(menu.hasDockIcon, true);
+
+  /** 메뉴의 항목을 누릅니다. 단축키를 누른 것과 같습니다. */
+  const press = (find: string) =>
+    app.evaluate(({ Menu }, wanted) => {
+      const items = Menu.getApplicationMenu()?.items.flatMap(({ submenu }) => submenu?.items ?? []);
+      items?.find(({ role, accelerator }) => role === wanted || accelerator === wanted)?.click();
+    }, find);
+  await press('Cmd+,');
+  await page.getByLabel('화면 테마').waitFor();
+  await page.getByText('⌘Q', { exact: false }).waitFor();
+  await shot(page, '3-mac-settings');
+  await page.getByRole('button', { name: '상태', exact: true }).click();
+
+  await answerDialogs(app, 0);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+  await page.waitForTimeout(300);
+  assert.equal((await windowOf(app)).visible, false);
+  assert.deepEqual(await shownDialogs(app), []);
+  await app.evaluate(({ app: electronApp }) => void electronApp.emit('activate'));
+  assert.equal((await windowOf(app)).visible, true);
+  step('맥의 창 버튼 자리, 메뉴, 단축키가 있고, 창을 닫아도 계속 실행되며 Dock으로 다시 엽니다');
+}
+
+const isRunning = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** 프로세스와 그 자손의 번호입니다. */
+function processTree(pid: number): number[] {
+  const { stdout } = spawnSync('/usr/bin/pgrep', ['-P', String(pid)], { encoding: 'utf8' });
+  return [pid, ...stdout.split('\n').filter(Boolean).map(Number).flatMap(processTree)];
+}
+
+const commandOf = (pid: number) =>
+  spawnSync('/bin/ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout;
+
+/** 앱을 강제로 끝내도 로그인하던 Claude가 남지 않는지 봅니다. */
+async function checkForcedQuit(): Promise<void> {
+  const { app, page } = await launch(join(root, 'killed'));
+  current = app;
+  await page.getByLabel('등록 키').waitFor();
+  await page.evaluate(`window.tethercat.loginClaude({ mode: 'browser' })`);
+  const main = app.process();
+  assert(main.pid !== undefined);
+  let tree: number[] = [];
+  for (let attempt = 0; attempt < 50; attempt++) {
+    tree = processTree(main.pid);
+    if (tree.some((pid) => /claude auth login/.test(commandOf(pid)))) break;
+    await page.waitForTimeout(100);
+  }
+  assert(
+    tree.some((pid) => /claude auth login/.test(commandOf(pid))),
+    '로그인하는 Claude를 찾지 못했습니다.',
+  );
+  main.kill('SIGKILL');
+  current = undefined;
+  let left = tree;
+  for (let attempt = 0; attempt < 50 && left.length > 0; attempt++) {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    left = left.filter(isRunning);
+  }
+  assert.deepEqual(left.map(commandOf), []);
+  step('앱을 강제로 끝내도 Claude와 다른 프로세스가 남지 않습니다');
+}
+
 /** 상단바의 자리와 버튼, 창 위치 기억을 확인합니다. */
 async function checkTitleBar(app: ElectronApplication, page: Page): Promise<void> {
   const bar: unknown = await page.evaluate(`(() => {
@@ -279,6 +390,26 @@ const watchSleep = (app: ElectronApplication) =>
   });
 const sleepChanges = (app: ElectronApplication): Promise<unknown> =>
   app.evaluate((): unknown => Reflect.get(globalThis, 'sleepChanges'));
+
+/** 창을 닫을 때 고른 것을 기억하는지 봅니다. */
+async function checkCloseChoice(app: ElectronApplication, page: Page): Promise<void> {
+  await answerDialogs(app, 2);
+  await closeWindow(app);
+  await page.waitForTimeout(300);
+  assert.equal((await windowOf(app)).visible, true);
+  await answerDialogs(app, 0);
+  await closeWindow(app);
+  await page.waitForTimeout(300);
+  assert.equal((await windowOf(app)).visible, false);
+  assert.match(JSON.stringify(await shownDialogs(app)), /완전히 종료/);
+  await app.evaluate(({ app: electronApp }) => void electronApp.emit('second-instance'));
+  await answerDialogs(app, 2);
+  await closeWindow(app);
+  await page.waitForTimeout(300);
+  assert.equal((await windowOf(app)).visible, false);
+  assert.deepEqual(await shownDialogs(app), []);
+  step('창을 닫을 때 처음 한 번 묻고, 고른 대로 트레이에서 계속 동작합니다');
+}
 
 const BACKUP_PASSWORD = 'check-app-backup';
 
@@ -409,7 +540,8 @@ try {
   await shot(page, '3-status');
   step('다시 켜면 저장된 기기 키로 연결합니다');
 
-  await checkTitleBar(app, page);
+  if (isMac) await checkMacWindow(app, page);
+  else await checkTitleBar(app, page);
   await checkChrome(app);
 
   stopTree(relay);
@@ -432,9 +564,9 @@ try {
   await pick(folder);
   await page.getByRole('button', { name: '폴더 추가' }).click();
   await text(page, folder);
-  await pick('C:\\Windows');
+  await pick(isMac ? '/Library' : 'C:\\Windows');
   await page.getByRole('button', { name: '폴더 추가' }).click();
-  await text(page, 'Windows 폴더는 추가할 수 없습니다.');
+  await text(page, '운영체제와 프로그램이 쓰는 폴더는 추가할 수 없습니다.');
   await shot(page, '4-workspaces');
   await page.getByRole('button', { name: '세금 문서 메뉴' }).click();
   await page.getByRole('menuitem', { name: '이름과 권한 바꾸기' }).click();
@@ -538,24 +670,11 @@ try {
   assert.equal(exitCode, 0);
   step('다시 켜도 폴더와 설정이 남아 있고, 앱은 하나만 실행됩니다');
 
-  await answerDialogs(app, 2);
-  await closeWindow(app);
-  await page.waitForTimeout(300);
-  assert.equal((await windowOf(app)).visible, true);
-  await answerDialogs(app, 0);
-  await closeWindow(app);
-  await page.waitForTimeout(300);
-  assert.equal((await windowOf(app)).visible, false);
-  assert.match(JSON.stringify(await shownDialogs(app)), /완전히 종료/);
-  await app.evaluate(({ app: electronApp }) => void electronApp.emit('second-instance'));
-  await answerDialogs(app, 2);
-  await closeWindow(app);
-  await page.waitForTimeout(300);
-  assert.equal((await windowOf(app)).visible, false);
-  assert.deepEqual(await shownDialogs(app), []);
-  step('창을 닫을 때 처음 한 번 묻고, 고른 대로 트레이에서 계속 동작합니다');
+  // 맥에서는 묻지 않습니다. `checkMacWindow`에서 확인했습니다.
+  if (!isMac) await checkCloseChoice(app, page);
   await app.close();
   current = undefined;
+  if (isMac) await checkForcedQuit();
   await checkRestore(backupFile, '안녕하세요');
 
   const log = readFileSync(join(dataDir, 'logs', 'desktop.log'), 'utf8');

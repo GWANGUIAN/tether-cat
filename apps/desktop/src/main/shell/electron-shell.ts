@@ -10,15 +10,16 @@ import {
   shell,
 } from 'electron';
 import type { DesktopShell } from './desktop-shell.js';
+import type { DesktopLook } from '../platform/desktop-look.js';
 import type { MainWindow } from './main-window.js';
-
-/** Windows가 로그인할 때 켰다는 표시입니다. 창을 띄우지 않고 트레이에만 둡니다. */
-export const HIDDEN_FLAG = '--hidden';
 
 const backupFilters = [{ name: '테더캣 백업', extensions: ['tcbackup'] }];
 
-export function createElectronShell(appName: string, mainWindow: MainWindow): DesktopShell {
-  const loginItem = { args: [HIDDEN_FLAG] };
+export function createElectronShell(
+  appName: string,
+  mainWindow: MainWindow,
+  look: DesktopLook,
+): DesktopShell {
   let keepAwakeId: number | undefined;
   /** 창이 보이면 그 위에, 트레이에만 있으면 따로 띄웁니다. */
   const ask = async (options: MessageBoxOptions): Promise<number> => {
@@ -34,6 +35,8 @@ export function createElectronShell(appName: string, mainWindow: MainWindow): De
     pickFolder: async () => {
       const options = {
         title: `${appName}에 추가할 폴더 선택`,
+        // 맥의 선택 창은 제목 대신 이 글을 보입니다.
+        message: `${appName}에 추가할 폴더 선택`,
         buttonLabel: '이 폴더 추가',
         properties: ['openDirectory' as const],
       };
@@ -67,6 +70,7 @@ export function createElectronShell(appName: string, mainWindow: MainWindow): De
       const error = await shell.openPath(path);
       if (error) throw new Error('openPath failed');
     },
+    openFolderPermissions: () => look.openFolderPermissions(),
     openUrl: async (url) => {
       // 다른 프로그램을 실행하는 주소를 열지 않습니다.
       if (!/^https?:$/.test(new URL(url).protocol)) throw new Error('unexpected url');
@@ -76,9 +80,9 @@ export function createElectronShell(appName: string, mainWindow: MainWindow): De
       nativeTheme.themeSource = theme;
     },
     // 개발 실행에서 등록하면 앱이 아니라 빈 Electron이 켜집니다.
-    launchAtLogin: () => (app.isPackaged ? app.getLoginItemSettings(loginItem).openAtLogin : null),
+    launchAtLogin: () => (app.isPackaged ? look.launchAtLogin() : null),
     setLaunchAtLogin: (enabled) => {
-      if (app.isPackaged) app.setLoginItemSettings({ ...loginItem, openAtLogin: enabled });
+      if (app.isPackaged) look.setLaunchAtLogin(enabled);
     },
     confirm: async ({ title, detail, actionLabel }) => {
       const buttons = [actionLabel, '취소'];
@@ -113,7 +117,7 @@ export function createElectronShell(appName: string, mainWindow: MainWindow): De
     quit: () => app.quit(),
     restart: () => {
       // 트레이에서만 켜진 채로 다시 시작해도 창이 떠야 다시 켜진 것을 알 수 있습니다.
-      app.relaunch({ args: process.argv.slice(1).filter((arg) => arg !== HIDDEN_FLAG) });
+      app.relaunch({ args: look.relaunchArgs() });
       app.quit();
     },
     installUpdate: (installer) => {

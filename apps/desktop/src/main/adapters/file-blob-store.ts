@@ -10,8 +10,8 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { join, resolve, win32 } from 'node:path';
-import { type BlobStore, FileAccess } from '@tethercat/core';
+import { join, resolve } from 'node:path';
+import { type BlobStore, FileAccess, type PathRules } from '@tethercat/core';
 import {
   AppErrorException,
   createAppError,
@@ -30,20 +30,23 @@ const UPLOAD_LIFETIME_MS = 7 * 24 * 60 * 60_000;
  */
 export class FileBlobStore implements BlobStore {
   readonly #root: string;
+  readonly #rules: PathRules;
   /** 같은 파일의 조각은 한 번에 하나씩 씁니다. */
   readonly #writing = new Map<string, Promise<unknown>>();
 
-  constructor(root: string) {
+  constructor(root: string, rules: PathRules) {
     this.#root = root;
+    this.#rules = rules;
   }
 
   async addFile(folder: string, path: string): Promise<FileRef> {
-    const files = new FileAccess(folder);
+    const files = new FileAccess(folder, this.#rules);
     // 권한이 없거나 링크가 꼬여 확인할 수 없는 경로도 거부합니다.
     if (!(await files.allowsPath(path).catch(() => false))) {
       throw failure('PATH_NOT_ALLOWED', '작업 폴더 밖의 파일은 보낼 수 없습니다.');
     }
-    const name = win32.basename(path);
+    // macOS는 한글 이름을 자모로 나눠 저장하기도 합니다.
+    const name = this.#rules.path.basename(path).normalize('NFC');
     const data = await readWhole(await realPathOf(resolve(folder, path), name), name);
     const blobId = await this.#save(data);
     return { name, blobId, size: data.length, mime: mimeOf(name) };

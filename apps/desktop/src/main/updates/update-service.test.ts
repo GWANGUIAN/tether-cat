@@ -26,7 +26,7 @@ afterEach(() => {
   rmSync(join(dir, '..'), { recursive: true, force: true });
 });
 
-function setUp(version = '1.1.0') {
+function setUp(version = '1.1.0', { isSupported = true } = {}) {
   const file = {
     name: 'TetherCat-Setup.exe',
     size: installer.length,
@@ -45,6 +45,7 @@ function setUp(version = '1.1.0') {
   const calls: string[] = [];
   const readRelease = vi.fn<() => Promise<Release | undefined>>(async () => release);
   const updates = new UpdateService({
+    releaseFile: isSupported ? 'windows' : undefined,
     version: '1.0.0',
     dir,
     client: () => ({
@@ -69,6 +70,16 @@ describe('PC 업데이트', () => {
     expect(updates.state.status).toBe('ready');
     await updates.install();
     expect(calls).toEqual(['backup', installer.toString()]);
+  });
+
+  it('설치 파일이 없는 운영체제에서는 다른 운영체제의 파일을 받지 않습니다', async () => {
+    const { updates, calls, readRelease } = setUp('1.1.0', { isSupported: false });
+    await updates.check();
+    await updates.download();
+    await updates.install();
+    expect(updates.state).toEqual({ status: 'unsupported' });
+    expect(readRelease).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
   });
 
   it.each(['1.0.0', '0.9.9'])('%s처럼 같거나 이전 버전이면 받지 않습니다', async (version) => {

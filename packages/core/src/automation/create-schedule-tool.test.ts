@@ -10,6 +10,7 @@ import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { createScheduleTool } from './create-schedule-tool.js';
 import { ScheduleService } from './schedule-service.js';
+import { hostPathRules } from '../testing/host-path-rules.js';
 
 const daily = {
   name: '아침 일정',
@@ -24,6 +25,7 @@ async function ask(input: unknown, permissionMode: 'read_only' | 'ask' | 'auto_e
   const clock = new FakeClock(Date.parse('2027-01-03T22:00:00Z'));
   const results: string[] = [];
   const rooms: RoomService = new RoomService({
+    pathRules: hostPathRules,
     rooms: store.rooms,
     settings: store.settings,
     runner: new FakeAgentRunner({
@@ -46,7 +48,7 @@ async function ask(input: unknown, permissionMode: 'read_only' | 'ask' | 'auto_e
       }),
     ],
     blobs: new MemoryBlobStore(),
-    changes: new ChangeStore(join(tmpdir(), 'tethercat-changes')),
+    changes: new ChangeStore(join(tmpdir(), 'tethercat-changes'), hostPathRules),
     findFolder: async () => 'C:\\work',
     deletePrivateFolder: async () => {},
     onForked: () => {},

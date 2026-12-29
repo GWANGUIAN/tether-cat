@@ -1,6 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron';
 import type { AppState, PageId } from '../../shared/app-state.js';
 import { connectionSummary } from '../../shared/connection-summary.js';
+import { platformWords } from '../../shared/platform-words.js';
 
 /** 메뉴에서 고를 수 있는 일입니다. 확인이 필요한 일은 `AppActions`가 묻습니다. */
 export interface TrayActions {
@@ -77,7 +78,7 @@ export function buildTrayMenu(
       click: () => actions.reconnect(),
     },
     {
-      label: 'Windows 시작 시 실행',
+      label: platformWords[state.app.platform].launchAtLogin,
       type: 'checkbox',
       checked: settings.launchAtLogin === true,
       // 개발 실행은 등록할 수 없습니다.
@@ -90,7 +91,7 @@ export function buildTrayMenu(
     info(`버전 ${state.app.version}`),
     {
       label: hasUpdate ? '새 버전 설치' : '업데이트 확인',
-      enabled: isReady,
+      enabled: isReady && state.update.status !== 'unsupported',
       click: () => (hasUpdate ? actions.open('settings') : actions.checkForUpdate()),
     },
     // 개발 실행은 앱이 꺼지면 화면 서버도 끝나 다시 켤 수 없습니다.
@@ -110,5 +111,5 @@ function describeWork({ running, queued, approvals }: AppState['work']): string 
   ].join(' · ');
 }
 
-/** Windows 메뉴는 `&` 다음 글자를 단축키로 바꿉니다. */
+/** 메뉴는 `&` 다음 글자를 단축키로 바꿉니다. */
 const escapeLabel = (text: string) => text.replaceAll('&', '&&');

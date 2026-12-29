@@ -15,7 +15,8 @@ const dotClass: Record<ConnectionSummary['level'], string> = {
 
 /**
  * 끌어서 옮기기, 두 번 눌러 최대화, 오른쪽 클릭 메뉴는 `app-region: drag`가, 최소화, 최대화, 닫기는
- * Windows가 오른쪽 끝에 그리는 버튼이 맡습니다. 그 자리를 뺀 폭이 `titlebar-area-width`입니다.
+ * 운영체제가 그리는 버튼이 맡습니다. 버튼은 Windows에서는 오른쪽, macOS에서는 왼쪽에 있으며, 그 자리를
+ * 뺀 영역이 `titlebar-area-x`와 `titlebar-area-width`입니다.
  */
 export function TitleBar({ state }: { state: AppState | undefined }) {
   const isFocused = useWindowFocus();
@@ -25,7 +26,7 @@ export function TitleBar({ state }: { state: AppState | undefined }) {
     <header className="h-(--titlebar-height) shrink-0 bg-surface select-none [app-region:drag]">
       <div
         className={cn(
-          'flex h-full w-[env(titlebar-area-width,100%)] items-center gap-2 pl-3 transition-colors',
+          'ml-[env(titlebar-area-x,0px)] flex h-full w-[env(titlebar-area-width,100%)] items-center gap-2 pl-3 transition-colors',
           isFocused ? 'text-text' : 'text-text-muted',
         )}
       >
@@ -44,20 +45,23 @@ export function TitleBar({ state }: { state: AppState | undefined }) {
             <span className="truncate">{connection.text}</span>
           </span>
         )}
-        <Tooltip content="트레이로 내리기" side="bottom">
-          {/* 옆에 Windows가 그리는 버튼과 크기를 맞춥니다. 대화상자가 떠 있어도 누를 수 있습니다. */}
-          <button
-            type="button"
-            aria-label="트레이로 내리기"
-            onClick={hide.run}
-            className={cn(
-              'focus-ring pointer-events-auto ml-auto grid h-full w-11.5 shrink-0 place-items-center',
-              '-outline-offset-2 transition-colors [app-region:no-drag] hover:bg-surface-strong hover:text-text',
-            )}
-          >
-            <TrayArrowDownIcon aria-hidden className="size-4" />
-          </button>
-        </Tooltip>
+        {/* 맥에서는 창을 닫으면 메뉴 막대로 내려가므로 버튼이 따로 없습니다. */}
+        {state?.app.platform === 'windows' && (
+          <Tooltip content="트레이로 내리기" side="bottom">
+            {/* 옆에 Windows가 그리는 버튼과 크기를 맞춥니다. 대화상자가 떠 있어도 누를 수 있습니다. */}
+            <button
+              type="button"
+              aria-label="트레이로 내리기"
+              onClick={hide.run}
+              className={cn(
+                'focus-ring pointer-events-auto ml-auto grid h-full w-11.5 shrink-0 place-items-center',
+                '-outline-offset-2 transition-colors [app-region:no-drag] hover:bg-surface-strong hover:text-text',
+              )}
+            >
+              <TrayArrowDownIcon aria-hidden className="size-4" />
+            </button>
+          </Tooltip>
+        )}
       </div>
     </header>
   );

@@ -1,19 +1,20 @@
-import { join } from 'node:path';
-import { Menu, type NativeImage, nativeImage, Tray } from 'electron';
+import { Menu, type NativeImage, Tray } from 'electron';
 import type { AppState } from '../../shared/app-state.js';
 import { connectionSummary } from '../../shared/connection-summary.js';
+import type { DesktopLook } from '../platform/desktop-look.js';
 import { buildTrayMenu, type TrayActions, type TrayStatus, trayStatus } from './tray-menu.js';
 
 export interface TrayOptions {
   appName: string;
   assetsDir: string;
+  look: DesktopLook;
   actions: TrayActions;
 }
 
-export function createTray({ appName, assetsDir, actions }: TrayOptions) {
+export function createTray({ appName, assetsDir, look, actions }: TrayOptions) {
   const images = new Map<TrayStatus, NativeImage>();
   const imageOf = (status: TrayStatus) => {
-    const image = images.get(status) ?? loadImage(assetsDir, status);
+    const image = images.get(status) ?? look.trayImage(assetsDir, status);
     images.set(status, image);
     return image;
   };
@@ -36,7 +37,7 @@ export function createTray({ appName, assetsDir, actions }: TrayOptions) {
   };
   tray.setToolTip(appName);
   showMenu();
-  tray.on('click', () => actions.open());
+  if (look.opensOnTrayClick) tray.on('click', () => actions.open());
 
   return {
     update: (state: AppState) => {
@@ -49,21 +50,4 @@ export function createTray({ appName, assetsDir, actions }: TrayOptions) {
       showMenu(state);
     },
   };
-}
-
-function loadImage(assetsDir: string, status: TrayStatus): NativeImage {
-  const image = nativeImage.createEmpty();
-  // 화면 배율마다 맞는 크기를 넣어 흐려지지 않게 합니다.
-  for (const [size, scaleFactor] of [
-    [16, 1],
-    [20, 1.25],
-    [24, 1.5],
-    [32, 2],
-    [48, 3],
-  ] as const) {
-    const file = join(assetsDir, `${status}-${String(size)}.png`);
-    const dataURL = nativeImage.createFromPath(file).toDataURL();
-    image.addRepresentation({ scaleFactor, width: size, height: size, dataURL });
-  }
-  return image;
 }

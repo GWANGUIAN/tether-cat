@@ -85,7 +85,7 @@ export function SettingsPage({
           </AlertDialogTrigger>
           <AlertDialogContent
             title="연결을 지울까요?"
-            description="이 폰에 저장된 대화와 아직 보내지 못한 메시지가 지워집니다. PC의 대화는 그대로 남습니다."
+            description={`이 폰에 저장된 대화와 아직 보내지 못한 메시지가 지워집니다. ‘${pcName}’의 대화는 그대로 남지만, 다시 연결할 때까지 이 폰에서 보거나 승인할 수 없습니다. 폰은 PC 한 대와만 연결되므로, 다른 PC와 연결하면 그 PC의 대화만 보입니다.`}
             cancelLabel="취소"
             actionLabel="지우기"
             tone="danger"

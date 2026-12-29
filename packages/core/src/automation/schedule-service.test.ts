@@ -12,6 +12,7 @@ import { FakeClock } from '../testing/fake-clock.js';
 import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { MAX_FAILURES, MAX_RUNS_PER_DAY, ScheduleService } from './schedule-service.js';
+import { hostPathRules } from '../testing/host-path-rules.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -61,13 +62,14 @@ function setUp({
     const clock = new FakeClock(at);
     const runner = new FakeAgentRunner({ script, clock });
     const rooms: RoomService = new RoomService({
+      pathRules: hostPathRules,
       rooms: store.rooms,
       settings: store.settings,
       runner,
       clock,
       tools: [sendMail],
       blobs: new MemoryBlobStore(),
-      changes: new ChangeStore(join(tmpdir(), 'tethercat-changes')),
+      changes: new ChangeStore(join(tmpdir(), 'tethercat-changes'), hostPathRules),
       findFolder: async () => 'C:\\work',
       deletePrivateFolder: async () => {},
       onForked: () => {},

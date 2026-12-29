@@ -31,7 +31,7 @@ const toneByStatus: Record<TileStatus, Tone> = {
 };
 
 export function StatusPage({ state }: { state: AppState }) {
-  const relay = relaySummary(state.relay);
+  const relay = relaySummary(state);
   const claude = claudeSummary(state.claude);
   const isReady = relay.status === 'connected' && claude.status === 'connected';
   const needsLogin = state.claude.account.status !== 'signed_in';
@@ -80,7 +80,7 @@ export function StatusPage({ state }: { state: AppState }) {
           action={null}
         />
       </List>
-      {needsLogin && <ClaudeLogin claude={state.claude} />}
+      {needsLogin && <ClaudeLogin claude={state.claude} app={state.app} />}
     </>
   );
 }
@@ -138,10 +138,10 @@ function StatusRow({
 function RelayAction({ relay }: { relay: AppState['relay'] }) {
   const [open, setOpen] = useState(false);
   const reconnect = useAction(() => unwrap(desktop.reconnectRelay()));
-  if (relay.status === 'disconnected') {
+  if (relay.status === 'disconnected' || relay.status === 'secrets_unavailable') {
     return (
       <Button variant="secondary" size="sm" loading={reconnect.pending} onClick={reconnect.run}>
-        지금 다시 연결
+        {relay.status === 'disconnected' ? '지금 다시 연결' : '다시 시도'}
       </Button>
     );
   }

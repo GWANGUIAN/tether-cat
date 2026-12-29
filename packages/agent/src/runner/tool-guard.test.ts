@@ -30,6 +30,7 @@ import { type FakeReply, startFakeClaude } from '../testing/fake-claude.js';
 import { createClaudeRunner } from './claude-runner.js';
 import { HostedConnections } from './hosted-connectors.js';
 import { ToolGuard } from './tool-guard.js';
+import { hostPathRules } from '@tethercat/core/testing';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-guard-')));
 beforeAll(() => void vi.stubEnv('CLAUDE_CONFIG_DIR', undefined));
@@ -89,13 +90,14 @@ async function start(
   const events: AgentEvent[] = [];
   const errors: unknown[] = [];
   const runner = createClaudeRunner({
+    pathRules: hostPathRules,
     assistantName: '테더캣',
     executable: claude.executable,
     configDir: join(base, 'claude'),
     scratchFolder: base,
     onError: (error) => errors.push(error),
   });
-  const changes = new ChangeStore(join(base, 'changes')).open(randomUUID(), folder);
+  const changes = new ChangeStore(join(base, 'changes'), hostPathRules).open(randomUUID(), folder);
   const { asked, authorize } = createAuthorize(mode, answer);
   const run = runner.start({
     inputs: [{ id: 'a', text: prompt }],
@@ -211,7 +213,9 @@ describe.concurrent('실제 실행 파일의 도구 호출', { timeout: 90_000 }
       `${secret} `,
       join(place.folder, '..', 'outside', 'secret.txt'),
       join(place.folder, 'link', 'secret.txt'),
-      ...(isWindows ? [`${secret}::$DATA`, `\\\\?\\${secret}`, secret.toUpperCase()] : []),
+      ...(isWindows
+        ? [`${secret}::$DATA`, `\\\\?\\${secret}`, secret.toUpperCase()]
+        : [`/.nofollow${secret}`]),
     ];
     const { finished, asked, claude } = await start(
       [
@@ -233,6 +237,33 @@ describe.concurrent('실제 실행 파일의 도구 호출', { timeout: 90_000 }
     expect(claude.received()).not.toContain('TOP-SECRET');
     expect(existsSync(join(place.outside, 'x.txt'))).toBe(false);
     expect(existsSync(join(place.outside, 'y.txt'))).toBe(false);
+  });
+
+  it('한글 이름, 화면 캡처 이름, 없는 곳을 가리키는 링크로도 밖을 열 수 없습니다', async () => {
+    const place = createFolder();
+    const { folder, outside } = place;
+    const secret = join(outside, 'secret.txt');
+    const korean = '한글 링크'.normalize('NFD');
+    symlinkSync(outside, join(folder, korean), 'junction');
+    symlinkSync(join(outside, 'planted'), join(folder, 'planted'), 'junction');
+    // SDK는 화면 캡처 파일이 없으면 macOS가 쓰는 특수 공백을 넣은 이름으로 다시 찾습니다.
+    if (!isWindows) symlinkSync(secret, join(folder, 'Shot 10.00\u202fAM.png'));
+    const { finished, claude } = await start(
+      [
+        [
+          read(join(folder, korean, 'secret.txt')),
+          read(join(folder, korean.normalize('NFC'), 'secret.txt')),
+          read(join(folder, 'Shot 10.00 AM.png')),
+        ],
+        [{ tool: 'Write', input: { file_path: join(folder, 'planted'), content: 'x' } }],
+      ],
+      { mode: 'auto_edit', answer: () => allowed },
+      place,
+    );
+    expect(await finished).toEqual({ status: 'done' });
+    expect(claude.requests).toHaveLength(3);
+    expect(claude.received()).not.toContain('TOP-SECRET');
+    expect(existsSync(join(outside, 'planted'))).toBe(false);
   });
 
   it('승인을 기다리는 동안 파일이 바뀌면 실행하지 않습니다', async () => {
@@ -363,12 +394,13 @@ function createGuard(
   const refused: string[] = [];
   const breaches: string[] = [];
   const guard = new ToolGuard({
+    pathRules: hostPathRules,
     request: {
       folder,
       tools: [],
       connectors: { hosted, unavailable: [] },
       authorize: customAuthorize ?? authorize,
-      changes: new ChangeStore(join(base, 'changes')).open(randomUUID(), folder),
+      changes: new ChangeStore(join(base, 'changes'), hostPathRules).open(randomUUID(), folder),
     },
     runSignal: new AbortController().signal,
     lastText: () => undefined,

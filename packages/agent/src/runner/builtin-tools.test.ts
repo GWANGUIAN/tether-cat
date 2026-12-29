@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { FileAccess } from '@tethercat/core';
 import { afterAll, expect, it } from 'vitest';
 import { findBuiltinTool } from './builtin-tools.js';
+import { hostPathRules } from '@tethercat/core/testing';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-tools-')));
 const inside = join(root, 'docs');
@@ -20,7 +21,7 @@ for (const folder of [inside, outside]) mkdirSync(folder);
 symlinkSync(outside, join(inside, 'link'), 'junction');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const files = new FileAccess(inside);
+const files = new FileAccess(inside, hostPathRules);
 const context = { files, cwd: inside };
 const allows = async (name: string, input: unknown) =>
   !(await findBuiltinTool(name)?.inspect(input, context))?.isOutsideFolder;

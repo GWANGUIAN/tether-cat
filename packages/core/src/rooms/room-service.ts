@@ -22,6 +22,7 @@ import type { BrowserPort } from '../ports/browser.js';
 import type { ConnectorPort } from '../ports/connectors.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { Clock } from '../ports/clock.js';
+import type { PathRules } from '../workspaces/path-rules.js';
 import type { Room, RoomStore, SettingsStore } from '../ports/store.js';
 import { BrowserWatch } from '../browser/browser-watch.js';
 import {
@@ -47,6 +48,7 @@ export interface RoomServiceOptions {
   settings: SettingsStore;
   runner: AgentRunner;
   clock: Clock;
+  pathRules: PathRules;
   tools: readonly AgentTool[];
   roomTools?: ActiveRunDeps['roomTools'];
   /** 결과로 보여 줄 파일을 보관합니다. */
@@ -149,7 +151,7 @@ export class RoomService {
       this.#trackPending(event);
       options.onEvent(event);
     });
-    this.#attachments = new Attachments(options.blobs);
+    this.#attachments = new Attachments(options.blobs, options.pathRules);
     this.watch = new BrowserWatch({
       clock: options.clock,
       capture: async (roomId) => {

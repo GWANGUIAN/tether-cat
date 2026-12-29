@@ -53,6 +53,8 @@ export const ipcContract = {
   refreshClaude: { input: none, output: none },
   /** 폴더 선택 창은 main이 엽니다. renderer가 경로를 정하지 못하게 하려는 것입니다. */
   addWorkspace: { input: none, output: z.object({ added: z.boolean() }) },
+  /** 운영체제 설정에서 폴더 접근을 허용하는 화면을 엽니다. */
+  openFolderPermissions: { input: none, output: none },
   updateWorkspace: {
     input: z.strictObject({
       id: uuidSchema,
@@ -100,7 +102,7 @@ export const ipcContract = {
     }),
     output: none,
   },
-  /** 상단바의 나머지 버튼은 Windows가 그리고 처리합니다. */
+  /** 상단바의 나머지 버튼은 운영체제가 그리고 처리합니다. */
   hideToTray: { input: none, output: none },
   finishOnboardingStep: {
     input: z.strictObject({ step: z.enum(['workspace', 'phone']) }),

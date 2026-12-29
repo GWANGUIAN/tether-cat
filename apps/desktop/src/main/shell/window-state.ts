@@ -27,7 +27,8 @@ export function saveWindowState(file: string, state: WindowState): void {
 
 /** 끌어서 옮길 수 있으려면 상단바가 이만큼은 보여야 합니다. */
 const MIN_VISIBLE_WIDTH = 120;
-const TITLE_BAR_HEIGHT = 40;
+/** renderer의 상단바 높이와 같습니다(`app.css`의 `--titlebar-height`). */
+export const TITLE_BAR_HEIGHT = 40;
 
 /**
  * 모니터가 빠졌거나 해상도가 바뀌어 상단바를 잡을 수 없으면 가장 가까운 화면 안으로 옮깁니다.

@@ -16,6 +16,7 @@ import { MemoryBlobStore } from '../testing/memory-blob-store.js';
 import { MemorySecretStore } from '../testing/memory-secret-store.js';
 import { createMemoryStore } from '../testing/memory-store.js';
 import { createPhoneRequests, type ExecutablePhoneRequest } from './phone-requests.js';
+import { hostPathRules } from '../testing/host-path-rules.js';
 
 /** 파일을 바꾸지 않는 시험에서는 만들지 않습니다. */
 const changesRoot = join(tmpdir(), 'tethercat-changes');
@@ -37,13 +38,14 @@ function setUp(script: FakeScript = echoScript) {
   const clock = new FakeClock();
   const blobs = new MemoryBlobStore();
   const rooms = new RoomService({
+    pathRules: hostPathRules,
     rooms: store.rooms,
     settings: store.settings,
     runner: new FakeAgentRunner({ script, clock }),
     clock,
     tools: [deleteFile],
     blobs,
-    changes: new ChangeStore(changesRoot),
+    changes: new ChangeStore(changesRoot, hostPathRules),
     findFolder: async () => 'C:\\work',
     deletePrivateFolder: async () => {},
     onForked: () => {},

@@ -1,5 +1,6 @@
 import { Button, ListItem, Progress } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
+import { platformWords } from '../../../shared/platform-words.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 
 /** 설치된 버전과 업데이트의 진행 상태입니다. 상태마다 할 일을 하나만 보여 줍니다. */
@@ -8,6 +9,7 @@ export function UpdateRow({ app, update }: Pick<AppState, 'app' | 'update'>) {
   const download = useAction(() => unwrap(desktop.downloadUpdate()));
   const install = useAction(() => unwrap(desktop.installUpdate()));
   const action = {
+    unsupported: undefined,
     available: { label: '받기', ...download },
     ready: { label: '다시 시작하고 설치', ...install },
     downloading: undefined,
@@ -19,7 +21,7 @@ export function UpdateRow({ app, update }: Pick<AppState, 'app' | 'update'>) {
   return (
     <ListItem
       title={`버전 ${app.version}`}
-      description={<Description update={update} />}
+      description={<Description app={app} update={update} />}
       trailing={
         action && (
           <Button
@@ -38,8 +40,10 @@ export function UpdateRow({ app, update }: Pick<AppState, 'app' | 'update'>) {
   );
 }
 
-function Description({ update }: Pick<AppState, 'update'>) {
+function Description({ app, update }: Pick<AppState, 'app' | 'update'>) {
   switch (update.status) {
+    case 'unsupported':
+      return platformWords[app.platform].updateUnsupported;
     case 'idle':
     case 'checking':
       return '새 버전이 있으면 알려 드립니다.';

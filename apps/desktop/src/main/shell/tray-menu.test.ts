@@ -5,7 +5,7 @@ import type { AppState } from '../../shared/app-state.js';
 import { buildTrayMenu, type TrayActions, trayStatus } from './tray-menu.js';
 
 const ready: AppState = {
-  app: { version: '1.2.3', pcName: 'PC', devTools: false },
+  app: { version: '1.2.3', pcName: 'PC', platform: 'windows', devTools: false },
   onboarding: 'done',
   relay: { status: 'connected', url: 'wss://relay.example.com' },
   devices: [],
@@ -97,6 +97,16 @@ describe('트레이 메뉴', () => {
       '다시 시작',
       '종료',
     ]);
+  });
+
+  it('맥에서는 맥의 문구를 쓰고, 업데이트 확인을 막습니다', () => {
+    const { item } = open({
+      ...ready,
+      app: { ...ready.app, platform: 'macos' },
+      update: { status: 'unsupported' },
+    });
+    expect(item('로그인 시 열기').enabled).toBe(true);
+    expect(item('업데이트 확인').enabled).toBe(false);
   });
 
   it('상태를 읽기 전에도 열고 종료할 수 있습니다', () => {
