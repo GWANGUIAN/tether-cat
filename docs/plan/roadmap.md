@@ -25,7 +25,7 @@
 | [S14](sessions/S14.md) | 연동 확장 | S13 | 완료* | [32](https://github.com/GWANGUIAN/tether-cat/pull/32), [34](https://github.com/GWANGUIAN/tether-cat/pull/34) |
 | [S15](sessions/S15.md) | 푸시·백그라운드 | S12b | 완료* | [31](https://github.com/GWANGUIAN/tether-cat/pull/31) |
 | [S16](sessions/S16.md) | 편의 기능 | S12 | 완료* | [33](https://github.com/GWANGUIAN/tether-cat/pull/33) |
-| [S17](sessions/S17.md) | 자동화 | S15, S16 | PR | |
+| [S17](sessions/S17.md) | 자동화 | S15, S16 | PR | [35](https://github.com/GWANGUIAN/tether-cat/pull/35) |
 | [S18](sessions/S18.md) | 배포·마무리 → **M3 1.0** | S01~S17 | 대기 | |
 | [S19](sessions/S19.md) | 랜딩 페이지·README | S18 | 대기 | |
 | [S20](sessions/S20.md) | 저장소 공개 | S19 | 대기 | |
