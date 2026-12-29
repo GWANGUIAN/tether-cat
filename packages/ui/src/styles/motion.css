@@ -118,6 +118,15 @@
     animation: fade-out 160ms var(--ease-in) forwards;
   }
 }
+/* 시트 뒤의 배경입니다. 시트보다 먼저 사라지면 그 틈에 뒤의 버튼이 눌리므로 `motion-sheet`와 함께 끝냅니다. */
+@utility motion-scrim {
+  &[data-state='open'] {
+    animation: fade-in 200ms var(--ease-out);
+  }
+  &[data-state='closed'] {
+    animation: fade-out 200ms var(--ease-in) forwards;
+  }
+}
 @utility motion-pop {
   &[data-state='open'],
   &[data-state='delayed-open'],
