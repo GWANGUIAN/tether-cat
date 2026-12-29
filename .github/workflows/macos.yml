@@ -56,4 +56,8 @@ jobs:
       - run: pnpm exec turbo run build --filter=@tethercat/desktop...
       - run: pnpm --filter @tethercat/desktop test:app
       # DMG를 만들고, 함께 넣은 Claude가 원본과 같은지와 서명을 확인합니다.
+      # electron-builder는 인증서가 새지 않게 PR에서 서명을 건너뜁니다. 여기서는 인증서와 비밀 값 없이
+      # ad-hoc 서명만 하므로 PR에서도 서명합니다.
       - run: pnpm dist:desktop
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'

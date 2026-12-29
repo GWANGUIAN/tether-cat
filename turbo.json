@@ -26,6 +26,7 @@
     },
     "package": {
       "dependsOn": ["^build"],
+      "passThroughEnv": ["CSC_FOR_PULL_REQUEST"],
       "cache": false
     },
     "release:staging": {
