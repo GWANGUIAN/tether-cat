@@ -1,0 +1,7 @@
+롯데리아 촵땡겨체 (LOTTERIA CHAB)
+
+chab-korean.woff2와 chab-latin.woff2는 롯데리아 촵땡겨체에서 이 사이트의 제목에 쓰는 글자만 담은 파일입니다.
+글꼴의 저작권은 롯데GRS(LOTTE GRS CO.,LTD.)에 있으며, 이 프로젝트의 라이선스가 적용되지 않습니다.
+이 파일을 다른 곳에 쓰거나 다시 배포하지 마세요. 글꼴이 필요하면 아래에서 사용 조건을 확인하고 원본을 받으세요.
+
+https://noonnu.cc/font_page/1100

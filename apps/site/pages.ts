@@ -1,17 +1,25 @@
 import ko from './views/ko.json' with { type: 'json' };
 import en from './views/en.json' with { type: 'json' };
+import fontCharacters from './views/font-characters.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
 import { encode } from 'uqr';
 import type { Plugin } from 'vite';
 import { deviceList, deviceMenu } from './devices.js';
+import { headingText } from './headings.js';
 
 const languages = ['ko', 'en'] as const;
 type Language = (typeof languages)[number];
 function view(file: string) {
   return readFileSync(new URL('./views/' + file, import.meta.url), 'utf8');
 }
-/** `public/landing/pretendard.woff2`에 담은 글자입니다. */
-const fontCharacters = view('font-characters.txt');
+/** 글꼴에 담지 않은 글자는 다른 글꼴로 보이므로 빌드를 멈춥니다. */
+function requireCharacters(text: string, available: string) {
+  const outside = Array.from(text).filter((character) => !available.includes(character));
+  if (outside.length === 0) return;
+  throw new Error(
+    `글꼴에 없는 글자: ${outside.join('')}. pnpm --filter @tethercat/site font를 실행하세요.`,
+  );
+}
 
 function escape(value: string) {
   return value
@@ -68,14 +76,7 @@ export function localizedPages(): Plugin {
         function message(key: string) {
           const value = copy[key];
           if (!value?.trim()) throw new Error('Missing translation: ' + lang + '/' + key);
-          const outside = Array.from(value).filter(
-            (character) => !fontCharacters.includes(character),
-          );
-          if (outside.length > 0) {
-            throw new Error(
-              `글꼴에 없는 글자: ${outside.join('')}. pnpm --filter @tethercat/site font를 실행하세요.`,
-            );
-          }
+          requireCharacters(value, fontCharacters.body);
           return escape(value);
         }
         const title =
@@ -103,13 +104,20 @@ export function localizedPages(): Plugin {
             if (key === 'other') return other;
             return message(key);
           });
+        requireCharacters(headingText(body).replace(/[^가-힣]/g, ''), fontCharacters.heading);
+        const fonts = ['pretendard', 'chab-latin', ...(lang === 'ko' ? ['chab-korean'] : [])]
+          .map(
+            (font) =>
+              `<link rel="preload" as="font" href="/landing/${font}.woff2" type="font/woff2" crossorigin>`,
+          )
+          .join('');
         const alternatives = languages
           .map(
             (l) =>
               `<link rel="alternate" hreflang="${l}" href="https://tethercat.app/${l}/${suffix}">`,
           )
           .join('');
-        return `<!doctype html><html lang="${lang}" data-font="pre"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><meta name="description" content="${description}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="https://tethercat.app/landing/share-${lang}.jpg"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="https://tethercat.app/${lang}/${suffix}">${alternatives}<link rel="alternate" hreflang="x-default" href="https://tethercat.app/${suffix}"><link rel="icon" href="/landing/face-256.webp"><link rel="preload" as="font" href="/landing/pretendard.woff2" type="font/woff2" crossorigin><link rel="stylesheet" href="/src/landing.css"><script type="module" src="/src/landing.ts"></script></head><body>${body}</body></html>`;
+        return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><meta name="description" content="${description}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="https://tethercat.app/landing/share-${lang}.jpg"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="https://tethercat.app/${lang}/${suffix}">${alternatives}<link rel="alternate" hreflang="x-default" href="https://tethercat.app/${suffix}"><link rel="icon" href="/landing/face-256.webp">${fonts}<link rel="stylesheet" href="/src/landing.css"><script type="module" src="/src/landing.ts"></script></head><body>${body}</body></html>`;
       },
     },
   };
