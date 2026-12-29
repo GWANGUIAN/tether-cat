@@ -2,8 +2,10 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   type AppSettings,
   appSettingsSchema,
+  isMessage,
   type Room,
   type RoomChanges,
+  searchableText,
   type Store,
 } from '@tethercat/core';
 import {
@@ -14,9 +16,11 @@ import {
   permissionModeSchema,
   roomEventSchema,
   roomStatusSchema,
+  uuidSchema,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { transaction } from './database.js';
+import { toIndexText, toMatchQuery } from './search-index.js';
 
 const flag = z.int().transform((value) => value !== 0);
 const json = z.string().transform((value): unknown => JSON.parse(value));
@@ -35,6 +39,19 @@ const workspaceRow = z
     createdAt,
   }));
 
+const pendingInput = z
+  .object({
+    id: z.string(),
+    text: z.string(),
+    images: z.array(z.string()).optional(),
+    files: z.array(z.string()).optional(),
+  })
+  .transform(({ images, files, ...input }) => ({
+    ...input,
+    ...(images && { images }),
+    ...(files && { files }),
+  }));
+
 const roomRow = z
   .object({
     id: z.string(),
@@ -48,10 +65,12 @@ const roomRow = z
     permission_mode: permissionModeSchema,
     connector_ids: json.pipe(z.array(z.string())),
     workspace_id: z.string().nullable(),
+    folder_id: z.string().nullable(),
     model: z.string().nullable(),
     session_id: z.string().nullable(),
-    pending_inputs: json.pipe(z.array(z.object({ id: z.string(), text: z.string() }))),
+    pending_inputs: json.pipe(z.array(pendingInput)),
     last_message: json.pipe(lastMessageSchema).nullable(),
+    context_percent: z.int().nullable(),
   })
   .transform((row): Room => ({
     id: row.id,
@@ -65,10 +84,12 @@ const roomRow = z
     permissionMode: row.permission_mode,
     connectorIds: row.connector_ids,
     ...(row.workspace_id !== null && { workspaceId: row.workspace_id }),
+    ...(row.folder_id !== null && { folderId: row.folder_id }),
     ...(row.model !== null && { model: row.model }),
     ...(row.session_id !== null && { sessionId: row.session_id }),
     pendingInputs: row.pending_inputs,
     ...(row.last_message !== null && { lastMessage: row.last_message }),
+    ...(row.context_percent !== null && { contextPercent: row.context_percent }),
   }));
 
 const deviceRow = z
@@ -95,6 +116,7 @@ const deviceRow = z
 
 const eventRow = z.object({ body: json.pipe(roomEventSchema) }).transform((row) => row.body);
 const refRow = z.object({ room_id: z.string() }).transform((row) => row.room_id);
+const blobRow = z.object({ blob_id: uuidSchema }).transform((row) => row.blob_id);
 const settingRow = z.object({ key: z.string(), value: json });
 
 /** DB에서 읽은 값도 밖에서 들어온 값이므로 형식을 확인합니다. */
@@ -107,18 +129,37 @@ export function createSqliteStore(db: DatabaseSync): Store {
     rooms: db.prepare('SELECT * FROM rooms ORDER BY updated_at DESC'),
     insertRoom: db.prepare(
       `INSERT INTO rooms (id, title, status, last_seq, updated_at, pinned, archived,
-         permission_mode, connector_ids, workspace_id, model)
-       VALUES (?, ?, 'idle', 0, ?, ?, ?, ?, ?, ?, ?)`,
+         permission_mode, connector_ids, workspace_id, model, folder_id)
+       VALUES (?, ?, 'idle', 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     room: db.prepare('SELECT * FROM rooms WHERE id = ?'),
     updateRoom: db.prepare(
       `UPDATE rooms SET title = ?, title_source = ?, status = ?, last_seq = ?, updated_at = ?,
          pinned = ?, archived = ?, permission_mode = ?, connector_ids = ?, model = ?,
-         session_id = ?, pending_inputs = ?, last_message = ? WHERE id = ?`,
+         session_id = ?, pending_inputs = ?, last_message = ?, context_percent = ? WHERE id = ?`,
+    ),
+    deleteRoom: db.prepare('DELETE FROM rooms WHERE id = ?'),
+    ownBlobs: db.prepare(
+      `SELECT tree.atom AS blob_id FROM events, json_tree(body) AS tree
+         WHERE room_id = ?1 AND tree.key = 'blobId'
+       EXCEPT
+       SELECT tree.atom FROM events, json_tree(body) AS tree
+         WHERE room_id <> ?1 AND body LIKE '%"blobId"%' AND tree.key = 'blobId'`,
     ),
     insertEvent: db.prepare('INSERT INTO events (room_id, seq, body) VALUES (?, ?, ?)'),
     eventsAfter: db.prepare(
       'SELECT body FROM events WHERE room_id = ? AND seq > ? ORDER BY seq LIMIT ?',
+    ),
+    insertMessage: db.prepare(
+      'INSERT INTO searchable_messages (room_id, seq, ts) VALUES (?, ?, ?)',
+    ),
+    indexMessage: db.prepare('INSERT INTO message_index (rowid, text) VALUES (?, ?)'),
+    compactIndex: db.prepare("INSERT INTO message_index (message_index) VALUES ('optimize')"),
+    search: db.prepare(
+      `SELECT body FROM message_index
+         JOIN searchable_messages AS message ON message.id = message_index.rowid
+         JOIN events USING (room_id, seq)
+       WHERE message_index MATCH ? ORDER BY message.ts DESC, message.id DESC LIMIT ?`,
     ),
     // 알림을 누르고 바로 찾는 것이라 대부분 마지막에 있습니다. 그래서 최근 것부터 봅니다.
     eventByRef: db.prepare(
@@ -174,6 +215,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
       next.sessionId ?? null,
       JSON.stringify(next.pendingInputs),
       next.lastMessage ? JSON.stringify(next.lastMessage) : null,
+      next.contextPercent ?? null,
       roomId,
     );
     return room;
@@ -198,8 +240,19 @@ export function createSqliteStore(db: DatabaseSync): Store {
           JSON.stringify(room.connectorIds),
           room.workspaceId ?? null,
           room.model ?? null,
+          room.folderId ?? null,
         );
       },
+      delete: (roomId) => {
+        transaction(db, () => {
+          sql.deleteRoom.run(roomId);
+          // 지운 글의 조각은 색인을 합칠 때까지 파일에 남습니다.
+          sql.compactIndex.run();
+        });
+        // 바뀌기 전 내용이 남은 WAL도 비웁니다. 다른 곳에서 읽는 중이면 다음에 비웁니다.
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      },
+      ownBlobs: (roomId) => all(sql.ownBlobs.all(roomId), blobRow),
       append: (roomId, drafts, changes) =>
         transaction(db, () => {
           const { lastSeq } = changeRoom(roomId, changes, drafts.length);
@@ -208,11 +261,19 @@ export function createSqliteStore(db: DatabaseSync): Store {
           );
           for (const event of events) {
             sql.insertEvent.run(roomId, event.seq, JSON.stringify(event));
+            if (!isMessage(event)) continue;
+            const { lastInsertRowid } = sql.insertMessage.run(roomId, event.seq, event.ts);
+            sql.indexMessage.run(lastInsertRowid, toIndexText(searchableText(event)));
           }
           return events;
         }),
       eventsAfter: (roomId, afterSeq, limit) =>
         all(sql.eventsAfter.all(roomId, afterSeq, limit), eventRow),
+      search: (query, limit) => {
+        const match = toMatchQuery(query);
+        if (match === undefined) return [];
+        return all(sql.search.all(match, limit), eventRow).filter(isMessage);
+      },
       findByRef: (ref) => all(sql.eventByRef.all(ref), refRow)[0],
     },
     workspaces: {

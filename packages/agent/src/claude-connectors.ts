@@ -2,6 +2,7 @@ import { type McpServerStatus, query } from '@anthropic-ai/claude-agent-sdk';
 import type { ClaudeConnector, ClaudeConnectorDirectory } from '@tethercat/core';
 import type { ClaudeRuntime } from './claude-cli.js';
 import { baseOptions } from './runner/base-options.js';
+import { silence } from './silence.js';
 
 const TIMEOUT_MS = 20_000;
 const POLL_MS = 300;
@@ -41,11 +42,6 @@ export function createClaudeConnectorDirectory(
       }
     },
   };
-}
-
-// eslint-disable-next-line require-yield -- 아무 메시지도 보내지 않는 입력입니다.
-async function* silence(until: Promise<void>): AsyncGenerator<never> {
-  await until;
 }
 
 async function waitForServers(read: () => Promise<McpServerStatus[]>): Promise<McpServerStatus[]> {

@@ -28,6 +28,8 @@ const deleteFile = defineAgentTool({
   execute: async () => ({ text: '지웠습니다.' }),
 });
 
+const usage = [{ kind: 'five_hour' as const, percent: 40, resetsAt: 1 }];
+
 function setUp(script: FakeScript = echoScript) {
   const store = createMemoryStore();
   const clock = new FakeClock();
@@ -41,6 +43,8 @@ function setUp(script: FakeScript = echoScript) {
     blobs,
     changes: new ChangeStore(changesRoot),
     findFolder: async () => 'C:\\work',
+    deletePrivateFolder: async () => {},
+    onForked: () => {},
     onEvent: () => {},
     onEphemeral: () => {},
     onError: () => {},
@@ -53,6 +57,7 @@ function setUp(script: FakeScript = echoScript) {
     notifier: { setView: (...args) => void views.push(args) },
     blobs,
     myInfo: new MyInfoService({ secrets: new MemorySecretStore(), clock, onError: () => {} }),
+    readUsage: async () => usage,
     isClaudeReady: () => true,
     isBrowserReady: () => false,
   });
@@ -295,4 +300,10 @@ it('내 정보는 조회할 때만 돌려주고, 바꾸는 요청의 결과와 �
     uses: [],
   });
   expect(JSON.stringify(await phone.snapshot())).not.toContain('홍길동');
+});
+
+it('사용 한도를 알려 줍니다', async () => {
+  const { phone } = setUp();
+  const request = { id: randomUUID(), type: 'usage.read' } as const;
+  expect(await phone.execute(request)).toEqual({ limits: usage });
 });

@@ -55,6 +55,8 @@ function setUp({
   const errors: unknown[] = [];
   const blobs = new MemoryBlobStore();
   const folder = { find: async () => workFolder };
+  const deletedFolders: string[] = [];
+  const forked: string[] = [];
   const service = new RoomService({
     rooms: store.rooms,
     settings: store.settings,
@@ -64,6 +66,8 @@ function setUp({
     blobs,
     changes: new ChangeStore(changes),
     findFolder: () => folder.find(),
+    deletePrivateFolder: async (roomId) => void deletedFolders.push(roomId),
+    onForked: (roomId) => forked.push(roomId),
     onEvent: (event) => published.push(event),
     onEphemeral: (item) => item.kind === 'text.delta' && deltas.push(item.text),
     onError: (error) => errors.push(error),
@@ -83,6 +87,8 @@ function setUp({
     deltas,
     errors,
     folder,
+    deletedFolders,
+    forked,
     blobs,
     room,
     events,
@@ -128,6 +134,28 @@ describe('실행', () => {
     expect(app.runner.requests[1]?.sessionId).toBe(app.room(id).sessionId);
     expect(app.replies(id)).toEqual(['답변: 하나', '답변: 둘']);
     expect(app.room(id).pendingInputs).toEqual([]);
+  });
+
+  it('첨부한 파일을 작업 폴더에 두고 에이전트와 폰에 알립니다', async () => {
+    const workFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-room-')));
+    const app = setUp({ workFolder });
+    const id = app.create();
+    const data = new TextEncoder().encode('%PDF');
+    const file = { blobId: randomUUID(), name: '계약서.pdf', mime: 'application/pdf', size: 4 };
+    const message = { roomId: id, text: '', delivery: 'next' as const, attachments: [file] };
+    await expect(app.service.send({ ...message, clientMessageId: randomUUID() })).rejects.toThrow(
+      'NOT_FOUND',
+    );
+    expect(app.events(id)).toEqual([]);
+    await app.blobs.writeUpload(file.blobId, { offset: 0, totalSize: 4, data });
+    await app.service.send({ ...message, clientMessageId: randomUUID() });
+    await app.clock.advance(0);
+    expect(app.events(id)[0]).toMatchObject({ type: 'message.user', attachments: [file] });
+    expect(app.runner.requests[0]?.inputs).toMatchObject([
+      { text: '', files: ['받은 파일/계약서.pdf'] },
+    ]);
+    expect(readFileSync(join(workFolder, '받은 파일', '계약서.pdf'), 'utf8')).toBe('%PDF');
+    rmSync(workFolder, { recursive: true });
   });
 
   it('실패하면 이유를 남기고, 전달되지 않은 지시는 다음 메시지와 함께 보냅니다', async () => {
@@ -412,6 +440,255 @@ describe('동시 실행', () => {
     for (const id of ids) await app.send(id, '하나');
     await app.clock.advance(2 * MINUTE);
     for (const id of ids) expect(app.statusOf(id)).toBe('failed');
+  });
+});
+
+it('작업이 알려 준 문맥 사용량을 방에 남깁니다', async () => {
+  const app = setUp({
+    script: async (turn) => {
+      turn.emit({ type: 'context', percent: 37 });
+      await echoScript(turn);
+    },
+  });
+  const id = app.create();
+  expect(app.room(id).contextPercent).toBeUndefined();
+  await app.send(id, '하나');
+  await app.clock.advance(0);
+  expect(app.room(id).contextPercent).toBe(37);
+  expect(app.types(id)).not.toContain('context');
+});
+
+it('보관한 방에 새로 시키면 목록으로 꺼냅니다', async () => {
+  const app = setUp();
+  const id = app.create();
+  app.service.update(id, { archived: true, pinned: true });
+  expect(app.room(id)).toMatchObject({ archived: true, pinned: true });
+  await app.send(id, '하나');
+  expect(app.room(id)).toMatchObject({ archived: false, pinned: true });
+});
+
+describe('방 삭제', () => {
+  it('하던 작업을 멈추고 그 방의 기록만 모두 지웁니다', async () => {
+    const workFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-delete-')));
+    const app = setUp({ workFolder });
+    const [id, other] = [app.create(), app.create()];
+    const data = new TextEncoder().encode('%PDF');
+    const file = { blobId: randomUUID(), name: '계약서.pdf', mime: 'application/pdf', size: 4 };
+    await app.blobs.writeUpload(file.blobId, { offset: 0, totalSize: 4, data });
+    const message = { roomId: id, text: '하나', delivery: 'next' as const, attachments: [file] };
+    await app.service.send({ ...message, clientMessageId: randomUUID() });
+    await app.send(other, '하나');
+    await app.clock.advance(0);
+    app.runner.script = slowEcho;
+    await app.send(id, '둘');
+    expect(app.statusOf(id)).toBe('running');
+
+    const deletion = app.service.delete(id);
+    // 지우는 동안에는 없는 방으로 봅니다. 다시 지우라고 해도 한 번만 지웁니다.
+    await expect(app.send(id, '셋')).rejects.toThrow('NOT_FOUND');
+    await Promise.all([deletion, app.service.delete(id)]);
+    expect(app.store.rooms.list().map((room) => room.id)).toEqual([other]);
+    expect(app.runner.sessionIds).toEqual([app.room(other).sessionId]);
+    await expect(app.blobs.readAll(file.blobId)).rejects.toThrow('NOT_FOUND');
+    expect(app.deletedFolders).toEqual([id]);
+    expect(app.service.work()).toMatchObject({ running: 0, queued: 0 });
+    // 작업 폴더에 둔 파일은 사용자의 것입니다.
+    expect(readFileSync(join(workFolder, '받은 파일', '계약서.pdf'), 'utf8')).toBe('%PDF');
+    await expect(app.service.delete(id)).rejects.toThrow('NOT_FOUND');
+    rmSync(workFolder, { recursive: true });
+
+    await app.clock.advance(2 * MINUTE);
+    expect(app.errors).toEqual([]);
+  });
+
+  it('첨부를 받는 도중에 지우면 받던 파일도 남지 않습니다', async () => {
+    const workFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-delete-')));
+    const app = setUp({ workFolder });
+    const id = app.create();
+    const data = new TextEncoder().encode('%PDF');
+    const file = { blobId: randomUUID(), name: '계약서.pdf', mime: 'application/pdf', size: 4 };
+    await app.blobs.writeUpload(file.blobId, { offset: 0, totalSize: 4, data });
+    const message = { roomId: id, text: '', delivery: 'next' as const, attachments: [file] };
+    const sending = app.service
+      .send({ ...message, clientMessageId: randomUUID() })
+      .catch((error: unknown) => error);
+    await app.service.delete(id);
+    // 전용 폴더에 늦게 저장한 파일도 함께 지울 수 있게 받기가 끝난 뒤에 지웁니다.
+    expect(app.deletedFolders).toEqual([id]);
+    await expect(app.blobs.readAll(file.blobId)).rejects.toThrow('NOT_FOUND');
+    expect(String(await sending)).toContain('NOT_FOUND');
+    expect(app.store.rooms.list()).toEqual([]);
+    rmSync(workFolder, { recursive: true });
+  });
+
+  it('순서를 기다리던 방은 시작하지 않고 지웁니다', async () => {
+    const app = setUp({ script: slowEcho });
+    const ids = [app.create(), app.create(), app.create()];
+    for (const id of ids) await app.send(id, '하나');
+    const waiting = ids[2] ?? '';
+    await app.service.delete(waiting);
+    await app.clock.advance(2 * MINUTE);
+    expect(app.runner.requests).toHaveLength(2);
+    expect(app.store.rooms.get(waiting)).toBeUndefined();
+    expect(app.errors).toEqual([]);
+  });
+
+  it('제목을 만드는 동안 지워도 오류가 없습니다', async () => {
+    const app = setUp();
+    const title = Promise.withResolvers<string>();
+    app.runner.createTitle = () => title.promise;
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    await app.service.delete(id);
+    title.resolve('늦은 제목');
+    await app.clock.advance(0);
+    expect(app.errors).toEqual([]);
+  });
+
+  it('중간에 실패하면 방이 남아 다시 지울 수 있습니다', async () => {
+    const app = setUp();
+    const id = app.create();
+    await app.send(id, '하나');
+    await app.clock.advance(0);
+    const { deleteSession } = app.runner;
+    app.runner.deleteSession = async () => {
+      throw new Error('파일을 쓰는 중');
+    };
+    await expect(app.service.delete(id)).rejects.toThrow('파일을 쓰는 중');
+    expect(app.replies(id)).toEqual(['답변: 하나']);
+    app.runner.deleteSession = deleteSession;
+    await app.service.delete(id);
+    expect(app.store.rooms.list()).toEqual([]);
+  });
+});
+
+type App = ReturnType<typeof setUp>;
+const remember: FakeScript = async (turn) => turn.say(turn.history.join(', '));
+/** `markdown`의 답변에서 나눕니다. */
+const forkAt = async (app: App, roomId: string, markdown: string) => {
+  const answer = app
+    .events(roomId)
+    .find((event) => event.type === 'message.assistant' && event.markdown === markdown);
+  const newRoomId = randomUUID();
+  await app.service.fork({ roomId, messageId: answer?.id ?? randomUUID(), newRoomId });
+  return newRoomId;
+};
+const talk = async (app: App, id: string, text: string) => {
+  await app.send(id, text);
+  await app.clock.advance(0);
+};
+
+describe('대화 나누기', () => {
+  it('고른 답변까지만 옮기고, 그 뒤로는 서로 영향을 주지 않습니다', async () => {
+    const app = setUp({ script: remember });
+    const id = app.create();
+    app.service.update(id, { title: '여행', pinned: true, permissionMode: 'read_only' });
+    await talk(app, id, '하나');
+    await talk(app, id, '둘');
+    app.published.length = 0;
+    const fork = await forkAt(app, id, '하나');
+    expect(app.room(fork)).toMatchObject({
+      title: '여행 (분기)',
+      titleSource: 'auto',
+      permissionMode: 'read_only',
+      pinned: false,
+      folderId: id,
+      lastMessage: { from: 'assistant', text: '하나' },
+    });
+    expect(app.statusOf(fork)).toBe('done');
+    expect(app.types(fork)).toEqual([
+      'message.user',
+      'run.started',
+      'message.received',
+      'message.assistant',
+      'run.finished',
+    ]);
+    // 이미 있던 대화라 새 일로 알리지 않습니다.
+    expect(app.published).toEqual([]);
+    expect(app.forked).toEqual([fork]);
+    const idsOf = (roomId: string) =>
+      app.events(roomId).flatMap((event) => [event.id, event.runId ?? event.id]);
+    expect(idsOf(fork).filter((value) => idsOf(id).includes(value))).toEqual([]);
+
+    await talk(app, fork, '셋');
+    await talk(app, id, '넷');
+    expect(app.replies(fork)).toEqual(['하나', '하나, 셋']);
+    expect(app.replies(id)).toEqual(['하나', '하나, 둘', '하나, 둘, 넷']);
+
+    // 나눈 방에서도 옮겨 온 답변에서 다시 나눌 수 있습니다.
+    const again = await forkAt(app, fork, '하나');
+    expect(app.room(again)).toMatchObject({ title: '여행 (분기) (분기)', folderId: id });
+    await talk(app, again, '다섯');
+    expect(app.replies(again)).toEqual(['하나', '하나, 다섯']);
+    await app.service.fork({ roomId: id, messageId: randomUUID(), newRoomId: again });
+    expect(app.replies(again)).toHaveLength(2);
+  });
+
+  it('작업 도중의 답변에서 나누면 그 뒤의 지시, 단계, 승인은 옮기지 않습니다', async () => {
+    const app = setUp({
+      script: async (turn) => {
+        await turn.say('시작합니다');
+        await turn.useTool('send_mail', { to: 'a' });
+        await turn.say('보냈습니다');
+      },
+    });
+    const id = app.create();
+    await app.send(id, '메일 보내 줘');
+    await vi.waitFor(() => expect(app.types(id)).toContain('approval.requested'));
+    await app.send(id, '하나 더');
+    app.service.respondToApproval(requestIdOf(app.events(id)), { outcome: 'allowed' });
+    await app.clock.advance(0);
+    expect(app.statusOf(id)).toBe('done');
+    const fork = await forkAt(app, id, '시작합니다');
+    expect(app.types(fork)).toEqual([
+      'message.user',
+      'run.started',
+      'message.received',
+      'message.assistant',
+      'run.finished',
+    ]);
+    expect(app.statusOf(fork)).toBe('done');
+    expect(app.service.pendingRequests()).toEqual([]);
+  });
+
+  it('작업 중이거나 기록이 없는 답변에서는 나누지 않습니다', async () => {
+    const app = setUp({ script: remember });
+    const id = app.create();
+    await talk(app, id, '하나');
+    await expect(forkAt(app, id, '없는 답변')).rejects.toThrow('NOT_FOUND');
+    await app.runner.deleteSession(app.room(id).sessionId ?? '');
+    await expect(forkAt(app, id, '하나')).rejects.toThrow('NOT_FOUND');
+    app.runner.script = hang;
+    const busy = app.create();
+    await app.send(busy, '하나');
+    await expect(forkAt(app, busy, '하나')).rejects.toThrow('INVALID_INPUT');
+    expect(app.store.rooms.list()).toHaveLength(2);
+    expect(app.runner.sessionIds).toHaveLength(1);
+  });
+
+  it('첨부 파일과 전용 폴더는 함께 쓰는 방이 모두 없어질 때 지웁니다', async () => {
+    const workFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tethercat-fork-')));
+    const app = setUp({ script: remember, workFolder });
+    const id = app.create();
+    const data = new TextEncoder().encode('%PDF');
+    const file = { blobId: randomUUID(), name: 'a.pdf', mime: 'application/pdf', size: 4 };
+    await app.blobs.writeUpload(file.blobId, { offset: 0, totalSize: 4, data });
+    const message = { roomId: id, text: '하나', delivery: 'next' as const, attachments: [file] };
+    await app.service.send({ ...message, clientMessageId: randomUUID() });
+    await app.clock.advance(0);
+    const fork = await forkAt(app, id, '하나');
+
+    await app.service.delete(id);
+    expect(app.deletedFolders).toEqual([]);
+    expect(await app.blobs.readAll(file.blobId)).toHaveLength(4);
+    await talk(app, fork, '둘');
+    expect(app.replies(fork)).toEqual(['하나', '하나, 둘']);
+    await app.service.delete(fork);
+    expect(app.deletedFolders).toEqual([id]);
+    await expect(app.blobs.readAll(file.blobId)).rejects.toThrow('NOT_FOUND');
+    expect(app.runner.sessionIds).toEqual([]);
+    rmSync(workFolder, { recursive: true });
   });
 });
 
@@ -834,6 +1111,7 @@ describe('제목', () => {
     await app.clock.advance(0);
     expect(app.room(id)).toMatchObject({ title: '제주 여행', titleSource: 'auto' });
     await app.send(id, '둘');
+    await app.clock.advance(0);
     expect(app.runner.requests.map((request) => request.needsTitle)).toEqual([true, false]);
     expect(app.errors).toEqual([]);
   });

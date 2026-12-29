@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AppErrorException } from '@tethercat/protocol';
+import { AppErrorException, type FileRef } from '@tethercat/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { NewRoom, NewRoomEvent, Store, Workspace } from '../ports/store.js';
 
@@ -22,6 +22,26 @@ const message = (markdown: string): NewRoomEvent => ({
   ts: 1,
   markdown,
 });
+
+const newFile = (blobId: string, name = 'a.txt'): FileRef => ({
+  blobId,
+  name,
+  size: 1,
+  mime: 'a/b',
+});
+
+const userMessage = (text: string, ts: number, attachments: FileRef[] = []): NewRoomEvent => ({
+  type: 'message.user',
+  id: randomUUID(),
+  clientMessageId: randomUUID(),
+  ts,
+  text,
+  attachments,
+});
+
+/** 찾은 메시지의 시각입니다. */
+const search = (store: Store, query: string, limit = 10) =>
+  store.rooms.search(query, limit).map(({ ts }) => ts);
 
 const newWorkspace = (changes: Partial<Workspace> = {}): Workspace => ({
   id: randomUUID(),
@@ -50,6 +70,7 @@ export function describeStore(name: string, open: () => Store): void {
         pinned: true,
         connectorIds: ['gmail'],
         workspaceId: workspace.id,
+        folderId: older.id,
         model: 'sonnet',
       });
       store.rooms.create(older);
@@ -68,7 +89,9 @@ export function describeStore(name: string, open: () => Store): void {
       const pendingInputs = [{ id: randomUUID(), text: '아직 전달되지 않은 지시' }];
       store.rooms.update(room.id, { title: '여행', titleSource: 'user', sessionId: 's1' });
       const lastMessage = { from: 'user', text: '안녕', ts: 3 } as const;
+      const contextPercent = 40;
       store.rooms.update(room.id, { pinned: true, model: 'haiku', pendingInputs, lastMessage });
+      store.rooms.update(room.id, { contextPercent });
       const changed = {
         ...room,
         ...initial,
@@ -78,6 +101,7 @@ export function describeStore(name: string, open: () => Store): void {
         model: 'haiku',
         pendingInputs,
         lastMessage,
+        contextPercent,
       };
       expect(store.rooms.get(room.id)).toEqual({ ...changed, sessionId: 's1' });
       store.rooms.append(room.id, [], { sessionId: null });
@@ -191,6 +215,91 @@ export function describeStore(name: string, open: () => Store): void {
       expect(store.rooms.findByRef(requestId)).toBe(first.id);
       expect(store.rooms.findByRef(runId)).toBe(second.id);
       expect(store.rooms.findByRef(randomUUID())).toBeUndefined();
+    });
+
+    it('방을 지우면 그 방의 기록만 사라집니다', () => {
+      const [a, b] = [newRoom(), newRoom()];
+      for (const { id } of [a, b]) {
+        store.rooms.create(id === a.id ? a : b);
+        store.rooms.append(id, [message('회의록')], {});
+      }
+      store.rooms.delete(a.id);
+      store.rooms.delete(a.id);
+      expect(store.rooms.get(a.id)).toBeUndefined();
+      expect(store.rooms.eventsAfter(a.id, 0, 10)).toEqual([]);
+      expect(store.rooms.list()).toMatchObject([{ id: b.id, lastSeq: 1 }]);
+      expect(store.rooms.search('회의', 10)).toMatchObject([{ roomId: b.id }]);
+    });
+
+    it('다른 방에도 나오는 파일은 그 방만의 파일로 보지 않습니다', () => {
+      const [a, b] = [newRoom(), newRoom()];
+      store.rooms.create(a);
+      store.rooms.create(b);
+      const [sent, shown, captured, shared] = [
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+      ];
+      const base = { id: randomUUID(), ts: 1, runId: randomUUID() };
+      const card = { kind: 'files', version: 1, fallbackText: '파일' } as const;
+      store.rooms.append(
+        a.id,
+        [
+          userMessage('', 1, [newFile(sent), newFile(shared)]),
+          userMessage('', 1, [newFile(sent)]),
+          { ...base, type: 'card.presented', card: { ...card, files: [newFile(shown)] } },
+          { ...base, type: 'image.captured', blobId: captured, alt: '' },
+        ],
+        {},
+      );
+      store.rooms.append(b.id, [userMessage('', 1, [newFile(shared)])], {});
+      expect(store.rooms.ownBlobs(a.id).toSorted()).toEqual([sent, shown, captured].toSorted());
+      expect(store.rooms.ownBlobs(b.id)).toEqual([]);
+      store.rooms.delete(a.id);
+      expect(store.rooms.ownBlobs(b.id)).toEqual([shared]);
+    });
+
+    describe('검색', () => {
+      beforeEach(() => {
+        const [a, b] = [newRoom(), newRoom()];
+        store.rooms.create(a);
+        store.rooms.create(b);
+        store.rooms.append(
+          a.id,
+          [
+            userMessage('내일 회의록을 정리해 줘', 1),
+            { ...message('**회의**는 3시, 장소는 Seoul입니다.'), ts: 2 },
+            { type: 'message.received', messageId: randomUUID(), id: randomUUID(), ts: 3 },
+          ],
+          {},
+        );
+        store.rooms.append(
+          b.id,
+          [userMessage('이거 봐 줘', 4, [newFile(randomUUID(), '여행 계획.pdf')])],
+          {},
+        );
+      });
+
+      it.each([
+        ['두 글자', '회의', [2, 1]],
+        ['한 글자', '록', [1]],
+        ['낱말의 중간', '의록', [1]],
+        ['조사가 붙은 말', '장소', [2]],
+        ['떨어진 두 낱말', '정리 내일', [1]],
+        ['대소문자', 'sEOUL', [2]],
+        ['첨부한 파일의 이름', '계획', [4]],
+        ['이어지지 않은 글자', '회록', []],
+        ['없는 말', '저녁', []],
+        ['기호', '"* OR -', []],
+      ])('%s로 찾아 최근 것부터 돌려줍니다', (_, query, expected) => {
+        expect(search(store, query)).toEqual(expected);
+      });
+
+      it('자모가 분리된 글로도 찾고, 개수를 지킵니다', () => {
+        expect(search(store, '회의'.normalize('NFD'))).toEqual([2, 1]);
+        expect(search(store, '회의', 1)).toEqual([2]);
+      });
     });
 
     it('설정은 기본값에서 시작하고 바꾼 항목만 저장합니다', () => {

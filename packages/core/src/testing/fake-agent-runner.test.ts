@@ -8,7 +8,8 @@ const obedient: FakeScript = async (turn) => {
     await turn.useTool('send_memo', { text: '사과' });
     await turn.useTool('send_memo', { text: '포도' });
   } else if (text().includes('wait 도구를')) await turn.useTool('wait', {});
-  if (text().includes('번호를')) await turn.say(turn.history.join().match(/\d+/)?.[0] ?? '모름');
+  if (text().includes('번호를'))
+    await turn.say(turn.history.join().match(/\d+/g)?.at(-1) ?? '모름');
   else await turn.say(text().includes('바나나') ? '바나나' : '네');
 };
 

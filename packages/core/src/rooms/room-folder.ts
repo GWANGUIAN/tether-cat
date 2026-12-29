@@ -3,6 +3,10 @@ import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { Room, WorkspaceStore } from '../ports/store.js';
 import type { FolderLookup } from '../workspaces/workspace-service.js';
 
+/** 전용 폴더의 이름입니다. 나눈 방은 원래 방의 폴더를 함께 씁니다. */
+export const privateFolderId = ({ id, folderId }: Pick<Room, 'id' | 'folderId'>): string =>
+  folderId ?? id;
+
 export interface RoomFolderOptions {
   workspaces: WorkspaceStore;
   folders: FolderLookup;
@@ -12,11 +16,11 @@ export interface RoomFolderOptions {
 
 /** 방의 작업 폴더를 찾습니다. 등록한 뒤 사라졌거나 다른 곳을 가리키게 된 폴더는 쓰지 않습니다. */
 export async function findRoomFolder(
-  { workspaceId, id }: Pick<Room, 'id' | 'workspaceId'>,
+  room: Pick<Room, 'id' | 'workspaceId' | 'folderId'>,
   { workspaces, folders, createPrivateFolder }: RoomFolderOptions,
 ): Promise<string> {
-  const workspace = workspaces.list().find((candidate) => candidate.id === workspaceId);
-  if (!workspace) return createPrivateFolder(id);
+  const workspace = workspaces.list().find(({ id }) => id === room.workspaceId);
+  if (!workspace) return createPrivateFolder(privateFolderId(room));
   const realPath = await folders.resolveFolder(workspace.path);
   if (realPath === undefined) {
     throw new AppErrorException(

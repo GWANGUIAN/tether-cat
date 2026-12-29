@@ -1,3 +1,4 @@
+export { findBlobIds } from './storage/blob-ids.js';
 export { type CodePairingRequest, pairByCode, pairByQr } from './pairing/pair.js';
 export {
   decodePairingRecord,
@@ -11,6 +12,7 @@ export type {
   RoomRange,
   StoredMessage,
   StoredView,
+  UploadFile,
 } from './storage/local-store.js';
 export type { SecretVault } from './storage/secret-vault.js';
 export { Observable } from './sync/observable.js';

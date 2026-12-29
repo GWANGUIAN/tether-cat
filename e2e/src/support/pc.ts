@@ -117,6 +117,8 @@ export async function startPc({
     changes: new ChangeStore(join(root, 'changes')),
     findFolder: async ({ workspaceId }) =>
       store.workspaces.list().find(({ id }) => id === workspaceId)?.path ?? root,
+    deletePrivateFolder: async () => {},
+    onForked: (roomId) => link.notifyEvents(roomId),
     onEvent: (event) => {
       link.notifyEvents(event.roomId);
       notifier.onEvent(event);
@@ -135,6 +137,7 @@ export async function startPc({
     blobs,
     myInfo,
     connectors,
+    readUsage: async () => [{ kind: 'five_hour', percent: 40 }],
     isClaudeReady: () => true,
     isBrowserReady: () => browser.isAvailable(),
   });

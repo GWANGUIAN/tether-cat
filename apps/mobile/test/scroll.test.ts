@@ -8,6 +8,7 @@ import {
   scrollTo,
   send,
   settle,
+  settleRows,
   visibleRows,
 } from './chat-screen.js';
 import { FakePc } from './fake-pc.js';
@@ -165,6 +166,7 @@ describe('스크롤', () => {
 
   it('쓰는 동안 마지막 답변만 다시 그립니다', async () => {
     const { pc, roomId } = await openLongRoom();
+    await settleRows();
     const runId = pc.startRun(roomId);
     const id = createId();
     pc.write(roomId, runId, id, 0, '시작합니다. ');
@@ -174,7 +176,8 @@ describe('스크롤', () => {
     const observer = new MutationObserver((records) => {
       for (const { target } of records) {
         const element = target instanceof Element ? target : target.parentElement;
-        changed.add(element?.closest('[data-row]')?.getAttribute('data-row') ?? 'outside');
+        const row = element?.closest('[data-row]')?.getAttribute('data-row');
+        changed.add(row ?? `outside: ${element?.outerHTML.slice(0, 200)}`);
       }
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });

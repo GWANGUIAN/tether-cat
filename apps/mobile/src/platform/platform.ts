@@ -1,5 +1,6 @@
 import type { LocalStore, SecretVault } from '@tethercat/client';
 import type { ThemePreference } from '@tethercat/ui';
+import type { Dictation } from './dictation.js';
 import type { DeviceLock } from './device-lock.js';
 import type { PhoneNotifications } from './notifications.js';
 
@@ -16,6 +17,15 @@ export interface LocalFile {
   name: string;
   mime: string;
   data: Uint8Array<ArrayBuffer>;
+}
+
+/** 다른 앱에서 공유한 것입니다. */
+export interface SharedContent {
+  /** 파일만 공유했으면 비어 있습니다. */
+  text: string;
+  files: readonly File[];
+  /** 읽지 못한 파일의 수입니다. */
+  failed: number;
 }
 
 /** 폰의 기능입니다. 화면 코드는 Capacitor를 직접 쓰지 않고 이것만 씁니다. */
@@ -45,8 +55,10 @@ export interface Platform {
   secretInput: 'always' | 'opt-in';
   notifications: PhoneNotifications;
   lock: DeviceLock;
-  /** 다른 앱에서 공유한 글입니다. 공유 목록에 나타날 수 없는 아이폰에는 없습니다. */
-  onShare?: (listener: (text: string) => void) => Unsubscribe;
+  /** 다른 앱에서 공유한 글과 파일입니다. 공유 목록에 나타날 수 없는 아이폰에는 없습니다. */
+  onShare?: (listener: (shared: SharedContent) => void) => Unsubscribe;
+  /** 음성 입력입니다. 키보드의 받아쓰기를 쓰는 아이폰에는 없습니다. */
+  dictation?: Dictation;
   /** 채팅을 보거나 작업이 진행 중인지 알립니다. 웹 앱은 그동안 새 버전으로 바꾸지 않습니다. */
   setBusy(busy: boolean): void;
   /** 상태 표시줄의 글자색을 테마에 맞춥니다. */

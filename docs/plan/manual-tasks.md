@@ -97,6 +97,14 @@ claude.ai 커넥터만으로 쓸 수 있으므로 **1번만 하면 됩니다.** 
 4. 프로젝트 설정 → 서비스 계정에서 새 비공개 키를 만들고 `%USERPROFILE%\.tethercat\setup\firebase-service-account.json`에 둡니다. **저장소 안에 두지 마세요.**
 5. staging과 production에 `pnpm --filter @tethercat/relay run setup <환경>`을 모두 실행하고 푸시를 확인한 뒤 이 파일을 지웁니다. production을 배포하기 전에 지우면 키를 새로 만들어야 합니다.
 
+## 편의 기능 (S16)
+
+첨부, 음성, 공유, 사용량은 시험용 PC와 안드로이드 폰에서 확인했습니다. 남은 것만 봅니다.
+
+1. PC 앱과 폰 앱을 모두 새로 설치하고, 사진 한 장을 첨부해 내용을 물어봅니다.
+2. 첨부의 "사진 찍기"로 찍은 사진이 입력창에 붙는지 봅니다.
+3. 아이폰에서 사진과 파일을 첨부하고, 키보드의 받아쓰기로 입력합니다.
+
 ## 배포 (S18 전)
 
 1. Cloudflare 대시보드에서 R2를 활성화합니다. 결제 수단 등록이 필요할 수 있습니다. 활성화 전에 [가격과 무료 범위](https://developers.cloudflare.com/r2/pricing/)를 확인합니다.

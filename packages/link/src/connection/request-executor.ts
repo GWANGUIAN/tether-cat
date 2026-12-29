@@ -5,13 +5,17 @@ import type { RequestLedger, RequestOutcome } from './request-ledger.js';
 
 /**
  * 여러 번 실행해도 결과가 같아 기록하지 않습니다. `my_info.read`의 결과는 값이 들어 있어 남기면 안 됩니다.
+ * `file.write`는 이미 받은 조각이면 다시 쓰지 않습니다.
  */
 const repeatableTypes: ReadonlySet<PhoneRequest['type']> = new Set([
   'room.history',
+  'room.search',
   'room.view',
+  'usage.read',
   'notification.update',
   'notification.open',
   'my_info.read',
+  'file.write',
 ]);
 
 /** 같은 요청을 여러 번 받아도 한 번만 실행하고 같은 결과를 돌려줍니다. */

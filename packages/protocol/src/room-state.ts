@@ -55,7 +55,12 @@ export type TimelineItem = ItemBase &
         /** `pending`은 PC가 받았지만 에이전트가 아직 읽지 않은 지시입니다. */
         delivery: 'pending' | 'received' | 'cancelled';
       }
-    | { kind: 'assistant'; markdown: string }
+    | {
+        kind: 'assistant';
+        markdown: string;
+        /** 이 답변부터 대화를 나눌 수 있습니다. */
+        canFork: boolean;
+      }
     | { kind: 'run'; runId: string }
     | { kind: 'card'; card: ReceivedCard }
     | {
@@ -135,7 +140,12 @@ function applyContent(state: RoomState, event: ReceivedRoomEvent): RoomState {
         ),
       };
     case 'message.assistant':
-      return add({ ...base, kind: 'assistant', markdown: event.markdown });
+      return add({
+        ...base,
+        kind: 'assistant',
+        markdown: event.markdown,
+        canFork: event.checkpoint !== undefined,
+      });
     case 'run.started':
       return updateRun(state, event, (run) => ({ ...run, trigger: event.trigger }));
     case 'run.finished':

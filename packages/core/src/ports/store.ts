@@ -7,6 +7,9 @@ import type {
 } from '@tethercat/protocol';
 import type { AppSettings } from '../settings/app-settings.js';
 
+/** 검색에서 찾는 글입니다. */
+export type MessageEvent = Extract<RoomEvent, { type: 'message.user' | 'message.assistant' }>;
+
 /**
  * 방, 이벤트, 폴더, 기기, 설정을 저장합니다. 로그인 값, 토큰, 키는 `SecretStore`에만 둡니다.
  * 앱 하나만 쓰는 로컬 저장소라 동기 방식입니다. 덕분에 여러 저장을 나누는 틈이 없습니다.
@@ -23,6 +26,10 @@ export interface Store {
 export interface PendingInput {
   id: string;
   text: string;
+  /** Claude에게 바로 보여 줄 사진의 `blobId`입니다. */
+  images?: string[];
+  /** 작업 폴더에 저장한 첨부 파일의 위치입니다. */
+  files?: string[];
 }
 
 export interface Room {
@@ -39,22 +46,34 @@ export interface Room {
   permissionMode: PermissionMode;
   connectorIds: string[];
   workspaceId?: string;
+  /** 다른 방의 전용 폴더를 함께 쓰면 그 방의 ID입니다. 그 방은 이미 지워졌을 수 있습니다. */
+  folderId?: string;
   model?: string;
   /** 이전 대화를 이어 갈 때 쓰는 에이전트의 세션입니다. */
   sessionId?: string;
   pendingInputs: PendingInput[];
+  /** 마지막으로 작업했을 때 에이전트의 기억에서 이 대화가 차지한 비율(0~100)입니다. */
+  contextPercent?: number;
   /** 방 목록에 보일 마지막 글입니다. */
   lastMessage?: LastMessage;
 }
 
 export type NewRoom = Omit<
   Room,
-  'lastSeq' | 'status' | 'titleSource' | 'sessionId' | 'pendingInputs' | 'lastMessage'
+  | 'lastSeq'
+  | 'status'
+  | 'titleSource'
+  | 'sessionId'
+  | 'pendingInputs'
+  | 'contextPercent'
+  | 'lastMessage'
 >;
 
 /** 순번은 이벤트를 더할 때만 바뀝니다. `sessionId`를 `null`로 주면 지웁니다. */
 export type RoomChanges = Partial<
-  Omit<Room, 'id' | 'lastSeq' | 'workspaceId' | 'sessionId'> & { sessionId: string | null }
+  Omit<Room, 'id' | 'lastSeq' | 'workspaceId' | 'folderId' | 'sessionId'> & {
+    sessionId: string | null;
+  }
 >;
 
 /** 종류마다 따로 뺍니다. 그냥 `Omit`을 쓰면 공통 필드만 남습니다. */
@@ -69,6 +88,10 @@ export interface RoomStore {
   create(room: NewRoom): void;
   /** 이벤트 없이 방의 정보만 바꿉니다. 없는 방이면 `NOT_FOUND`입니다. */
   update(roomId: string, changes: RoomChanges): void;
+  /** 방과 이벤트를 함께 지웁니다. 없는 방이면 아무 일도 하지 않습니다. */
+  delete(roomId: string): void;
+  /** 이 방의 대화에 나오는 파일 중 다른 방에는 나오지 않는 것의 `blobId`입니다. */
+  ownBlobs(roomId: string): string[];
   /**
    * 이벤트를 순서대로 더하고 방의 순번과 `changes`를 함께 바꿉니다. 모두 저장되거나 하나도 저장되지
    * 않습니다. 없는 방이면 `NOT_FOUND`입니다.
@@ -76,6 +99,11 @@ export interface RoomStore {
   append(roomId: string, events: readonly NewRoomEvent[], changes: RoomChanges): RoomEvent[];
   /** `afterSeq`보다 큰 이벤트를 순번대로 `limit`개까지 돌려줍니다. */
   eventsAfter(roomId: string, afterSeq: number, limit: number): RoomEvent[];
+  /**
+   * `query`의 낱말이 모두 들어 있는 메시지를 최근 것부터 돌려줍니다. 낱말은 `toSearchWords`로 나누며,
+   * 한 글자나 낱말의 중간이어도 찾습니다.
+   */
+  search(query: string, limit: number): MessageEvent[];
   /** 이 요청(`requestId`)이나 실행(`runId`)이 있는 방입니다. */
   findByRef(ref: string): string | undefined;
 }

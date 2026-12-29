@@ -60,8 +60,8 @@ describe('SDK 메시지 변환', () => {
     ]);
     const thinking = { type: 'thinking', thinking: '속마음' };
     const text = { type: 'text', text: '안녕하세요' };
-    expect(mapper.map(assistant([thinking, text]))).toEqual([
-      { type: 'message', markdown: '안녕하세요' },
+    expect(mapper.map(assistant([thinking, text], { uuid: 'm1' }))).toEqual([
+      { type: 'message', markdown: '안녕하세요', checkpoint: 'm1' },
     ]);
     expect(mapper.map(assistant([text], { error: 'rate_limit' }))).toEqual([]);
     expect(mapper.map(assistant([text], { parent_tool_use_id: 'agent' }))).toEqual([]);

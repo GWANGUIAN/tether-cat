@@ -128,6 +128,27 @@ export function describeAgentRunner(
       expect(next.reply()).toContain('73');
     });
 
+    it('어느 답변에서 나눈 대화는 그때까지만 기억하고, 원래 대화에 영향을 주지 않습니다', async () => {
+      const first = start('제 번호는 73입니다. "네"라고만 답하세요.');
+      expect(await first.run.finished).toEqual({ status: 'done' });
+      const answer = first.events.findLast((event) => event.type === 'message');
+      const [sessionId, checkpoint] = [first.sessionId(), answer?.checkpoint];
+      if (sessionId === undefined || checkpoint === undefined) throw new Error('나눌 수 없습니다.');
+      const changed = start('제 번호가 84로 바뀌었습니다. "네"라고만 답하세요.', { sessionId });
+      expect(await changed.run.finished).toEqual({ status: 'done' });
+
+      const fork = await runner.fork({ sessionId, folder, checkpoint });
+      expect(fork?.checkpoints.get(checkpoint)).toBeDefined();
+      expect(await runner.fork({ sessionId, folder, checkpoint: randomUUID() })).toBeUndefined();
+      const askNumber = async (id: string) => {
+        const agent = start('도구 없이, 지금 제 번호를 숫자로만 답하세요.', { sessionId: id });
+        expect(await agent.run.finished).toEqual({ status: 'done' });
+        return agent.reply();
+      };
+      expect(await askNumber(fork?.sessionId ?? '')).toContain('73');
+      expect(await askNumber(sessionId)).toContain('84');
+    });
+
     it('강제로 끝내면 도구도 멈춥니다', async () => {
       const { tool, calls } = gate();
       const agent = start('wait 도구를 한 번 부르세요.', { tools: [tool] });

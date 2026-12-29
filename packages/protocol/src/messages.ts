@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fileRefSchema } from './cards.js';
+import { fileRefSchema, MAX_ATTACHMENTS, MAX_FILE_BYTES } from './cards.js';
 import { appErrorSchema } from './errors.js';
 import { pendingRequestSchema, questionAnswersSchema, receivedRoomEventSchema } from './events.js';
 import { bytesSchema, cursorSchema, seqSchema, timestampSchema, uuidSchema } from './ids.js';
@@ -11,6 +11,9 @@ export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
 /** 거절하며 남기는 지시의 최대 길이입니다. */
 export const MAX_NOTE_LENGTH = 2_000;
+
+/** 한 번에 찾을 수 있는 말의 길이입니다. */
+export const MAX_QUERY_LENGTH = 100;
 
 const connectorIdSchema = z.string().min(1).max(100);
 const connectorIdsSchema = z.array(connectorIdSchema);
@@ -43,15 +46,36 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     connectorIds: connectorIdsSchema.optional(),
     model: z.string().min(1).optional(),
   }),
+  /** 방과 그 방의 기록을 모두 지웁니다. 하던 작업은 멈춥니다. 되돌릴 수 없으므로 사용자에게 확인한 뒤에만 씁니다. */
+  request('room.delete').extend({ roomId: uuidSchema }),
+  /**
+   * `messageId`의 답변까지의 대화로 새 방을 만듭니다. 결과는 `forkResultSchema`입니다. 파일은 그때로
+   * 되돌아가지 않고 두 방이 같은 폴더를 씁니다.
+   */
+  request('room.fork').extend({
+    roomId: uuidSchema,
+    /** `checkpoint`가 있는 `message.assistant` 이벤트의 `id`입니다. */
+    messageId: uuidSchema,
+    /** 폰이 정합니다. 이미 있으면 새로 만들지 않습니다. */
+    newRoomId: uuidSchema,
+  }),
   request('room.history').extend({
     roomId: uuidSchema,
     beforeSeq: seqSchema,
     limit: z.int().min(1).max(500),
   }),
+  /** 내 메시지와 답변에서 찾습니다. 결과는 `searchResultSchema`이며 최근 것부터 담습니다. */
+  request('room.search').extend({
+    query: z.string().min(1).max(MAX_QUERY_LENGTH),
+    limit: z.int().min(1).max(100),
+  }),
+  /** Claude 구독의 사용 한도입니다. 결과는 `usageSchema`입니다. */
+  request('usage.read'),
   request('message.send').extend({
     roomId: uuidSchema,
     text: z.string(),
-    attachments: z.array(fileRefSchema),
+    /** `file.write`로 먼저 보낸 파일이거나, 이 PC가 이미 보관한 파일입니다. */
+    attachments: z.array(fileRefSchema).max(MAX_ATTACHMENTS),
     delivery: z.enum(['next', 'now']),
   }),
   request('message.cancel').extend({
@@ -109,6 +133,16 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   /** 알림을 눌렀습니다. 어느 방의 일인지 묻습니다. */
   request('notification.open').extend({ ref: uuidSchema }),
   request('file.read').extend({ blobId: uuidSchema, offset: z.int().nonnegative() }),
+  /**
+   * 첨부할 파일의 조각입니다. `blobId`는 폰이 정합니다. 결과는 `fileWriteResultSchema`이며, 이미 받은
+   * 곳과 이어지지 않는 조각은 쓰지 않고 받은 크기만 알려 줍니다.
+   */
+  request('file.write').extend({
+    blobId: uuidSchema,
+    offset: z.int().nonnegative(),
+    totalSize: z.int().positive().max(MAX_FILE_BYTES),
+    data: bytesSchema,
+  }),
   /** 결과는 `myInfoSchema`입니다. 값이 들어 있으므로 PC도 폰도 기록하지 않습니다. */
   request('my_info.read'),
   /** 넣은 항목만 바꿉니다. 결과에는 값을 넣지 않습니다. */
@@ -137,6 +171,8 @@ export const roomStatusSchema = z.enum([
 ]);
 export type RoomStatus = z.infer<typeof roomStatusSchema>;
 
+const percentSchema = z.int().min(0).max(100);
+
 export const lastMessageSchema = z.object({
   from: z.enum(['user', 'assistant']),
   text: z.string(),
@@ -157,6 +193,8 @@ export const roomSummarySchema = z.object({
   connectorIds: connectorIdsSchema,
   workspaceId: uuidSchema.optional(),
   model: z.string().optional(),
+  /** Claude가 한 번에 기억할 수 있는 양 중에서 이 대화가 쓰는 비율입니다. 아직 모르면 없습니다. */
+  contextPercent: percentSchema.optional(),
   /** 방 목록에 보일 마지막 글입니다. 길면 앞부분만 있습니다. */
   lastMessage: lastMessageSchema.optional(),
 });
@@ -284,9 +322,37 @@ export const pcMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type PcMessage = z.infer<typeof pcMessageSchema>;
 
+/** `file.write`의 결과입니다. PC가 지금까지 받은 크기이며, 폰은 여기부터 이어 보냅니다. */
+export const fileWriteResultSchema = z.object({ received: z.int().nonnegative() });
+
 /** `room.history`의 결과입니다. `beforeSeq` 바로 앞까지의 이벤트를 순번대로 담습니다. */
 export const roomHistoryResultSchema = z.object({ events: z.array(receivedRoomEventSchema) });
 export type RoomHistoryResult = z.infer<typeof roomHistoryResultSchema>;
+
+export const searchHitSchema = z.object({
+  roomId: uuidSchema,
+  seq: seqSchema,
+  ts: timestampSchema,
+  from: z.enum(['user', 'assistant']),
+  /** 찾은 말의 앞뒤입니다. 답변이면 마크다운의 일부입니다. */
+  snippet: z.string(),
+});
+export type SearchHit = z.infer<typeof searchHitSchema>;
+/** `room.search`의 결과입니다. */
+export const searchResultSchema = z.object({ hits: z.array(searchHitSchema) });
+
+/** `room.fork`의 결과입니다. `lastSeq`까지가 복사한 대화입니다. */
+export const forkResultSchema = z.object({ lastSeq: cursorSchema });
+
+export const usageLimitSchema = z.object({
+  kind: z.enum(['five_hour', 'seven_day']),
+  percent: percentSchema,
+  /** 다시 0이 되는 시각입니다. 아직 쓰지 않았으면 없습니다. */
+  resetsAt: timestampSchema.optional(),
+});
+export type UsageLimit = z.infer<typeof usageLimitSchema>;
+/** `usage.read`의 결과입니다. 알 수 없는 한도는 뺍니다. */
+export const usageSchema = z.object({ limits: z.array(usageLimitSchema) });
 
 /** `files.undo`의 결과입니다. `conflict`면 아무것도 바꾸지 않았습니다. */
 export const undoResultSchema = z.discriminatedUnion('status', [

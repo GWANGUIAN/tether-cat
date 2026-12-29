@@ -4,6 +4,7 @@ import {
   createAppError,
   emptyRoomState,
   type Ephemeral,
+  type FileRef,
   type PendingRequest,
   type PermissionMode,
   type QuestionAnswers,
@@ -15,7 +16,7 @@ import {
 import type { AgentTool } from '../agent/agent-tool.js';
 import type { ChangeStore } from '../changes/change-store.js';
 import type { MyInfoService } from '../my-info/my-info-service.js';
-import type { AgentRunner } from '../ports/agent-runner.js';
+import type { AgentInput, AgentRunner } from '../ports/agent-runner.js';
 import type { BrowserPort } from '../ports/browser.js';
 import type { ConnectorPort } from '../ports/connectors.js';
 import type { BlobStore } from '../ports/blob-store.js';
@@ -30,7 +31,10 @@ import {
   shutdownError,
 } from './active-run.js';
 import { hasEveryField, isValidAnswer } from './check-answers.js';
-import { RoomLog } from './room-log.js';
+import { Attachments } from './attachments.js';
+import { copyEvents } from './copy-events.js';
+import { privateFolderId } from './room-folder.js';
+import { describeMessage, RoomLog, toLastMessage } from './room-log.js';
 
 export const MAX_CONCURRENT_RUNS = 2;
 const DEFAULT_TITLE = '새 채팅';
@@ -52,8 +56,12 @@ export interface RoomServiceOptions {
   myInfo?: MyInfoService;
   connectors?: ConnectorPort;
   findFolder: ActiveRunDeps['findFolder'];
+  /** 등록한 폴더가 없는 방의 전용 폴더를 지웁니다. 이미 없으면 아무 일도 하지 않습니다. */
+  deletePrivateFolder: (folderId: string) => Promise<void>;
   /** 저장한 뒤에 순번대로 부릅니다. */
   onEvent: (event: RoomEvent) => void;
+  /** 다른 방의 대화를 복사해 채운 방입니다. 새로 생긴 일이 아니므로 이벤트마다 알리지 않습니다. */
+  onForked: (roomId: string) => void;
   onEphemeral: (item: Ephemeral) => void;
   /** 예상하지 못한 오류입니다. 진단 로그에 남깁니다. */
   onError: (error: unknown) => void;
@@ -77,9 +85,18 @@ export interface RoomUpdate {
   model?: string;
 }
 
+export interface ForkOptions {
+  roomId: string;
+  /** 새 방의 마지막이 될 답변입니다. */
+  messageId: string;
+  /** 폰이 정한 ID입니다. 이미 있는 방이면 새로 만들지 않습니다. */
+  newRoomId: string;
+}
+
 export interface OutgoingMessage {
   roomId: string;
   text: string;
+  attachments?: readonly FileRef[];
   clientMessageId: string;
   delivery: 'next' | 'now';
 }
@@ -107,6 +124,7 @@ export class RoomService {
   readonly #options: RoomServiceOptions;
   readonly #rooms: RoomStore;
   readonly #log: RoomLog;
+  readonly #attachments: Attachments;
   /** 폰이 보고 있는 브라우저 화면입니다. */
   readonly watch: BrowserWatch;
   readonly #active = new Map<string, ActiveRun>();
@@ -114,6 +132,10 @@ export class RoomService {
   readonly #queue: string[] = [];
   /** 답을 기다리는 요청입니다. 기다리는 작업이 메모리에만 있으므로 함께 메모리에 둡니다. */
   readonly #pending = new Map<string, PendingRequest>();
+  /** 지우는 중인 방입니다. 새 메시지를 받지 않습니다. */
+  readonly #deleting = new Map<string, Promise<void>>();
+  /** 첨부를 받거나 앞 작업의 마무리를 기다리느라 아직 기록하지 못한 메시지입니다. */
+  readonly #receiving = new Map<string, Set<Promise<void>>>();
   #stopped = false;
 
   constructor(options: RoomServiceOptions) {
@@ -123,6 +145,7 @@ export class RoomService {
       this.#trackPending(event);
       options.onEvent(event);
     });
+    this.#attachments = new Attachments(options.blobs);
     this.watch = new BrowserWatch({
       clock: options.clock,
       capture: async (roomId) => {
@@ -209,31 +232,171 @@ export class RoomService {
     }
   }
 
-  /** 작업 중이면 그 작업에 반영하고, 아니면 새로 실행합니다. 저장한 뒤에 끝납니다. */
-  async send({ roomId, text, clientMessageId, delivery }: OutgoingMessage): Promise<void> {
-    if (text.trim() === '') throw failure('INVALID_INPUT', '보낼 내용을 입력해 주세요.');
-    this.#require(roomId);
-    let active = this.#active.get(roomId);
-    while (active && !active.accepting) {
-      // 마무리하는 짧은 순간입니다. 실행이 끝난 뒤의 메시지로 기록해야 순서가 맞습니다.
-      await active.finished;
-      active = this.#active.get(roomId);
+  /**
+   * 어느 답변까지의 대화로 새 방을 만듭니다. 파일은 그때로 되돌아가지 않으며 두 방이 같은 폴더를 씁니다.
+   * 그 뒤의 대화는 서로 영향을 주지 않습니다.
+   */
+  async fork({ roomId, messageId, newRoomId }: ForkOptions): Promise<Room> {
+    const existing = this.#rooms.get(newRoomId);
+    if (existing) return existing;
+    const { sessionId, ...source } = this.#require(roomId);
+    if (this.#active.has(roomId) || this.#queue.includes(roomId)) {
+      throw failure('INVALID_INPUT', '작업이 끝난 뒤에 나눌 수 있습니다.');
     }
-    if (this.#stopped) {
-      // 폰은 `PC_OFFLINE`이면 같은 ID로 다시 보내는데, PC는 그 ID의 결과를 이미 기록했습니다.
-      throw failure('RUN_FAILED', 'PC 앱이 꺼지고 있어 받지 못했습니다. 다시 보내 주세요.');
+    const events = this.#eventsUntil(roomId, messageId);
+    const answer = events.at(-1);
+    if (answer?.type !== 'message.assistant' || !answer.checkpoint || !sessionId) {
+      throw unforkable();
     }
+    const { runner, findFolder, clock } = this.#options;
+    const folder = await findFolder(source);
+    const { checkpoint } = answer;
+    const fork = await runner.fork({ sessionId, folder, checkpoint });
+    if (!fork) throw unforkable();
+    try {
+      // 나누는 동안 원래 방을 지웠을 수 있습니다.
+      this.#require(roomId);
+      const { title, permissionMode, connectorIds, workspaceId, model } = source;
+      this.#rooms.create({
+        id: newRoomId,
+        title: `${title} (분기)`,
+        updatedAt: clock.now(),
+        pinned: false,
+        archived: false,
+        permissionMode,
+        connectorIds,
+        folderId: privateFolderId(source),
+        ...(workspaceId !== undefined && { workspaceId }),
+        ...(model !== undefined && { model }),
+      });
+      const lastMessage = toLastMessage(answer);
+      this.#rooms.append(newRoomId, copyEvents(events, fork.checkpoints), {
+        status: 'done',
+        titleSource: 'auto',
+        sessionId: fork.sessionId,
+        ...(lastMessage && { lastMessage }),
+      });
+    } catch (error) {
+      this.#rooms.delete(newRoomId);
+      await runner.deleteSession(fork.sessionId).catch(this.#options.onError);
+      throw error;
+    }
+    this.#options.onForked(newRoomId);
+    return this.#require(newRoomId);
+  }
 
-    const input = { id: randomUUID(), text };
-    this.#log.append(
-      roomId,
-      { type: 'message.user', id: input.id, text, attachments: [], clientMessageId },
-      {
-        pendingInputs: [...this.#require(roomId).pendingInputs, input],
-        ...(!active && { status: 'queued' }),
-      },
-    );
-    if (active) active.send(input, delivery);
+  #eventsUntil(roomId: string, eventId: string): RoomEvent[] {
+    const events: RoomEvent[] = [];
+    for (;;) {
+      const page = this.#rooms.eventsAfter(roomId, events.length, HISTORY_PAGE);
+      const end = page.findIndex(({ id }) => id === eventId);
+      if (end !== -1) return [...events, ...page.slice(0, end + 1)];
+      if (page.length === 0) return [];
+      events.push(...page);
+    }
+  }
+
+  /**
+   * 방과 대화, 첨부 파일, 되돌리기용 원본, 에이전트의 기록을 모두 지웁니다. 하던 작업은 멈춥니다.
+   * 사용자가 등록한 작업 폴더의 파일은 지우지 않습니다.
+   */
+  async delete(roomId: string): Promise<void> {
+    const running = this.#deleting.get(roomId);
+    if (running) return running;
+    const { sessionId } = this.#require(roomId);
+    const active = this.#active.get(roomId);
+    active?.stop('user');
+    this.#leaveQueue(roomId);
+    const deletion = (async () => {
+      await active?.finished;
+      // 늦게 저장한 파일이 남지 않게 받던 메시지가 거부될 때까지 기다립니다.
+      const receiving = this.#receiving.get(roomId);
+      if (receiving) await Promise.allSettled(receiving);
+      await this.#deleteRecords(roomId, this.#rooms.get(roomId)?.sessionId ?? sessionId);
+    })().finally(() => this.#deleting.delete(roomId));
+    this.#deleting.set(roomId, deletion);
+    return deletion;
+  }
+
+  /** 방은 마지막에 지웁니다. 중간에 실패하면 방이 남아 있어 다시 지울 수 있습니다. */
+  async #deleteRecords(roomId: string, sessionId: string | undefined): Promise<void> {
+    const { runner, changes, blobs, deletePrivateFolder } = this.#options;
+    if (sessionId !== undefined) await runner.deleteSession(sessionId);
+    for (const runId of Object.keys(this.#replay(roomId).runs)) await changes.delete(runId);
+    for (const blobId of this.#rooms.ownBlobs(roomId)) await blobs.delete(blobId);
+    const folderId = privateFolderId(this.#rooms.get(roomId) ?? { id: roomId });
+    const isShared = this.#rooms
+      .list()
+      .some((room) => room.id !== roomId && privateFolderId(room) === folderId);
+    if (!isShared) await deletePrivateFolder(folderId);
+    this.#rooms.delete(roomId);
+  }
+
+  /** 작업 중이면 그 작업에 반영하고, 아니면 새로 실행합니다. 저장한 뒤에 끝납니다. */
+  async send(message: OutgoingMessage): Promise<void> {
+    const { roomId } = message;
+    const receiving = this.#receiving.get(roomId) ?? new Set();
+    this.#receiving.set(roomId, receiving);
+    const work = this.#receive(message);
+    receiving.add(work);
+    try {
+      await work;
+    } finally {
+      receiving.delete(work);
+      if (receiving.size === 0) this.#receiving.delete(roomId);
+    }
+  }
+
+  async #receive({
+    roomId,
+    text,
+    attachments = [],
+    clientMessageId,
+    delivery,
+  }: OutgoingMessage): Promise<void> {
+    if (text.trim() === '' && attachments.length === 0)
+      throw failure('INVALID_INPUT', '보낼 내용을 입력해 주세요.');
+    const room = this.#require(roomId);
+    const received =
+      attachments.length === 0
+        ? undefined
+        : await this.#attachments.receive(await this.#options.findFolder(room), attachments);
+    const input = { id: randomUUID(), text, ...received?.content };
+    let loaded: AgentInput;
+    let active: ActiveRun | undefined;
+    try {
+      loaded = await this.#attachments.load(input);
+      active = this.#active.get(roomId);
+      while (active && !active.accepting) {
+        // 마무리하는 짧은 순간입니다. 실행이 끝난 뒤의 메시지로 기록해야 순서가 맞습니다.
+        await active.finished;
+        active = this.#active.get(roomId);
+      }
+      if (this.#stopped) {
+        // 폰은 `PC_OFFLINE`이면 같은 ID로 다시 보내는데, PC는 그 ID의 결과를 이미 기록했습니다.
+        throw failure('RUN_FAILED', 'PC 앱이 꺼지고 있어 받지 못했습니다. 다시 보내 주세요.');
+      }
+      this.#log.append(
+        roomId,
+        {
+          type: 'message.user',
+          id: input.id,
+          text,
+          attachments: [...attachments],
+          clientMessageId,
+        },
+        {
+          pendingInputs: [...this.#require(roomId).pendingInputs, input],
+          // 보관한 방에서 다시 일을 시키면 승인 요청을 놓치지 않게 목록으로 꺼냅니다.
+          archived: false,
+          ...(!active && { status: 'queued' }),
+        },
+      );
+    } catch (error) {
+      await received?.discard();
+      throw error;
+    }
+    if (active) active.send(loaded, delivery);
     else {
       if (!this.#queue.includes(roomId)) this.#queue.push(roomId);
       this.#startNext();
@@ -265,8 +428,13 @@ export class RoomService {
       await active.finished;
       return;
     }
+    if (runId === undefined) this.#leaveQueue(roomId);
+  }
+
+  /** 순서를 기다리던 작업을 시작하지 않고 닫습니다. */
+  #leaveQueue(roomId: string): void {
     const position = this.#queue.indexOf(roomId);
-    if (position === -1 || runId !== undefined) return;
+    if (position === -1) return;
     this.#queue.splice(position, 1);
     this.#finishWithoutRun(roomId, {});
   }
@@ -400,7 +568,11 @@ export class RoomService {
     while (!this.#stopped && !this.#isPaused && this.#active.size < MAX_CONCURRENT_RUNS) {
       const roomId = this.#queue.shift();
       if (roomId === undefined) return;
-      const run = new ActiveRun(roomId, { ...this.#options, log: this.#log });
+      const run = new ActiveRun(roomId, {
+        ...this.#options,
+        log: this.#log,
+        attachments: this.#attachments,
+      });
       this.#active.set(roomId, run);
       this.#finish(roomId, run).catch(this.#options.onError);
     }
@@ -418,7 +590,7 @@ export class RoomService {
     if (this.#stopped || this.#rooms.get(roomId)?.titleSource !== 'default') return;
     const first = this.#replay(roomId).items.find((item) => item.kind === 'user');
     if (!first) return;
-    const title = await this.#options.runner.createTitle(first.text);
+    const title = await this.#options.runner.createTitle(describeMessage(first));
     // 만드는 동안 사용자가 이름을 바꿨을 수 있습니다.
     if (!title || this.#stopped || this.#rooms.get(roomId)?.titleSource !== 'default') return;
     this.#log.append(
@@ -469,11 +641,13 @@ export class RoomService {
   }
 
   #require(roomId: string): Room {
-    const room = this.#rooms.get(roomId);
+    const room = this.#deleting.has(roomId) ? undefined : this.#rooms.get(roomId);
     if (!room) throw failure('NOT_FOUND', '채팅방을 찾지 못했습니다.');
     return room;
   }
 }
+
+const unforkable = () => failure('NOT_FOUND', '이 답변의 기록이 남아 있지 않아 나눌 수 없습니다.');
 
 const requestExpired = () => failure('REQUEST_EXPIRED', '이미 처리했거나 시간이 지난 요청입니다.');
 

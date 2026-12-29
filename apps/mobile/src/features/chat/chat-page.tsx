@@ -2,15 +2,16 @@ import { ArrowLeftIcon, DotsThreeVerticalIcon } from '@phosphor-icons/react';
 import type { RoomSession, SyncClient } from '@tethercat/client';
 import type { RoomState } from '@tethercat/protocol';
 import { ChatHeader, IconButton, useToast } from '@tethercat/ui';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
 import { usePlatform } from '../../lib/platform-context.js';
+import { type AttachmentDrafts, type DraftAttachment, toOutgoing } from '../attachments/index.js';
 import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js';
 import { useNotifications } from '../notifications/index.js';
 import { RoomActionsSheet } from '../rooms/index.js';
 import { type ChatActions, ChatActionsContext, type RunTab } from './chat-actions.js';
-import { ChatComposer } from './chat-composer.js';
+import { ChatComposer, type ComposerHandle } from './chat-composer.js';
 import { currentStatus, headerStatus, isActiveStatus } from './chat-status.js';
 import { MessageList } from './message-list.js';
 import { NewChatChips } from './new-chat-chips.js';
@@ -23,6 +24,7 @@ export const NEW_CHAT_DRAFT = 'new';
 
 export interface ChatPageProps {
   client: SyncClient;
+  attachments: AttachmentDrafts;
   session: RoomSession;
   /** 이 방에서 쓰던 글입니다. 늦게 나타나지 않도록 화면을 열기 전에 읽어 둡니다. */
   initialDraft: string;
@@ -30,15 +32,19 @@ export interface ChatPageProps {
   focus: RowFocus | undefined;
   connection: ConnectionSummary;
   onBack: () => void;
+  /** 다른 채팅으로 바꿉니다. */
+  onOpenRoom: (roomId: string) => void;
 }
 
 export function ChatPage({
   client,
+  attachments,
   session,
   initialDraft,
   focus,
   connection,
   onBack,
+  onOpenRoom,
 }: ChatPageProps) {
   const { roomId } = session;
   const { snapshot, synced } = useSyncExternalStore(client.subscribe, client.getState);
@@ -64,14 +70,29 @@ export function ChatPage({
   const waiting = queued.filter((message) => message.roomId === roomId);
   const isNew = !summary && room.items.length === 0 && waiting.length === 0;
 
-  const send = async (text: string, delivery: 'next' | 'now') => {
+  const send = async (
+    text: string,
+    delivery: 'next' | 'now',
+    drafts: readonly DraftAttachment[],
+  ) => {
     // PC에 방이 생긴 것을 확인할 때까지는 방을 만드는 데 필요한 것도 함께 보관합니다.
     const newRoom = waiting.find((message) => message.newRoom)?.newRoom ?? toRoomOptions(choice);
-    await client.outbox.add({ roomId, text, delivery, ...(!summary && { newRoom }) });
+    const outgoing = toOutgoing(drafts);
+    await client.outbox.add(
+      {
+        roomId,
+        text,
+        delivery,
+        ...(!summary && { newRoom }),
+        ...(outgoing.attachments.length > 0 && { attachments: outgoing.attachments }),
+      },
+      outgoing.files,
+    );
     notifications.askOnce();
   };
 
   const platform = usePlatform();
+  const composer = useRef<ComposerHandle>(null);
   const actions = useMemo(
     (): ChatActions => ({
       roomId,
@@ -87,10 +108,24 @@ export function ChatPage({
         },
       },
       report,
-      sendText: (text) => void client.outbox.add({ roomId, text, delivery: 'next' }).catch(report),
+      sendText: (text, files = []) =>
+        void client.outbox
+          .add({
+            roomId,
+            text,
+            delivery: 'next',
+            ...(files.length > 0 && { attachments: [...files] }),
+          })
+          .catch(report),
+      putInComposer: (text, files) => composer.current?.put(text, files),
+      fork: (messageId) => client.forkRoom(roomId, messageId),
+      openRoom: (id) => {
+        session.close();
+        onOpenRoom(id);
+      },
       openRun: (id, tab = 'process') => setOpenedRun({ id, tab }),
     }),
-    [roomId, client, platform, report, toast],
+    [roomId, client, session, platform, report, toast, onOpenRoom],
   );
 
   const [stopping, stop] = useStop(client, roomId, room, report);
@@ -127,7 +162,9 @@ export function ChatPage({
           isPaused={snapshot?.pc.paused === true}
         />
         <ChatComposer
+          ref={composer}
           client={client}
+          attachments={attachments}
           draftKey={isNew ? NEW_CHAT_DRAFT : roomId}
           initialDraft={initialDraft}
           onSend={send}

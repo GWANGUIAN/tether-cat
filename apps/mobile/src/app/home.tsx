@@ -1,6 +1,6 @@
-import { ChatCircleIcon, GearSixIcon, PlugsIcon } from '@phosphor-icons/react';
+import { ChatCircleIcon, GearSixIcon, MagnifyingGlassIcon, PlugsIcon } from '@phosphor-icons/react';
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import { cn, useToast } from '@tethercat/ui';
+import { cn, IconButton, useToast } from '@tethercat/ui';
 import {
   type RefObject,
   useCallback,
@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import type { AttachmentDrafts } from '../features/attachments/index.js';
 import type { AppLock } from '../features/app-lock/index.js';
 import { ChatPage, isActiveStatus, NEW_CHAT_DRAFT, type RowFocus } from '../features/chat/index.js';
 import { ConnectionBanner, useConnection } from '../features/connection/index.js';
@@ -19,7 +20,8 @@ import {
   type NotificationCenter,
   NotificationsContext,
 } from '../features/notifications/index.js';
-import { RoomsPage } from '../features/rooms/index.js';
+import { ArchivePage, RoomsPage } from '../features/rooms/index.js';
+import { SearchPage } from '../features/search/index.js';
 import { SettingsPage } from '../features/settings/index.js';
 import { ShareSheet } from '../features/share/index.js';
 import { useBack } from '../lib/back-stack.js';
@@ -38,9 +40,10 @@ type TabId = (typeof tabs)[number]['id'];
 export interface HomeProps {
   client: SyncClient;
   notifications: NotificationCenter;
+  attachments: AttachmentDrafts;
   lock: AppLock;
   pcName: string;
-  /** 누른 알림이나 공유받은 글입니다. */
+  /** 누른 알림이나 공유받은 글과 파일입니다. */
   arrival: Arrival | undefined;
   onArrivalHandled: () => void;
   /** 잠그기 전에 보던 방입니다. 처음 그릴 때 다시 엽니다. */
@@ -69,6 +72,7 @@ interface OpenOptions {
 export function Home({
   client,
   notifications,
+  attachments,
   lock,
   pcName,
   arrival,
@@ -79,6 +83,7 @@ export function Home({
 }: HomeProps) {
   const [tab, setTab] = useState<TabId>('rooms');
   const [room, setRoom] = useState<OpenRoom>();
+  const [overlay, setOverlay] = useState<'search' | 'archive'>();
   const isOpening = useRef(false);
   const openCount = useRef(0);
   const toast = useToast();
@@ -121,10 +126,10 @@ export function Home({
     [client, onRoomChange],
   );
   const openRoom = useCallback(
-    (id: string) => {
+    (id: string, seq?: number) => {
       // 알림의 방을 찾는 동안 직접 다른 방을 열었으면 그 방에 있게 둡니다.
       onArrivalHandled();
-      void open(() => client.openRoom(id));
+      void open(() => client.openRoom(id), undefined, seq === undefined ? {} : { focus: { seq } });
     },
     [client, open, onArrivalHandled],
   );
@@ -132,11 +137,21 @@ export function Home({
     onArrivalHandled();
     void open(() => client.openNewRoom(), NEW_CHAT_DRAFT);
   }, [client, open, onArrivalHandled]);
+  const openArchive = useCallback(() => setOverlay('archive'), []);
   const close = () => {
     room?.session.close();
     setRoom(undefined);
     onRoomChange(undefined);
   };
+
+  // 보고 있던 방이 지워지면 목록으로 돌아갑니다. 아직 보내지 않은 새 채팅은 처음부터 PC에 없습니다.
+  const isRoomOnPc = snapshot?.rooms.some(({ id }) => id === roomId) === true;
+  const seenOnPc = useRef<string>(undefined);
+  const closeDeleted = useEffectEvent(close);
+  useEffect(() => {
+    if (isRoomOnPc) seenOnPc.current = roomId;
+    else if (roomId !== undefined && roomId === seenOnPc.current) closeDeleted();
+  }, [isRoomOnPc, roomId]);
 
   const reopen = useEffectEvent(() => {
     const id = openedRoomId.current;
@@ -174,12 +189,22 @@ export function Home({
     };
   }, [client, notifiedRef, synced]);
 
-  const sharedText = arrival?.kind === 'share' ? arrival.text : undefined;
+  const shared = arrival?.kind === 'share' ? arrival.shared : undefined;
+  const warn = useCallback((title: string) => toast({ title, tone: 'danger' }), [toast]);
+  useEffect(() => {
+    if (!shared) return;
+    if (shared.failed > 0) warn(`파일 ${shared.failed}개를 읽지 못했습니다.`);
+    if (shared.text === '' && shared.files.length === 0) onArrivalHandled();
+  }, [shared, warn, onArrivalHandled]);
   const putShared = (id: string | undefined) => {
     onArrivalHandled();
-    if (sharedText === undefined) return;
+    if (!shared) return;
     room?.session.close();
-    const options = { addedText: sharedText };
+    // 사진을 줄이는 동안에도 입력창에 자리가 보입니다.
+    void attachments
+      .add(id ?? NEW_CHAT_DRAFT, shared.files)
+      .then((problems) => problems.forEach(warn));
+    const options = shared.text === '' ? {} : { addedText: shared.text };
     if (id === undefined) void open(() => client.openNewRoom(), NEW_CHAT_DRAFT, options);
     else void open(() => client.openRoom(id), undefined, options);
   };
@@ -199,9 +224,23 @@ export function Home({
           <ConnectionBanner summary={connection} />
         </div>
         <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-          <h1 className="pb-4 text-display font-bold">{tabs.find(({ id }) => id === tab)?.name}</h1>
+          <div className="flex items-start justify-between gap-2 pb-4">
+            <h1 className="text-display font-bold">{tabs.find(({ id }) => id === tab)?.name}</h1>
+            {tab === 'rooms' && (
+              <IconButton
+                label="채팅 검색"
+                icon={<MagnifyingGlassIcon weight="bold" />}
+                onClick={() => setOverlay('search')}
+              />
+            )}
+          </div>
           {tab === 'rooms' && (
-            <RoomsPage client={client} onOpen={openRoom} onNewChat={openNewChat} />
+            <RoomsPage
+              client={client}
+              onOpen={openRoom}
+              onNewChat={openNewChat}
+              onOpenArchive={openArchive}
+            />
           )}
           {tab === 'connectors' && <ConnectorsPage client={client} />}
           {tab === 'settings' && (
@@ -215,25 +254,33 @@ export function Home({
           )}
         </main>
         <TabBar current={tab} onSelect={setTab} />
+        {overlay === 'search' && (
+          <SearchPage
+            client={client}
+            isOnline={synced}
+            onOpen={openRoom}
+            onClose={() => setOverlay(undefined)}
+          />
+        )}
+        {overlay === 'archive' && (
+          <ArchivePage client={client} onOpen={openRoom} onClose={() => setOverlay(undefined)} />
+        )}
       </div>
       {room && (
         <ChatPage
           key={room.key}
           client={client}
+          attachments={attachments}
           session={room.session}
           initialDraft={room.initialDraft}
           focus={room.focus}
           connection={connection}
           onBack={close}
+          onOpenRoom={openRoom}
         />
       )}
       <NotificationAskSheet />
-      <ShareSheet
-        client={client}
-        text={sharedText}
-        onSelect={putShared}
-        onClose={onArrivalHandled}
-      />
+      <ShareSheet client={client} shared={shared} onSelect={putShared} onClose={onArrivalHandled} />
     </NotificationsContext>
   );
 }

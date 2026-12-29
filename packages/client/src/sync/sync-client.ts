@@ -2,13 +2,17 @@ import {
   createId as createLinkId,
   type ExecutableRequest,
   type LinkLog,
+  uploadBlob,
   type PhoneLinkState,
 } from '@tethercat/link';
 import {
   type AppError,
   AppErrorException,
   createAppError,
+  type FileRef,
   type Ephemeral,
+  forkResultSchema,
+  MAX_QUERY_LENGTH,
   type NotificationSettings,
   notificationTargetSchema,
   type MyInfo,
@@ -19,9 +23,13 @@ import {
   type QuestionAnswers,
   type ReceivedRoomEvent,
   roomHistoryResultSchema,
+  type SearchHit,
+  searchResultSchema,
   type Snapshot,
   type UndoResult,
   undoResultSchema,
+  type UsageLimit,
+  usageSchema,
   connectorTestResultSchema,
   type ConnectorTestResult,
 } from '@tethercat/protocol';
@@ -41,7 +49,7 @@ import {
 import { CacheWriter, MAX_ROOM_EVENTS } from './cache-writer.js';
 import { Observable } from './observable.js';
 import type { ClientLink, LinkEvents } from './open-phone-link.js';
-import { Outbox } from './outbox.js';
+import { Outbox, type OutboxOptions } from './outbox.js';
 import { ReadTracker } from './read-tracker.js';
 import { RoomSession } from './room-session.js';
 import { shareUnchanged } from './share-unchanged.js';
@@ -51,6 +59,8 @@ import { addDelta, settleAnswers, type StreamingAnswer } from './streaming-answe
 export const PREFETCH_ROOMS = 20;
 export const PREFETCH_EVENTS = 50;
 const PAGE_EVENTS = 50;
+/** 검색 결과로 한 번에 보여 줄 메시지의 수입니다. */
+const SEARCH_LIMIT = 50;
 
 export interface ClientState {
   /** 저장된 내용을 읽었습니다. 이 전에는 빈 목록을 "방이 없음"으로 보여 주지 않습니다. */
@@ -98,6 +108,8 @@ export class SyncClient {
   readonly #filling = new Map<string, Promise<void>>();
   /** 방마다 쓰고 있는 답변입니다. 열지 않은 방도 모아야 열었을 때 처음부터 보입니다. */
   readonly #answers = new Map<string, readonly StreamingAnswer[]>();
+  /** 이 순번까지 받기를 기다리는 방입니다. */
+  readonly #arrivals = new Set<{ roomId: string; seq: number; resolve: () => void }>();
   readonly #started = Promise.withResolvers<void>();
   #link: ClientLink | undefined;
   #writer: CacheWriter | undefined;
@@ -114,13 +126,14 @@ export class SyncClient {
       store: options.store,
       createId: this.#createId,
       now: options.now ?? (() => Date.now()),
-      send: async ({ id, roomId, text, delivery, newRoom }) => {
+      upload: (attachments, progress) => this.#upload(attachments, progress),
+      send: async ({ id, roomId, text, delivery, newRoom, attachments = [] }) => {
         if (newRoom && !this.#hasRoom(roomId)) {
           this.reads.begin(roomId);
           await this.#request({ type: 'room.create', roomId, ...newRoom });
         }
         await this.#online().request(
-          { id, type: 'message.send', roomId, text, delivery, attachments: [] },
+          { id, type: 'message.send', roomId, text, delivery, attachments },
           z.unknown(),
         );
       },
@@ -131,6 +144,30 @@ export class SyncClient {
       download: (blobId, isCancelled) => this.blobs.peek(blobId, { isCancelled }),
     });
     this.reads = new ReadTracker(options.store, (error) => this.#log('view.unwritable', error));
+  }
+
+  async #upload(
+    attachments: readonly FileRef[],
+    { onProgress, isCancelled }: Parameters<OutboxOptions['upload']>[1],
+  ): Promise<boolean> {
+    const total = attachments.reduce((sum, { size }) => sum + size, 0);
+    let done = 0;
+    for (const { blobId, size } of attachments) {
+      const bytes = await this.#options.store.readUpload(blobId);
+      // 없으면 PC가 이미 보관한 파일입니다. 예전에 보낸 메시지를 다시 보낼 때 그렇습니다.
+      if (bytes) {
+        const isDone = await uploadBlob(this.#online(), {
+          blobId,
+          bytes,
+          isCancelled,
+          onProgress: (sent) => onProgress((done + sent) / total),
+        });
+        if (!isDone) return false;
+        await this.blobs.put(blobId, bytes);
+      }
+      done += size;
+    }
+    return true;
   }
 
   readonly getState = (): ClientState => this.#state.get();
@@ -182,12 +219,69 @@ export class SyncClient {
     roomId: string,
     changes: {
       title?: string;
+      pinned?: boolean;
       archived?: boolean;
       permissionMode?: PermissionMode;
       connectorIds?: string[];
     },
   ): Promise<void> {
     await this.#request({ type: 'room.update', roomId, ...changes });
+  }
+
+  /**
+   * 방과 대화를 PC와 폰에서 지웁니다. 되돌릴 수 없으므로 사용자에게 확인한 뒤에 부릅니다. 연결돼 있어야
+   * 하며, 저장된 대화는 방이 빠진 목록을 받을 때 지웁니다.
+   */
+  async deleteRoom(roomId: string): Promise<void> {
+    await this.#request({ type: 'room.delete', roomId });
+    const unsent = this.outbox.getMessages().filter((message) => message.roomId === roomId);
+    await Promise.all([
+      ...unsent.map(({ id }) => this.outbox.discard(id)),
+      this.saveDraft(roomId, ''),
+    ]);
+  }
+
+  /**
+   * 어느 답변까지의 대화로 새 방을 만들고 그 ID를 돌려줍니다. 옮긴 대화를 모두 받은 뒤에 끝나므로 바로
+   * 열 수 있습니다.
+   */
+  async forkRoom(roomId: string, messageId: string): Promise<string> {
+    const newRoomId = this.#createId();
+    const request = {
+      id: this.#createId(),
+      type: 'room.fork',
+      roomId,
+      messageId,
+      newRoomId,
+    } as const;
+    const { lastSeq } = await this.#online().request(request, forkResultSchema);
+    // 이미 본 대화입니다.
+    this.reads.markRead(newRoomId, lastSeq);
+    await new Promise<void>((resolve) => {
+      this.#arrivals.add({ roomId: newRoomId, seq: lastSeq, resolve });
+      this.#settleArrivals();
+    });
+    return newRoomId;
+  }
+
+  /** PC에 있는 모든 대화에서 찾습니다. 최근 것부터 돌려줍니다. */
+  async searchMessages(query: string): Promise<SearchHit[]> {
+    const { hits } = await this.#online().request(
+      {
+        id: this.#createId(),
+        type: 'room.search',
+        query: query.slice(0, MAX_QUERY_LENGTH),
+        limit: SEARCH_LIMIT,
+      },
+      searchResultSchema,
+    );
+    return hits;
+  }
+
+  /** Claude 구독의 사용 한도입니다. 알 수 없으면 비어 있습니다. */
+  async readUsage(): Promise<UsageLimit[]> {
+    const request = { id: this.#createId(), type: 'usage.read' } as const;
+    return (await this.#online().request(request, usageSchema)).limits;
   }
 
   /** PC의 브라우저에서 로그인을 시작합니다. 결과는 `snapshot`의 연동 상태로 알 수 있습니다. */
@@ -335,7 +429,7 @@ export class SyncClient {
   #createSession(roomId: string): RoomSession {
     const session = new RoomSession(
       roomId,
-      (target) => this.#loadOlder(target),
+      (target, count) => this.#loadOlder(target, count),
       (target) => this.#sessions.delete(target),
     );
     session.setStreaming(this.#answers.get(roomId) ?? []);
@@ -454,6 +548,7 @@ export class SyncClient {
       pcOnline: true,
       snapshot: shareUnchanged(this.#state.get().snapshot, snapshot),
     });
+    this.#settleArrivals();
     if (!isFirst) return;
     this.outbox.setOnline(true);
     this.#watcher.resume();
@@ -469,6 +564,16 @@ export class SyncClient {
     this.reads.count(roomId, [event]);
     for (const session of this.#sessionsOf(roomId)) session.append(event, answers);
     if (event.type === 'message.user') this.outbox.confirm(event.clientMessageId);
+    this.#settleArrivals();
+  }
+
+  #settleArrivals(): void {
+    for (const arrival of this.#arrivals) {
+      const { roomId, seq, resolve } = arrival;
+      if (!this.#hasRoom(roomId) || (this.#writer?.range(roomId)?.lastSeq ?? 0) < seq) continue;
+      this.#arrivals.delete(arrival);
+      resolve();
+    }
   }
 
   #handleEphemeral(items: readonly Ephemeral[]): void {
@@ -566,13 +671,13 @@ export class SyncClient {
     await this.#fillRoom(roomId);
   }
 
-  async #loadOlder(session: RoomSession): Promise<void> {
-    if (await this.#readOlder(session)) return;
+  async #loadOlder(session: RoomSession, count = PAGE_EVENTS): Promise<void> {
+    if (await this.#readOlder(session, count)) return;
     // 미리 받는 중이면 같은 내용을 두 번 요청하지 않습니다.
     const { firstSeq } = session;
     await this.#filling.get(session.roomId);
     if (session.firstSeq !== firstSeq || firstSeq === undefined || firstSeq <= 1) return;
-    await this.#fetchHistory(session.roomId, firstSeq, PAGE_EVENTS);
+    await this.#fetchHistory(session.roomId, firstSeq, count);
   }
 
   /** 폰에 저장된 이전 대화를 붙입니다. 저장된 것이 없으면 `false`입니다. */

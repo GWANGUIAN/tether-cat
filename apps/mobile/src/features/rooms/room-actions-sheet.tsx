@@ -4,7 +4,11 @@ import {
   BellSlashIcon,
   PencilSimpleIcon,
   PlugsIcon,
+  PushPinIcon,
+  PushPinSlashIcon,
   ShieldCheckIcon,
+  TrashIcon,
+  TrayArrowUpIcon,
 } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
@@ -23,6 +27,7 @@ import { useBack } from '../../lib/back-stack.js';
 import { errorMessage } from '../../lib/errors.js';
 import { ConnectorSwitches } from '../connectors/index.js';
 import { useNotifications } from '../notifications/index.js';
+import { ContextUsage } from '../usage/index.js';
 import { permissionOptions } from './permission-options.js';
 
 const MAX_TITLE_LENGTH = 60;
@@ -35,16 +40,16 @@ export interface RoomActionsSheetProps {
   onArchived?: () => void;
 }
 
-type View = 'menu' | 'rename' | 'permission' | 'connectors';
+type View = 'menu' | 'rename' | 'permission' | 'connectors' | 'delete';
 
-/** 채팅방의 이름, 권한, 연동을 바꾸거나 보관합니다. */
+/** 채팅방의 이름, 고정, 권한, 연동을 바꾸거나, 보관하거나, 삭제합니다. */
 export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActionsSheetProps) {
   const [view, setView] = useState<View>('menu');
   const [{ preferences, permission }, notifications] = useNotifications();
   const canMute = preferences.isEnabled && permission === 'granted';
   const isMuted = room !== undefined && preferences.mutedRoomIds.includes(room.id);
-  const connectors =
-    useSyncExternalStore(client.subscribe, client.getState).snapshot?.connectors ?? [];
+  const { snapshot } = useSyncExternalStore(client.subscribe, client.getState);
+  const connectors = snapshot?.connectors ?? [];
   const toast = useToast();
   const report = (error: unknown) => toast({ title: errorMessage(error), tone: 'danger' });
   const close = () => {
@@ -53,6 +58,11 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
   };
   useBack(room !== undefined, close);
 
+  /** 고르면 바로 닫고, 바꾸지 못했으면 알립니다. */
+  const change = (changes: Parameters<SyncClient['updateRoom']>[1]) => {
+    close();
+    if (room) client.updateRoom(room.id, changes).catch(report);
+  };
   const archive = async ({ id, title }: RoomSummary) => {
     close();
     try {
@@ -84,8 +94,7 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
               value={room.permissionMode}
               onValueChange={(value) => {
                 const mode = permissionOptions.find((option) => option.value === value)?.value;
-                close();
-                client.updateRoom(room.id, { ...(mode && { permissionMode: mode }) }).catch(report);
+                change({ ...(mode && { permissionMode: mode }) });
               }}
             />
           )}
@@ -107,12 +116,37 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
               }
             />
           )}
+          {view === 'delete' && (
+            <DeleteForm
+              folder={snapshot?.workspaces.find(({ id }) => id === room.workspaceId)?.name}
+              onCancel={() => setView('menu')}
+              onDelete={async () => {
+                await client.deleteRoom(room.id);
+                close();
+                toast({ title: '삭제했어요', description: room.title });
+              }}
+            />
+          )}
+          {view === 'menu' && room.contextPercent !== undefined && (
+            <ContextUsage percent={room.contextPercent} />
+          )}
           {view === 'menu' && (
             <List aria-label="채팅방으로 할 일">
               <ListItem
                 title="이름 바꾸기"
                 leading={<PencilSimpleIcon aria-hidden className="size-6" />}
                 onSelect={() => setView('rename')}
+              />
+              <ListItem
+                title={room.pinned ? '고정 풀기' : '맨 위에 고정'}
+                leading={
+                  room.pinned ? (
+                    <PushPinSlashIcon aria-hidden className="size-6" />
+                  ) : (
+                    <PushPinIcon aria-hidden className="size-6" />
+                  )
+                }
+                onSelect={() => change({ pinned: !room.pinned })}
               />
               <ListItem
                 title="권한"
@@ -151,11 +185,24 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                   onSelect={() => setView('connectors')}
                 />
               )}
+              {room.archived ? (
+                <ListItem
+                  title="보관함에서 꺼내기"
+                  leading={<TrayArrowUpIcon aria-hidden className="size-6" />}
+                  onSelect={() => change({ archived: false })}
+                />
+              ) : (
+                <ListItem
+                  title="보관"
+                  description="목록에서 숨기고 대화는 PC에 남겨 둬요"
+                  leading={<ArchiveIcon aria-hidden className="size-6" />}
+                  onSelect={() => void archive(room)}
+                />
+              )}
               <ListItem
-                title="보관"
-                description="목록에서 숨기고 대화는 PC에 남겨 둬요"
-                leading={<ArchiveIcon aria-hidden className="size-6" />}
-                onSelect={() => void archive(room)}
+                title={<span className="text-danger-strong">삭제</span>}
+                leading={<TrashIcon aria-hidden className="size-6 text-danger-strong" />}
+                onSelect={() => setView('delete')}
               />
             </List>
           )}
@@ -169,7 +216,55 @@ const titles: Partial<Record<View, string>> = {
   rename: '이름 바꾸기',
   permission: '권한',
   connectors: '연동',
+  delete: '이 채팅을 삭제할까요?',
 };
+
+function DeleteForm({
+  folder,
+  onCancel,
+  onDelete,
+}: {
+  /** PC에 등록한 작업 폴더의 이름입니다. */
+  folder: string | undefined;
+  onCancel: () => void;
+  onDelete: () => Promise<void>;
+}) {
+  const [error, setError] = useState<string>();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const remove = async () => {
+    setIsDeleting(true);
+    setError(undefined);
+    try {
+      await onDelete();
+    } catch (reason) {
+      setError(errorMessage(reason));
+      setIsDeleting(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-4 pb-2">
+      <p className="text-body">
+        대화와 첨부 파일이 PC와 이 폰에서 지워지고 되돌릴 수 없어요.{' '}
+        {folder === undefined
+          ? '이 채팅에서만 쓰던 파일도 함께 지워져요.'
+          : `작업 폴더 '${folder}'의 파일은 그대로 남아요.`}
+      </p>
+      {error !== undefined && (
+        <p role="alert" className="text-label text-danger-strong">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2 *:flex-1">
+        <Button variant="secondary" onClick={onCancel}>
+          취소
+        </Button>
+        <Button variant="danger" loading={isDeleting} onClick={() => void remove()}>
+          삭제
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function RenameForm({
   title,

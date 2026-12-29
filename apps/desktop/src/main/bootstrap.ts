@@ -6,6 +6,7 @@ import {
   createClaudeCli,
   createClaudeConnectorDirectory,
   createClaudeRunner,
+  createClaudeUsageReader,
 } from '@tethercat/agent';
 import { PlaywrightBrowser } from '@tethercat/browser';
 import { type CatalogEntry, ConnectorService } from '@tethercat/connectors';
@@ -15,6 +16,7 @@ import {
   ChangeStore,
   type ClaudeConnectorDirectory,
   createPhoneRequests,
+  type PhoneRequestsOptions,
   findRoomFolder,
   MyInfoService,
   Notifier,
@@ -27,7 +29,7 @@ import type { AppState } from '../shared/app-state.js';
 import { type Encryption, FileSecretStore } from './adapters/secrets-windows/file-secret-store.js';
 import { FileBlobStore } from './adapters/file-blob-store.js';
 import { nodeFolderLookup } from './adapters/node-folder-lookup.js';
-import { createPrivateFolders } from './adapters/private-folders.js';
+import { privateFolders } from './adapters/private-folders.js';
 import { openDatabase } from './adapters/store-sqlite/database.js';
 import { createSqliteRequestLedger } from './adapters/store-sqlite/sqlite-request-ledger.js';
 import { createSqliteStore } from './adapters/store-sqlite/sqlite-store.js';
@@ -61,6 +63,7 @@ export interface BootstrapOptions {
     agentRunner?: AgentRunner;
     browser?: BrowserPort & { stop: () => Promise<void> };
     claudeConnectors?: ClaudeConnectorDirectory;
+    readUsage?: PhoneRequestsOptions['readUsage'];
     connectorCatalog?: readonly CatalogEntry[];
     network?: RelayServiceOptions['network'];
   };
@@ -81,13 +84,12 @@ export function bootstrap({
 }: BootstrapOptions) {
   for (const folder of [paths.claude, paths.scratch]) mkdirSync(folder, { recursive: true });
   const pcName = hostname();
+  const claudeRuntime = { executable: claudeExecutable, configDir: paths.claude };
   const db = openDatabase({ file: paths.database, backupDir: paths.backups });
   const store = createSqliteStore(db);
 
   const claude = new ClaudeAuth({
-    cli:
-      overrides.claudeCli ??
-      createClaudeCli({ executable: claudeExecutable, configDir: paths.claude }),
+    cli: overrides.claudeCli ?? createClaudeCli(claudeRuntime),
     onChange: ({ account, login }) => {
       // 계정 정보는 남기지 않습니다.
       log.write('claude.state', {
@@ -111,6 +113,7 @@ export function bootstrap({
     onError: (error) => log.writeError('my_info.failed', error),
   });
   const blobs = new FileBlobStore(paths.blobs);
+  const folders = privateFolders(paths.rooms);
   const browser =
     overrides.browser ??
     new PlaywrightBrowser({
@@ -123,11 +126,7 @@ export function bootstrap({
     settings: store.settings,
     secrets,
     directory:
-      overrides.claudeConnectors ??
-      createClaudeConnectorDirectory(
-        { executable: claudeExecutable, configDir: paths.claude },
-        paths.scratch,
-      ),
+      overrides.claudeConnectors ?? createClaudeConnectorDirectory(claudeRuntime, paths.scratch),
     openBrowser: (url) => shell.openUrl(url),
     onChange: () => stateChanged(),
     onError: (error) => log.writeError('connector.failed', error),
@@ -140,8 +139,7 @@ export function bootstrap({
       overrides.agentRunner ??
       createClaudeRunner({
         assistantName: appName,
-        executable: claudeExecutable,
-        configDir: paths.claude,
+        ...claudeRuntime,
         scratchFolder: paths.scratch,
         onError: (error) => log.writeError('agent.failed', error),
       }),
@@ -156,8 +154,9 @@ export function bootstrap({
       findRoomFolder(room, {
         workspaces: store.workspaces,
         folders: nodeFolderLookup,
-        createPrivateFolder: createPrivateFolders(paths.rooms),
+        createPrivateFolder: folders.create,
       }),
+    deletePrivateFolder: folders.delete,
     onEvent: (event) => {
       devChat?.onEvent(event);
       relay.notifyEvents(event.roomId);
@@ -176,6 +175,10 @@ export function bootstrap({
       if (error?.code === 'CLAUDE_LOGIN_REQUIRED') {
         claude.refresh().catch((failure: unknown) => log.writeError('claude.failed', failure));
       }
+    },
+    onForked: (roomId) => {
+      relay.notifyEvents(roomId);
+      stateChanged();
     },
     onEphemeral: (item) => {
       devChat?.onEphemeral(item);
@@ -201,6 +204,11 @@ export function bootstrap({
     blobs,
     myInfo,
     connectors,
+    readUsage:
+      overrides.readUsage ??
+      createClaudeUsageReader(claudeRuntime, paths.scratch, (error) =>
+        log.writeError('usage.failed', error),
+      ),
     isClaudeReady: () => claude.state.account.status === 'signed_in',
     isBrowserReady: () => browser.isAvailable(),
   });
@@ -261,6 +269,7 @@ export function bootstrap({
 
   return {
     store,
+    blobs,
     rooms,
     myInfo,
     relay,
@@ -281,6 +290,9 @@ export function bootstrap({
     stateChanged,
     start: async (): Promise<void> => {
       stateChanged();
+      blobs
+        .removeOldUploads(systemClock.now())
+        .catch((error: unknown) => log.writeError('uploads.failed', error));
       // 폰이 연결되기 전에 지난번에 끝내지 못한 작업부터 정리합니다.
       await connectors.start();
       rooms.recover();

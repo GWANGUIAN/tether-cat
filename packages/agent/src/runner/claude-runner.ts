@@ -24,12 +24,16 @@ import { ASK_USER_QUESTION, builtinToolNames } from './builtin-tools.js';
 import { HostedConnections, isHostedTool } from './hosted-connectors.js';
 import { EventMapper } from './event-mapper.js';
 import { InputStream } from './input-stream.js';
+import { deleteClaudeSession, forkClaudeSession } from './sessions.js';
+import { toPrompt } from './to-prompt.js';
 import { toRunError } from './run-error.js';
 import { generateTitle, readSessionTitle } from './title.js';
 import { ToolGuard } from './tool-guard.js';
 
 /** 중단 요청을 받은 뒤 마지막 결과를 기다리는 시간입니다. */
 const INTERRUPTED_RESULT_MS = 2_000;
+/** 문맥 사용량을 기다리는 시간입니다. 늦으면 보여 주지 않습니다. */
+const CONTEXT_TIMEOUT_MS = 2_000;
 /** 작업이 끝난 프로세스가 스스로 끝나기를 기다리는 시간입니다. */
 const EXIT_GRACE_MS = 5_000;
 /** 강제로 끝낸 프로세스가 정리되기를 기다리는 시간입니다. */
@@ -51,6 +55,8 @@ export function createClaudeRunner(options: ClaudeRunnerOptions): AgentRunner {
   return {
     start: (request) => new ClaudeRun(request, options),
     createTitle: (text) => generateTitle(text, options, options.scratchFolder),
+    fork: forkClaudeSession,
+    deleteSession: (sessionId) => deleteClaudeSession(sessionId, options.configDir),
   };
 }
 
@@ -175,7 +181,9 @@ class ClaudeRun implements AgentRun {
       for await (const message of this.#query) {
         if (result) continue;
         await this.#handle(message);
-        if (message.type === 'result') result = this.#conclude(message);
+        if (message.type !== 'result') continue;
+        await this.#reportContext(message);
+        result = this.#conclude(message);
       }
     } catch (error) {
       // 실패한 결과를 보낸 뒤에는 같은 내용으로 예외도 던집니다.
@@ -261,6 +269,24 @@ class ClaudeRun implements AgentRun {
     }
     for (const event of this.#mapper.map(message)) onEvent(event);
     if (message.type === 'assistant' || message.type === 'result') await this.#lookUpTitle();
+  }
+
+  /** 다음 작업에 얼마나 남았는지 알려 줍니다. 읽지 못해도 작업의 결과는 그대로입니다. */
+  async #reportContext({ is_error: isError }: SDKResultMessage): Promise<void> {
+    if (isError || this.#isStopping || !this.#query) return;
+    try {
+      const usage = await Promise.race([
+        this.#query.getContextUsage({ detail: 'summary' }),
+        new Promise<undefined>((resolve) => {
+          setTimeout(() => resolve(undefined), CONTEXT_TIMEOUT_MS).unref();
+        }),
+      ]);
+      if (!Number.isFinite(usage?.percentage)) return;
+      const percent = Math.round(Math.min(100, Math.max(0, usage?.percentage ?? 0)));
+      this.#request.onEvent({ type: 'context', percent });
+    } catch (error) {
+      if (!this.#isStopping) this.#options.onError(error);
+    }
   }
 
   /** 모든 지시의 결과가 나왔으면 끝난 것입니다. 아니면 다음 결과를 기다립니다. */
@@ -361,10 +387,4 @@ class ClaudeRun implements AgentRun {
 async function* afterReady<T>(ready: Promise<void>, input: AsyncIterable<T>): AsyncGenerator<T> {
   await ready;
   yield* input;
-}
-
-/** SDK는 `/`로 시작하는 글을 명령으로 보고 Claude에게 전달하지 않습니다. 앞에 줄을 바꾸면 글로 봅니다. */
-function toPrompt(inputs: readonly AgentInput[]): string {
-  const text = inputs.map((input) => input.text).join('\n\n');
-  return text.startsWith('/') ? `\n${text}` : text;
 }

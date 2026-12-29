@@ -22,7 +22,8 @@
     ],
   },
   "ratelimits": [
-    { "name": "IP_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    // 이 PC에서만 씁니다. 통합 테스트는 1분에 120번 가까이 연결합니다.
+    { "name": "IP_LIMITER", "namespace_id": "1001", "simple": { "limit": 1000, "period": 60 } },
   ],
   "version_metadata": { "binding": "VERSION" },
   "secrets": { "required": ["REGISTRATION_KEY"] },

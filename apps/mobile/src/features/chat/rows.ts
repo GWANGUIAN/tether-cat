@@ -1,5 +1,5 @@
 import type { OutboxMessage, RoomView, StreamingAnswer } from '@tethercat/client';
-import type { ReceivedCard, RunState, TimelineItem } from '@tethercat/protocol';
+import type { FileRef, ReceivedCard, RunState, TimelineItem } from '@tethercat/protocol';
 
 type UserItem = Extract<TimelineItem, { kind: 'user' }>;
 
@@ -30,6 +30,7 @@ export type Row = RowBase &
     | {
         kind: 'user';
         text: string;
+        attachments: readonly FileRef[];
         ts: number;
         status: SendStatus;
         /** 보내지 못했거나 보내기 전인 메시지입니다. */
@@ -44,6 +45,8 @@ export type Row = RowBase &
         text: string;
         /** 쓰는 중이면 없습니다. */
         ts?: number;
+        /** 이 답변까지의 대화로 새 채팅을 만들 수 있습니다. */
+        canFork: boolean;
         isFirst: boolean;
         isLast: boolean;
       }
@@ -68,6 +71,9 @@ export interface RowSource {
   /** 이 순번 뒤의 첫 답변 앞에 안 읽은 곳 표시를 놓습니다. */
   unreadAfter?: number | undefined;
 }
+
+/** 다시 그리지 않도록 항상 같은 값을 씁니다. */
+const noFiles: readonly FileRef[] = [];
 
 export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): Row[] {
   const { room, hasOlder, streaming } = view;
@@ -98,6 +104,7 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
         seq: item.seq,
         text: item.markdown,
         ts: item.ts,
+        canFork: item.canFork,
         isFirst: true,
         isLast: true,
       });
@@ -149,8 +156,18 @@ export function buildRows({ view, outbox, isActive, unreadAfter }: RowSource): R
   );
   for (const message of outbox) {
     if (arrived.has(message.id)) continue;
-    const { id: key, text, createdAt: ts, status } = message;
-    rows.push({ kind: 'user', key, text, ts, status, message, isFirst: true, isLast: true });
+    const { id: key, text, attachments = noFiles, createdAt: ts, status } = message;
+    rows.push({
+      kind: 'user',
+      key,
+      text,
+      attachments,
+      ts,
+      status,
+      message,
+      isFirst: true,
+      isLast: true,
+    });
   }
   return addDays(group(rows), hasOlder);
 }
@@ -176,6 +193,7 @@ const userRow = (item: UserItem, status: SendStatus): Row => ({
   key: item.clientMessageId,
   seq: item.seq,
   text: item.text,
+  attachments: item.attachments,
   ts: item.ts,
   status,
   messageId: item.id,
@@ -187,6 +205,7 @@ const streamingRow = ({ id, text }: StreamingAnswer): Row => ({
   kind: 'answer',
   key: id,
   text,
+  canFork: false,
   isFirst: true,
   isLast: true,
 });
@@ -234,7 +253,8 @@ function group(rows: readonly Row[]): Row[] {
     if (row.kind !== 'user' && row.kind !== 'answer') return row;
     const isFirst = !isJoined(rows[index - 1], row);
     const needsStatus =
-      row.kind === 'user' && ['failed', 'expired', 'held', 'queued'].includes(row.status);
+      row.kind === 'user' &&
+      ['failed', 'expired', 'held', 'queued', 'uploading'].includes(row.status);
     return { ...row, isFirst, isLast: needsStatus || !isJoined(row, rows[index + 1]) };
   });
 }

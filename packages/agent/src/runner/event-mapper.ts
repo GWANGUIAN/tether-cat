@@ -66,13 +66,14 @@ export class EventMapper {
 
   #mapAssistant({
     message,
+    uuid,
     parent_tool_use_id: parentId,
   }: Extract<SDKMessage, { type: 'assistant' }>): AgentEvent[] {
     return message.content.flatMap((block): AgentEvent[] => {
       if (block.type === 'text') {
         const isAnswer = parentId === null && block.text.trim() !== '';
         if (isAnswer) this.#lastText = block.text;
-        return isAnswer ? [{ type: 'message', markdown: block.text }] : [];
+        return isAnswer ? [{ type: 'message', markdown: block.text, checkpoint: uuid }] : [];
       }
       if (block.type !== 'tool_use') return [];
       if (this.#plan.started(block.id, block.name, block.input)) return [];

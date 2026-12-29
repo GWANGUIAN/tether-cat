@@ -119,6 +119,96 @@ it('PC 앱을 껐다 켜도 다시 페어링하지 않고 이어지며, 그동�
   await client.stop();
 });
 
+it('찾은 답변에서 대화를 나눈 뒤 원래 방을 지워도, 나눈 방은 이어 갈 수 있습니다', async () => {
+  const roomId = await pc.say('첫 회의');
+  await until(roomIsIdle(roomId));
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  await client.outbox.add({ roomId, text: '둘째 회의', delivery: 'next' });
+  await until(() => pc.store.rooms.get(roomId)?.lastMessage?.text === '답변: 둘째 회의');
+
+  const hits = await client.searchMessages('첫 회의');
+  expect(hits.map(({ snippet }) => snippet)).toEqual(['답변: 첫 회의', '첫 회의']);
+  const [answer] = pc.store.rooms
+    .eventsAfter(roomId, 0, 100)
+    .filter(({ seq }) => seq === hits[0]?.seq);
+  const forkId = await client.forkRoom(roomId, answer?.id ?? '');
+  const fork = client.openRoom(forkId);
+  await fork.loaded;
+  expect(texts(fork)).toEqual(['첫 회의', '답변: 첫 회의']);
+  expect(client.reads.getUnread()).not.toHaveProperty(forkId);
+
+  await client.deleteRoom(roomId);
+  await until(() => client.getState().snapshot?.rooms.every(({ id }) => id !== roomId) === true);
+  expect(pc.store.rooms.get(roomId)).toBeUndefined();
+  await client.outbox.add({ roomId: forkId, text: '셋째 회의', delivery: 'next' });
+  await until(() => texts(fork).length === 4);
+  expect(texts(fork).slice(2)).toEqual(['셋째 회의', '답변: 셋째 회의']);
+  expect(await client.searchMessages('둘째')).toEqual([]);
+  expect(await client.readUsage()).toEqual([{ kind: 'five_hour', percent: 40 }]);
+  await client.stop();
+});
+
+it('큰 파일을 보내다 끊기거나 앱이 꺼져도 받은 곳부터 이어 보내고 한 번만 실행됩니다', async () => {
+  const roomId = await pc.say('하나');
+  await until(roomIsIdle(roomId));
+  const first = await openPhone(record, store);
+  await first.synced();
+  const bytes = crypto.getRandomValues(new Uint8Array(64 * 1024));
+  const big = new Uint8Array(6 * 1024 * 1024);
+  for (let offset = 0; offset < big.length; offset += bytes.length) big.set(bytes, offset);
+  const file = { blobId: crypto.randomUUID(), name: '자료.bin', mime: 'a/b', size: big.length };
+  const offsets: number[] = [];
+  const { writeUpload } = pc.blobs;
+  let stopAt = big.length / 3;
+  const cut = Promise.withResolvers<void>();
+  pc.blobs.writeUpload = async (blobId, chunk) => {
+    offsets.push(chunk.offset);
+    if (chunk.offset > stopAt) cut.resolve();
+    return writeUpload(blobId, chunk);
+  };
+  await first.client.outbox.add(
+    { roomId, text: '정리해 줘', delivery: 'next', attachments: [file] },
+    [{ blobId: file.blobId, bytes: big }],
+  );
+  await cut.promise;
+  await first.client.stop();
+  const before = offsets.length;
+
+  stopAt = Infinity;
+  const second = await openPhone(record, store);
+  const room = second.client.openRoom(roomId);
+  await until(() => texts(room).length === 4);
+  pc.blobs.writeUpload = writeUpload;
+  expect(texts(room)).toEqual(['하나', '답변: 하나', '정리해 줘', '답변: 정리해 줘']);
+  // 다시 켠 뒤에는 처음 조각으로 받은 곳을 확인하고 나머지만 보냅니다.
+  expect(offsets.length).toBeLessThan(before + big.length / (192 * 1024));
+  expect(Buffer.from(await pc.blobs.readAll(file.blobId)).equals(big)).toBe(true);
+  expect(readFileSync(join(installation.root, '받은 파일', '자료.bin')).equals(big)).toBe(true);
+  expect(await store.readUpload(file.blobId)).toBeUndefined();
+  await second.client.stop();
+});
+
+it('방을 지우면 첨부한 파일이 PC와 폰에 남지 않습니다', async () => {
+  const roomId = await pc.say('하나');
+  await until(roomIsIdle(roomId));
+  const { client, synced } = await openPhone(record, store);
+  await synced();
+  const bytes = new TextEncoder().encode('%PDF');
+  const file = { blobId: crypto.randomUUID(), name: '계약.pdf', mime: 'a/b', size: bytes.length };
+  await client.outbox.add({ roomId, text: '둘', delivery: 'next', attachments: [file] }, [
+    { blobId: file.blobId, bytes },
+  ]);
+  await until(() => pc.store.rooms.get(roomId)?.lastMessage?.text === '답변: 둘');
+  expect(await store.readBlob(file.blobId)).toEqual(bytes);
+  await client.deleteRoom(roomId);
+  await vi.waitFor(async () => {
+    expect(await store.readBlob(file.blobId)).toBeUndefined();
+  }, WAIT);
+  await expect(pc.blobs.readAll(file.blobId)).rejects.toThrow('NOT_FOUND');
+  await client.stop();
+});
+
 it('끊긴 동안 만든 방과 메시지 3개가 연결된 뒤 순서대로 한 번씩 실행됩니다', async () => {
   const { client, synced } = await openPhone(record, store);
   await synced();

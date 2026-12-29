@@ -1,28 +1,27 @@
-import { PlusIcon } from '@phosphor-icons/react';
+import { ArchiveIcon, PlusIcon } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
-import { Button, EmptyState, List, Mascot, RoomListItem, Skeleton } from '@tethercat/ui';
-import { memo, useState, useSyncExternalStore } from 'react';
+import { Button, EmptyState, List, ListItem, Mascot, Skeleton } from '@tethercat/ui';
+import { memo, useState } from 'react';
 import { RoomActionsSheet } from './room-actions-sheet.js';
-import { buildRoomList, type RoomEntry } from './room-list.js';
-import { formatRoomTime } from './room-time.js';
+import type { RoomEntry } from './room-list.js';
+import { RoomSection } from './room-section.js';
+import { useRoomList } from './use-room-list.js';
 
 export interface RoomsPageProps {
   client: SyncClient;
   onOpen: (roomId: string) => void;
   onNewChat: () => void;
+  onOpenArchive: () => void;
 }
 
-export const RoomsPage = memo(function RoomsPage({ client, onOpen, onNewChat }: RoomsPageProps) {
-  const { snapshot, synced } = useSyncExternalStore(client.subscribe, client.getState);
-  const unread = useSyncExternalStore(client.reads.subscribe, client.reads.getUnread);
-  const outbox = useSyncExternalStore(client.outbox.subscribe, client.outbox.getMessages);
+export const RoomsPage = memo(function RoomsPage({
+  client,
+  onOpen,
+  onNewChat,
+  onOpenArchive,
+}: RoomsPageProps) {
   const [menuRoomId, setMenuRoomId] = useState<string>();
-  const { active, recent } = buildRoomList({
-    snapshot: snapshot ?? { rooms: [], workspaces: [] },
-    synced,
-    unread,
-    outbox,
-  });
+  const { snapshot, active, recent, archived } = useRoomList(client);
   const sectionOf = (name: string, entries: readonly RoomEntry[]) => (
     <RoomSection name={name} entries={entries} onOpen={onOpen} onMenu={setMenuRoomId} />
   );
@@ -32,6 +31,17 @@ export const RoomsPage = memo(function RoomsPage({ client, onOpen, onNewChat }: 
       {active.length > 0 && sectionOf('진행 중', active)}
       {recent.length > 0 && sectionOf(active.length > 0 ? '최근' : '', recent)}
       {active.length + recent.length === 0 && (snapshot ? <NoRooms /> : <LoadingRooms />)}
+      {archived.length > 0 && (
+        <List>
+          <ListItem
+            title="보관함"
+            meta={archived.length}
+            leading={<ArchiveIcon aria-hidden className="size-6" />}
+            chevron
+            onSelect={onOpenArchive}
+          />
+        </List>
+      )}
       <div className="pointer-events-none sticky bottom-0 mt-auto flex justify-end pt-2">
         <Button
           size="lg"
@@ -50,41 +60,6 @@ export const RoomsPage = memo(function RoomsPage({ client, onOpen, onNewChat }: 
     </div>
   );
 });
-
-function RoomSection({
-  name,
-  entries,
-  onOpen,
-  onMenu,
-}: {
-  /** 나눌 필요가 없으면 비웁니다. */
-  name: string;
-  entries: readonly RoomEntry[];
-  onOpen: (roomId: string) => void;
-  onMenu: (roomId: string) => void;
-}) {
-  return (
-    <section>
-      {name !== '' && <h2 className="px-3 pb-1 text-label font-bold text-text-muted">{name}</h2>}
-      <List aria-label={name === '' ? '채팅방' : `${name} 채팅방`}>
-        {entries.map(({ id, title, preview, updatedAt, folder, activity, ...entry }) => (
-          <RoomListItem
-            key={id}
-            title={title}
-            preview={preview}
-            time={formatRoomTime(updatedAt)}
-            folder={folder}
-            activity={activity}
-            unread={{ count: entry.unread, label: `읽지 않은 메시지 ${entry.unread}개` }}
-            pinnedLabel={entry.pinned ? '고정함' : undefined}
-            onSelect={() => onOpen(id)}
-            onLongPress={entry.summary && (() => onMenu(id))}
-          />
-        ))}
-      </List>
-    </section>
-  );
-}
 
 function NoRooms() {
   return (

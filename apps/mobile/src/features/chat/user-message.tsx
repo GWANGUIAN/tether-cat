@@ -1,5 +1,6 @@
 import { MessageBubble, type MessageDelivery, MessageGroup } from '@tethercat/ui';
 import { type ChatActions, useChatActions } from './chat-actions.js';
+import { SentAttachments } from './files/sent-attachments.js';
 import { formatTime } from './labels.js';
 import type { Row } from './rows.js';
 
@@ -12,6 +13,9 @@ export function UserMessage({ row, isOnline }: { row: UserRow; isOnline: boolean
       <MessageBubble
         from="user"
         className={row.status === 'cancelled' ? 'text-text-muted line-through' : ''}
+        {...(row.attachments.length > 0 && {
+          attachments: <SentAttachments files={row.attachments} />,
+        })}
         delivery={row.isLast ? deliveryOf(row, isOnline, actions) : undefined}
       >
         {row.text}
@@ -39,6 +43,12 @@ function deliveryOf(
       return isOnline
         ? { status: 'sending', text: '보내는 중' }
         : { status: 'queued', text: '연결되면 보내요', actions: [remove('취소')] };
+    case 'uploading':
+      return {
+        status: 'sending',
+        text: `첨부 파일 보내는 중 ${String(Math.floor((message?.progress ?? 0) * 100))}%`,
+        actions: [remove('취소')],
+      };
     case 'sending':
     case 'sent':
       return { status: 'sending', text: '보내는 중' };

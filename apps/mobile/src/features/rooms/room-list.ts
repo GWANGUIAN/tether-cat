@@ -1,5 +1,6 @@
 import type { OutboxMessage } from '@tethercat/client';
 import type { RoomStatus, RoomSummary, Snapshot } from '@tethercat/protocol';
+import { toPlainText } from '../../lib/plain-text.js';
 
 export interface RoomEntry {
   id: string;
@@ -22,10 +23,11 @@ export interface RoomListSource {
   outbox: readonly OutboxMessage[];
 }
 
-/** 방 목록입니다. 진행 중인 방과 나머지를 나누고 각각 고정, 최근 순서로 놓습니다. */
+/** 방 목록입니다. 진행 중인 방, 나머지, 보관한 방을 나누고 각각 고정, 최근 순서로 놓습니다. */
 export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSource): {
   active: RoomEntry[];
   recent: RoomEntry[];
+  archived: RoomEntry[];
 } {
   const folders = new Map(snapshot.workspaces.map(({ id, name }) => [id, name]));
   const known = new Set(snapshot.rooms.map(({ id }) => id));
@@ -37,7 +39,8 @@ export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSour
     const isLocalNewer = local && local.createdAt > (lastMessage?.ts ?? 0);
     const preview = isLocalNewer
       ? localPreview(local)
-      : lastMessage && `${lastMessage.from === 'user' ? '나: ' : ''}${toPlain(lastMessage.text)}`;
+      : lastMessage &&
+        `${lastMessage.from === 'user' ? '나: ' : ''}${toPlainText(lastMessage.text)}`;
     const folder = workspaceId === undefined ? undefined : folders.get(workspaceId);
     const activity = activityOf(status, synced);
     return {
@@ -67,17 +70,20 @@ export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSour
         ...(folder !== undefined && { folder }),
       };
     });
-  const entries = [
-    ...snapshot.rooms.filter(({ archived }) => !archived).map(entryOf),
-    ...locals,
-  ].toSorted((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+  const entries = [...snapshot.rooms.map(entryOf), ...locals].toSorted(
+    (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt,
+  );
+  const isArchived = ({ summary }: RoomEntry) => summary?.archived === true;
+  const listed = entries.filter((entry) => !isArchived(entry));
   return {
-    active: entries.filter(({ activity }) => activity),
-    recent: entries.filter(({ activity }) => !activity),
+    active: listed.filter(({ activity }) => activity),
+    recent: listed.filter(({ activity }) => !activity),
+    archived: entries.filter(isArchived),
   };
 }
 
-function localPreview({ status, text }: OutboxMessage): string {
+function localPreview({ status, attachments = [], ...message }: OutboxMessage): string {
+  const text = message.text || attachments.map(({ name }) => name).join(', ');
   if (status === 'failed') return `보내지 못함: ${text}`;
   return status === 'queued' || status === 'expired' ? `보내기 전: ${text}` : `나: ${text}`;
 }
@@ -89,12 +95,3 @@ function activityOf(status: RoomStatus, synced: boolean): RoomEntry['activity'] 
   if (status === 'waiting') return { state: 'waiting', label: '확인을 기다려요' };
   return { state: 'working', label: status === 'running' ? '작업 중' : '순서를 기다려요' };
 }
-
-/** 두 줄 미리보기에 마크다운 기호가 보이지 않게 합니다. */
-const toPlain = (markdown: string): string =>
-  markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)?/g, '$1')
-    .replace(/\*\*|`+|~~|\|/g, '')
-    .replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim();

@@ -54,7 +54,9 @@ export interface MessageDelivery {
 export interface MessageBubbleProps {
   from: MessageAuthor;
   /** 사용자의 글은 문자열을, 답변은 `Markdown`을 넣습니다. */
-  children: ReactNode;
+  children?: ReactNode;
+  /** 글 위에 놓는 사진과 파일입니다. 글 없이 이것만 보낼 수도 있습니다. */
+  attachments?: ReactNode;
   delivery?: MessageDelivery | undefined;
   /** 답변이 아직 이어지는 중입니다. 화면 낭독기는 끝난 뒤에 읽습니다. */
   streaming?: boolean;
@@ -64,6 +66,7 @@ export interface MessageBubbleProps {
 export function MessageBubble({
   from,
   children,
+  attachments,
   delivery,
   streaming = false,
   className,
@@ -72,17 +75,20 @@ export function MessageBubble({
   const isUnsent = delivery?.status === 'queued' || delivery?.status === 'failed';
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', isUser ? 'max-w-[85%] items-end' : 'w-full')}>
-      <div
-        className={cn(
-          'squircle min-w-0 rounded-card px-4 py-2.5 text-chat',
-          isUser ? 'bg-user-bubble whitespace-pre-wrap' : 'max-w-full self-start bg-surface',
-          isUnsent && 'bg-surface-strong',
-          className,
-        )}
-        {...(streaming && { 'aria-busy': true })}
-      >
-        {children}
-      </div>
+      {attachments}
+      {(attachments === undefined || (children !== undefined && children !== '')) && (
+        <div
+          className={cn(
+            'squircle min-w-0 rounded-card px-4 py-2.5 text-chat',
+            isUser ? 'bg-user-bubble whitespace-pre-wrap' : 'max-w-full self-start bg-surface',
+            isUnsent && 'bg-surface-strong',
+            className,
+          )}
+          {...(streaming && { 'aria-busy': true })}
+        >
+          {children}
+        </div>
+      )}
       {delivery && <Delivery {...delivery} />}
     </div>
   );

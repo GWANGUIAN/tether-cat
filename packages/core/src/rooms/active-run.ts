@@ -47,6 +47,7 @@ import {
   SECRET_TIMEOUT_MS,
   type Unanswered,
 } from './pending-requests.js';
+import type { Attachments } from './attachments.js';
 import type { EventDraft, RoomLog } from './room-log.js';
 
 /** 응답을 기다리는 시간은 빼고 셉니다. */
@@ -63,6 +64,7 @@ export interface ActiveRunDeps {
   clock: Clock;
   tools: readonly AgentTool[];
   blobs: BlobStore;
+  attachments: Attachments;
   changes: ChangeStore;
   /** 없으면 브라우저 도구를 주지 않습니다. */
   browser?: BrowserPort;
@@ -251,8 +253,8 @@ export class ActiveRun {
       this.#connected = await connectors.open(room.connectorIds);
     }
     if (this.#stopReason) return { status: 'interrupted' };
-    // 폴더를 찾는 동안 더 온 지시까지 함께 전달합니다.
-    const inputs = rooms.get(this.#roomId)?.pendingInputs ?? [];
+    const inputs = await this.#loadInputs();
+    if (this.#stopReason) return { status: 'interrupted' };
     this.#changes = this.#deps.changes.open(this.id, folder);
     this.#browser = this.#deps.browser?.open({
       folder,
@@ -309,6 +311,17 @@ export class ActiveRun {
     return this.#agentRun.finished;
   }
 
+  /** 준비하는 동안 더 온 지시까지 함께 전달합니다. */
+  async #loadInputs(): Promise<AgentInput[]> {
+    const { rooms, attachments } = this.#deps;
+    const inputs: AgentInput[] = [];
+    for (;;) {
+      const next = rooms.get(this.#roomId)?.pendingInputs[inputs.length];
+      if (!next) return inputs;
+      inputs.push(await attachments.load(next));
+    }
+  }
+
   #outcome(result: AgentRunResult): { status: RunStatus; error?: AppError } {
     if (this.#internalError !== undefined) {
       return { status: 'failed', error: this.#toAppError(this.#internalError) };
@@ -362,7 +375,13 @@ export class ActiveRun {
       case 'message': {
         const id = this.#answer?.id ?? randomUUID();
         this.#answer = undefined;
-        this.#append({ type: 'message.assistant', id, markdown: event.markdown });
+        const { markdown, checkpoint } = event;
+        this.#append({
+          type: 'message.assistant',
+          id,
+          markdown,
+          ...(checkpoint !== undefined && { checkpoint }),
+        });
         return;
       }
       case 'step.started':
@@ -374,6 +393,9 @@ export class ActiveRun {
         return;
       case 'plan':
         this.#append({ type: 'plan.updated', items: event.items });
+        return;
+      case 'context':
+        rooms.update(this.#roomId, { contextPercent: event.percent });
         return;
       case 'title':
         // 작업하는 동안 사용자가 이름을 바꿨을 수 있습니다.

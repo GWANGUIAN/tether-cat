@@ -1,5 +1,11 @@
-import { AppErrorException, createAppError, roomEventSchema } from '@tethercat/protocol';
+import {
+  AppErrorException,
+  createAppError,
+  type RoomEvent,
+  roomEventSchema,
+} from '@tethercat/protocol';
 import type { Device, Room, RoomChanges, Store, Workspace } from '../ports/store.js';
+import { isMessage, searchableText, toSearchWords } from '../rooms/message-search.js';
 import { appSettingsSchema } from '../settings/app-settings.js';
 
 /** 메모리에 저장합니다. 돌려준 값을 바꿔도 저장된 값은 바뀌지 않습니다. */
@@ -50,8 +56,32 @@ export function createMemoryStore(): Store {
         rooms.set(roomId, { ...room, lastSeq: room.lastSeq + added.length });
         return structuredClone(added);
       },
+      delete: (roomId) => {
+        rooms.delete(roomId);
+        events.delete(roomId);
+      },
+      ownBlobs: (roomId) => {
+        const others = [...events].flatMap(([id, saved]) => (id === roomId ? [] : saved));
+        const shared = new Set(others.flatMap(blobIdsOf));
+        const own = new Set((events.get(roomId) ?? []).flatMap(blobIdsOf));
+        return [...own].filter((blobId) => !shared.has(blobId));
+      },
       eventsAfter: (roomId, afterSeq, limit) =>
         structuredClone((events.get(roomId) ?? []).slice(afterSeq, afterSeq + limit)),
+      search: (query, limit) => {
+        const words = toSearchWords(query);
+        if (words.length === 0) return [];
+        // SQLite처럼 같은 때의 글은 나중에 저장한 것을 앞에 둡니다.
+        const found = [...events.values()]
+          .flat()
+          .toReversed()
+          .filter(isMessage)
+          .filter((event) => {
+            const text = toSearchWords(searchableText(event)).join(' ');
+            return words.every((word) => text.includes(word));
+          });
+        return structuredClone(found.toSorted((a, b) => b.ts - a.ts).slice(0, limit));
+      },
       findByRef: (ref) =>
         [...events.values()]
           .flat()
@@ -88,4 +118,11 @@ export function createMemoryStore(): Store {
     },
     close: () => {},
   };
+}
+
+function blobIdsOf(event: RoomEvent): string[] {
+  if (event.type === 'image.captured') return [event.blobId];
+  if (event.type === 'message.user') return event.attachments.map(({ blobId }) => blobId);
+  if (event.type !== 'card.presented' || event.card.kind !== 'files') return [];
+  return event.card.files.map(({ blobId }) => blobId);
 }

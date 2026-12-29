@@ -50,6 +50,11 @@ export class ChangeStore {
     return new RunChanges(join(this.#root, runId), folder);
   }
 
+  /** 보관한 내용을 지웁니다. 그 뒤로는 되돌릴 수 없습니다. 이미 없으면 아무 일도 하지 않습니다. */
+  async delete(runId: string): Promise<void> {
+    await rm(join(this.#root, runId), { recursive: true, force: true, maxRetries: 5 });
+  }
+
   /**
    * 작업 전의 내용으로 되돌립니다. 작업 뒤에 바뀐 파일이 하나라도 있으면 `overwrite` 없이는 아무것도
    * 바꾸지 않습니다. 실제로 되돌린 파일은 `onUndone`으로 알립니다.

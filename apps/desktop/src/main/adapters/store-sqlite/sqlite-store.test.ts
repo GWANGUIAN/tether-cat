@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -100,6 +100,25 @@ describe('마이그레이션', () => {
     store.close();
   });
 
+  it('이미 있던 대화도 검색에서 찾습니다', () => {
+    const old = open(migrations.slice(0, 5));
+    old
+      .prepare(
+        `INSERT INTO rooms (id, title, title_source, status, last_seq, updated_at, pinned, archived,
+          permission_mode, connector_ids, pending_inputs)
+         VALUES (?, '방', 'default', 'done', 1, 1, 0, 0, 'ask', '[]', '[]')`,
+      )
+      .run(room.id);
+    const event = { type: 'message.assistant', markdown: '회의는 3시입니다.', ts: 7 };
+    old
+      .prepare('INSERT INTO events (room_id, seq, body) VALUES (?, 1, ?)')
+      .run(room.id, JSON.stringify({ ...event, roomId: room.id, seq: 1, id: room.id }));
+    old.close();
+    const store = createSqliteStore(open());
+    expect(store.rooms.search('회의', 10)).toMatchObject([{ roomId: room.id, seq: 1, ts: 7 }]);
+    store.close();
+  });
+
   it('중간에 실패하면 이전 버전 그대로 남습니다', () => {
     const old = createSqliteStore(open());
     old.rooms.create({ ...room, connectorIds: [] });
@@ -123,6 +142,36 @@ describe('마이그레이션', () => {
     open([...migrations, addNote]).close();
     expect(() => open()).toThrow(NewerDatabaseError);
   });
+});
+
+/** DB 파일과 WAL에 있는 글자 그대로입니다. */
+const savedBytes = () =>
+  readdirSync(join(dir, 'data'))
+    .map((name) => readFileSync(join(dir, 'data', name)).toString('latin1'))
+    .join('');
+
+it('방을 지우면 대화의 글이 DB 파일 어디에도 남지 않습니다', () => {
+  const store = createSqliteStore(open());
+  const other = { ...room, id: '0b7c2f0e-55a5-4c39-9d5b-3a1f1f0c8a03' };
+  for (const { id } of [room, other]) {
+    store.rooms.create({ ...room, id, connectorIds: [] });
+    const text = id === room.id ? '지울 비밀 이야기 topsecret' : '남길 이야기 keepthis';
+    for (let index = 0; index < 20; index++) {
+      store.rooms.append(
+        id,
+        [{ type: 'message.assistant', id: crypto.randomUUID(), ts: index, markdown: text }],
+        { lastMessage: { from: 'assistant', text, ts: index } },
+      );
+    }
+  }
+  expect(savedBytes()).toContain('topsecret');
+  store.rooms.delete(room.id);
+  const left = savedBytes();
+  for (const word of ['topsecret', '비밀', '밀 이']) {
+    expect(left).not.toContain(Buffer.from(word).toString('latin1'));
+  }
+  expect(left).toContain('keepthis');
+  store.close();
 });
 
 describe('요청 기록', () => {

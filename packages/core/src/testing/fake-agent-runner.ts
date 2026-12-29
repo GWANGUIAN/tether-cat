@@ -52,13 +52,19 @@ export const echoScript: FakeScript = async (turn) => {
   await turn.say(`답변: ${turn.inputs.join(' / ')}`);
 };
 
+interface FakeSession {
+  history: string[];
+  /** 답변마다 그때까지 받은 지시의 수입니다. */
+  checkpoints: { id: string; inputs: number }[];
+}
+
 /** 정해진 각본대로 움직이는 실행기입니다. Claude 없이 모든 흐름을 시험합니다. */
 export class FakeAgentRunner implements AgentRunner {
   script: FakeScript;
   readonly requests: AgentRunRequest[] = [];
   createTitle: AgentRunner['createTitle'] = async () => '만든 제목';
   readonly #clock: Clock;
-  readonly #sessions = new Map<string, string[]>();
+  readonly #sessions = new Map<string, FakeSession>();
 
   constructor(options: { script?: FakeScript; clock?: Clock } = {}) {
     this.script = options.script ?? echoScript;
@@ -69,6 +75,31 @@ export class FakeAgentRunner implements AgentRunner {
     this.requests.push(request);
     return new FakeRun(request, this.script, this.#clock, this.#sessions);
   }
+
+  fork: AgentRunner['fork'] = async ({ sessionId, checkpoint }) => {
+    const source = this.#sessions.get(sessionId);
+    const position = source?.checkpoints.findIndex(({ id }) => id === checkpoint) ?? -1;
+    const last = source?.checkpoints[position];
+    if (!source || !last) return undefined;
+    const copied = source.checkpoints
+      .slice(0, position + 1)
+      .map(({ id, inputs }) => ({ from: id, id: randomUUID(), inputs }));
+    const newId = randomUUID();
+    this.#sessions.set(newId, {
+      history: source.history.slice(0, last.inputs),
+      checkpoints: copied.map(({ id, inputs }) => ({ id, inputs })),
+    });
+    return { sessionId: newId, checkpoints: new Map(copied.map(({ from, id }) => [from, id])) };
+  };
+
+  deleteSession: AgentRunner['deleteSession'] = async (sessionId) => {
+    this.#sessions.delete(sessionId);
+  };
+
+  /** 남아 있는 대화 기록입니다. */
+  get sessionIds(): string[] {
+    return [...this.#sessions.keys()];
+  }
 }
 
 class FakeRun implements AgentRun {
@@ -77,7 +108,7 @@ class FakeRun implements AgentRun {
   readonly #request: AgentRunRequest;
   readonly #script: FakeScript;
   readonly #clock: Clock;
-  readonly #sessions: Map<string, string[]>;
+  readonly #sessions: Map<string, FakeSession>;
   readonly #killed = Promise.withResolvers<AgentRunResult>();
   #waiting: AgentInput[] = [];
   #turn = new AbortController();
@@ -87,7 +118,7 @@ class FakeRun implements AgentRun {
     request: AgentRunRequest,
     script: FakeScript,
     clock: Clock,
-    sessions: Map<string, string[]>,
+    sessions: Map<string, FakeSession>,
   ) {
     this.#request = request;
     this.#script = script;
@@ -125,15 +156,15 @@ class FakeRun implements AgentRun {
         sessionLost: true,
       };
     }
-    const history = this.#sessions.get(sessionId) ?? [];
-    this.#sessions.set(sessionId, history);
+    const session = this.#sessions.get(sessionId) ?? { history: [], checkpoints: [] };
+    this.#sessions.set(sessionId, session);
     onEvent({ type: 'session', sessionId });
 
     this.#waiting.unshift(...inputs);
     while (this.#waiting.length > 0 && !this.#interrupted) {
       this.#turn = new AbortController();
       try {
-        await this.#script(this.#createTurn(history));
+        await this.#script(this.#createTurn(session));
       } catch (error) {
         if (!this.#turn.signal.aborted) return failed(error);
       }
@@ -141,7 +172,7 @@ class FakeRun implements AgentRun {
     return { status: this.#interrupted ? 'interrupted' : 'done' };
   }
 
-  #createTurn(history: string[]): FakeTurn {
+  #createTurn({ history, checkpoints }: FakeSession): FakeTurn {
     const { signal } = this.#turn;
     const { onEvent, tools, authorize, askQuestions } = this.#request;
     const inputs: string[] = [];
@@ -175,7 +206,9 @@ class FakeRun implements AgentRun {
       write,
       say: async (markdown) => {
         write(markdown);
-        onEvent({ type: 'message', markdown });
+        const checkpoint = randomUUID();
+        checkpoints.push({ id: checkpoint, inputs: history.length });
+        onEvent({ type: 'message', markdown, checkpoint });
       },
       ask: async (questions) => {
         signal.throwIfAborted();

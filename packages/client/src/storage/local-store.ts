@@ -1,4 +1,4 @@
-import type { ReceivedRoomEvent, RoomOptions, Snapshot } from '@tethercat/protocol';
+import type { FileRef, ReceivedRoomEvent, RoomOptions, Snapshot } from '@tethercat/protocol';
 
 /** 폰에 저장된 이벤트의 범위입니다. 중간에 빈 번호가 없습니다. 비어 있으면 `firstSeq`가 `lastSeq + 1`입니다. */
 export interface RoomRange {
@@ -12,7 +12,10 @@ export interface CacheChanges {
   snapshot?: Snapshot;
   /** `events`를 더하고, `range`를 벗어난 이벤트는 지웁니다. */
   rooms: readonly { range: RoomRange; events: readonly ReceivedRoomEvent[] }[];
-  /** 이벤트와 읽은 위치를 함께 지웁니다. */
+  /**
+   * 이벤트와 읽은 위치를 함께 지웁니다. 보관한 파일은 어느 방의 것인지 모르므로, 하나라도 지우면 남은
+   * 이벤트에 없는 파일을 모두 지웁니다. 다른 방에서 다시 필요하면 PC에서 받습니다.
+   */
   removedRooms: readonly string[];
 }
 
@@ -26,6 +29,13 @@ export interface StoredMessage {
   createdAt: number;
   /** PC에 아직 없는 방입니다. 메시지를 보내기 전에 이 설정으로 만듭니다. */
   newRoom?: RoomOptions;
+  attachments?: FileRef[];
+}
+
+/** 첨부한 파일의 내용입니다. PC가 메시지를 받을 때까지 보관합니다. */
+export interface UploadFile {
+  blobId: string;
+  bytes: Uint8Array;
 }
 
 /** 화면 위쪽에 걸친 항목의 순번과, 화면 위쪽에서 그 항목까지의 거리(px)입니다. */
@@ -59,9 +69,11 @@ export interface LocalStore {
 
   /** 저장한 순서대로 돌려줍니다. */
   readOutbox(): Promise<unknown[]>;
-  /** 같은 ID가 있으면 지우고 맨 뒤에 다시 넣습니다. */
-  saveOutbox(message: StoredMessage): Promise<void>;
+  /** 같은 ID가 있으면 지우고 맨 뒤에 다시 넣습니다. `files`도 함께 저장합니다. */
+  saveOutbox(message: StoredMessage, files?: readonly UploadFile[]): Promise<void>;
+  /** 다른 메시지가 쓰지 않는 첨부 파일도 함께 지웁니다. */
   deleteOutbox(id: string): Promise<void>;
+  readUpload(blobId: string): Promise<Uint8Array | undefined>;
 
   readViews(): Promise<unknown[]>;
   saveView(view: StoredView): Promise<void>;

@@ -1,19 +1,23 @@
 import {
   type AppError,
+  type FileRef,
   AppErrorException,
   createAppError,
+  fileRefSchema,
   roomOptionsSchema,
 } from '@tethercat/protocol';
 import { z } from 'zod';
-import type { LocalStore, StoredMessage } from '../storage/local-store.js';
+import type { LocalStore, StoredMessage, UploadFile } from '../storage/local-store.js';
 import { Observable } from './observable.js';
 
 export interface OutboxMessage extends StoredMessage {
   /**
-   * `sent`는 PC가 받았고 대화에 나타나기 직전입니다. `expired`는 쓴 지 오래돼 사용자가 확인해야
+   * `uploading`은 첨부 파일을 먼저 보내는 중이라 아직 취소할 수 있습니다. `sent`는 PC가 받았고 대화에 나타나기 직전입니다. `expired`는 쓴 지 오래돼 사용자가 확인해야
    * 보냅니다.
    */
-  status: 'queued' | 'sending' | 'sent' | 'failed' | 'expired';
+  status: 'queued' | 'uploading' | 'sending' | 'sent' | 'failed' | 'expired';
+  /** `uploading`일 때 보낸 비율(0~1)입니다. */
+  progress?: number;
   error?: AppError;
 }
 
@@ -27,10 +31,16 @@ const storedMessageSchema = z.object({
   delivery: z.enum(['next', 'now']),
   createdAt: z.int(),
   newRoom: roomOptionsSchema.optional(),
+  attachments: z.array(fileRefSchema).optional(),
 });
 
 export interface OutboxOptions {
   store: LocalStore;
+  /** 첨부 파일을 보냅니다. 취소해서 멈췄으면 `false`입니다. 이미 보낸 부분은 다시 보내지 않습니다. */
+  upload: (
+    attachments: readonly FileRef[],
+    options: { onProgress: (progress: number) => void; isCancelled: () => boolean },
+  ) => Promise<boolean>;
   /** PC가 메시지를 저장한 뒤에 끝납니다. 연결되지 않았으면 `PC_OFFLINE`을 던집니다. */
   send: (message: StoredMessage) => Promise<void>;
   createId: () => string;
@@ -56,20 +66,30 @@ export class Outbox {
     const messages = saved.flatMap((value): OutboxMessage[] => {
       const parsed = storedMessageSchema.safeParse(value);
       if (!parsed.success) return [];
-      const { newRoom, ...message } = parsed.data;
+      const { newRoom, attachments, ...message } = parsed.data;
       const status = this.#isExpired(message.createdAt) ? 'expired' : 'queued';
-      return [{ ...message, ...(newRoom && { newRoom }), status }];
+      return [
+        {
+          ...message,
+          ...(newRoom && { newRoom }),
+          ...(attachments && { attachments }),
+          status,
+        },
+      ];
     });
     this.#messages.set([...messages, ...this.#messages.get()]);
   }
 
   /** 폰에 저장한 뒤에 끝납니다. */
-  async add(input: Omit<StoredMessage, 'id' | 'createdAt'>): Promise<void> {
+  async add(
+    input: Omit<StoredMessage, 'id' | 'createdAt'>,
+    files: readonly UploadFile[] = [],
+  ): Promise<void> {
     const { store, createId, now } = this.#options;
     const message: StoredMessage = { ...input, id: createId(), createdAt: now() };
     this.#messages.set([...this.#messages.get(), { ...message, status: 'queued' }]);
     try {
-      await store.saveOutbox(message);
+      await store.saveOutbox(message, files);
     } catch {
       this.#remove(message.id);
       throw new AppErrorException(
@@ -94,13 +114,22 @@ export class Outbox {
       this.#sendRoom(message.roomId);
     } else if (message?.status === 'failed') {
       // PC는 같은 ID의 실패를 기억하므로 새 ID로 보냅니다.
-      const { roomId, text, delivery, newRoom } = message;
-      await this.add({ roomId, text, delivery, ...(newRoom && { newRoom }) });
+      const { roomId, text, delivery, newRoom, attachments } = message;
+      await this.add({
+        roomId,
+        text,
+        delivery,
+        ...(newRoom && { newRoom }),
+        ...(attachments && { attachments }),
+      });
       await this.discard(id);
     }
   }
 
-  /** 보내지 않고 지웁니다. PC에 보내는 중이거나 이미 보냈으면 지우지 않고 `false`를 돌려줍니다. */
+  /**
+   * 보내지 않고 지웁니다. 첨부 파일을 보내는 중이면 멈추고, 메시지를 이미 보냈으면 지우지 않고
+   * `false`를 돌려줍니다.
+   */
   async discard(id: string): Promise<boolean> {
     const message = this.#find(id);
     if (!message || message.status === 'sending' || message.status === 'sent') return false;
@@ -153,14 +182,22 @@ export class Outbox {
       if (!this.#online) return true;
       const message = this.#nextOf(roomId);
       if (!message) return false;
-      const { status: _, error: __, ...stored } = message;
-      const { id } = stored;
+      const { status: _, error: __, progress: ___, ...stored } = message;
+      const { id, attachments = [] } = stored;
       if (this.#isExpired(stored.createdAt)) {
         this.#update(id, { status: 'expired' });
         continue;
       }
-      this.#update(id, { status: 'sending' });
       try {
+        if (attachments.length > 0) {
+          this.#update(id, { status: 'uploading', progress: 0 });
+          const isUploaded = await this.#options.upload(attachments, {
+            onProgress: (progress) => this.#update(id, { progress }),
+            isCancelled: () => !this.#find(id),
+          });
+          if (!isUploaded || !this.#find(id)) continue;
+        }
+        this.#update(id, { status: 'sending' });
         await this.#options.send(stored);
         this.#update(id, { status: 'sent' });
         await this.#options.store.deleteOutbox(id).catch(() => {});

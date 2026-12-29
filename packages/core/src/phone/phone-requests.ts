@@ -7,6 +7,7 @@ import {
   type RoomHistoryResult,
   type RoomSummary,
   type Snapshot,
+  type UsageLimit,
 } from '@tethercat/protocol';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { ConnectorPort } from '../ports/connectors.js';
@@ -14,6 +15,7 @@ import type { Room, Store } from '../ports/store.js';
 import type { MyInfoService } from '../my-info/my-info-service.js';
 import type { ApprovalAnswer } from '../rooms/active-run.js';
 import type { Notifier } from '../notifications/notifier.js';
+import { toSearchHit } from '../rooms/message-search.js';
 import type { RoomService } from '../rooms/room-service.js';
 
 export interface PhoneRequestsOptions {
@@ -25,6 +27,8 @@ export interface PhoneRequestsOptions {
   myInfo: MyInfoService;
   /** 없으면 연동을 쓸 수 없는 PC입니다. */
   connectors?: ConnectorPort;
+  /** Claude 구독의 사용 한도입니다. 알 수 없으면 비어 있습니다. */
+  readUsage: () => Promise<UsageLimit[]>;
   isClaudeReady: () => boolean;
   isBrowserReady: () => boolean;
 }
@@ -41,6 +45,7 @@ export function createPhoneRequests({
   blobs,
   myInfo,
   connectors,
+  readUsage,
   isClaudeReady,
   isBrowserReady,
 }: PhoneRequestsOptions) {
@@ -91,13 +96,28 @@ export function createPhoneRequests({
           });
           return null;
         }
+        case 'room.delete':
+          await rooms.delete(request.roomId);
+          return null;
+        case 'room.fork': {
+          const { roomId, messageId, newRoomId } = request;
+          const { lastSeq } = await rooms.fork({ roomId, messageId, newRoomId });
+          return { lastSeq };
+        }
         case 'room.history':
           return history(request.roomId, request.beforeSeq, request.limit);
+        case 'room.search':
+          return {
+            hits: store.rooms
+              .search(request.query, request.limit)
+              .map((event) => toSearchHit(event, request.query)),
+          };
+        case 'usage.read':
+          return { limits: isClaudeReady() ? await readUsage() : [] };
         case 'message.send': {
           const { id, roomId, text, delivery, attachments } = request;
-          if (attachments.length > 0) throw unsupported();
           // 폰은 요청의 `id`로 자신이 보낸 메시지를 알아봅니다.
-          await rooms.send({ roomId, text, delivery, clientMessageId: id });
+          await rooms.send({ roomId, text, attachments, delivery, clientMessageId: id });
           return null;
         }
         case 'message.cancel':
@@ -155,6 +175,10 @@ export function createPhoneRequests({
           const roomId = store.rooms.findByRef(request.ref);
           if (roomId === undefined) throw failure('NOT_FOUND', '알림의 작업을 찾지 못했습니다.');
           return { roomId } satisfies NotificationTarget;
+        }
+        case 'file.write': {
+          const { blobId, offset, totalSize, data } = request;
+          return { received: await blobs.writeUpload(blobId, { offset, totalSize, data }) };
         }
         case 'my_info.read':
           return myInfo.read();
@@ -227,6 +251,7 @@ function toSummary(room: Room): RoomSummary {
     connectorIds: room.connectorIds,
     ...(room.workspaceId !== undefined && { workspaceId: room.workspaceId }),
     ...(room.model !== undefined && { model: room.model }),
+    ...(room.contextPercent !== undefined && { contextPercent: room.contextPercent }),
     ...(room.lastMessage !== undefined && { lastMessage: room.lastMessage }),
   };
 }

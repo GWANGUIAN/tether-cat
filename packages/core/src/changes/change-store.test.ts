@@ -151,4 +151,15 @@ describe('되돌리기', () => {
     await expect(store.undo(other, () => {})).rejects.toThrow('NOT_FOUND');
     expect(existsSync(at('a.txt'))).toBe(true);
   });
+
+  it('보관한 내용을 지우면 되돌릴 수 없고, 작업한 파일은 그대로입니다', async () => {
+    writeFileSync(at('a.txt'), '원래');
+    await edit('a.txt', '바꿈');
+    await run.summarize();
+    await store.delete(runId);
+    await store.delete(runId);
+    expect(readdirSync(join(root, 'changes'))).not.toContain(runId);
+    expect(read('a.txt')).toBe('바꿈');
+    await expect(undo(['a.txt'])).rejects.toThrow('NOT_FOUND');
+  });
 });

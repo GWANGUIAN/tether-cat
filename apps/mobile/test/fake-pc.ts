@@ -12,9 +12,11 @@ import {
   type RoomEvent,
   type RoomStatus,
   type RoomSummary,
+  type SearchHit,
   reduceRoom,
   type Snapshot,
   type UndoResult,
+  type UsageLimit,
 } from '@tethercat/protocol';
 
 type EventInput = RoomEvent extends infer E
@@ -27,9 +29,11 @@ interface FakeRoom {
   title: string;
   events: RoomEvent[];
   workspaceId?: string;
+  pinned?: boolean;
   archived: boolean;
   permissionMode: PermissionMode;
   connectorIds?: string[];
+  contextPercent?: number;
 }
 
 /** 처음 연결한 방에서 보내는 최근 이벤트의 앞은 이력으로 요청해야 합니다. */
@@ -53,6 +57,7 @@ export class FakePc {
   undoResults: UndoResult[] = [];
   /** 폰에서 등록한 내 정보입니다. */
   myInfo: MyInfo = { enabled: true, values: {}, sites: [], uses: [] };
+  usage: UsageLimit[] = [];
   readonly workspaces: Snapshot['workspaces'] = [];
   readonly connectors: Snapshot['connectors'] = [];
   /** 새 작업을 받지 않습니다. */
@@ -152,8 +157,9 @@ export class FakePc {
     this.add(roomId, { type: 'message.received', messageId });
   }
 
-  answer(roomId: string, markdown: string, id = createId()): string {
-    return this.add(roomId, { type: 'message.assistant', markdown, id });
+  answer(roomId: string, markdown: string, id = createId(), checkpoint?: string): string {
+    const answer = { type: 'message.assistant', markdown, id } as const;
+    return this.add(roomId, { ...answer, ...(checkpoint !== undefined && { checkpoint }) });
   }
 
   startRun(roomId: string): string {
@@ -271,33 +277,83 @@ export class FakePc {
         this.#link?.onRoomStart(request.roomId, 0);
         this.#link?.onSnapshot(this.#snapshot());
         return null;
+      case 'usage.read':
+        return { limits: this.usage };
       case 'message.send':
         if (this.autoReceive) {
           this.add(request.roomId, {
             type: 'message.user',
             text: request.text,
-            attachments: [],
+            attachments: request.attachments,
             clientMessageId: request.id,
           });
         }
         return null;
+      case 'file.write': {
+        await this.beforeChunk();
+        const { blobId, offset, totalSize, data } = request;
+        const received = this.files.get(blobId) ?? new Uint8Array();
+        if (offset === received.length && received.length < totalSize) {
+          const next = new Uint8Array(offset + data.length);
+          next.set(received);
+          next.set(data, offset);
+          this.files.set(blobId, next);
+        }
+        return { received: this.files.get(blobId)?.length ?? 0 };
+      }
       case 'message.cancel':
         this.add(request.roomId, { type: 'message.cancelled', messageId: request.messageId });
         return null;
       case 'room.update': {
         const room = this.#room(request.roomId);
         room.title = request.title ?? room.title;
+        room.pinned = request.pinned ?? room.pinned ?? false;
         room.archived = request.archived ?? room.archived;
         room.permissionMode = request.permissionMode ?? room.permissionMode;
         room.connectorIds = request.connectorIds ?? room.connectorIds ?? [];
         this.#link?.onSnapshot(this.#snapshot());
         return null;
       }
+      case 'room.fork': {
+        const { title, events } = this.#room(request.roomId);
+        const end = events.findIndex(({ id }) => id === request.messageId) + 1;
+        this.rooms.set(request.newRoomId, {
+          title: `${title} (분기)`,
+          events: [],
+          archived: false,
+          permissionMode: 'ask',
+        });
+        for (const { roomId: _, seq: __, id: ___, ...event } of events.slice(0, end))
+          this.add(request.newRoomId, event);
+        return { lastSeq: end };
+      }
+      case 'room.delete':
+        this.#room(request.roomId);
+        this.rooms.delete(request.roomId);
+        this.#sent.delete(request.roomId);
+        this.#link?.onSnapshot(this.#snapshot());
+        return null;
       case 'room.history': {
         if (this.holdHistory) await this.#held.promise;
         const end = request.beforeSeq - 1;
         const limit = Math.min(request.limit, PAGE);
         return { events: this.#room(request.roomId).events.slice(Math.max(0, end - limit), end) };
+      }
+      case 'room.search': {
+        const hits = [...this.rooms].flatMap(([roomId, { events }]) =>
+          events.flatMap((event): SearchHit[] => {
+            const text =
+              event.type === 'message.user'
+                ? event.text
+                : event.type === 'message.assistant'
+                  ? event.markdown
+                  : '';
+            if (!text.includes(request.query)) return [];
+            const from = event.type === 'message.user' ? 'user' : 'assistant';
+            return [{ roomId, seq: event.seq, ts: event.ts, from, snippet: text }];
+          }),
+        );
+        return { hits: hits.toReversed().slice(0, request.limit) };
       }
       case 'files.undo': {
         const result = this.undoResults.shift() ?? { status: 'done', failed: [] };
@@ -350,7 +406,16 @@ export class FakePc {
 
 function summaryOf(
   id: string,
-  { title, events, workspaceId, archived, permissionMode, connectorIds = [] }: FakeRoom,
+  {
+    title,
+    events,
+    workspaceId,
+    pinned = false,
+    archived,
+    permissionMode,
+    connectorIds = [],
+    contextPercent,
+  }: FakeRoom,
 ): RoomSummary {
   const last = events.findLast(
     ({ type }) => type === 'message.user' || type === 'message.assistant',
@@ -361,11 +426,12 @@ function summaryOf(
     status: statusOf(events),
     lastSeq: events.length,
     updatedAt: events.at(-1)?.ts ?? 0,
-    pinned: false,
+    pinned,
     archived,
     permissionMode,
     connectorIds,
     ...(workspaceId !== undefined && { workspaceId }),
+    ...(contextPercent !== undefined && { contextPercent }),
     ...(last?.type === 'message.user' && {
       lastMessage: { from: 'user', text: last.text, ts: last.ts },
     }),

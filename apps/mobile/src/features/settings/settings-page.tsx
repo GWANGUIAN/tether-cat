@@ -22,6 +22,7 @@ import { type AppLock, LockSettings } from '../app-lock/index.js';
 import type { ConnectionSummary } from '../connection/index.js';
 import { MyInfoSheet } from '../my-info/index.js';
 import { NotificationSettings } from '../notifications/index.js';
+import { UsageLimits } from '../usage/index.js';
 
 const themes = [
   { value: 'system', label: '폰 설정 따르기' },
@@ -47,7 +48,7 @@ export interface SettingsPageProps {
 export function SettingsPage({ client, pcName, lock, connection, onUnpair }: SettingsPageProps) {
   const [theme, setTheme] = useTheme();
   const secretInput = useSecretInput();
-  const { onShare } = usePlatform();
+  const { onShare, dictation } = usePlatform();
   const [isAsking, setIsAsking] = useState(false);
   const [isMyInfoOpen, setIsMyInfoOpen] = useState(false);
   const toast = useToast();
@@ -110,12 +111,22 @@ export function SettingsPage({ client, pcName, lock, connection, onUnpair }: Set
           onCheckedChange={secretInput.change}
         />
       )}
+      <UsageLimits client={client} />
+      {!dictation && (
+        <section className="flex flex-col gap-1">
+          <h2 className="text-label font-bold text-text-muted">음성으로 입력하기</h2>
+          <p className="text-label text-text-muted">
+            채팅의 입력창을 누른 뒤 키보드의 마이크를 눌러 말해 주세요. 마이크가 없으면 아이폰의
+            설정에서 일반 &gt; 키보드 &gt; 받아쓰기 활성화를 켜 주세요.
+          </p>
+        </section>
+      )}
       {!onShare && (
         <section className="flex flex-col gap-1">
-          <h2 className="text-label font-bold text-text-muted">다른 앱의 글 보내기</h2>
+          <h2 className="text-label font-bold text-text-muted">다른 앱의 글과 파일 보내기</h2>
           <p className="text-label text-text-muted">
-            이 앱은 아이폰의 공유 목록에 나타나지 않습니다. 글이나 링크를 복사한 뒤 채팅의 입력창을
-            길게 눌러 붙여 넣어 주세요.
+            이 앱은 아이폰의 공유 목록에 나타나지 않습니다. 글이나 링크는 복사한 뒤 채팅의 입력창을
+            길게 눌러 붙여 넣고, 사진과 파일은 입력창의 클립 버튼으로 골라 주세요.
           </p>
         </section>
       )}
