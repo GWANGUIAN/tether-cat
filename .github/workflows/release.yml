@@ -180,7 +180,8 @@ jobs:
   macos:
     needs: verify
     # 표준 실행 환경은 Apple 칩입니다. 다른 칩이면 파일 이름이 달라 올리는 단계에서 멈춥니다.
-    runs-on: macos-latest
+    # GitHub의 맥이 부족하면 scripts/mac-runner.mjs가 변수를 정해 맥북에서 실행합니다(docs/adr/0028-mac-runner.md).
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-latest' }}
     environment: deploy
     timeout-minutes: 40
     outputs:
