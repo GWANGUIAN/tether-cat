@@ -20,6 +20,7 @@ import {
   findRoomFolder,
   MyInfoService,
   Notifier,
+  PcNameService,
   RoomService,
   ScheduleService,
   systemClock,
@@ -102,10 +103,14 @@ export function bootstrap({
   if (finishRestore(paths)) log.write('backup.restored');
   for (const folder of [paths.claude, paths.scratch]) mkdirSync(folder, { recursive: true });
   const { pathRules, messages } = platform;
-  const pcName = platform.computerName();
   const claudeRuntime = { executable: claudeExecutable, configDir: paths.claude };
   const db = openDatabase({ file: paths.database, backupDir: paths.backups });
   const store = createSqliteStore(db);
+  const pcName = new PcNameService({
+    settings: store.settings,
+    computerName: platform.computerName(),
+    onChange: () => stateChanged(),
+  });
 
   const claude = new ClaudeAuth({
     cli: overrides.claudeCli ?? createClaudeCli(claudeRuntime, platform.login),
@@ -294,7 +299,7 @@ export function bootstrap({
   });
 
   const relay = new RelayService({
-    pcName,
+    pcName: () => pcName.get(),
     encryptionUnavailable: messages.encryptionUnavailable,
     store,
     secrets,
@@ -323,7 +328,13 @@ export function bootstrap({
 
   const readState = async (): Promise<AppState> =>
     buildAppState({
-      app: { version, pcName, platform: platform.id, isDevelopment },
+      app: {
+        version,
+        pcName: pcName.get(),
+        computerName: pcName.computerName,
+        platform: platform.id,
+        isDevelopment,
+      },
       relay: relay.state,
       devices: relay.devices.list(),
       pairing: relay.pairing.state,
@@ -379,6 +390,7 @@ export function bootstrap({
     actions,
     handlers: createIpcHandlers({
       store,
+      pcName,
       workspaces,
       connectors,
       relay,

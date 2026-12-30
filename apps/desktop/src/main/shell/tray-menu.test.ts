@@ -5,7 +5,13 @@ import type { AppState } from '../../shared/app-state.js';
 import { buildTrayMenu, type TrayActions, trayStatus } from './tray-menu.js';
 
 const ready: AppState = {
-  app: { version: '1.2.3', pcName: 'PC', platform: 'windows', isDevelopment: false },
+  app: {
+    version: '1.2.3',
+    pcName: 'PC',
+    computerName: 'PC',
+    platform: 'windows',
+    isDevelopment: false,
+  },
   onboarding: 'done',
   relay: { status: 'connected', url: 'wss://relay.example.com' },
   devices: [],

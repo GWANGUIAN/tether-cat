@@ -22,6 +22,7 @@ const RELAY_URL = 'wss://relay.example.com';
 
 interface Pc {
   identity: DeviceIdentity;
+  names: { current: string };
   pairing: PcPairing;
   registered: PairedPhone[];
   digits: string[];
@@ -37,9 +38,11 @@ function world() {
     const registered: PairedPhone[] = [];
     const digits: string[] = [];
     const logs: LinkLogEntry[] = [];
+    const names = { current: identity.name };
     let transport: Transport | undefined;
     const pairing = new PcPairing({
       identity,
+      pcName: () => names.current,
       clock,
       log: (entry) => logs.push(entry),
       send: (frame) => transport?.send(frame),
@@ -55,7 +58,7 @@ function world() {
       onFrame: (frame) => pairing.handleFrame(frame),
       onClose: () => pairing.abortAll(),
     });
-    return { identity, pairing, registered, digits, logs } satisfies Pc;
+    return { identity, names, pairing, registered, digits, logs } satisfies Pc;
   }
 
   function scan(qr: PairingQr, identity = createDeviceIdentity('내 폰')) {
@@ -100,6 +103,14 @@ function readQr(text: string): PairingQr {
   if (!qr) throw new Error('QR을 읽지 못했습니다.');
   return qr;
 }
+
+it('키를 만든 뒤에 바꾼 PC 이름을 알려 준다', async () => {
+  const { createPc, scan, finish } = world();
+  const pc = await createPc();
+  pc.names.current = '집 PC';
+  const qr = readQr(pc.pairing.createQr(RELAY_URL).text);
+  expect((await finish(scan(qr))).value).toMatchObject({ name: '집 PC' });
+});
 
 describe('QR 연결이 거부하는 것', () => {
   it('만료된 QR', async () => {

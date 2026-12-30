@@ -130,6 +130,7 @@ export const ipcContract = {
     output: z.object({ restarting: z.boolean() }),
   },
   dismissRestoreNotice: { input: none, output: none },
+  renamePc: { input: z.object({ name: z.string() }), output: none },
   checkForUpdate: { input: none, output: none },
   downloadUpdate: { input: none, output: none },
   /** 하던 작업이 있으면 실패합니다. 성공하면 앱을 끝내고 설치합니다. */

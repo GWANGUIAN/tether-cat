@@ -1,7 +1,7 @@
 import type { ClaudeAuth } from '@tethercat/agent';
 import { parseSite } from '@tethercat/browser';
 import type { ConnectorService } from '@tethercat/connectors';
-import type { Store, WorkspaceService } from '@tethercat/core';
+import type { PcNameService, Store, WorkspaceService } from '@tethercat/core';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { z } from 'zod';
 import type { AppState } from '../../shared/app-state.js';
@@ -19,6 +19,7 @@ const LOG_LINES = 300;
 
 export interface IpcServices {
   store: Store;
+  pcName: PcNameService;
   workspaces: WorkspaceService;
   connectors: ConnectorService;
   relay: RelayService;
@@ -54,6 +55,7 @@ function handle<I, O>(
 /** 화면의 요청을 담당하는 곳으로 넘깁니다. 규칙은 이곳이 아니라 각 서비스에 둡니다. */
 export function createIpcHandlers({
   store,
+  pcName,
   workspaces,
   connectors,
   relay,
@@ -197,6 +199,10 @@ export function createIpcHandlers({
     restoreBackup: handle(ipcContract.restoreBackup, ({ password }) => backup.restore(password)),
     dismissRestoreNotice: handle(ipcContract.dismissRestoreNotice, () => {
       store.settings.update({ restoreNotice: false });
+      return undefined;
+    }),
+    renamePc: handle(ipcContract.renamePc, ({ name }) => {
+      pcName.rename(name);
       return undefined;
     }),
     checkForUpdate: handle(ipcContract.checkForUpdate, async () => {

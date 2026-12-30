@@ -29,6 +29,8 @@ export const appStateSchema = z.object({
   app: z.object({
     version: z.string(),
     pcName: z.string(),
+    /** 이름을 비우면 쓰는 이름입니다. */
+    computerName: z.string(),
     /** 문구와 상단바의 모양을 고릅니다. */
     platform: z.enum(['windows', 'macos']),
     /** 설치하지 않고 개발 중에 실행한 앱입니다. */

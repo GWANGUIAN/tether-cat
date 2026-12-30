@@ -39,7 +39,7 @@ const MAX_BADGE = 99;
 export type RelayStatus = AppState['relay']['status'];
 
 export interface RelayServiceOptions {
-  pcName: string;
+  pcName: () => string;
   /** 기기 키를 암호화하지 못했을 때 보일 안내 */
   encryptionUnavailable: string;
   store: Store;
@@ -193,7 +193,7 @@ export class RelayService {
       // 풀 수 없는 키는 되살릴 방법이 없어 새로 만듭니다. 연결했던 폰은 다시 연결해야 합니다.
       this.#logLocked(error);
     }
-    const identity = createDeviceIdentity(pcName);
+    const identity = createDeviceIdentity(pcName());
     try {
       await saveIdentity(secrets, identity);
     } catch (error) {
@@ -205,12 +205,13 @@ export class RelayService {
 
   #open(url: string, identity: DeviceIdentity): void {
     this.stop();
-    const { ledger, handler, log, onPhoneOffline } = this.#options;
+    const { ledger, handler, log, onPhoneOffline, pcName } = this.#options;
     const address = { relayUrl: url, pcDeviceId: identity.deviceId, identity };
     const client = this.#network.createClient(address);
     const updates = this.#network.createUpdates(address);
     const link = this.#network.createLink({
       identity,
+      pcName,
       connect: client.connect,
       handler,
       ledger,

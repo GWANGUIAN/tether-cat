@@ -20,6 +20,9 @@ export const MAX_NOTE_LENGTH = 2_000;
 /** 한 번에 찾을 수 있는 말의 길이입니다. */
 export const MAX_QUERY_LENGTH = 100;
 
+/** PC에 붙일 수 있는 이름의 길이입니다. */
+export const MAX_PC_NAME_LENGTH = 30;
+
 /** 승인 화면을 여는 기기입니다. */
 export const approvalDeviceSchema = z.enum(['pc', 'phone']);
 export type ApprovalDevice = z.infer<typeof approvalDeviceSchema>;
@@ -157,6 +160,11 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
   request('my_info.set_enabled').extend({ enabled: z.boolean() }),
   /** 허용한 사이트를 지웁니다. 다음에 입력할 때 다시 묻습니다. */
   request('my_info.forget_site').extend({ site: z.string().min(1) }),
+  /**
+   * PC의 이름을 바꿉니다. 비우면 컴퓨터 이름으로 돌아갑니다. 이 요청을 모르는 이전 버전은 메시지 전체를
+   * 읽지 못하므로 `snapshot`에 `pc.computerName`이 있을 때만 보냅니다.
+   */
+  request('pc.rename').extend({ name: z.string() }),
   /** 같은 `id`가 있으면 바꿉니다. */
   request('template.save').extend({ template: templateSchema }),
   request('template.delete').extend({ templateId: uuidSchema }),
@@ -291,6 +299,8 @@ export const snapshotSchema = z.object({
   schedules: z.array(scheduleSummarySchema),
   pc: z.object({
     name: z.string(),
+    /** 이름을 비우면 쓰는 컴퓨터 이름입니다. `pc.rename`을 모르는 이전 버전(7.1까지)에는 없습니다. */
+    computerName: z.string().optional(),
     claude: z.enum(['ready', 'login_required', 'usage_limited']),
     browser: z.enum(['ready', 'unavailable']),
     /** 새 작업을 시작하지 않고 메시지만 보관하고 있습니다. 3.0에는 없습니다. */

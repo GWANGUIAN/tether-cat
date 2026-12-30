@@ -8,6 +8,7 @@ import { defineAgentTool } from '../agent/agent-tool.js';
 import { ScheduleService } from '../automation/schedule-service.js';
 import { TemplateService } from '../automation/template-service.js';
 import { MyInfoService } from '../my-info/my-info-service.js';
+import { PcNameService } from '../pc-name/pc-name-service.js';
 import { RoomService } from '../rooms/room-service.js';
 import { echoScript, FakeAgentRunner, type FakeScript } from '../testing/fake-agent-runner.js';
 import { ChangeStore } from '../changes/change-store.js';
@@ -64,7 +65,11 @@ function setUp(script: FakeScript = echoScript) {
   });
   const views: unknown[] = [];
   const requests = createChatRequests({
-    pcName: 'PC',
+    pcName: new PcNameService({
+      settings: store.settings,
+      computerName: 'PC',
+      onChange: () => {},
+    }),
     store,
     rooms,
     notifier: { setView: (...args) => void views.push(args) },
