@@ -101,14 +101,14 @@ GitHub의 맥이 부족할 때 `Release`의 맥 작업만 Apple 칩 맥북에서
 
 **처음 한 번**
 
-1. `시스템 설정` → `사용자 및 그룹`에서 계정 이름이 `tethercat-runner`인 **표준** 계정을 만듭니다. 관리자로 만들지 않습니다.
+1. `시스템 설정` → `사용자 및 그룹`에서 계정 이름이 `ci-runner`인 **표준** 계정을 만듭니다. 관리자로 만들지 않습니다.
 2. 다른 계정이 내 홈 폴더를 읽지 못하게 합니다.
 
 ```bash
 chmod 700 ~
 ```
 
-3. `gh auth status`로 저장소 주인의 계정에 로그인했는지 봅니다. `tethercat-runner`에서는 GitHub이나 Claude에 로그인하지 않습니다.
+3. `gh auth status`로 저장소 주인의 계정에 로그인했는지 봅니다. `ci-runner`에서는 GitHub이나 Claude에 로그인하지 않습니다.
 4. `Release`를 직접 실행해 staging에서 연습합니다. 순서는 아래와 같습니다.
 
 **배포할 때**

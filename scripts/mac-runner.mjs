@@ -7,7 +7,7 @@ import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 
 const repo = 'GWANGUIAN/tether-cat';
-const account = 'tethercat-runner';
+const account = 'ci-runner';
 const label = 'tethercat-mac';
 const variable = 'MAC_RUNNER';
 

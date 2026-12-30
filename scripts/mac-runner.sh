@@ -1,7 +1,7 @@
 # mac-runner.mjs가 별도 계정에서 실행합니다. 직접 실행하지 않습니다.
 # 인자: 러너 주소, SHA-256, 저장소. 표준 입력: 일회용 등록 정보
 set -euo pipefail
-if [ "$(id -un)" != tethercat-runner ]; then
+if [ "$(id -un)" != ci-runner ]; then
   echo '전용 계정에서만 실행합니다. scripts/mac-runner.mjs를 쓰세요.' >&2
   exit 1
 fi
