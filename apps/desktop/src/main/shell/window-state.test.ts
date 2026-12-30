@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { fitToScreens, loadWindowState, saveWindowState } from './window-state.js';
+import { defaultSize, fitToScreens, loadWindowState, saveWindowState } from './window-state.js';
 
 const root = mkdtempSync(join(tmpdir(), 'tethercat-window-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -20,6 +20,14 @@ describe('창 위치', () => {
     expect(loadWindowState(file)).toEqual(state);
     writeFileSync(file, '{"bounds":{"x":"0"}}');
     expect(loadWindowState(file)).toBeUndefined();
+  });
+
+  it('처음에는 넉넉한 크기로 열고, 작은 화면에서는 화면에 맞춥니다', () => {
+    expect(defaultSize(main)).toEqual({ width: 1440, height: 960 });
+    expect(defaultSize({ x: 0, y: 0, width: 1366, height: 728 })).toEqual({
+      width: 1366,
+      height: 728,
+    });
   });
 
   it('상단바를 잡을 수 있으면 화면에 걸쳐 있어도 그대로 둡니다', () => {

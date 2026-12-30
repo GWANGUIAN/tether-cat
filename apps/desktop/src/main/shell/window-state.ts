@@ -25,6 +25,17 @@ export function saveWindowState(file: string, state: WindowState): void {
   writeFileSync(file, JSON.stringify(state));
 }
 
+const DEFAULT_SIZE = { width: 1440, height: 960 };
+
+/** 처음 여는 창의 크기입니다. 작은 화면에서는 화면을 넘지 않게 줄입니다. */
+export function defaultSize(area: Bounds | undefined): { width: number; height: number } {
+  if (!area) return DEFAULT_SIZE;
+  return {
+    width: Math.min(DEFAULT_SIZE.width, area.width),
+    height: Math.min(DEFAULT_SIZE.height, area.height),
+  };
+}
+
 /** 끌어서 옮길 수 있으려면 상단바가 이만큼은 보여야 합니다. */
 const MIN_VISIBLE_WIDTH = 120;
 /** renderer의 상단바 높이와 같습니다(`app.css`의 `--titlebar-height`). */
