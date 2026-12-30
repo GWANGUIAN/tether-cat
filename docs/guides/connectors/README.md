@@ -91,4 +91,5 @@
 | Google Calendar, Google Drive | 확인함 | 확인함 | 확인 전 | claude.ai |
 | Notion, Slack, Supabase, Figma, Canva | 확인함 | 확인함 | 확인함(거절하면 실행되지 않는 것도 확인) | claude.ai |
 | Vercel | 확인함 | 확인함 | 변경 도구를 모두 꺼서 해당 없음 | claude.ai |
-| 나머지 10개 | 확인 전 | 확인 전 | 확인 전 | - |
+| Todoist | 확인함 | 확인함 | 확인 전 | claude.ai(폰에서 승인) |
+| 나머지 9개 | 확인 전 | 확인 전 | 확인 전 | - |

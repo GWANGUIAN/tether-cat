@@ -68,4 +68,5 @@ export const todoist: CatalogEntry = {
   bodyFields: ['tasks', 'comments'],
   help: directHelp('Todoist'),
   source: { url: 'https://github.com/todoist/todoist-mcp', checkedAt: '2026-12-29' },
+  verifiedAt: '2026-12-30',
 };
