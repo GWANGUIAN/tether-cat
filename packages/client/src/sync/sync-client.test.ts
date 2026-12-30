@@ -441,6 +441,22 @@ describe('저장소의 고장', () => {
     await client.stop();
   });
 
+  it.each(['1/7.0', '1/7.1'])(
+    '이전 버전(%s)의 앱이 저장한 대화는 PC가 꺼져 있어도 그대로 보입니다',
+    async (version) => {
+      const { clock, openApp, pc, setOnline, store } = world();
+      const roomId = pc.addRoom(3);
+      const first = await openApp();
+      await clock.advance(1000);
+      await first.stop();
+      store.data.version = version;
+      setOnline(false);
+      const session = (await openApp()).openRoom(roomId);
+      await clock.advance(0);
+      expect(shown(session)).toEqual(answers(1, 3));
+    },
+  );
+
   it('형식 버전이 다르면 캐시만 비우고 다시 받습니다', async () => {
     const { clock, log, openApp, pc, savedSeqs, setOnline, store } = world();
     const roomId = pc.addRoom(3);
