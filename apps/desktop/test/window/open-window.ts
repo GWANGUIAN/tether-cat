@@ -37,10 +37,14 @@ export async function startRenderer() {
   const url = `http://127.0.0.1:${String(address.port)}`;
 
   return {
-    open: async (app: WindowApp, { width = 1200, height = 800, dark = false, scale = 1 } = {}) => {
+    open: async (
+      app: WindowApp,
+      { width = 1200, height = 800, dark = false, scale = 1, locale = 'en-US' } = {},
+    ) => {
       const context = await browser.newContext({
         viewport: { width, height },
         deviceScaleFactor: scale,
+        locale,
         colorScheme: dark ? 'dark' : 'light',
         permissions: ['clipboard-read', 'clipboard-write'],
       });

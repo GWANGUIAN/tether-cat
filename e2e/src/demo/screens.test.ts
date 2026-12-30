@@ -1,7 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Page } from 'playwright';
-import { openDemo } from './usb-recording.js';
+import { openDemo, pair } from './usb-recording.js';
 import { expect, inject, it } from 'vitest';
 import { installPc, startPc } from '../support/pc.js';
 import { demo, expenseScript } from './demo-script.js';
@@ -30,7 +29,7 @@ it('시연용 데이터로 채팅 화면을 찍습니다', { timeout: 120_000 },
   page.setDefaultTimeout(12_000);
   const shot = (name: string) => page.screenshot({ path: resolve(out, `${name}.png`) });
   try {
-    await pair(page, await pc.createCode());
+    await pair(page, relayUrl, await pc.createCode());
     const room = pc.rooms.create({ workspaceId, permissionMode: 'ask', connectorIds: [] });
     pc.rooms.update(room.id, { title: demo.title });
     await page.getByText(demo.title).first().click();
@@ -68,15 +67,3 @@ it('시연용 데이터로 채팅 화면을 찍습니다', { timeout: 120_000 },
     rmSync(installation.root, { recursive: true, force: true });
   }
 });
-
-async function pair(page: Page, code: string): Promise<void> {
-  await page.getByRole('button', { name: '코드로 연결' }).click();
-
-  await page.getByRole('button', { name: '다른 중계 서버 사용' }).click();
-  await page.getByLabel('중계 서버 주소').fill(relayUrl);
-  await page.getByLabel('8자리 중 1번째 숫자').click();
-  await page.keyboard.type(code);
-  await page.getByRole('button', { name: '연결', exact: true }).click();
-  await page.getByRole('button', { name: '같아요' }).click();
-  await page.getByRole('navigation', { name: '주 메뉴' }).waitFor();
-}

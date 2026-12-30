@@ -332,6 +332,60 @@ article {
   font-weight: 600;
   margin-bottom: 8px;
 }
+.features {
+  background: #f8fafc;
+  padding-block: clamp(90px, 11vw, 160px);
+}
+.feature {
+  gap: 36px;
+  margin-top: clamp(64px, 9vw, 120px);
+}
+.feature .text {
+  display: grid;
+  gap: 14px;
+  align-content: center;
+}
+.feature h3 {
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+}
+.feature .text p:not(.small) {
+  font-size: 1.08rem;
+  max-width: 32em;
+}
+.feature ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 1.2em;
+}
+.feature li::marker {
+  color: var(--primary);
+}
+.phones-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.phones-pair .phone {
+  width: 100%;
+  padding: 5px;
+  border-radius: 26px;
+}
+.phones-pair .screen {
+  border-radius: 21px;
+}
+.phones-pair .phone:last-child {
+  margin-top: 36px;
+}
+.window {
+  border-radius: 1.2% / 1.8%;
+  box-shadow: 0 24px 60px rgb(30 58 138/0.18);
+}
+.more {
+  display: grid;
+  gap: 28px;
+  margin-top: clamp(64px, 9vw, 120px);
+}
 .trust {
   background: #0f172a;
   color: #f1f5f9;
@@ -540,6 +594,38 @@ footer {
     gap: 64px;
     align-items: center;
   }
+  .feature:not(.wide) {
+    grid-template-columns: 5fr 6fr;
+    gap: 72px;
+    align-items: center;
+  }
+  .feature.flip {
+    grid-template-columns: 6fr 5fr;
+  }
+  .flip .text {
+    order: 2;
+  }
+  .wide .text {
+    justify-items: center;
+    text-align: center;
+  }
+  .phones-pair {
+    gap: 24px;
+  }
+  .phones-pair .phone {
+    padding: 7px;
+    border-radius: 36px;
+  }
+  .phones-pair .screen {
+    border-radius: 29px;
+  }
+  .phones-pair .phone:last-child {
+    margin-top: 64px;
+  }
+  .more {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
   .row:nth-of-type(2) img {
     order: 2;
   }
@@ -554,6 +640,11 @@ footer {
     width: min(100%, 1300px);
     margin: 0 auto;
     translate: none;
+  }
+}
+@media (min-width: 1000px) {
+  .more {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 @media (min-width: 768px) {
@@ -605,6 +696,7 @@ footer {
     }
     .juggle article,
     .row,
+    .feature,
     .list article {
       animation: up linear both;
       animation-timeline: view();
@@ -872,6 +964,13 @@ summary {
 }
 /* 폰에서는 한 화면에 더 많이 보이도록 글자를 줄입니다. */
 @media (max-width: 767.98px) {
+  /* 바뀐 파일을 읽을 수 있게 오른쪽만 크게 보여 줍니다. */
+  .window {
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: right;
+    border-radius: 12px;
+  }
   body {
     font-size: 1rem;
   }
@@ -886,6 +985,7 @@ summary {
     font-size: 1.15rem;
   }
   .lead,
+  .feature .text p:not(.small),
   .trust article p {
     font-size: 1rem;
   }
@@ -909,6 +1009,7 @@ summary {
     display: none;
   }
   .cap h3,
+  .feature h3,
   .trust h3 {
     font-size: 1.25rem;
   }

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { _android } from 'playwright';
+import { _android, type Page } from 'playwright';
 
 const adb = (...args: string[]) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
 
@@ -49,4 +49,17 @@ export async function openDemo(relayUrl: string, out: string) {
       adb('reverse', '--remove', port);
     },
   };
+}
+
+/** 연결하지 않은 디버그 앱을 시연용 PC에 코드로 연결합니다. */
+export async function pair(page: Page, relayUrl: string, code: string): Promise<void> {
+  await page.getByRole('button', { name: '코드로 연결' }).click();
+
+  await page.getByRole('button', { name: '다른 중계 서버 사용' }).click();
+  await page.getByLabel('중계 서버 주소').fill(relayUrl);
+  await page.getByLabel('8자리 중 1번째 숫자').click();
+  await page.keyboard.type(code);
+  await page.getByRole('button', { name: '연결', exact: true }).click();
+  await page.getByRole('button', { name: '같아요' }).click();
+  await page.getByRole('navigation', { name: '주 메뉴' }).waitFor();
 }
