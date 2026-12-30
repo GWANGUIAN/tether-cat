@@ -129,7 +129,7 @@ export async function startPc({
     onError: (error) => {
       throw error;
     },
-    catalog: [sampleConnector(service.url), claudeConnector],
+    catalog: [sampleConnector(service.url), claudeConnector, codeConnector(service)],
   });
   const rooms: RoomService = new RoomService({
     rooms: store.rooms,
@@ -274,6 +274,7 @@ export async function startPc({
     /** 목록에 항목 하나로 더한 가짜 서비스와 그 토큰입니다. */
     service,
     claudeAccount,
+    connectors,
     secrets,
     screen,
     pushes,
@@ -385,13 +386,23 @@ const claudeConnector: CatalogEntry = {
   source: { url: 'https://example.com', checkedAt: '2026-12-30' },
 };
 
+/** 화면의 코드로 로그인합니다. */
+const codeConnector = ({ url, origin }: FakeService): CatalogEntry => ({
+  ...claudeConnector,
+  id: 'repos',
+  name: '저장소',
+  methods: [
+    { kind: 'remote-mcp', url, device: { issuer: origin, clientId: 'public', scopes: ['repo'] } },
+  ],
+});
+
 const sampleConnector = (url: string): CatalogEntry => ({
   id: 'notes',
   name: '메모장',
   category: '메모',
   description: '메모를 찾고 올립니다.',
   recommended: true,
-  methods: [{ kind: 'remote-mcp', url, oauth: {} }],
+  methods: [{ kind: 'remote-mcp', url, oauth: { returnsToApp: true } }],
   abilities: { read: ['메모 찾기'], ask: ['메모 올리기'] },
   tools: {
     find: { label: '메모를 찾는 중', risk: 'none' },

@@ -3,6 +3,7 @@ import {
   Button,
   ConnectorBrowser,
   ConnectorDetail,
+  LoginCode,
   ConnectorIcon,
   EmptyState,
 } from '@tethercat/ui';
@@ -124,6 +125,26 @@ export const Detail: Story = {
           sections={[]}
         >
           <Button variant="secondary">연결 취소</Button>
+        </ConnectorDetail>
+      </Specimen>
+      <Specimen name="코드로 로그인하는 중" className={column}>
+        <ConnectorDetail
+          id="github"
+          status="attention"
+          statusLabel="연결하는 중"
+          waiting="승인 화면을 열고 아래 코드를 넣은 뒤 허용해 주세요."
+          sections={[]}
+        >
+          <LoginCode
+            label="로그인 코드"
+            code="ABCD-1234"
+            copy={{
+              getLabel: (target) => `${target} 복사`,
+              copiedLabel: '복사했어요',
+              onCopy: async () => true,
+            }}
+          />
+          <Button>승인 화면 열기</Button>
         </ConnectorDetail>
       </Specimen>
       <Specimen name="연결하지 못함" className={column}>

@@ -17,20 +17,11 @@ export const github: CatalogEntry = {
       headers: {
         'X-MCP-Toolsets': 'context,repos,issues,pull_requests,users,actions,notifications',
       },
-      oauth: {
+      device: {
         issuer: 'https://github.com/login/oauth',
+        clientId: 'Ov23liLDYt9rWqpNCBYp',
         // `offline_access`가 있어야 만료되는 토큰과 갱신 토큰을 받습니다.
         scopes: ['offline_access', 'repo', 'read:org', 'read:user', 'notifications'],
-        client: {
-          group: 'github',
-          name: 'GitHub OAuth 앱',
-          help: [
-            'GitHub의 Settings > Developer settings > OAuth apps에서 New OAuth App을 누릅니다.',
-            'Authorization callback URL에 http://127.0.0.1/callback 을 넣고 등록합니다.',
-            'Generate a new client secret을 눌러 비밀번호를 만듭니다.',
-            'Client ID와 비밀번호를 여기에 넣습니다. 이 PC에만 암호화해 보관합니다.',
-          ],
-        },
       },
     },
   ],
@@ -146,8 +137,11 @@ export const github: CatalogEntry = {
   },
   bodyFields: ['body', 'content', 'files'],
   help: [
-    'GitHub에 OAuth 앱을 한 번 등록해야 합니다. "직접 로그인해서 연결 (준비 필요)"를 누르면 순서가 나옵니다.',
+    '연결을 누르면 코드가 나옵니다. GitHub를 열어 코드를 넣고 허용합니다.',
+    '내가 시작한 연결의 코드만 넣으세요. 다른 사람이 보낸 코드를 넣으면 내 저장소를 볼 수 있게 됩니다.',
+    '해제한 뒤 GitHub의 Settings > Applications > Authorized OAuth Apps에서도 TetherCat을 지우면 권한이 모두 사라집니다.',
     '회사 조직의 저장소는 관리자의 승인이 필요할 수 있습니다.',
   ],
-  source: { url: 'https://github.com/github/github-mcp-server', checkedAt: '2026-12-29' },
+  source: { url: 'https://github.com/github/github-mcp-server', checkedAt: '2026-12-31' },
+  verifiedAt: '2026-12-31',
 };

@@ -8,7 +8,17 @@ export interface Approval {
   /** 일부를 가린 PC의 Claude 계정입니다. */
   account?: string;
   locked?: boolean;
+  /** 화면의 코드를 넣거나, 승인한 답을 폰의 앱이 받아야 합니다. */
+  signIn?: SignIn;
 }
+
+type SignIn = 'code' | 'redirect';
+
+/** 직접 로그인을 폰에서 끝내는 방법입니다. 없으면 PC에서만 합니다. */
+export const signInOf = (method: EntryMethod): SignIn | undefined => {
+  if (method.kind === 'remote-mcp' && method.device) return 'code';
+  return 'oauth' in method && method.oauth?.returnsToApp ? 'redirect' : undefined;
+};
 
 export interface ConnectorState {
   saved: SavedConnector | undefined;
@@ -23,7 +33,7 @@ const methodText: Record<EntryMethod['kind'], { name: string; description: strin
     name: 'claude.ai 커넥터로 연결',
     description: 'claude.ai에서 승인합니다. 이미 연결해 뒀으면 그대로 씁니다.',
   },
-  'remote-mcp': { name: '직접 로그인해서 연결', description: 'PC의 브라우저에서 로그인합니다.' },
+  'remote-mcp': { name: '직접 로그인해서 연결', description: '브라우저에서 로그인합니다.' },
   builtin: { name: '직접 로그인해서 연결', description: 'PC의 브라우저에서 로그인합니다.' },
   local: { name: '연결', description: 'PC에서 허용한 명령을 실행합니다.' },
 };
@@ -54,17 +64,22 @@ export function summarize(
         openOn: approval.openOn,
         ...(approval.account !== undefined && { account: approval.account }),
         ...(approval.locked && { locked: true }),
+        ...(approval.signIn && { signIn: approval.signIn }),
       },
     }),
     ...(problem !== undefined && { problem }),
     permissions,
-    methods: methods.map((method) => ({
-      id: method.kind,
-      ...methodText[method.kind],
-      ready: isReady(method),
-      openOn: method.kind === 'claude-ai' ? ['pc', 'phone'] : ['pc'],
-      active: saved?.method === method.kind,
-    })),
+    methods: methods.map((method) => {
+      const signIn = signInOf(method);
+      return {
+        id: method.kind,
+        ...methodText[method.kind],
+        ready: isReady(method),
+        openOn: method.kind === 'claude-ai' ? ['pc', 'phone'] : ['pc'],
+        ...(signIn && { phoneSignIn: signIn }),
+        active: saved?.method === method.kind,
+      };
+    }),
     help: [...help],
   };
 }

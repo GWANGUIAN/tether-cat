@@ -27,6 +27,18 @@ export interface OAuthSetup {
   /** 사용자가 서비스에 직접 등록해야 하는 앱입니다. 없으면 자동으로 등록합니다. */
   client?: ManualClient;
   authorizeParams?: Readonly<Record<string, string>>;
+  /**
+   * 서비스가 안드로이드 앱의 주소로 돌아오는 등록을 받습니다. 실제로 등록해 확인한 서비스에만 넣습니다.
+   */
+  returnsToApp?: boolean;
+}
+
+/** 화면의 코드를 서비스에 넣는 로그인입니다. 테더캣 이름으로 등록한 앱을 모두 함께 씁니다. */
+export interface DeviceSetup {
+  issuer: string;
+  /** 공개해도 되는 값입니다. 이 방식에는 비밀번호가 필요 없습니다. */
+  clientId: string;
+  scopes: readonly string[];
 }
 
 export interface ManualClient {
@@ -52,6 +64,8 @@ export type ConnectionMethod =
       /** 서버에 늘 함께 보내는 값입니다. 비밀 값은 넣지 않습니다. */
       headers?: Readonly<Record<string, string>>;
       oauth?: OAuthSetup;
+      /** 있으면 `oauth` 대신 코드로 로그인합니다. */
+      device?: DeviceSetup;
     }
   /** 공식 API를 감싼 앱의 도구입니다. 토큰은 `origins`에만 보냅니다. */
   | {

@@ -51,6 +51,6 @@ export const claudeHelp = (name: string): string[] => [
 ];
 
 export const directHelp = (name: string): string[] => [
-  `직접 로그인하면 PC의 브라우저에 ${name} 로그인 화면이 열립니다.`,
+  `직접 로그인하면 브라우저에 ${name} 로그인 화면이 열립니다.`,
   ...claudeHelp(name),
 ];

@@ -2,7 +2,7 @@
 
 연동마다 공식 문서에서 확인한 내용입니다. **확인한 날짜는 모두 2026-12-29**이고, 요금과 권한은 바뀔 수 있습니다. 주소와 로그인 정보는 `pnpm smoke:connectors`로 다시 점검합니다.
 
-앱을 직접 등록해야 하는 서비스는 [GitHub](github.md)와, 구글을 직접 로그인으로 쓸 때의 [Google](google.md)입니다. 나머지는 PC 앱의 연동 화면에서 **연결**을 누르고 로그인하면 됩니다.
+앱을 직접 등록해야 하는 것은 구글을 직접 로그인으로 쓸 때의 [Google](google.md)뿐입니다. [GitHub](github.md)는 화면에 나온 코드를 넣어 연결합니다. 나머지는 연동 화면에서 **연결**을 누르고 로그인하면 됩니다.
 
 ## 목록에 넣은 것
 
@@ -18,7 +18,7 @@
 | Asana | 원격 MCP | `https://mcp.asana.com/v2/mcp` | claude.ai | 가능 | 직접 방식은 앱 등록과 고정 포트가 필요해 넣지 않음 | [문서](https://developers.asana.com/docs/mcp-tools-reference) |
 | Todoist | 원격 MCP | `https://ai.todoist.net/mcp` | 직접, claude.ai | 가능 | 문서에 따로 적힌 요금 없음 | [문서](https://github.com/todoist/todoist-mcp) |
 | Airtable | 원격 MCP | `https://mcp.airtable.com/mcp` | 직접, claude.ai | 가능 | 무료를 포함한 모든 요금제 | [문서](https://airtable.com/developers/agents/mcp/tools) |
-| GitHub | 원격 MCP | `https://api.githubcopilot.com/mcp/` | 직접(**앱 등록 필요**) | 가능 | Copilot 도구는 유료 사용량을 써서 끔. 알림과 Actions는 헤더로 켬 | [문서](https://github.com/github/github-mcp-server) |
+| GitHub | 원격 MCP | `https://api.githubcopilot.com/mcp/` | 직접(코드 입력) | 가능 | Copilot 도구는 유료 사용량을 써서 끔. 알림과 Actions는 헤더로 켬 | [문서](https://github.com/github/github-mcp-server) |
 | Sentry | 원격 MCP | `https://mcp.sentry.dev/mcp` | 직접, claude.ai | 가능 | Seer 분석은 유료 사용량을 쓸 수 있어 끔 | [문서](https://docs.sentry.io/product/mcp-servers/) |
 | Vercel | 원격 MCP | `https://mcp.vercel.com` | 직접, claude.ai | 가능 | 모든 요금제. `offline_access`를 요청해야 갱신 토큰을 줌 | [문서](https://vercel.com/docs/agent-resources/vercel-mcp/tools) |
 | Cloudflare | 원격 MCP | `https://mcp.cloudflare.com/mcp` | 직접 | 가능 | API 사용은 무료, 만든 자원의 요금은 별도 | [문서](https://github.com/cloudflare/mcp) |

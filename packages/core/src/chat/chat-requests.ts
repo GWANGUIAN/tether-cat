@@ -167,7 +167,10 @@ export function createChatRequests({
           );
           return null;
         case 'connector.link':
-          return { url: requireConnectors(connectors).approvalLink(request.connectorId) };
+          return requireConnectors(connectors).approvalLink(request.connectorId);
+        case 'connector.finish':
+          requireConnectors(connectors).finishLogin(request.connectorId, request.answer);
+          return null;
         case 'connector.check':
           await requireConnectors(connectors).check(request.connectorId);
           return null;

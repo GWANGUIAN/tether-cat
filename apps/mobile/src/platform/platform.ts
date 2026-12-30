@@ -1,4 +1,5 @@
 import type { LocalStore, SecretVault } from '@tethercat/client';
+import type { ConnectorLoginAnswer } from '@tethercat/protocol';
 import type { ThemePreference } from '@tethercat/ui';
 import type { Dictation } from './dictation.js';
 import type { DeviceLock } from './device-lock.js';
@@ -67,6 +68,15 @@ export interface Platform {
   lock: DeviceLock;
   /** 다른 앱에서 공유한 글과 파일입니다. 공유 목록에 나타날 수 없는 아이폰에는 없습니다. */
   onShare?: (listener: (shared: SharedContent) => void) => Unsubscribe;
+  /**
+   * 폰의 브라우저에서 연동에 로그인하고 앱으로 돌아오는 방법입니다. 다른 앱도 돌아오는 주소를 열 수 있으므로
+   * 시작한 로그인의 답인지 확인해야 합니다. 앱이 주소를 받을 수 없는 아이폰에는 없습니다.
+   */
+  login?: {
+    /** 앱으로 돌아올 수 있는 브라우저로 엽니다. */
+    open: (url: string) => void;
+    onReturn: (listener: (answer: ConnectorLoginAnswer) => void) => Unsubscribe;
+  };
   /** 음성 입력입니다. 키보드의 받아쓰기를 쓰는 아이폰에는 없습니다. */
   dictation?: Dictation;
   updater?: Updater;

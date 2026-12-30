@@ -1,5 +1,5 @@
 import type { ClaudeConnector } from '@tethercat/core';
-import { LoginError } from './oauth/callback-server.js';
+import { LoginError } from './oauth/login-callback.js';
 
 /** 확인할 때마다 Claude 실행 파일이 켜지므로 간격을 둡니다. */
 const INTERVAL_MS = 15_000;

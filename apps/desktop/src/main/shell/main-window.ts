@@ -4,7 +4,13 @@ import type { Destination } from '../../shared/app-state.js';
 import { NAVIGATE_CHANNEL } from '../../shared/ipc-channels.js';
 import type { DesktopLook } from '../platform/desktop-look.js';
 import { installEditMenu } from './edit-menu.js';
-import { type Bounds, fitToScreens, loadWindowState, saveWindowState } from './window-state.js';
+import {
+  type Bounds,
+  defaultSize,
+  fitToScreens,
+  loadWindowState,
+  saveWindowState,
+} from './window-state.js';
 
 export interface MainWindowOptions {
   appName: string;
@@ -19,7 +25,6 @@ export interface MainWindowOptions {
   onLoad: () => void;
 }
 
-const DEFAULT_SIZE = { width: 1200, height: 800 };
 /** 이동하거나 크기를 바꾸는 동안 계속 쓰지 않습니다. */
 const SAVE_DELAY_MS = 500;
 
@@ -84,7 +89,7 @@ export class MainWindow {
     const saved = loadWindowState(stateFile);
     const bounds = saved && fitToScreens(saved.bounds, workAreas());
     const window = new BrowserWindow({
-      ...(bounds ?? DEFAULT_SIZE),
+      ...(bounds ?? defaultSize(workAreas()[0])),
       minWidth: 720,
       minHeight: 520,
       show: false,

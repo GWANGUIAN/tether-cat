@@ -88,6 +88,11 @@ export const ipcContract = {
   },
   checkConnector: { input: z.strictObject({ id: connectorId }), output: none },
   reopenConnectorBrowser: { input: z.strictObject({ id: connectorId }), output: none },
+  /** 서비스에 넣을 코드입니다. 상태에 넣지 않고 화면이 보일 때만 읽습니다. */
+  readConnectorCode: {
+    input: z.strictObject({ id: connectorId }),
+    output: z.object({ code: z.string() }),
+  },
   disconnectConnector: { input: z.strictObject({ id: connectorId }), output: none },
   testConnector: { input: z.strictObject({ id: connectorId }), output: connectorTestResultSchema },
   addRemoteConnector: {

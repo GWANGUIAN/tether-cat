@@ -7,6 +7,7 @@ import {
 } from '@tethercat/client';
 import { createMemoryLocalStore, createMemoryVault } from '@tethercat/client/testing';
 import { createId } from '@tethercat/link';
+import type { ConnectorLoginAnswer } from '@tethercat/protocol';
 import { ToastProvider, TooltipProvider } from '@tethercat/ui';
 import { StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -51,6 +52,10 @@ export interface TestApp {
   stores: Map<string, LocalStore>;
   session: Session;
   phone: FakeNotifications;
+  /** 앱으로 돌아올 수 있는 브라우저로 엽니다. */
+  openLogin: ReturnType<typeof vi.fn>;
+  /** 브라우저에서 로그인하고 앱으로 돌아옵니다. */
+  returnFromLogin: (answer: ConnectorLoginAnswer) => void;
   platform: Platform &
     Record<'openLink' | 'copyText' | 'saveFile' | 'shareFile', ReturnType<typeof vi.fn>>;
 }
@@ -70,6 +75,8 @@ export interface OpenAppOptions {
   lock?: DeviceLock;
   dictation?: Dictation;
   updater?: Updater;
+  /** `false`면 브라우저의 답을 받을 수 없는 아이폰 웹 앱입니다. */
+  receivesLogins?: boolean;
 }
 
 const key = new Uint8Array(32);
@@ -123,12 +130,15 @@ export async function openApp({
   lock = noLock,
   dictation,
   updater,
+  receivesLogins = true,
 }: OpenAppOptions = {}): Promise<TestApp> {
   closeApp();
   const notifications = new FakeNotifications();
   const pcs = [pc, ...others];
   const savedVault = vault ?? createMemoryVault();
   if (!vault) await savedVault.write(bookFor(pcs));
+  const openLogin = vi.fn<(url: string) => void>();
+  const loginListeners = new Set<TestApp['returnFromLogin']>();
   const platform = {
     scanQr: async () => ({ status: 'unavailable' }) as const,
     vault: savedVault,
@@ -145,6 +155,15 @@ export async function openApp({
     onShare: notifications.onShare,
     ...(dictation && { dictation }),
     ...(updater && { updater }),
+    ...(receivesLogins && {
+      login: {
+        open: openLogin,
+        onReturn: (listener: TestApp['returnFromLogin']) => {
+          loginListeners.add(listener);
+          return () => loginListeners.delete(listener);
+        },
+      },
+    }),
     setBusy: vi.fn<Platform['setBusy']>(),
     applyTheme: () => {},
     onNetworkChange: () => () => {},
@@ -184,6 +203,10 @@ export async function openApp({
     platform,
     session,
     phone: notifications,
+    openLogin,
+    returnFromLogin: (answer) => {
+      for (const listener of loginListeners) listener(answer);
+    },
   };
 }
 

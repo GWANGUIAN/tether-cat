@@ -14,24 +14,26 @@ import type {
 import {
   AppErrorException,
   type ApprovalDevice,
+  type ConnectorLink,
   type ConnectorSummary,
   type ConnectorTestResult,
   createAppError,
 } from '@tethercat/protocol';
 import { catalog as defaultCatalog } from './catalog/index.js';
-import type { CatalogEntry, ManualClient, OAuthSetup } from './catalog/types.js';
+import type { CatalogEntry, DeviceSetup, ManualClient, OAuthSetup } from './catalog/types.js';
 import { type Entry, type EntryMethod, fromCustom } from './entry.js';
 import { connectServer, type ServerConnection } from './mcp/connect-server.js';
 import { toAgentTools } from './mcp/remote-tools.js';
-import { LoginError } from './oauth/callback-server.js';
 import { ClientStore } from './oauth/client-store.js';
 import type { OAuthClient } from './oauth/grant.js';
 import { GrantKeeper } from './oauth/grant-keeper.js';
+import { logInWithCode } from './oauth/device-login.js';
 import { logIn } from './oauth/log-in.js';
+import { type LoginAnswer, type LoginCallback, LoginError } from './oauth/login-callback.js';
 import { revoke } from './oauth/revoke.js';
 import { isSecureUrl } from './oauth/secure-fetch.js';
 import { inspectCall } from './policy/inspect-call.js';
-import { type Approval, summarize } from './summarize.js';
+import { type Approval, signInOf, summarize } from './summarize.js';
 import { watchConnector, type WatchConnectorOptions } from './watch-connector.js';
 
 /** SDK가 로그인하지 않은 커넥터에 붙이는 도구입니다. 로그인은 연동 화면에서만 합니다. */
@@ -57,8 +59,15 @@ export interface ConnectorServiceOptions {
 /** 저장하지 않는 상태입니다. */
 interface Activity {
   connecting?: AbortController;
-  /** 열어야 하는 승인 화면입니다. 주소는 `approvalLink`로만 내보냅니다. */
-  approval?: Approval & { url: string; check?: () => Promise<boolean> };
+  /** 열어야 하는 승인 화면입니다. 주소와 코드는 `approvalLink`와 `userCode`로만 내보냅니다. */
+  approval?: Approval & {
+    url: string;
+    check?: () => Promise<boolean>;
+    /** 서비스의 화면에 넣을 코드입니다. */
+    code?: string;
+    /** 폰이 받은 답을 기다립니다. */
+    callback?: Pick<LoginCallback, 'state' | 'receive'>;
+  };
   /** 마지막으로 실패한 이유입니다. */
   problem?: string;
 }
@@ -135,7 +144,7 @@ export class ConnectorService implements ConnectorPort {
         ? entry.methods[0]
         : entry.methods.find(({ kind }) => kind === methodId);
     if (!method) throw notFound();
-    if (openOn === 'phone' && method.kind !== 'claude-ai') {
+    if (openOn === 'phone' && method.kind !== 'claude-ai' && signInOf(method) === undefined) {
       throw new AppErrorException(
         createAppError('INVALID_INPUT', '이 방식은 PC의 브라우저에서만 연결할 수 있습니다.'),
       );
@@ -157,16 +166,35 @@ export class ConnectorService implements ConnectorPort {
     void this.#finishConnecting(entry, method, openOn, connecting);
   }
 
-  approvalLink(connectorId: string): string {
+  approvalLink(connectorId: string): ConnectorLink {
     const approval = this.#activity.get(connectorId)?.approval;
     if (approval?.openOn !== 'phone') throw noApproval();
-    return approval.url;
+    const { url, code, callback } = approval;
+    return {
+      url,
+      ...(code !== undefined && { code }),
+      ...(callback && { state: callback.state }),
+    };
+  }
+
+  /** PC 화면에 보일 코드입니다. 상태에는 넣지 않습니다. */
+  userCode(connectorId: string): string {
+    const code = this.#activity.get(connectorId)?.approval?.code;
+    if (code === undefined) throw noApproval();
+    return code;
+  }
+
+  /** 폰의 브라우저에서 승인하고 돌아온 답입니다. 시작한 로그인의 답이 아니면 쓰지 않습니다. */
+  finishLogin(connectorId: string, answer: LoginAnswer): void {
+    const callback = this.#activity.get(connectorId)?.approval?.callback;
+    if (!callback || callback.receive(answer) === 'ignored') throw noApproval();
   }
 
   /** PC의 브라우저가 뒤에 가려졌거나 닫혔을 때 같은 화면을 다시 엽니다. */
   async reopenBrowser(connectorId: string): Promise<void> {
     const approval = this.#activity.get(connectorId)?.approval;
-    if (!approval) throw noApproval();
+    // 폰으로 돌아가는 화면을 PC에서 열면 로그인을 끝낼 수 없습니다.
+    if (!approval || approval.callback) throw noApproval();
     await this.#options.openBrowser(approval.url);
   }
 
@@ -319,29 +347,61 @@ export class ConnectorService implements ConnectorPort {
         return { method: 'local' };
       }
       case 'remote-mcp': {
-        const { url, oauth } = method;
+        const { url, oauth, device } = method;
+        if (device) {
+          await this.#logInWithCode(entry, device, openOn, connecting);
+          return { method: 'remote-mcp' };
+        }
         if (!oauth && !(await needsLogin(url))) return { method: 'remote-mcp' };
         return {
           method: 'remote-mcp',
-          ...(await this.#logIn(entry, url, oauth ?? {}, connecting)),
+          ...(await this.#logIn(entry, url, oauth ?? {}, openOn, connecting)),
         };
       }
       case 'builtin':
         return {
           method: 'builtin',
-          ...(await this.#logIn(entry, method.origins[0] ?? '', method.oauth, connecting)),
+          ...(await this.#logIn(entry, method.origins[0] ?? '', method.oauth, openOn, connecting)),
         };
     }
   }
 
-  async #logIn(entry: Entry, url: string, setup: OAuthSetup, connecting: AbortController) {
+  async #logInWithCode(
+    entry: Entry,
+    setup: DeviceSetup,
+    openOn: ApprovalDevice,
+    connecting: AbortController,
+  ): Promise<void> {
+    const { signal } = connecting;
+    const grant = await logInWithCode({
+      setup,
+      show: (request) => this.#offer(entry, connecting, { ...request, openOn, signIn: 'code' }),
+      signal,
+    });
+    if (signal.aborted) throw new LoginError('cancelled');
+    await this.#keeper(entry, []).save(grant);
+  }
+
+  async #logIn(
+    entry: Entry,
+    url: string,
+    setup: OAuthSetup,
+    openOn: ApprovalDevice,
+    connecting: AbortController,
+  ) {
     const { signal } = connecting;
     const client: OAuthClient | undefined = setup.client && this.#clients.get(setup.client.group);
     const { grant, account } = await logIn({
       resource: new URL(url),
       setup,
       client,
-      openBrowser: (link) => this.#offer(entry, connecting, { url: link, openOn: 'pc' }),
+      returnTo: openOn === 'phone' ? 'app' : 'pc',
+      openBrowser: (link, callback) =>
+        this.#offer(entry, connecting, {
+          url: link,
+          openOn,
+          ...(openOn === 'phone' && { signIn: 'redirect', callback }),
+        }),
       signal,
     });
     if (signal.aborted) throw new LoginError('cancelled');
@@ -535,6 +595,8 @@ export class ConnectorService implements ConnectorPort {
           return '로그인 화면에서 허용하지 않았습니다.';
         case 'timeout':
           return '5분 안에 로그인하지 않아 그만뒀습니다.';
+        case 'expired':
+          return '시간 안에 코드를 넣지 않아 그만뒀습니다. 다시 연결하면 새 코드가 나옵니다.';
         case 'cancelled':
           return '연결을 취소했습니다.';
         case 'failed':

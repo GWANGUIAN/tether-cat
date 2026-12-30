@@ -643,11 +643,11 @@ try {
   await page.getByLabel('클라이언트 ID').waitFor();
   await shot(page, '4-connector-detail');
   await page.getByRole('button', { name: '닫기', exact: true }).click();
-  // 등록이 필요한 서비스가 여럿일 때 그 서비스의 양식이 떠야 합니다.
+  // GitHub는 앱을 등록하지 않아도 바로 연결할 수 있어야 합니다.
   await page.getByRole('button', { name: /^GitHub/ }).click();
-  await page.getByRole('button', { name: '직접 로그인해서 연결 (준비 필요)' }).click();
-  await page.getByText('New OAuth App', { exact: false }).waitFor();
-  await shot(page, '4-connector-register');
+  await page.getByRole('button', { name: '연결', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /준비 필요/ }).count(), 0);
+  await shot(page, '4-connector-github');
   await page.getByRole('button', { name: '닫기', exact: true }).click();
   await page.getByRole('button', { name: '직접 추가' }).click();
   await page.getByLabel('이 PC에서 실행').click();

@@ -65,7 +65,8 @@ jobs:
             fi
           fi
 
-  check:
+  # 병합에 꼭 필요한 검사가 아닙니다. 이름을 `check`로 하면 main의 필수 검사와 겹쳐 맥을 기다리게 됩니다.
+  macos:
     needs: tested
     # PR과 직접 실행에서는 tested를 건너뛰므로, 앞 작업의 결과와 관계없이 판단합니다.
     if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}

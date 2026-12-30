@@ -13,7 +13,7 @@ export const notion: CatalogEntry = {
   category: '문서',
   description: '페이지와 데이터베이스를 찾아 읽고 고칩니다.',
   recommended: true,
-  methods: directOrClaude('https://mcp.notion.com/mcp'),
+  methods: directOrClaude('https://mcp.notion.com/mcp', { returnsToApp: true }),
   abilities: {
     read: ['페이지와 데이터베이스 찾기, 읽기', '댓글과 변경 기록 보기', 'Notion 캘린더 보기'],
     ask: ['페이지와 데이터베이스 만들기, 고치기, 옮기기', '댓글 쓰기', '일정 만들기', '지우기'],

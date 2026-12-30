@@ -38,7 +38,8 @@ export async function checkEntry({ id, methods, source }: CatalogEntry): Promise
     ...[...urls].map((url) => run(`주소 ${url}`, () => checkAddress(url))),
     ...methods.map(async (method) => {
       if (method.kind !== 'remote-mcp') return;
-      await run('로그인 정보', () => checkLogin(method.url, method.oauth ?? {}));
+      const { url, oauth = {}, device } = method;
+      await run('로그인 정보', () => checkLogin(url, device ?? oauth, device !== undefined));
     }),
   ]);
   return { id, passed, problems };
@@ -75,7 +76,11 @@ async function checkAddress(url: string): Promise<string[]> {
   return response.ok || response.status === 401 ? [] : [`HTTP ${response.status}`];
 }
 
-async function checkLogin(url: string, { issuer, client, scopes = [] }: OAuthSetup) {
+async function checkLogin(
+  url: string,
+  { issuer, client, scopes = [] }: OAuthSetup,
+  usesDevice: boolean,
+) {
   const resource = new URL(url);
   const { resourceMetadata, authorizationServerMetadata, authorizationServerUrl } =
     await discoverOAuthServerInfo(resource, { fetchFn: createSecureFetch(resource) });
@@ -93,7 +98,10 @@ async function checkLogin(url: string, { issuer, client, scopes = [] }: OAuthSet
   const advertised = resourceMetadata?.resource;
   return [
     ...(challenges.includes('S256') ? [] : ['PKCE(S256)를 지원하지 않음']),
-    ...(client || registration !== undefined ? [] : ['앱을 스스로 등록할 수 없음']),
+    ...(!usesDevice || 'device_authorization_endpoint' in authorizationServerMetadata
+      ? []
+      : ['코드로 로그인할 수 없음']),
+    ...(client || usesDevice || registration !== undefined ? [] : ['앱을 스스로 등록할 수 없음']),
     ...(issuer === undefined || trim(issuer) === trim(authorizationServerUrl)
       ? []
       : [`로그인 서버가 바뀜 (${authorizationServerUrl})`]),

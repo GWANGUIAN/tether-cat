@@ -7,8 +7,9 @@ import {
 } from '@modelcontextprotocol/sdk/client/auth.js';
 import { type OAuthMetadata, OAuthMetadataSchema } from '@modelcontextprotocol/sdk/shared/auth.js';
 import type { OAuthSetup } from '../catalog/types.js';
-import { LoginError, openCallbackServer } from './callback-server.js';
+import { openCallbackServer } from './callback-server.js';
 import { accountOf, type Grant, type OAuthClient, withTokens } from './grant.js';
+import { type LoginCallback, LoginError, openAppCallback } from './login-callback.js';
 import { assertReachable, createSecureFetch } from './secure-fetch.js';
 
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
@@ -19,21 +20,27 @@ export interface LogInOptions {
   setup: OAuthSetup;
   /** 사용자가 직접 등록한 앱입니다. 없으면 자동으로 등록합니다. */
   client: OAuthClient | undefined;
-  openBrowser: (url: string) => Promise<void>;
+  /** 승인한 뒤 돌아올 곳입니다. `app`이면 안드로이드 앱이 답을 받아 `callback`에 넘깁니다. */
+  returnTo: 'pc' | 'app';
+  openBrowser: (url: string, callback: LoginCallback) => Promise<void>;
   signal: AbortSignal;
 }
 
-/** PC의 기본 브라우저에서 로그인합니다. 비밀번호는 앱을 거치지 않습니다(OAuth 2.1, PKCE). */
+/** 브라우저에서 로그인합니다. 비밀번호와 확인 값은 앱과 폰을 거치지 않습니다(OAuth 2.1, PKCE). */
 export async function logIn({
   resource,
   setup,
   client: manualClient,
+  returnTo,
   openBrowser,
   signal,
 }: LogInOptions): Promise<{ grant: Grant; account?: string }> {
   const fetchFn = createSecureFetch(resource);
   const { issuer, metadata, resourceId, scopes } = await discover(resource, setup, fetchFn);
-  const callback = await openCallbackServer(() => metadata?.issuer ?? issuer, {
+  const openCallback = returnTo === 'app' ? openAppCallback : openCallbackServer;
+  const callback = await openCallback({
+    issuer: metadata?.issuer ?? issuer,
+    requiresIssuer: metadata?.['authorization_response_iss_parameter_supported'] === true,
     timeoutMs: LOGIN_TIMEOUT_MS,
     signal,
   });
@@ -69,7 +76,7 @@ export async function logIn({
     }
     // 서버가 알려 준 주소를 브라우저로 여므로 프로그램을 실행하는 주소가 아닌지 봅니다.
     assertReachable(authorizationUrl, resource);
-    await openBrowser(authorizationUrl.href);
+    await openBrowser(authorizationUrl.href, callback);
     const tokens = await exchangeAuthorization(issuer, {
       ...common,
       authorizationCode: await callback.code,

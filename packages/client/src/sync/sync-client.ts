@@ -36,7 +36,9 @@ import {
   type UsageLimit,
   usageSchema,
   type ApprovalDevice,
+  type ConnectorLink,
   connectorLinkSchema,
+  type ConnectorLoginAnswer,
   connectorTestResultSchema,
   type ConnectorTestResult,
 } from '@tethercat/protocol';
@@ -339,10 +341,15 @@ export class SyncClient {
     });
   }
 
-  /** 이 기기에서 열 승인 화면의 주소입니다. 저장하거나 기록하지 않습니다. */
-  async readConnectorLink(connectorId: string): Promise<string> {
+  /** 이 기기에서 열 승인 화면의 주소와 코드입니다. 저장하거나 기록하지 않습니다. */
+  async readConnectorLink(connectorId: string): Promise<ConnectorLink> {
     const request = { id: this.#createId(), type: 'connector.link', connectorId } as const;
-    return (await this.#online().request(request, connectorLinkSchema)).url;
+    return this.#online().request(request, connectorLinkSchema);
+  }
+
+  /** 브라우저에서 로그인하고 돌아온 답을 PC에 넘깁니다. 저장하지 않으므로 연결돼 있어야 합니다. */
+  async finishConnectorLogin(connectorId: string, answer: ConnectorLoginAnswer): Promise<void> {
+    await this.#request({ type: 'connector.finish', connectorId, answer });
   }
 
   /** 승인했는지 바로 확인합니다. 찾지 못하면 `CONNECTOR_NOT_FOUND_IN_ACCOUNT`를 던집니다. */

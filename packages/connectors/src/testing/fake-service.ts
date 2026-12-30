@@ -32,7 +32,12 @@ export interface FakeServiceOptions {
   scopes?: string[];
   /** 토큰을 받을 때 앱을 확인하는 방법입니다. */
   authMethods?: string[];
+  /** GitHub처럼 갱신을 거절할 때도 200으로 답합니다. */
+  refusesWithOk?: boolean;
 }
+
+const DEVICE_CODE = 'device-code-secret';
+export const USER_CODE = 'ABCD-1234';
 
 /** 로그인과 MCP를 함께 제공하는 가짜 서비스입니다. 실제 HTTP로 이 PC에서만 엽니다. */
 export class FakeService {
@@ -50,6 +55,9 @@ export class FakeService {
   /** 로그인 화면에서 사용자가 누른 것입니다. */
   answer: 'allow' | 'deny' = 'allow';
   isTokenEndpointDown = false;
+  /** 코드로 로그인할 때 사용자가 한 일입니다. */
+  deviceAnswer: 'waiting' | 'allow' | 'deny' = 'waiting';
+  readonly deviceRequests: URLSearchParams[] = [];
   readonly #options: FakeServiceOptions;
   readonly #server: Server;
   readonly #sessions = new Map<string, StreamableHTTPServerTransport>();
@@ -114,6 +122,7 @@ export class FakeService {
           token_endpoint: `${this.origin}/token`,
           registration_endpoint: `${this.origin}/register`,
           revocation_endpoint: `${this.origin}/revoke`,
+          device_authorization_endpoint: `${this.origin}/device/code`,
           response_types_supported: ['code'],
           code_challenge_methods_supported: ['S256'],
           token_endpoint_auth_methods_supported: this.#options.authMethods ?? [
@@ -131,6 +140,16 @@ export class FakeService {
           },
           201,
         );
+        return;
+      case '/device/code':
+        this.deviceRequests.push(new URLSearchParams(await read(request)));
+        json({
+          device_code: DEVICE_CODE,
+          user_code: USER_CODE,
+          verification_uri: `${this.origin}/device`,
+          expires_in: 900,
+          interval: 0.02,
+        });
         return;
       case '/authorize':
         this.#authorize(url.searchParams, response);
@@ -167,10 +186,17 @@ export class FakeService {
   #issue(params: URLSearchParams, json: (body: unknown, status?: number) => void): void {
     this.tokenRequests.push(params);
     if (this.isTokenEndpointDown) return json({ error: 'temporarily_unavailable' }, 503);
-    if (params.get('grant_type') === 'refresh_token') {
+    if (params.get('device_code') !== null) {
+      // GitHub처럼 기다리는 동안에도 200으로 답합니다.
+      if (params.get('device_code') !== DEVICE_CODE) return json({ error: 'bad_device_code' });
+      if (this.deviceAnswer === 'waiting') return json({ error: 'authorization_pending' });
+      if (this.deviceAnswer === 'deny') return json({ error: 'access_denied' });
+    } else if (params.get('grant_type') === 'refresh_token') {
       // 한 번 쓴 갱신 토큰은 다시 쓸 수 없습니다.
       if (!this.refreshTokens.delete(params.get('refresh_token') ?? '')) {
-        return json({ error: 'invalid_grant' }, 400);
+        return this.#options.refusesWithOk
+          ? json({ error: 'bad_refresh_token' })
+          : json({ error: 'invalid_grant' }, 400);
       }
     } else {
       const challenge = this.#codes.get(params.get('code') ?? '');

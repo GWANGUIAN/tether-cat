@@ -1,6 +1,8 @@
 package com.tethercat.app;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.WindowManager;
@@ -28,6 +30,23 @@ public class SystemPlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+
+    /** 웹 주소를 Chrome으로 엽니다. Chrome이 없거나 꺼져 있으면 실패합니다. */
+    @PluginMethod
+    public void openInChrome(PluginCall call) {
+        Uri url = Uri.parse(call.getString("url", ""));
+        if (!"https".equals(url.getScheme())) {
+            call.reject("https 주소만 엽니다.");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).setPackage("com.android.chrome");
+        try {
+            getActivity().startActivity(intent);
+            call.resolve();
+        } catch (ActivityNotFoundException error) {
+            call.reject("Chrome이 없습니다.");
+        }
     }
 
     /** 이 앱의 알림 설정 화면을 엽니다. */

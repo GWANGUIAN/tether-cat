@@ -53,6 +53,17 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
 
+            <!-- 브라우저에서 연동에 로그인하고 돌아오는 주소입니다. 다른 앱이 가로채지 못하게 서명을 확인합니다. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="app.tethercat.app"
+                    android:path="/connect"
+                    android:scheme="https" />
+            </intent-filter>
+
         </activity>
 
         <!-- 알림을 켜기 전에는 Firebase가 푸시 토큰을 만들지 않게 합니다. -->

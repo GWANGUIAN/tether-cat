@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { type Plugin, transformWithOxc } from 'vite';
+import { assetLinks, LOGIN_PAGE, loginPage } from './login-page.js';
 
 const require = createRequire(import.meta.url);
 const icon = (name: string) => readFileSync(require.resolve(`@tethercat/ui/assets/web/${name}`));
@@ -67,6 +68,8 @@ export function iphoneWebApp(contentSecurityPolicy: string): Plugin {
         'apple-touch-icon.png': icon('apple-touch-icon.png'),
         'icon-192.png': icon('icon-192.png'),
         'icon-512.png': icon('icon-512.png'),
+        [LOGIN_PAGE]: loginPage,
+        '.well-known/assetlinks.json': assetLinks,
         _headers: [
           '/*',
           ...Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`),
@@ -81,7 +84,12 @@ export function iphoneWebApp(contentSecurityPolicy: string): Plugin {
     },
     writeBundle: async () => {
       const files = readdirSync(outDir, { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile() && !['_headers', 'sw.js'].includes(entry.name))
+        // 로그인 안내와 앱의 서명은 웹 앱의 화면이 아니라 저장하지 않습니다.
+        .filter(
+          (entry) =>
+            entry.isFile() &&
+            !['_headers', 'sw.js', 'assetlinks.json', LOGIN_PAGE].includes(entry.name),
+        )
         .map((entry) =>
           join(entry.parentPath, entry.name).slice(outDir.length).replaceAll('\\', '/'),
         )
