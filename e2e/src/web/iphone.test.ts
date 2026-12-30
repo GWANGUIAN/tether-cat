@@ -447,11 +447,12 @@ it('PC를 더해 바꿔 쓰고, 알림을 누르면 보낸 PC의 방이 열리�
     await button('이 폰에서 연결 지우기').click();
     await shot(page, '10-remove');
     await button('지우기').last().click();
-    await expect
-      .poll(() =>
-        page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name).toSorted()),
-      )
-      .toEqual([`tethercat-${pc.identity.deviceId}`, 'tethercat-vault']);
+    const stores = () =>
+      page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name));
+    await expect.poll(stores).toHaveLength(2);
+    expect(await stores()).toEqual(
+      expect.arrayContaining([`tethercat-${pc.identity.deviceId}`, 'tethercat-vault']),
+    );
     await button('뒤로').click();
     await page.getByText('만든 제목').first().waitFor();
     expect(await button(/PC 바꾸기/).count()).toBe(0);
