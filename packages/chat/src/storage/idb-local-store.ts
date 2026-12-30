@@ -5,7 +5,7 @@ import {
   type StoredMessage,
   type StoredView,
 } from '@tethercat/client';
-import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
+import { type DBSchema, deleteDB, type IDBPDatabase, openDB } from 'idb';
 
 /** 저장 내용은 `SyncClient`가 읽을 때 확인하므로 `unknown`으로 둡니다. */
 interface Schema extends DBSchema {
@@ -32,7 +32,7 @@ const keptStores = ['outbox', 'uploads', 'drafts', 'views'] as const;
 const DB_VERSION = 3;
 
 /** 화면의 IndexedDB에 저장합니다. 고른 이유는 docs/adr/0007-mobile-app.md에 있습니다. */
-export async function openIdbLocalStore(name = 'tethercat'): Promise<LocalStore> {
+export async function openIdbLocalStore(name: string): Promise<LocalStore> {
   const db = await openDB<Schema>(name, DB_VERSION, {
     upgrade: (upgraded, oldVersion) => {
       if (oldVersion < 1) {
@@ -44,8 +44,20 @@ export async function openIdbLocalStore(name = 'tethercat'): Promise<LocalStore>
       if (oldVersion < 2) upgraded.createObjectStore('views', { keyPath: 'roomId' });
       if (oldVersion < 3) upgraded.createObjectStore('uploads');
     },
+    // 닫지 않으면 `deleteIdbLocalStore`가 끝나지 않습니다.
+    blocking: () => db.close(),
   });
   return createStore(db);
+}
+
+/** 저장소를 통째로 지웁니다. 열어 둔 저장소는 더 쓸 수 없습니다. */
+export async function deleteIdbLocalStore(name: string): Promise<void> {
+  await deleteDB(name);
+}
+
+/** 이 기기에 있는 모든 IndexedDB의 이름입니다. 다른 용도로 쓰는 것도 들어 있습니다. */
+export async function listIdbNames(): Promise<string[]> {
+  return (await indexedDB.databases()).flatMap(({ name }) => name ?? []);
 }
 
 function createStore(db: IDBPDatabase<Schema>): LocalStore {

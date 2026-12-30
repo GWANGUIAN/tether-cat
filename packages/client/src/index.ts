@@ -3,9 +3,12 @@ export { createId } from '@tethercat/link';
 export { findBlobIds } from './storage/blob-ids.js';
 export { type CodePairingRequest, pairByCode, pairByQr } from './pairing/pair.js';
 export {
-  decodePairingRecord,
-  encodePairingRecord,
+  decodePairingBook,
+  encodePairingBook,
+  FIRST_STORE,
+  type PairingBook,
   type PairingRecord,
+  type SavedPc,
 } from './pairing/pairing-record.js';
 export type {
   CacheChanges,

@@ -27,6 +27,8 @@ const MAX_PENDING = 4;
 
 export interface PcPairingOptions {
   identity: DeviceIdentity;
+  /** 폰에 알려 줄 지금 이름입니다. 없으면 키를 만들 때의 이름을 씁니다. */
+  pcName?: () => string;
   clock: Clock;
   log: LinkLog;
   send: (frame: Frame) => void;
@@ -168,7 +170,7 @@ export class PcPairing {
       await exchange.receiveBytes(STEP_TIMEOUT_MS);
       exchange.sendHandshake({
         protocolVersion: PROTOCOL_VERSION,
-        name: this.#options.identity.name,
+        name: this.#options.pcName?.() ?? this.#options.identity.name,
       });
       const hello = await exchange.receive(phoneHelloSchema, STEP_TIMEOUT_MS);
       if (hello.deviceId !== exchange.channel.remoteId) throw new LinkSecurityError('malformed');

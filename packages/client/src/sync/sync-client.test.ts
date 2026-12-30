@@ -176,8 +176,9 @@ function world() {
   const skew = { ms: 0 };
 
   /** 앱을 켭니다. 두 번 부르면 앱을 강제로 끝내고 다시 켠 것과 같습니다. */
-  const openApp = async () => {
+  const openApp = async (options: { prefetch?: boolean } = {}) => {
     const client = new SyncClient({
+      ...options,
       store,
       onRevoked,
       log,
@@ -281,6 +282,18 @@ describe('이전 대화 받기', () => {
     }
     expect(savedSeqs(rooms[0] ?? '')).toEqual([]);
     expect(pc.requests('room.history')).toHaveLength(PREFETCH_ROOMS);
+  });
+
+  it('보이지 않는 PC는 목록만 받고, 보이면 이전 대화도 받습니다', async () => {
+    const { clock, openApp, pc } = world();
+    for (let i = 0; i < 3; i++) pc.addRoom(5);
+    const client = await openApp({ prefetch: false });
+    await clock.advance(5000);
+    expect(client.getState().snapshot?.rooms).toHaveLength(3);
+    expect(pc.requests('room.history')).toEqual([]);
+    client.setPrefetch(true);
+    await clock.advance(5000);
+    expect(pc.requests('room.history')).toHaveLength(3);
   });
 
   it('열어 둔 방을 가장 먼저 받습니다', async () => {
@@ -427,6 +440,22 @@ describe('저장소의 고장', () => {
     expect(log).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'cache.reset' }));
     await client.stop();
   });
+
+  it.each(['1/7.0', '1/7.1'])(
+    '이전 버전(%s)의 앱이 저장한 대화는 PC가 꺼져 있어도 그대로 보입니다',
+    async (version) => {
+      const { clock, openApp, pc, setOnline, store } = world();
+      const roomId = pc.addRoom(3);
+      const first = await openApp();
+      await clock.advance(1000);
+      await first.stop();
+      store.data.version = version;
+      setOnline(false);
+      const session = (await openApp()).openRoom(roomId);
+      await clock.advance(0);
+      expect(shown(session)).toEqual(answers(1, 3));
+    },
+  );
 
   it('형식 버전이 다르면 캐시만 비우고 다시 받습니다', async () => {
     const { clock, log, openApp, pc, savedSeqs, setOnline, store } = world();

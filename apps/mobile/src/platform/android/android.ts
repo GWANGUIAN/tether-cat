@@ -1,4 +1,3 @@
-import { openIdbLocalStore } from '@tethercat/chat';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { App } from '@capacitor/app';
 import {
@@ -11,6 +10,7 @@ import { Device } from '@capacitor/device';
 import { type ConnectionStatus, Network } from '@capacitor/network';
 import type { Platform, QrScan } from '../platform.js';
 import { copyText } from '../copy-text.js';
+import { idbStores } from '../idb-stores.js';
 import { androidDictation } from './android-dictation.js';
 import { saveFile, shareFile } from './android-files.js';
 import { androidLock } from './android-lock.js';
@@ -40,7 +40,7 @@ export const androidPlatform: Platform = {
     write: (value) => SecureStorage.setItem(PAIRING_KEY, value),
     delete: () => SecureStorage.removeItem(PAIRING_KEY),
   },
-  openStore: () => openIdbLocalStore(),
+  stores: idbStores,
   deviceName: async () => {
     const { name, model } = await Device.getInfo();
     return name ?? model;

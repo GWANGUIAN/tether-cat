@@ -17,7 +17,7 @@ export const BACKUP_DATABASE = 'tethercat.db';
 const REMOVE_PRIVATE = `
   DELETE FROM devices;
   DELETE FROM requests;
-  DELETE FROM settings WHERE key IN ('relayUrl', 'connectors', 'customConnectors');
+  DELETE FROM settings WHERE key IN ('pcName', 'relayUrl', 'connectors', 'customConnectors');
   UPDATE rooms SET session_id = NULL, pending_inputs = '[]';
 `;
 

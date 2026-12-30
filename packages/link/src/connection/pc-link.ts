@@ -26,7 +26,10 @@ import { HANDSHAKE_TIMEOUT_MS, PHONE_SILENCE_MS } from './timings.js';
 /** 첫 메시지를 복사해 다시 보내 메모리를 쓰게 하는 것을 막습니다. */
 const MAX_UNCONFIRMED = 8;
 
-export interface PcLinkOptions extends Pick<PcPairingOptions, 'confirmDigits' | 'register'> {
+export interface PcLinkOptions extends Pick<
+  PcPairingOptions,
+  'confirmDigits' | 'register' | 'pcName'
+> {
   identity: DeviceIdentity;
   connect: ConnectTransport;
   handler: PcLinkHandler;
@@ -85,6 +88,7 @@ export class PcLink {
       send: (frame) => this.#transport.send(frame),
       confirmDigits: options.confirmDigits,
       register: options.register,
+      ...(options.pcName && { pcName: options.pcName }),
       ...(options.onPairingAttempt && { onAttempt: options.onPairingAttempt }),
     });
   }

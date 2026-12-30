@@ -33,7 +33,7 @@ let cached: { account: string; token: string; expiresAt: number } | undefined;
 export async function sendFcm(
   secret: string,
   token: string,
-  { kind, ref }: PushMessage,
+  { kind, ref, pc }: PushMessage,
 ): Promise<PushResult> {
   const account = serviceAccountSchema.parse(JSON.parse(secret));
   const response = await fetch(
@@ -47,7 +47,7 @@ export async function sendFcm(
       body: JSON.stringify({
         message: {
           token,
-          data: { kind, ref },
+          data: { kind, ref, pc },
           android: {
             priority: 'HIGH',
             ttl: `${PUSH_TTL_SECONDS[kind]}s`,

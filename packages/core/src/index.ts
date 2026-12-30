@@ -62,6 +62,7 @@ export type {
   QuestionRequest,
   ToolRequest,
 } from './ports/agent-runner.js';
+export { PcNameService } from './pc-name/pc-name-service.js';
 export type { BlobChunk, BlobStore } from './ports/blob-store.js';
 export type {
   BrowserHost,

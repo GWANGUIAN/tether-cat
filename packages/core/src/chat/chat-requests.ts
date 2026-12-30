@@ -12,6 +12,7 @@ import {
 import type { BlobStore } from '../ports/blob-store.js';
 import type { ScheduleService } from '../automation/schedule-service.js';
 import type { TemplateService } from '../automation/template-service.js';
+import type { PcNameService } from '../pc-name/pc-name-service.js';
 import type { ConnectorPort } from '../ports/connectors.js';
 import type { Room, Store } from '../ports/store.js';
 import type { MyInfoService } from '../my-info/my-info-service.js';
@@ -21,7 +22,7 @@ import { toSearchHit } from '../rooms/message-search.js';
 import type { RoomService } from '../rooms/room-service.js';
 
 export interface ChatRequestsOptions {
-  pcName: string;
+  pcName: Pick<PcNameService, 'get' | 'computerName' | 'rename'>;
   store: Pick<Store, 'rooms' | 'workspaces' | 'devices'>;
   rooms: RoomService;
   notifier: Pick<Notifier, 'setView'>;
@@ -216,6 +217,9 @@ export function createChatRequests({
         case 'my_info.forget_site':
           await myInfo.forgetSite(request.site);
           return null;
+        case 'pc.rename':
+          pcName.rename(request.name);
+          return null;
         case 'template.save':
           templates.save(request.template);
           return null;
@@ -248,7 +252,8 @@ export function createChatRequests({
       templates: templates.list(),
       schedules: schedules.list(),
       pc: {
-        name: pcName,
+        name: pcName.get(),
+        computerName: pcName.computerName,
         claude: isClaudeReady() ? 'ready' : 'login_required',
         browser: isBrowserReady() ? 'ready' : 'unavailable',
         ...(rooms.work().paused && { paused: true }),

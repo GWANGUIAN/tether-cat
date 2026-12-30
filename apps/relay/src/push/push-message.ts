@@ -5,6 +5,8 @@ export interface PushMessage {
   kind: PushKind;
   /** 폰이 PC에 어느 방인지 물어볼 때 쓰는 임의의 값입니다. */
   ref: string;
+  /** 보낸 PC의 ID입니다. 폰이 PC를 여러 대 쓰면 어느 PC에 물어볼지 압니다. */
+  pc: string;
   badge: number;
 }
 

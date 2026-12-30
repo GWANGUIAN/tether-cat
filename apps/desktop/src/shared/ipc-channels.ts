@@ -35,6 +35,7 @@ const methods: Record<IpcMethod, true> = {
   createBackup: true,
   restoreBackup: true,
   dismissRestoreNotice: true,
+  renamePc: true,
   checkForUpdate: true,
   downloadUpdate: true,
   installUpdate: true,

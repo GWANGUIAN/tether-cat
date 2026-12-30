@@ -92,17 +92,20 @@ const shot = (page: Page, name: string) =>
   page.screenshot({ path: resolve(screenshots, `${name}.png`), animations: 'disabled' });
 
 /** 카메라 대신 코드로 연결합니다. 시험 환경에는 카메라가 없어 저절로 코드 입력으로 넘어갑니다. */
-async function pair(page: Page): Promise<void> {
+async function pair(page: Page, target = pc): Promise<void> {
   await page.getByRole('button', { name: 'QR 스캔' }).click();
   await page.getByText('카메라를 쓸 수 없습니다').waitFor();
   await page.getByRole('button', { name: '다른 중계 서버 사용' }).click();
   await page.getByLabel('중계 서버 주소').fill(relayUrl);
   await page.getByLabel('8자리 중 1번째 숫자').click();
-  await page.keyboard.type(await pc.createCode());
+  await page.keyboard.type(await target.createCode());
   await page.getByRole('button', { name: '연결', exact: true }).click();
   await page.getByText('두 화면의 숫자가 같나요?').waitFor();
   await page.getByRole('button', { name: '같아요' }).click();
-  await page.getByRole('navigation', { name: '주 메뉴' }).waitFor();
+  // 두 번째 PC부터는 이름을 정하는 화면이 먼저 나옵니다.
+  const isFirst = target === pc;
+  if (isFirst) await page.getByRole('navigation', { name: '주 메뉴' }).waitFor();
+  else await page.getByText('연결했어요').waitFor();
 }
 
 const answered = (page: Page, text: string) =>
@@ -121,8 +124,11 @@ async function savedInOutbox(page: Page): Promise<void> {
   await expect
     .poll(() =>
       page.evaluate(async () => {
+        // 저장소의 이름에는 연결한 PC의 ID가 붙습니다.
+        const names = (await indexedDB.databases()).map(({ name = '' }) => name);
+        const name = names.find((item) => /^tethercat-[0-9a-f]{8}-/.test(item)) ?? '';
         const db = await new Promise<IDBDatabase>((done, fail) => {
-          const request = indexedDB.open('tethercat');
+          const request = indexedDB.open(name);
           request.addEventListener('success', () => done(request.result));
           request.addEventListener('error', () => fail(new Error('열지 못했습니다.')));
         });
@@ -381,6 +387,79 @@ it('예약과 자주 쓰는 지시를 만들고 쓰며, 대화를 내보낼 수 
   expect(pc.store.schedules.list()).toMatchObject([
     { name: '주간 보고', timing: { kind: 'weekly', days: [1, 5], time: 1050 } },
   ]);
+});
+
+it('PC를 더해 바꿔 쓰고, 알림을 누르면 보낸 PC의 방이 열리고, 하나를 지워도 다른 하나는 남습니다', async () => {
+  const secondInstallation = await installPc(relayUrl);
+  const second = await startPc(secondInstallation);
+  try {
+    const page = await openPage();
+    const button = (name: string | RegExp) => page.getByRole('button', { name });
+    await pair(page);
+    await button('새 채팅').first().click();
+    await sendText(page, '집에서 할 일');
+    await answered(page, '집에서 할 일');
+    await button('뒤로').click();
+    await button('설정').click();
+    await shot(page, '10-one-pc-settings');
+    await button('다른 PC 연결').click();
+    await shot(page, '10-add-pc');
+    await pair(page, second);
+    await page.getByRole('textbox', { name: 'PC 이름' }).fill('맥북');
+    await shot(page, '10-name-pc');
+    await button('저장하고 시작').click();
+    await button(/^맥북.*PC 바꾸기/).waitFor();
+    await button('채팅').first().click();
+    await button('새 채팅').first().click();
+    await page.getByText('폰에서 적으면 ‘맥북’에서 작업합니다.').waitFor();
+    await sendText(page, '맥북에서 할 일');
+    await answered(page, '맥북에서 할 일');
+    await shot(page, '10-second-chat');
+    await button('뒤로').click();
+    await shot(page, '10-switcher');
+    await button(/PC 바꾸기/).click();
+    await shot(page, '10-choose');
+    await page.getByRole('dialog').getByRole('button', { name: '시험 PC' }).click();
+    await button(/^시험 PC.*PC 바꾸기/).waitFor();
+
+    // 앱을 닫은 뒤 두 번째 PC가 보낸 알림을 누릅니다.
+    const [room] = second.store.rooms.list();
+    if (!room) throw new Error('방이 없습니다.');
+    const started = second.store.rooms
+      .eventsAfter(room.id, 0, 100)
+      .find(({ type }) => type === 'run.started');
+    if (started?.type !== 'run.started') throw new Error('작업이 없습니다.');
+    const pcId = second.identity.deviceId;
+    await page.goto(`${webAppUrl}?notification=${started.runId}&pc=${pcId}`);
+    await answered(page, '맥북에서 할 일');
+    expect(new URL(page.url()).search).toBe('');
+    expect(pc.store.rooms.list().map(({ id }) => id)).not.toContain(room.id);
+
+    await button('뒤로').click();
+    await button(/^맥북.*PC 바꾸기/).click();
+    await button(/^PC 관리/).click();
+    await page
+      .getByRole('list', { name: '등록한 PC' })
+      .getByRole('button', { name: '맥북' })
+      .last()
+      .click();
+    await shot(page, '10-pc-sheet');
+    await button('이 폰에서 연결 지우기').click();
+    await shot(page, '10-remove');
+    await button('지우기').last().click();
+    const stores = () =>
+      page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name));
+    await expect.poll(stores).toHaveLength(2);
+    expect(await stores()).toEqual(
+      expect.arrayContaining([`tethercat-${pc.identity.deviceId}`, 'tethercat-vault']),
+    );
+    await button('뒤로').click();
+    await page.getByText('만든 제목').first().waitFor();
+    expect(await button(/PC 바꾸기/).count()).toBe(0);
+  } finally {
+    await second.stop();
+    rmSync(secondInstallation.root, { recursive: true, force: true });
+  }
 });
 
 it('다른 출처의 스크립트를 실행하지 않습니다', async () => {

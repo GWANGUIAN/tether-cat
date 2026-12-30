@@ -2,7 +2,8 @@ import type { PermissionMode, RoomOptions, Snapshot } from '@tethercat/protocol'
 import { useState } from 'react';
 import { z } from 'zod';
 
-const KEY = 'new-chat';
+/** 고른 것을 저장하는 이름입니다. PC가 여러 대면 폴더와 연동이 달라 PC마다 다른 이름을 넘깁니다. */
+export const NEW_CHAT_KEY = 'new-chat';
 
 const choiceSchema = z.object({
   workspaceId: z.string().optional(),
@@ -16,9 +17,9 @@ export interface NewChatChoice extends SavedChoice {
   connectorIds: string[];
 }
 
-function readChoice(): SavedChoice {
+function readChoice(key: string): SavedChoice {
   try {
-    return choiceSchema.catch({}).parse(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
+    return choiceSchema.catch({}).parse(JSON.parse(localStorage.getItem(key) ?? '{}'));
   } catch {
     return {};
   }
@@ -31,8 +32,9 @@ function readChoice(): SavedChoice {
 export function useNewChatChoice(
   workspaces: Snapshot['workspaces'],
   connectors: Snapshot['connectors'],
+  key: string = NEW_CHAT_KEY,
 ): [NewChatChoice, (choice: NewChatChoice) => void] {
-  const [saved, setSaved] = useState(readChoice);
+  const [saved, setSaved] = useState(() => readChoice(key));
   const [mode, setMode] = useState<PermissionMode>();
   const { workspaceId, model, connectorIds = [] } = saved;
   // PC에서 해제한 폴더는 고르지 않은 것으로 봅니다.
@@ -47,7 +49,7 @@ export function useNewChatChoice(
     ...(model !== undefined && { model }),
   };
   const change = ({ permissionMode, ...next }: NewChatChoice) => {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(next));
     setSaved(next);
     if (next.workspaceId !== choice.workspaceId) setMode(undefined);
     else if (permissionMode !== choice.permissionMode) setMode(permissionMode);

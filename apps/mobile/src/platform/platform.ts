@@ -29,11 +29,20 @@ export interface SharedContent {
   failed: number;
 }
 
+/** PC마다 하나씩 두는 대화 저장소입니다. */
+export interface PhoneStores {
+  open: (name: string) => Promise<LocalStore>;
+  /** 통째로 지웁니다. 열어 둔 저장소는 더 쓸 수 없습니다. */
+  delete: (name: string) => Promise<void>;
+  /** 이 폰에 남아 있는 저장소의 이름입니다. */
+  list: () => Promise<string[]>;
+}
+
 /** 폰의 기능입니다. 화면 코드는 Capacitor를 직접 쓰지 않고 이것만 씁니다. */
 export interface Platform {
   scanQr(): Promise<QrScan>;
   vault: SecretVault;
-  openStore(): Promise<LocalStore>;
+  stores: PhoneStores;
   /** PC의 폰 목록에 보일 이름입니다. */
   deviceName(): Promise<string>;
   /** 웹 주소를 폰의 브라우저로 엽니다. 앱 안에서는 다른 주소로 이동하지 않습니다. */

@@ -590,6 +590,30 @@ describe('작업 실행', () => {
   });
 });
 
+describe('PC 이름', () => {
+  it('PC 앱과 폰 어디서 바꿔도 같은 이름이 보이고, 다시 켜도 남고, 비우면 컴퓨터 이름입니다', async () => {
+    const { app, execute } = await startWithPhone();
+    const { computerName, pcName } = (await app.state()).app;
+    expect(pcName).toBe(computerName);
+    expect(await app.invoke('renamePc', { name: ' 집 PC ' })).toMatchObject({ ok: true });
+    expect((await app.state()).app.pcName).toBe('집 PC');
+    await vi.waitFor(() =>
+      expect(app.sent.at(-1)?.pc).toMatchObject({ name: '집 PC', computerName }),
+    );
+    await execute({ id: randomUUID(), type: 'pc.rename', name: '거실 PC' });
+    expect((await app.state()).app.pcName).toBe('거실 PC');
+    await vi.waitFor(() => expect(app.sent.at(-1)?.pc.name).toBe('거실 PC'));
+    expect(await app.invoke('renamePc', { name: '두\n줄' })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT' },
+    });
+    const next = await restart();
+    expect((await next.state()).app.pcName).toBe('거실 PC');
+    await next.invoke('renamePc', { name: '' });
+    expect((await next.state()).app.pcName).toBe(computerName);
+  });
+});
+
 describe('창과 트레이', () => {
   it('새 작업을 받지 않는 상태가 화면에 보이고 다시 켜도 이어집니다', async () => {
     let app = await restart();

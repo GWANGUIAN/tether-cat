@@ -74,9 +74,10 @@ function prepareDatabase(
     throw unreadableBackup();
   }
   try {
-    const { relayUrl, connectors, customConnectors, onboardingDone, workspaceStepDone } =
+    const { pcName, relayUrl, connectors, customConnectors, onboardingDone, workspaceStepDone } =
       current.settings.get();
     store.settings.update({
+      pcName,
       relayUrl,
       connectors,
       customConnectors,

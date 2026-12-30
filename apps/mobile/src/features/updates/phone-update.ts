@@ -21,6 +21,8 @@ export class PhoneUpdate {
   readonly #updater: Updater;
   readonly #link: () => RelayFeatures['updates'] | undefined;
   #release: Release | undefined;
+  /** 새 버전을 알려 준 중계 서버입니다. 다른 서버에는 그 파일이 없을 수 있어 여기서 받습니다. */
+  #source: RelayFeatures['updates'] | undefined;
   #checkedAt = 0;
 
   constructor(updater: Updater, link: () => RelayFeatures['updates'] | undefined) {
@@ -41,9 +43,11 @@ export class PhoneUpdate {
     this.state.set({ status: 'checking' });
     try {
       const version = await this.#updater.version();
+      const source = this.#link();
       this.installedVersion.set(version);
-      const release = await this.#link()?.readRelease();
+      const release = await source?.readRelease();
       this.#checkedAt = Date.now();
+      this.#source = source;
       this.#release = release && isNewerVersion(release.version, version) ? release : undefined;
       this.state.set(
         this.#release
@@ -57,7 +61,7 @@ export class PhoneUpdate {
 
   async download(): Promise<void> {
     const release = this.#release;
-    const link = this.#link();
+    const link = this.#source;
     if (!release || !link || this.state.get().status !== 'available') return;
     const { version, files } = release;
     this.state.set({ status: 'downloading', version, percent: 0 });

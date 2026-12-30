@@ -15,13 +15,15 @@ import { useBack } from '../../lib/back-stack.js';
 export interface SearchPageProps {
   client: SyncClient;
   isOnline: boolean;
+  /** PC가 여러 대면 어느 PC에서 찾는지 보여 줍니다. */
+  pcName: string | undefined;
   /** `seq`가 있으면 그 메시지부터 보여 줍니다. */
   onOpen: (roomId: string, seq?: number) => void;
   onClose: () => void;
 }
 
 /** 방 제목과 대화 내용을 찾습니다. 보관한 채팅도 찾습니다. */
-export function SearchPage({ client, isOnline, onOpen, onClose }: SearchPageProps) {
+export function SearchPage({ client, isOnline, pcName, onOpen, onClose }: SearchPageProps) {
   const [text, setText] = useState('');
   const query = text.trim();
   const { snapshot } = useSyncExternalStore(client.subscribe, client.getState);
@@ -42,7 +44,7 @@ export function SearchPage({ client, isOnline, onOpen, onClose }: SearchPageProp
         <IconButton label="검색 닫기" icon={<ArrowLeftIcon weight="bold" />} onClick={onClose} />
         <TextField
           ref={input}
-          label="채팅 검색"
+          label={pcName === undefined ? '채팅 검색' : `‘${pcName}’에서 채팅 검색`}
           hideLabel
           type="search"
           enterKeyHint="search"
@@ -53,6 +55,11 @@ export function SearchPage({ client, isOnline, onOpen, onClose }: SearchPageProp
           onChange={(event) => setText(event.target.value)}
         />
       </div>
+      {pcName !== undefined && (
+        <p className="px-5 pb-2 text-caption wrap-anywhere text-text-muted">
+          ‘{pcName}’의 대화에서 찾아요.
+        </p>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
         {titled.length > 0 && (
           <Results name="채팅방">

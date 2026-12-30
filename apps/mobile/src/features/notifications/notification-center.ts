@@ -1,66 +1,133 @@
 import { Observable, type SyncClient } from '@tethercat/client';
 import type { NotificationSettings } from '@tethercat/protocol';
 import type { NotificationPermission, PhoneNotifications } from '../../platform/index.js';
-import { type NotificationPreferences, readPreferences, savePreferences } from './preferences.js';
+import {
+  isReachable,
+  type NotificationProblem,
+  type NotifiedPc,
+  PcRegistration,
+} from './pc-registration.js';
+import {
+  adoptOldPreferences,
+  clearPreferences,
+  deletePc,
+  type NotificationPreferences,
+  readPc,
+  readPcs,
+  readPreferences,
+  savePc,
+  savePreferences,
+} from './preferences.js';
+import { SharedPushTarget } from './push-target.js';
 
 export interface NotificationState {
   preferences: NotificationPreferences;
+  /** 알림을 끈 방입니다. 방의 ID는 PC가 달라도 겹치지 않습니다. */
+  mutedRoomIds: readonly string[];
   /** 아직 확인하지 않았으면 `undefined`입니다. */
   permission: NotificationPermission | undefined;
-  /** 켜 두었지만 이 폰으로 알림이 올 수 없는 이유입니다. */
-  problem: 'relay' | 'failed' | undefined;
+  /** 켜 두었지만 이 폰으로 알림이 올 수 없는 PC와 이유입니다. */
+  problems: Readonly<Record<string, NotificationProblem>>;
   /** 첫 일을 보낸 뒤 알림을 받을지 물어보는 중입니다. */
   isAsking: boolean;
 }
 
-/** 알림을 켜고 끈 상태를 폰에 저장하고, PC와 중계 서버에 알립니다. */
+interface Entry {
+  pc: NotifiedPc;
+  registration: PcRegistration;
+  stop: () => void;
+}
+
+/** 알림을 켜고 끈 상태를 폰에 저장하고, 연결한 모든 PC와 중계 서버에 알립니다. */
 export class NotificationCenter {
-  readonly state = new Observable<NotificationState>({
-    preferences: readPreferences(),
-    permission: undefined,
-    problem: undefined,
-    isAsking: false,
-  });
-  readonly #client: SyncClient;
+  readonly state: Observable<NotificationState>;
   readonly #platform: PhoneNotifications;
-  /** PC에 마지막으로 전한 설정입니다. 앱을 켠 뒤 처음 이어지면 한 번은 전합니다. */
-  #sentSettings: string | undefined;
-  #isRegistered = false;
-  #isRunning = false;
-  #isStale = false;
+  readonly #target: SharedPushTarget;
+  readonly #pcs = new Map<string, Entry>();
 
-  constructor(client: SyncClient, platform: PhoneNotifications) {
-    this.#client = client;
+  constructor(platform: PhoneNotifications) {
     this.#platform = platform;
-  }
-
-  /** 돌려받은 함수로 멈춥니다. */
-  start(): () => void {
-    let wasSynced = false;
-    const onChange = () => {
-      const { synced, snapshot } = this.#client.getState();
-      if (synced) this.#platform.setBadge(snapshot?.pendingRequests.length ?? 0);
-      if (synced && !wasSynced) this.#apply();
-      wasSynced = synced;
-    };
-    const unsubscribe = this.#client.subscribe(onChange);
+    this.#target = new SharedPushTarget(platform);
+    this.state = new Observable<NotificationState>({
+      preferences: readPreferences(),
+      mutedRoomIds: [],
+      permission: undefined,
+      problems: {},
+      isAsking: false,
+    });
     // 폰의 설정에서 권한을 바꾸고 돌아왔을 수 있습니다.
-    const onVisible = () => {
+    document.addEventListener('visibilitychange', () => {
       if (!document.hidden) void this.#refresh();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    void this.#refresh().then(onChange);
-    return () => {
-      unsubscribe();
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    });
   }
 
-  async #refresh(): Promise<void> {
-    const permission = await this.#platform.getPermission();
-    if (permission === this.state.get().permission) return;
-    this.#update({ permission });
-    this.#apply();
+  /** 앱을 켰을 때 한 번 부릅니다. */
+  start(pcs: readonly NotifiedPc[]): void {
+    const [first] = pcs;
+    if (first) adoptOldPreferences(first.id);
+    const leftovers = Object.entries(readPcs()).filter(([id]) => !pcs.some((pc) => pc.id === id));
+    for (const [id] of leftovers) deletePc(id);
+    for (const pc of pcs) this.add(pc);
+    // 연결을 지우는 중에 앱이 꺼졌습니다. 주소를 버려야 지운 PC의 알림이 오지 않습니다.
+    if (leftovers.some(([, { wasRegistered }]) => wasRegistered)) void this.#renewTarget();
+    void this.#refresh();
+  }
+
+  add(pc: NotifiedPc): void {
+    const registration = new PcRegistration({
+      pc,
+      target: this.#target,
+      settings: () => this.#settingsFor(pc.id),
+      isTargetInUse: (exceptRelayUrl) =>
+        [...this.#pcs.values()].some(
+          ({ pc: other }) =>
+            other.id !== pc.id &&
+            other.relayUrl !== exceptRelayUrl &&
+            readPc(other.id).wasRegistered,
+        ),
+      onProblem: (problem) => this.#setProblem(pc.id, problem),
+    });
+    let was = { synced: false, reachable: false };
+    const onChange = () => {
+      const now = { synced: pc.client.getState().synced, reachable: isReachable(pc.client) };
+      const isNew = (now.synced && !was.synced) || (now.reachable && !was.reachable);
+      was = now;
+      this.#updateBadge();
+      if (isNew) registration.apply();
+    };
+    const stop = pc.client.subscribe(onChange);
+    this.#pcs.set(pc.id, { pc, registration, stop });
+    this.#readMuted();
+    onChange();
+  }
+
+  /**
+   * 연결을 지운 PC의 알림이 더 오지 않게 합니다. PC가 먼저 해제했으면(`isRevoked`) 중계 서버가 이미
+   * 지웠습니다.
+   */
+  async remove(pcId: string, { isRevoked = false } = {}): Promise<void> {
+    const entry = this.#pcs.get(pcId);
+    if (!entry) return;
+    this.#pcs.delete(pcId);
+    entry.stop();
+    entry.registration.stop();
+    this.#setProblem(pcId, undefined);
+    this.#readMuted();
+    this.#updateBadge();
+    const mustWithdraw = !isRevoked && readPc(pcId).wasRegistered;
+    if (mustWithdraw && !(await entry.registration.withdraw())) await this.#renewTarget();
+    // 그사이 같은 PC와 다시 연결했으면 새 등록입니다.
+    if (!this.#pcs.has(pcId)) deletePc(pcId);
+  }
+
+  /** 마지막 PC의 연결을 지웠습니다. */
+  async reset(): Promise<void> {
+    clearPreferences();
+    this.#update({ preferences: readPreferences(), mutedRoomIds: [], isAsking: false });
+    this.#platform.setBadge(0);
+    this.#platform.clearDelivered();
+    // 버리지 못해도 연결은 지워야 합니다. 폰이 끊기면 중계 서버도 푸시 주소를 지웁니다.
+    await this.#target.releaseUnless(() => this.#pcs.size > 0).catch(() => {});
   }
 
   /** 버튼을 누른 직후에 불러야 합니다. 허용하지 않았으면 켜지 않습니다. */
@@ -75,12 +142,19 @@ export class NotificationCenter {
     const preferences = { ...this.state.get().preferences, ...changes };
     savePreferences(preferences);
     this.#update({ preferences });
-    this.#apply();
+    this.#applyAll();
   }
 
-  setRoomMuted(roomId: string, isMuted: boolean): void {
-    const others = this.state.get().preferences.mutedRoomIds.filter((id) => id !== roomId);
-    this.change({ mutedRoomIds: isMuted ? [...others, roomId] : others });
+  /** `client`는 그 방이 있는 PC의 것입니다. */
+  setRoomMuted(client: SyncClient, roomId: string, isMuted: boolean): void {
+    const entry = [...this.#pcs.values()].find(({ pc }) => pc.client === client);
+    if (!entry) return;
+    const pcId = entry.pc.id;
+    const saved = readPc(pcId);
+    const others = saved.mutedRoomIds.filter((id) => id !== roomId);
+    savePc(pcId, { ...saved, mutedRoomIds: isMuted ? [...others, roomId] : others });
+    this.#readMuted();
+    entry.registration.apply();
   }
 
   /** 첫 일을 보낸 뒤 한 번만 물어봅니다. 그 뒤에는 설정에서 켭니다. */
@@ -96,66 +170,53 @@ export class NotificationCenter {
     this.#update({ isAsking: false });
   }
 
-  /** 바뀐 것을 차례대로 전합니다. 전하는 동안 또 바뀌면 끝난 뒤 한 번 더 전합니다. */
-  #apply(): void {
-    this.#isStale = true;
-    if (!this.#isRunning) void this.#applyAll();
+  async #refresh(): Promise<void> {
+    const permission = await this.#platform.getPermission();
+    if (permission === this.state.get().permission) return;
+    this.#update({ permission });
+    this.#applyAll();
   }
 
-  async #applyAll(): Promise<void> {
-    this.#isRunning = true;
-    while (this.#isStale && this.#client.getState().synced) {
-      this.#isStale = false;
-      try {
-        await this.#applyOnce();
-      } catch {
-        // 연결이 끊긴 것이면 다시 이어졌을 때 새로 시도합니다.
-        if (this.#client.getState().synced) this.#update({ problem: 'failed' });
-      }
+  #applyAll(): void {
+    for (const { registration } of this.#pcs.values()) registration.apply();
+  }
+
+  /** 지금 주소를 버리고, 남은 PC에는 새 주소를 등록합니다. */
+  async #renewTarget(): Promise<void> {
+    try {
+      await this.#target.releaseUnless(() => false);
+    } catch {
+      // 인터넷이 끊겨 버리지 못했습니다. 지운 PC의 알림이 와도 누르면 열지 않습니다.
     }
-    this.#isRunning = false;
+    for (const { registration } of this.#pcs.values()) registration.renew();
   }
 
-  async #applyOnce(): Promise<void> {
+  #settingsFor(pcId: string): NotificationSettings | null | undefined {
     const { permission, preferences } = this.state.get();
-    if (permission === undefined) return;
-    if (!preferences.isEnabled || permission !== 'granted') {
-      await this.#send(undefined);
-      await this.#unregister();
-      this.#update({ problem: undefined });
-      return;
-    }
-    if (!this.#isRegistered) {
-      const target = await this.#platform.getTarget(await this.#client.readPushSupport());
-      if (!target) {
-        this.#update({ problem: 'relay' });
-        return;
-      }
-      savePreferences({ ...this.state.get().preferences, wasRegistered: true });
-      this.#update({ preferences: readPreferences() });
-      await this.#client.setPushTarget(target);
-      this.#isRegistered = true;
-    }
-    await this.#send(toSettings(preferences));
-    this.#update({ problem: undefined });
+    if (permission === undefined) return undefined;
+    if (!preferences.isEnabled || permission !== 'granted') return null;
+    return toSettings(preferences, readPc(pcId).mutedRoomIds);
   }
 
-  /** 등록한 적이 없으면 푸시를 모르는 중계 서버일 수도 있어 아무것도 보내지 않습니다. */
-  async #unregister(): Promise<void> {
-    if (!this.state.get().preferences.wasRegistered) return;
-    this.#isRegistered = false;
-    await this.#client.setPushTarget(undefined);
-    await this.#platform.clearTarget();
-    const preferences = { ...this.state.get().preferences, wasRegistered: false };
-    savePreferences(preferences);
-    this.#update({ preferences });
+  /** 끊긴 PC는 마지막으로 받은 수로 셉니다. 한 대도 이어지지 않았으면 전에 표시한 수를 그대로 둡니다. */
+  #updateBadge(): void {
+    const states = [...this.#pcs.values()].map(({ pc }) => pc.client.getState());
+    if (!states.some(({ synced }) => synced)) return;
+    this.#platform.setBadge(
+      states.reduce((sum, { snapshot }) => sum + (snapshot?.pendingRequests.length ?? 0), 0),
+    );
   }
 
-  async #send(settings: NotificationSettings | undefined): Promise<void> {
-    const text = JSON.stringify(settings ?? null);
-    if (text === this.#sentSettings) return;
-    await this.#client.setNotificationSettings(settings);
-    this.#sentSettings = text;
+  #readMuted(): void {
+    this.#update({
+      mutedRoomIds: [...this.#pcs.keys()].flatMap((id) => readPc(id).mutedRoomIds),
+    });
+  }
+
+  #setProblem(pcId: string, problem: NotificationProblem | undefined): void {
+    const { [pcId]: previous, ...others } = this.state.get().problems;
+    if (previous === problem) return;
+    this.#update({ problems: { ...others, ...(problem && { [pcId]: problem }) } });
   }
 
   #update(changes: Partial<NotificationState>): void {
@@ -163,13 +224,10 @@ export class NotificationCenter {
   }
 }
 
-const toSettings = ({
-  attention,
-  done,
-  failed,
-  quietHours,
-  mutedRoomIds,
-}: NotificationPreferences): NotificationSettings => ({
+const toSettings = (
+  { attention, done, failed, quietHours }: NotificationPreferences,
+  mutedRoomIds: string[],
+): NotificationSettings => ({
   attention,
   done,
   failed,

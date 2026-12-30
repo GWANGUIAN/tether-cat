@@ -1,7 +1,9 @@
 import { Banner, Button, Switch, TextField } from '@tethercat/ui';
 import { appName } from '../../lib/app-name.js';
 import { usePlatform } from '../../lib/platform-context.js';
+import { type Pc, usePcName, usePcs } from '../pcs/index.js';
 import { useNotifications } from './notifications-context.js';
+import type { NotificationProblem } from './pc-registration.js';
 
 const kinds = [
   { id: 'attention', label: '확인 필요', description: '승인, 질문, 로그인을 기다릴 때' },
@@ -11,7 +13,8 @@ const kinds = [
 
 /** 설정 화면의 알림 부분입니다. */
 export function NotificationSettings() {
-  const [{ permission, preferences, problem }, center] = useNotifications();
+  const [{ permission, preferences, problems }, center] = useNotifications();
+  const { pcs } = usePcs();
   const { openSettings } = usePlatform().notifications;
 
   if (permission === undefined) return null;
@@ -54,13 +57,14 @@ export function NotificationSettings() {
       )}
       {isOn && (
         <>
-          {problem && (
-            <Banner tone="accent" title="아직 알림을 받을 수 없습니다">
-              {problem === 'relay'
-                ? '중계 서버에 알림을 보내는 설정이 없습니다. 서버를 설정한 뒤 앱을 다시 켜 주세요.'
-                : '인터넷 연결을 확인하고 앱을 다시 켜 주세요.'}
-            </Banner>
-          )}
+          {pcs.map((pc) => {
+            const problem = problems[pc.id];
+            return (
+              problem && (
+                <ProblemBanner key={pc.id} pc={pc} problem={problem} isOnly={pcs.length === 1} />
+              )
+            );
+          })}
           <Switch
             label="알림 받기"
             checked
@@ -104,6 +108,33 @@ export function NotificationSettings() {
         </>
       )}
     </section>
+  );
+}
+
+const reasons: Record<NotificationProblem, string> = {
+  relay: '중계 서버에 알림을 보내는 설정이 없습니다. 서버를 설정한 뒤 앱을 다시 켜 주세요.',
+  failed: '인터넷 연결을 확인하고 앱을 다시 켜 주세요.',
+  conflict:
+    '먼저 연결한 PC와 다른 중계 서버를 씁니다. 아이폰은 중계 서버 한 곳의 알림만 받을 수 있습니다.',
+};
+
+function ProblemBanner({
+  pc,
+  problem,
+  isOnly,
+}: {
+  pc: Pc;
+  problem: NotificationProblem;
+  isOnly: boolean;
+}) {
+  const name = usePcName(pc);
+  return (
+    <Banner
+      tone="accent"
+      title={isOnly ? '아직 알림을 받을 수 없습니다' : `‘${name}’의 알림을 받을 수 없습니다`}
+    >
+      {reasons[problem]}
+    </Banner>
   );
 }
 

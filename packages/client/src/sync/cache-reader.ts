@@ -1,5 +1,4 @@
 import {
-  PROTOCOL_VERSION,
   type ReceivedRoomEvent,
   receivedRoomEventSchema,
   type Snapshot,
@@ -9,10 +8,14 @@ import { z } from 'zod';
 import type { LocalStore, RoomRange } from '../storage/local-store.js';
 
 /**
- * 저장 형식을 바꾸면 앞의 숫자를 올립니다. 규격 버전도 넣어, 예전에 모르던 이벤트를 앱을
- * 업데이트한 뒤 제대로 다시 받게 합니다.
+ * 저장 형식을 바꾸면 앞의 숫자를 올립니다. 뒤는 이벤트나 카드 종류를 마지막으로 더한 규격 버전입니다. 이때도
+ * 올려야 이전 앱이 모르던 이벤트를 업데이트한 뒤 다시 받습니다. 다른 이유로 규격 버전을 올렸을 때는 그대로
+ * 둡니다. 캐시를 비우면 꺼져 있는 PC의 대화가 폰에서 사라집니다.
  */
-export const CACHE_VERSION = `1/${PROTOCOL_VERSION}`;
+export const CACHE_VERSION = '1/7.0';
+
+/** 이름만 다르고 내용은 같습니다. 7.1까지는 이벤트가 그대로여도 규격 버전을 적었습니다. */
+const READABLE_VERSIONS: ReadonlySet<unknown> = new Set([CACHE_VERSION, '1/7.1']);
 
 const rangeSchema = z
   .object({ roomId: z.uuid(), firstSeq: z.int().min(1), lastSeq: z.int().min(0) })
@@ -35,7 +38,7 @@ export interface Cache {
 export async function readCache(store: LocalStore): Promise<Cache | undefined> {
   const { version, snapshot, ranges } = await store.readCache();
   if (version === undefined && snapshot === undefined && ranges.length === 0) return undefined;
-  if (version !== CACHE_VERSION) throw new DamagedCacheError();
+  if (!READABLE_VERSIONS.has(version)) throw new DamagedCacheError();
   const parsed = z
     .object({ snapshot: snapshotSchema.optional(), ranges: z.array(rangeSchema) })
     .safeParse({ snapshot, ranges });

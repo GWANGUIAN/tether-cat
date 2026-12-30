@@ -1,6 +1,6 @@
-import { openIdbLocalStore } from '@tethercat/chat';
 import type { LocalFile, Platform } from './platform.js';
 import { copyText } from './copy-text.js';
+import { idbStores } from './idb-stores.js';
 
 const PAIRING_KEY = 'tethercat:dev-pairing';
 
@@ -16,7 +16,7 @@ export const browserPlatform: Platform = {
     write: async (value) => sessionStorage.setItem(PAIRING_KEY, value),
     delete: async () => sessionStorage.removeItem(PAIRING_KEY),
   },
-  openStore: () => openIdbLocalStore(),
+  stores: idbStores,
   deviceName: async () => '개발용 브라우저',
   openLink: (url) => void window.open(url, '_blank', 'noopener'),
   copyText,

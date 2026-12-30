@@ -46,7 +46,7 @@ describe('푸시 전송', () => {
   });
 
   it('FCM에는 종류와 식별자, 문구의 이름만 보낸다', async () => {
-    const { push } = await pairWithPush();
+    const { push, pcId } = await pairWithPush();
     const ref = createId();
     expect(await push({ ref, text: '메일 내용', title: '방 제목' })).toMatchObject({ type: 'ack' });
 
@@ -57,7 +57,7 @@ describe('푸시 전송', () => {
     expect(JSON.parse(sent?.body.toString('utf8') ?? '')).toEqual({
       message: {
         token: 'fake:token_1-a',
-        data: { kind: 'attention', ref },
+        data: { kind: 'attention', ref, pc: pcId },
         android: {
           priority: 'HIGH',
           ttl: '600s',
@@ -75,7 +75,7 @@ describe('푸시 전송', () => {
 
   it('아이폰에는 일반 문구만 암호화해 보낸다', async () => {
     const phone = createSubscription();
-    const { push } = await pairWithPush(phone.target);
+    const { push, pcId } = await pairWithPush(phone.target);
     const ref = createId();
     expect(await push({ ref, badge: 3 })).toMatchObject({ type: 'ack' });
 
@@ -96,7 +96,7 @@ describe('푸시 전송', () => {
         body: '눌러서 확인해 주세요.',
         lang: 'ko',
         dir: 'ltr',
-        navigate: `https://app.example.com/?notification=${ref}`,
+        navigate: `https://app.example.com/?notification=${ref}&pc=${pcId}`,
         silent: false,
         app_badge: '3',
       },

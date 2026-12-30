@@ -8,7 +8,7 @@ export {
   useChatActions,
 } from './chat-actions.js';
 export { AttachmentDrafts, type DraftAttachment } from './compose/attachment-drafts.js';
-export { type NewChatChoice, useNewChatChoice } from './compose/new-chat-options.js';
+export { NEW_CHAT_KEY, type NewChatChoice, useNewChatChoice } from './compose/new-chat-options.js';
 export { sendDraft } from './compose/send-draft.js';
 export { type MessageDraftOptions, useMessageDraft } from './compose/use-message-draft.js';
 export { useStop } from './compose/use-stop.js';
@@ -30,7 +30,7 @@ export { permissionOptions } from './rooms/permission-options.js';
 export type { RoomEntry } from './rooms/room-list.js';
 export { formatRoomTime } from './rooms/room-time.js';
 export { useRoomList } from './rooms/use-room-list.js';
-export { openIdbLocalStore } from './storage/idb-local-store.js';
+export { deleteIdbLocalStore, listIdbNames, openIdbLocalStore } from './storage/idb-local-store.js';
 export { RunDetails, describeRun } from './runs/run-details.js';
 export { ConnectorSwitches, type ConnectorSwitchesProps } from './options/connector-switches.js';
 export { FolderSelect } from './options/folder-select.js';

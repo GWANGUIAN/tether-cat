@@ -38,6 +38,7 @@ async function startFilled() {
     type: 'my_info.save',
     values: { name: '홍길동비밀', birthDate: '1990-01-02', phone: '010-9876-5432' },
   });
+  await app.invoke('renamePc', { name: '백업한 PC의 이름' });
   app.store.settings.update({
     customConnectors: [
       {
@@ -125,6 +126,7 @@ it('백업을 풀어도 로그인 값, 기기 키, 내 정보, 연동 주소가 
     '홍길동비밀',
     '010-9876-5432',
     'tok-secret-1',
+    '백업한 PC의 이름',
     RELAY_URL,
     phone.deviceId,
     identity.deviceId,
@@ -153,8 +155,11 @@ it('새 데이터 폴더에 되돌리면 대화와 파일이 그대로이고 예
 
   const other = await restart({ data: 'other' });
   expect(other.store.rooms.list()).toEqual([]);
+  await other.invoke('renamePc', { name: '새 PC' });
   await restore(other);
   const restored = await restart({ data: 'other' });
+  // 두 PC가 같은 이름이면 폰에서 구분할 수 없습니다.
+  expect((await restored.state()).app.pcName).toBe('새 PC');
   expect(restored.store.rooms.eventsAfter(roomId, 0, 1000)).toEqual(events);
   expect(restored.store.rooms.get(roomId)).not.toHaveProperty('sessionId');
   expect(restored.store.rooms.search('여권', 10)).toHaveLength(2);

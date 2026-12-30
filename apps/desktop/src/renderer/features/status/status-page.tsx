@@ -1,4 +1,4 @@
-import { BrowserIcon, CloudIcon } from '@phosphor-icons/react';
+import { BrowserIcon, CloudIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -11,12 +11,15 @@ import {
   Dialog,
   DialogContent,
   DialogTrigger,
+  IconButton,
   List,
   ListItem,
   Mascot,
+  PcNameForm,
   type TileStatus,
   type Tone,
 } from '@tethercat/ui';
+import { MAX_PC_NAME_LENGTH } from '@tethercat/protocol';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
@@ -42,9 +45,9 @@ export function StatusPage({ state }: { state: AppState }) {
       <UpdateBanner update={state.update} />
       <section className="squircle flex items-center gap-5 rounded-card bg-surface px-6 py-5">
         <Mascot pose={isReady ? 'hello' : 'waiting'} size={96} />
-        <div>
+        <div className="min-w-0">
           <p className="text-title font-bold">{isReady ? '준비됐어요' : '확인할 것이 있어요'}</p>
-          <p className="text-label text-text-muted">{state.app.pcName}</p>
+          <PcName app={state.app} />
         </div>
       </section>
       <List variant="card" aria-label="연결 상태">
@@ -82,6 +85,36 @@ export function StatusPage({ state }: { state: AppState }) {
       </List>
       {needsLogin && <ClaudeLogin claude={state.claude} app={state.app} />}
     </>
+  );
+}
+
+function PcName({ app }: { app: AppState['app'] }) {
+  const [open, setOpen] = useState(false);
+  const rename = useAction(async (name: string) => {
+    await unwrap(desktop.renamePc({ name }));
+    setOpen(false);
+  });
+  return (
+    <div className="flex items-center gap-1">
+      <p className="min-w-0 text-label wrap-anywhere text-text-muted">{app.pcName}</p>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>
+          <IconButton size="sm" label="PC 이름 바꾸기" icon={<PencilSimpleIcon weight="bold" />} />
+        </DialogTrigger>
+        <DialogContent title="PC 이름 바꾸기" closeLabel="닫기">
+          <PcNameForm
+            name={app.pcName}
+            label="PC 이름"
+            hint="연결된 모든 폰에 이 이름으로 보여요. 비우면 컴퓨터 이름으로 돌아가요."
+            placeholder={app.computerName}
+            submitLabel="저장"
+            maxLength={MAX_PC_NAME_LENGTH}
+            pending={rename.pending}
+            onSubmit={rename.run}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
