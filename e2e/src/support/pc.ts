@@ -65,16 +65,10 @@ export async function installPc(relayUrl: string) {
 export type PcInstallation = Awaited<ReturnType<typeof installPc>>;
 
 /** `core`의 규칙과 가짜 실행기를 실제 중계 서버에 연결합니다. */
-export async function startPc({
-  relayUrl,
-  identity,
-  root,
-  store,
-  blobs,
-  ledger,
-  secrets,
-  runner,
-}: PcInstallation) {
+export async function startPc(
+  { relayUrl, identity, root, store, blobs, ledger, secrets, runner }: PcInstallation,
+  { catalog }: { catalog?: readonly CatalogEntry[] } = {},
+) {
   const relay = new RelayClient({ relayUrl, pcDeviceId: identity.deviceId, identity });
   const connected = Promise.withResolvers<void>();
   const network = createNetwork(relay.connect);
@@ -129,7 +123,7 @@ export async function startPc({
     onError: (error) => {
       throw error;
     },
-    catalog: [sampleConnector(service.url), claudeConnector, codeConnector(service)],
+    catalog: catalog ?? [sampleConnector(service.url), claudeConnector, codeConnector(service)],
   });
   const rooms: RoomService = new RoomService({
     rooms: store.rooms,
@@ -145,7 +139,7 @@ export async function startPc({
         clock,
         timeZone: 'Asia/Seoul',
         folderName: undefined,
-        connectorName: (id) => id,
+        connectorName: (id) => connectors.list().find((item) => item.id === id)?.name ?? id,
       }),
     ],
     browser,
