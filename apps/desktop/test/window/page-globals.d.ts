@@ -44,6 +44,7 @@ declare const document: {
   readonly documentElement: HTMLElement;
   querySelector(selector: string): HTMLElement | null;
 };
+declare function requestAnimationFrame(callback: () => void): number;
 /** `open-window.ts`가 화면에 넣는 함수입니다. */
 declare const window: {
   invokeTest: (method: string, input: unknown) => Promise<unknown>;

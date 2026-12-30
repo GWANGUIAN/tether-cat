@@ -13,6 +13,25 @@ const topOf = (page: TestWindow, text: string) =>
     .getByText(text, { exact: true })
     .evaluate((row) => row.getBoundingClientRect().top);
 
+/**
+ * 화면을 그릴 때마다 위치를 잽니다. 잴 때마다 화면을 왕복하면 느린 CI에서 50번에 1분을 넘기므로, 화면 안에서
+ * 한 번에 잽니다. 1.5초 이상, 느려도 10번 이상 잽니다.
+ */
+const topsWhileWriting = (page: TestWindow, text: string) =>
+  page
+    .getByRole('main')
+    .getByText(text, { exact: true })
+    .evaluate(async (row) => {
+      const tops: number[] = [];
+      const end = performance.now() + 1500;
+      while (performance.now() < end || tops.length < 10) {
+        // 그리기 직전에는 아직 바로잡지 않은 위치가 보일 수 있어, 그린 뒤에 잽니다.
+        await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+        tops.push(row.getBoundingClientRect().top);
+      }
+      return tops;
+    });
+
 const showInMiddle = (page: TestWindow, text: string) =>
   page
     .getByRole('main')
@@ -73,7 +92,6 @@ it(
     await page.waitForTimeout(300);
 
     const before = await topOf(page, anchor);
-    const moves: number[] = [];
     const writing = new AbortController();
     app.runner.script = async (turn) => {
       while (!writing.signal.aborted) {
@@ -94,16 +112,13 @@ it(
     await showInMiddle(page, anchor);
     await page.waitForTimeout(100);
     const reading = await topOf(page, anchor);
-    for (let count = 0; count < 50; count += 1) {
-      moves.push(Math.abs((await topOf(page, anchor)) - reading));
-      await page.waitForTimeout(20);
-    }
+    const tops = await topsWhileWriting(page, anchor);
     writing.abort();
     await waitUntil(() => expect(app.store.rooms.get(roomId)?.status).toBe('done'));
     await page.waitForTimeout(100);
-    moves.push(Math.abs((await topOf(page, anchor)) - reading));
+    tops.push(await topOf(page, anchor));
     expect(app.store.rooms.get(roomId)?.lastSeq).toBeGreaterThan(sent);
-    expect(Math.max(...moves)).toBeLessThan(2);
+    expect(Math.max(...tops.map((top) => Math.abs(top - reading)))).toBeLessThan(2);
     expect(before).toBeGreaterThan(0);
 
     // 폭이 바뀌어 줄 수가 달라져도 보던 메시지가 화면에 남습니다.
