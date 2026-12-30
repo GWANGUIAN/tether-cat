@@ -17,6 +17,7 @@ export const supabase: CatalogEntry = {
   category: '개발',
   description: '프로젝트의 데이터베이스와 로그를 보고 고칩니다.',
   methods: directOrClaude('https://mcp.supabase.com/mcp', {
+    returnsToApp: true,
     scopes: [
       'organizations:read',
       'projects:read',

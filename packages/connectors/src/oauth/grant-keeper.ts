@@ -6,6 +6,7 @@ import {
 } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type { SecretName, SecretStore } from '@tethercat/core';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { z } from 'zod';
 import { type Grant, grantSchema, withTokens } from './grant.js';
 import { createSecureFetch } from './secure-fetch.js';
 
@@ -90,7 +91,7 @@ export class GrantKeeper {
         clientInformation: client,
         refreshToken,
         ...(resource !== undefined && { resource }),
-        fetchFn: createSecureFetch(new URL(this.#options.origins[0] ?? issuer)),
+        fetchFn: withStandardErrors(createSecureFetch(new URL(this.#options.origins[0] ?? issuer))),
       });
     } catch (error) {
       if (
@@ -123,6 +124,30 @@ export class GrantKeeper {
     );
   }
 }
+
+/** GitHub는 갱신을 거절할 때도 200으로 답하고 표준에 없는 이름을 씁니다. SDK가 알아보게 바꿉니다. */
+const withStandardErrors =
+  (fetchFn: ReturnType<typeof createSecureFetch>): typeof fetchFn =>
+  async (url, init) => {
+    const response = await fetchFn(url, init);
+    if (!response.ok) return response;
+    const body = await response.text();
+    const refused = refusalSchema.safeParse(parseJson(body));
+    if (!refused.success) return new Response(body, response);
+    const error = refused.data.error === 'bad_refresh_token' ? 'invalid_grant' : refused.data.error;
+    return Response.json({ error }, { status: 400 });
+  };
+
+const refusalSchema = z.object({ error: z.string() });
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    // 형식이 다른 답은 SDK가 오류로 처리합니다.
+    return undefined;
+  }
+};
 
 function send(url: URL, init: RequestInit, grant: Grant): Promise<Response> {
   const headers = new Headers(init.headers);

@@ -90,7 +90,7 @@ claude.ai 커넥터만으로 쓸 수 있으므로 **1번만 하면 됩니다.** 
 
 1. claude.ai의 설정 → 커넥터에서 시험할 서비스를 연결합니다. Notion, Slack, Vercel, Supabase, Figma, Canva가 있습니다.
 2. 카카오톡은 [PlayMCP](https://playmcp.kakao.com)의 도구함에 "카카오톡 나챗방"을 담은 뒤 연결합니다.
-3. GitHub는 [가이드](../guides/connectors/github.md)대로 앱을 등록합니다.
+3. GitHub는 [가이드](../guides/connectors/github.md)대로 코드를 넣어 연결합니다.
 4. Cloudflare는 PC 앱에서 연결을 누르고 `default` 프로필의 계정으로 로그인합니다.
 
 ## Firebase (S15 전)
@@ -214,7 +214,7 @@ node scripts/protect-repo.mjs
 1. claude.ai에 아직 연결하지 않은 서비스 1개와 직접 로그인할 서비스 1개를 정하고, 폰 브라우저에서 로그인할 수 있게 준비합니다. 비밀번호는 직접 입력합니다.
 2. 계정이 다를 때의 안내를 시험하려면 PC와 다른 Claude 계정이 필요합니다. 없으면 로그아웃한 브라우저로만 확인하고 미확인 항목에 적습니다.
 3. 공식 아이콘의 사용 허락은 받았습니다(2026-12-29). 허락하면서 받은 파일이나 따로 정한 조건이 있으면 세션에 전달합니다.
-4. GitHub를 쓰려면 테더캣 이름의 OAuth 앱을 만들고 기기 코드 방식(Device Flow)을 켭니다. 클라이언트 ID만 알려 주고 비밀번호는 만들지 않습니다.
+4. ~~테더캣 이름의 GitHub OAuth 앱을 만들고 기기 코드 방식(Device Flow)을 켭니다.~~ 끝났습니다(2026-12-31). 비밀번호는 만들지 않습니다.
 5. 맥북에서 폰으로 연결을 눌러 브라우저가 열리는지 확인합니다.
 
 ## 여러 PC 연결 (S25)

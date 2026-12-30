@@ -20,6 +20,7 @@ export const cloudflare: CatalogEntry = {
       kind: 'remote-mcp',
       url: 'https://mcp.cloudflare.com/mcp',
       oauth: {
+        returnsToApp: true,
         // 결제, 도메인 등록, API 토큰, 멤버 권한은 요청하지 않습니다.
         scopes: [
           'offline_access',
@@ -64,7 +65,7 @@ export const cloudflare: CatalogEntry = {
   fields: { code: '실행할 코드', account_id: '계정' },
   bodyFields: ['code'],
   help: [
-    '연결을 누르면 PC의 브라우저에 Cloudflare 로그인 화면이 열립니다.',
+    '연결을 누르면 브라우저에 Cloudflare 로그인 화면이 열립니다.',
     '계정이 여러 개면 로그인 화면에서 쓸 계정만 고릅니다.',
   ],
   source: { url: 'https://github.com/cloudflare/mcp', checkedAt: '2026-12-29' },

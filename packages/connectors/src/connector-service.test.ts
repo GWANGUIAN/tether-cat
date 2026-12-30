@@ -8,7 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { catalog } from './catalog/index.js';
 import type { CatalogEntry } from './catalog/types.js';
 import { ConnectorService } from './connector-service.js';
-import { FakeService, type FakeTool, memorySecrets, memorySettings } from './testing/index.js';
+import {
+  FakeService,
+  type FakeTool,
+  memorySecrets,
+  memorySettings,
+  USER_CODE,
+} from './testing/index.js';
 
 const tools: FakeTool[] = [
   { name: 'find', result: 'found it' },
@@ -478,7 +484,7 @@ describe('claude.ai 커넥터', () => {
     const { start, settled, service, settings, openBrowser, list, errors } = await setUpClaude();
     await start('phone');
     expect(openBrowser).not.toHaveBeenCalled();
-    expect(service.approvalLink('sample')).toBe(LINK);
+    expect(service.approvalLink('sample')).toEqual({ url: LINK });
     expect(JSON.stringify([service.list(), settings.get(), errors])).not.toContain(LINK);
     list.mockResolvedValue([found]);
     await settled();
@@ -596,5 +602,148 @@ describe('직접 추가한 연동', () => {
     const result = await run(session, `${id.replaceAll('-', '_')}_env`, {}, 'allowed');
     expect(result.text).toBe('undefined');
     vi.unstubAllEnvs();
+  });
+});
+
+const setUpApp = async () => {
+  const context = await setUp([
+    entryFor(remote.url, {
+      methods: [{ kind: 'remote-mcp', url: remote.url, oauth: { returnsToApp: true } }],
+    }),
+  ]);
+  const { service, stateOf } = context;
+  const start = async () => {
+    await service.connect('sample', 'remote-mcp', 'phone');
+    await vi.waitFor(() => expect(stateOf('sample')?.approval).toBeDefined());
+    const { url, state = '' } = service.approvalLink('sample');
+    const back = (await fetch(url, { redirect: 'manual' })).headers.get('location') ?? '';
+    return { url, state, code: new URL(back).searchParams.get('code') ?? '', back };
+  };
+  return { ...context, start };
+};
+
+describe('폰에서 직접 로그인', () => {
+  it('앱으로 돌아온 답을 폰이 넘기면 PC가 토큰을 받는다', async () => {
+    const { service, start, stateOf, secrets, settings, openBrowser } = await setUpApp();
+    expect(stateOf('sample')?.methods?.[0]).toMatchObject({
+      openOn: ['pc'],
+      phoneSignIn: 'redirect',
+    });
+    const { url, state, code, back } = await start();
+    expect(back).toMatch(/^https:\/\/app\.tethercat\.app\/connect\?/);
+    expect(new URL(url).searchParams.get('state')).toBe(state);
+    expect(stateOf('sample')?.approval).toEqual({ openOn: 'phone', signIn: 'redirect' });
+    expect(JSON.stringify([service.list(), settings.get()])).not.toContain(state);
+    await expect(service.reopenBrowser('sample')).rejects.toBeInstanceOf(AppErrorException);
+
+    service.finishLogin('sample', { state, code });
+    await vi.waitFor(() => expect(stateOf('sample')?.status).toBe('connected'));
+    expect(openBrowser).not.toHaveBeenCalled();
+    expect(secrets.values.get('connector-sample')).toContain([...remote.accessTokens][0]);
+  });
+
+  it('시작하지 않은 답과 두 번째 답은 거부하고, 진짜 답을 계속 기다린다', async () => {
+    const { service, start, stateOf } = await setUpApp();
+    const { state, code } = await start();
+    const finish = (answer: Parameters<typeof service.finishLogin>[1]) => () =>
+      service.finishLogin('sample', answer);
+    expect(finish({ state: 'x'.repeat(43), code: 'stolen' })).toThrow(AppErrorException);
+    expect(stateOf('sample')?.connecting).toBe(true);
+    finish({ state, code })();
+    expect(finish({ state, code })).toThrow(AppErrorException);
+    await vi.waitFor(() => expect(stateOf('sample')?.status).toBe('connected'));
+    expect(finish({ state, code })).toThrow(AppErrorException);
+  });
+
+  it('다른 로그인 서버의 답이면 토큰을 받지 않는다', async () => {
+    const { service, start, stateOf } = await setUpApp();
+    const { state, code } = await start();
+    service.finishLogin('sample', { state, code, iss: 'https://evil.example.com' });
+    await vi.waitFor(() => expect(stateOf('sample')?.problem).toBeDefined());
+    expect(remote.tokenRequests).toEqual([]);
+  });
+});
+
+const setUpDevice = async (service = remote) => {
+  const context = await setUp([
+    entryFor(service.url, {
+      methods: [
+        {
+          kind: 'remote-mcp',
+          url: service.url,
+          device: { issuer: service.origin, clientId: 'public-client', scopes: ['notes'] },
+        },
+      ],
+    }),
+  ]);
+  context.openBrowser.mockResolvedValue();
+  const start = async (openOn: 'pc' | 'phone') => {
+    await context.service.connect('sample', undefined, openOn);
+    await vi.waitFor(() => expect(context.stateOf('sample')?.approval).toBeDefined());
+  };
+  return { ...context, start };
+};
+
+describe('코드로 로그인', () => {
+  it('폰에 주소와 코드를 주고, 서비스에서 허용하면 연결한다', async () => {
+    const { service, start, stateOf, settings, openBrowser } = await setUpDevice();
+    await start('phone');
+    expect(service.approvalLink('sample')).toEqual({
+      url: `${remote.origin}/device`,
+      code: USER_CODE,
+    });
+    expect(stateOf('sample')).toMatchObject({
+      approval: { openOn: 'phone', signIn: 'code' },
+      methods: [{ ready: true, phoneSignIn: 'code' }],
+    });
+    expect(JSON.stringify([service.list(), settings.get()])).not.toContain(USER_CODE);
+    expect(openBrowser).not.toHaveBeenCalled();
+    expect(remote.deviceRequests[0]?.get('client_id')).toBe('public-client');
+
+    remote.deviceAnswer = 'allow';
+    await vi.waitFor(() => expect(stateOf('sample')?.status).toBe('connected'));
+    expect(remote.tokenRequests.every((sent) => !sent.has('client_secret'))).toBe(true);
+    expect(() => service.userCode('sample')).toThrow(AppErrorException);
+  });
+
+  it('PC에서는 브라우저를 열고 PC 화면에만 코드를 보인다', async () => {
+    const { service, start, stateOf, openBrowser } = await setUpDevice();
+    await start('pc');
+    expect(openBrowser).toHaveBeenCalledExactlyOnceWith(`${remote.origin}/device`);
+    expect(service.userCode('sample')).toBe(USER_CODE);
+    expect(() => service.approvalLink('sample')).toThrow(AppErrorException);
+    remote.deviceAnswer = 'deny';
+    await vi.waitFor(() =>
+      expect(stateOf('sample')?.problem).toBe('로그인 화면에서 허용하지 않았습니다.'),
+    );
+  });
+
+  it('취소하면 더 묻지 않는다', async () => {
+    const { service, start, stateOf } = await setUpDevice();
+    await start('phone');
+    await service.disconnect('sample');
+    expect(stateOf('sample')?.connecting).toBeUndefined();
+    const count = remote.tokenRequests.length;
+    remote.deviceAnswer = 'allow';
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(remote.tokenRequests.length).toBeLessThanOrEqual(count + 1);
+    expect(stateOf('sample')?.status).toBe('disconnected');
+  });
+
+  it('갱신을 200으로 거절해도 다시 로그인하게 한다', async () => {
+    const strict = await FakeService.start({ tools, refusesWithOk: true });
+    try {
+      const { start, open, stateOf } = await setUpDevice(strict);
+      strict.deviceAnswer = 'allow';
+      await start('phone').catch(() => {});
+      await vi.waitFor(() => expect(stateOf('sample')?.status).toBe('connected'));
+      const session = await open('sample');
+      strict.expireAccessTokens();
+      strict.refreshTokens.clear();
+      await run(session, 'sample_find', {}, 'denied');
+      expect(stateOf('sample')?.status).toBe('auth_required');
+    } finally {
+      await strict.close();
+    }
   });
 });

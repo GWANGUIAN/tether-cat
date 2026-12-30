@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { openRoom, send } from './chat-screen.js';
-import { CONNECTOR_LINK, FakePc } from './fake-pc.js';
+import { CONNECTOR_LINK, FakePc, LOGIN_CODE, LOGIN_LINK, LOGIN_STATE } from './fake-pc.js';
 import { openSyncedApp } from './render-app.js';
 
 const button = (name: string | RegExp) => page.getByRole('button', { name });
@@ -131,6 +131,88 @@ describe('폰에서 연결하기', () => {
     await button('연동').click();
     await button(/^문서/).click();
     await expect.element(button('PC에서 직접 로그인')).toBeVisible();
+  });
+});
+
+const addDirect = (phoneSignIn: string) => {
+  const pc = createPc();
+  const method = { description: '', ready: true, active: false };
+  pc.connectors.push({
+    id: 'code',
+    name: '저장소',
+    status: 'disconnected',
+    recommended: true,
+    methods: [
+      { id: 'remote-mcp', name: '직접 로그인', openOn: ['pc'], phoneSignIn, ...method },
+      { id: 'claude-ai', name: 'claude.ai', openOn: ['pc', 'phone'], ...method },
+    ],
+  });
+  return pc;
+};
+const openDirect = async (
+  phoneSignIn: string,
+  options: Parameters<typeof openSyncedApp>[1] = {},
+) => {
+  const app = await openSyncedApp(addDirect(phoneSignIn), options);
+  await button('연동').click();
+  await button(/^저장소/).click();
+  return app;
+};
+const finished = (pc: FakePc) => pc.requests.filter(({ type }) => type === 'connector.finish');
+
+describe('폰에서 직접 로그인하기', () => {
+  it('앱으로 돌아온 답을 한 번만 PC에 보냅니다', async () => {
+    const { pc, openLogin, returnFromLogin } = await openDirect('redirect');
+    await expect.element(button('claude.ai로 연결')).toBeVisible();
+    await button('폰에서 연결').click();
+    await button('승인 화면 열기').click();
+    expect(openLogin).toHaveBeenCalledExactlyOnceWith(LOGIN_LINK);
+
+    returnFromLogin({ state: 'not-mine', code: 'stolen' });
+    returnFromLogin({ state: LOGIN_STATE, code: 'real' });
+    returnFromLogin({ state: LOGIN_STATE, code: 'again' });
+    await expect.element(button('연결 시험')).toBeVisible();
+    expect(finished(pc)).toMatchObject([
+      { connectorId: 'code', answer: { state: LOGIN_STATE, code: 'real' } },
+    ]);
+  });
+
+  it('로그인하는 중에 PC를 바꿔도 시작한 PC로만 보냅니다', async () => {
+    const other = new FakePc();
+    const { pc, session, returnFromLogin } = await openDirect('redirect', { others: [other] });
+    await button('폰에서 연결').click();
+    await button('승인 화면 열기').click();
+    session.select(other.id);
+    returnFromLogin({ state: LOGIN_STATE, code: 'real' });
+    await expect.poll(() => finished(pc)).toHaveLength(1);
+    expect(finished(other)).toEqual([]);
+  });
+
+  it('이 앱이 시작하지 않은 로그인의 답은 보내지 않고 알립니다', async () => {
+    const { pc, returnFromLogin } = await openDirect('redirect');
+    returnFromLogin({ state: LOGIN_STATE, code: 'stolen' });
+    await expect.element(page.getByText(/시작한 로그인이 아니에요/).first()).toBeVisible();
+    expect(finished(pc)).toEqual([]);
+  });
+
+  it('답을 받을 수 없는 아이폰에서는 직접 로그인을 PC에서 합니다', async () => {
+    await openDirect('redirect', { receivesLogins: false });
+    await expect.element(button('폰에서 연결')).toBeVisible();
+    await button('PC에서 직접 로그인').click();
+    await expect.element(page.getByText(/PC의 브라우저에 승인 화면/)).toBeVisible();
+  });
+
+  it('코드로 로그인하는 서비스는 아이폰에서도 코드를 보여 주고 복사합니다', async () => {
+    const { pc, platform } = await openDirect('code', { receivesLogins: false });
+    await button('폰에서 연결').click();
+    await expect.element(page.getByText(LOGIN_CODE)).toBeVisible();
+    await button('로그인 코드 복사').click();
+    expect(platform.copyText).toHaveBeenCalledExactlyOnceWith(LOGIN_CODE);
+    await button('승인 화면 열기').click();
+    expect(platform.openLink).toHaveBeenCalledExactlyOnceWith(LOGIN_LINK);
+    await expect.element(button('다시 확인')).not.toBeInTheDocument();
+    pc.changeConnector('code', { connecting: false, status: 'connected', approval: undefined });
+    await expect.element(button('연결 시험')).toBeVisible();
   });
 });
 

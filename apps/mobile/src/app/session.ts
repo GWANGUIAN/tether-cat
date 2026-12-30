@@ -10,6 +10,7 @@ import {
 } from '@tethercat/client';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
 import { AppLock } from '../features/app-lock/index.js';
+import { PhoneLogins } from '../features/connectors/index.js';
 import { NotificationCenter } from '../features/notifications/index.js';
 import { MAX_PCS, openPc, type Pc } from '../features/pcs/index.js';
 import type { Platform } from '../platform/index.js';
@@ -30,6 +31,7 @@ export class Session {
   readonly state = new Observable<SessionState>({ status: 'unpaired' });
   readonly lock: AppLock;
   readonly notifications: NotificationCenter;
+  readonly logins: PhoneLogins;
   readonly arrival = new Observable<Arrival | undefined>(undefined);
   /** 다른 PC가 남아 있을 때 PC가 이 폰을 해제했습니다. 그 PC의 이름을 한 번 알립니다. */
   readonly revokedName = new Observable<string | undefined>(undefined);
@@ -46,6 +48,7 @@ export class Session {
     this.#openLink = openLink;
     this.lock = new AppLock(platform.lock);
     this.notifications = new NotificationCenter(platform.notifications);
+    this.logins = new PhoneLogins(platform);
     platform.notifications.onOpen((opened) => {
       this.arrival.set({ kind: 'notification', ...opened });
       this.#followNotification();

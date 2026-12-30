@@ -34,7 +34,7 @@
 | [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 완료* | [51](https://github.com/GWANGUIAN/tether-cat/pull/51) |
 | [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 완료* | [53](https://github.com/GWANGUIAN/tether-cat/pull/53), [54](https://github.com/GWANGUIAN/tether-cat/pull/54) |
 | [S24](sessions/S24.md) | 연동 바로 연결 | S23 | 완료* | [57](https://github.com/GWANGUIAN/tether-cat/pull/57) |
-| [S24b](sessions/S24b.md) | 폰에서 직접 로그인·GitHub | S24 | 대기 | |
+| [S24b](sessions/S24b.md) | 폰에서 직접 로그인·GitHub | S24 | PR | |
 | [S25](sessions/S25.md) | 여러 PC 연결 | S24 | 완료* | [59](https://github.com/GWANGUIAN/tether-cat/pull/59) |
 
 ## 진행 방법
@@ -49,6 +49,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S24b:** 아래는 아직 확인하지 못했습니다. 확인한 것은 [S24b](sessions/S24b.md)의 결과에 있습니다(2026-12-31).
+  - 연결한 서비스를 실제 Claude로 조회하기, PC에서 GitHub 연결하기: Claude 로그인과 코드 입력이 필요합니다.
+  - 배포한 앱의 App Links: 웹 앱과 폰 앱을 함께 배포한 뒤 `adb shell pm get-app-links com.tethercat.app`이 `verified`인지 봅니다. 지금은 디버그 앱의 설정을 직접 바꿔 시험했습니다.
+  - Chrome이 없는 폰, Notion 외의 서비스를 폰에서 직접 로그인하기
 - **S25:** 아래는 아직 확인하지 못했습니다. 안드로이드 실기기에서 시험용 PC와 로컬 중계 서버로 확인한 것은 [S25](sessions/S25.md)의 시험 결과에 있습니다(2026-12-30).
   - 실제 맥북과 Windows의 PC 앱을 한 폰에 연결하기, 실제 Claude로 양쪽 승인: 등록 키와 Claude 로그인이 필요합니다([직접 할 일](manual-tasks.md#여러-pc-연결-s25)).
   - 실제 푸시(FCM): PC의 ID를 넣는 중계 서버는 1.2.0으로 배포했습니다(2026-12-30). 실기기에서는 푸시를 눌렀을 때와 같은 인텐트를 보내 확인했습니다. 지운 PC의 알림이 오지 않는 것도 단위 테스트로만 확인했습니다.
@@ -119,6 +123,13 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S24b (2026-12-31)
+
+- 앱으로 돌아오는 로그인은 `platform.login.open`으로만 엽니다. `openLink`로 열면 기본 브라우저가 삼성 인터넷인 폰에서 앱으로 돌아오지 못합니다.
+- `/connect`와 `assetlinks.json`은 웹 앱(`apps/mobile/web/login-page.ts`)과 함께 배포됩니다. 서명 키나 패키지 이름을 바꾸면 이 파일도 고칩니다.
+- 디버그 앱은 설치할 때마다 `adb shell pm set-app-links --package com.tethercat.app.debug 1 app.tethercat.app`을 해야 주소를 받습니다.
+- 연동에 직접 로그인을 더하면 돌아오는 주소를 받는지 먼저 등록해 보고 `returnsToApp`을 넣습니다. 이전 폰을 위해 `openOn`에는 `phone`을 넣지 않습니다.
 
 ### S25 (2026-12-30)
 

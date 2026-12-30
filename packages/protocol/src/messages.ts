@@ -27,6 +27,15 @@ export const MAX_PC_NAME_LENGTH = 30;
 export const approvalDeviceSchema = z.enum(['pc', 'phone']);
 export type ApprovalDevice = z.infer<typeof approvalDeviceSchema>;
 
+/** 폰의 브라우저가 로그인을 마치고 앱으로 가지고 돌아온 값입니다. `code`가 없으면 연결하지 못한 것입니다. */
+export const connectorLoginAnswerSchema = z.object({
+  state: z.string().min(1).max(200),
+  code: z.string().min(1).max(4000).optional(),
+  iss: z.string().max(500).optional(),
+  error: z.string().max(200).optional(),
+});
+export type ConnectorLoginAnswer = z.infer<typeof connectorLoginAnswerSchema>;
+
 const request = <T extends string>(type: T) => z.object({ id: uuidSchema, type: z.literal(type) });
 
 /** 폰이 PC에 보내는 요청입니다. 같은 `id`를 다시 받으면 실행하지 않고 이전 결과를 돌려줍니다. */
@@ -122,7 +131,7 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     connectorId: connectorIdSchema,
     /** 없으면 PC가 권하는 방식입니다. */
     method: z.string().min(1).optional(),
-    /** 없으면 PC입니다. 폰은 그 방식의 `openOn`에 있을 때만 `phone`을 보냅니다. */
+    /** 없으면 PC입니다. 폰은 그 방식의 `openOn`에 있거나 `phoneSignIn`을 할 수 있을 때만 `phone`을 보냅니다. */
     openOn: approvalDeviceSchema.optional(),
   }),
   /**
@@ -130,6 +139,14 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
    * 실행 기록에 넣지 않고 폰은 저장하지 않습니다. `approval.openOn`이 `phone`일 때만 보냅니다.
    */
   request('connector.link').extend({ connectorId: connectorIdSchema }),
+  /**
+   * 폰의 브라우저에서 로그인하고 돌아온 답입니다. 자신이 시작한 `state`일 때만 보냅니다. 폰은 저장하거나
+   * 기록하지 않습니다. `approval.signIn`이 `redirect`일 때만 보냅니다.
+   */
+  request('connector.finish').extend({
+    connectorId: connectorIdSchema,
+    answer: connectorLoginAnswerSchema,
+  }),
   /** 승인했는지 바로 확인합니다. 찾지 못하면 `CONNECTOR_NOT_FOUND_IN_ACCOUNT`입니다. `approval`이 있을 때만 보냅니다. */
   request('connector.check').extend({ connectorId: connectorIdSchema }),
   request('connector.disconnect').extend({ connectorId: connectorIdSchema }),
@@ -248,6 +265,8 @@ export const connectorSummarySchema = z.object({
       account: z.string().optional(),
       /** PC의 화면이 잠겨 있어 브라우저가 보이지 않습니다. */
       locked: z.boolean().optional(),
+      /** `code`면 화면의 코드를 넣고, `redirect`면 앱으로 돌아온 답을 PC에 보냅니다. */
+      signIn: z.string().optional(),
     })
     .optional(),
   /** 마지막으로 연결하지 못한 이유입니다. */
@@ -265,6 +284,11 @@ export const connectorSummarySchema = z.object({
         ready: z.boolean(),
         /** 승인 화면을 열 수 있는 기기입니다. 없으면 PC에서만 엽니다. */
         openOn: z.array(z.string()).optional(),
+        /**
+         * 폰에서 직접 로그인하는 방법입니다(`code`, `redirect`). 7.2 이하의 폰은 끝낼 수 없으므로
+         * `openOn`에 넣지 않습니다. `redirect`는 App Links를 받는 안드로이드 앱만 할 수 있습니다.
+         */
+        phoneSignIn: z.string().optional(),
         /** 지금 연결한 방식입니다. */
         active: z.boolean(),
       }),
@@ -274,10 +298,24 @@ export const connectorSummarySchema = z.object({
 });
 export type ConnectorSummary = z.infer<typeof connectorSummarySchema>;
 
-/** `connector.link`의 결과입니다. 폰의 브라우저로 여므로 다른 앱을 실행하는 주소를 받지 않습니다. */
-export const connectorLinkSchema = z.object({
-  url: z.url({ protocol: /^https$/, hostname: /^claude\.ai$/ }),
-});
+const httpsUrlSchema = z.url({ protocol: /^https$/ });
+
+/**
+ * `connector.link`의 결과입니다. 폰의 브라우저로 여므로 다른 앱을 실행하는 주소를 받지 않습니다. 직접
+ * 로그인할 때만 claude.ai가 아닌 주소가 옵니다.
+ */
+export const connectorLinkSchema = z.union([
+  /** 화면에 보여 주고 사용자가 서비스에 넣을 코드입니다. */
+  z.object({ url: httpsUrlSchema, code: z.string().min(1).max(20) }),
+  /** 앱으로 돌아온 답이 이 로그인의 것인지 확인할 값입니다. */
+  z.object({ url: httpsUrlSchema, state: z.string().min(20).max(200) }),
+  z.object({ url: z.url({ protocol: /^https$/, hostname: /^claude\.ai$/ }) }),
+]);
+export interface ConnectorLink {
+  url: string;
+  code?: string;
+  state?: string;
+}
 
 /** `connector.test`의 결과입니다. */
 export const connectorTestResultSchema = z.object({ ok: z.boolean(), message: z.string() });

@@ -16,8 +16,10 @@ import { saveFile, shareFile } from './android-files.js';
 import { androidLock } from './android-lock.js';
 import { androidNotifications } from './android-notifications.js';
 import { androidUpdater } from './android-updater.js';
+import { listenForLogins } from './login-return.js';
 import { listenForShares } from './shared-content.js';
 import { stopLater } from './stop-later.js';
+import { System } from './system-plugin.js';
 
 const PAIRING_KEY = 'pairing';
 
@@ -55,6 +57,11 @@ export const androidPlatform: Platform = {
   notifications: androidNotifications,
   lock: androidLock,
   onShare: (listener) => stopLater(listenForShares(listener)),
+  login: {
+    // 삼성 인터넷은 돌아오는 주소를 앱에 넘기지 않고 직접 엽니다. Chrome이 없으면 기본 브라우저로 엽니다.
+    open: (url) => void System.openInChrome({ url }).catch(() => androidPlatform.openLink(url)),
+    onReturn: (listener) => stopLater(listenForLogins(listener)),
+  },
   dictation: androidDictation,
   updater: androidUpdater,
   // 앱을 새로 설치할 때만 버전이 바뀝니다.

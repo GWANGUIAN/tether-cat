@@ -3,6 +3,7 @@ export * from './components/agent/connector-browser.js';
 export * from './components/agent/connector-detail.js';
 export * from './components/agent/diff-view.js';
 export * from './components/agent/fact-list.js';
+export * from './components/agent/login-code.js';
 export * from './components/agent/plan-list.js';
 export * from './components/agent/question-card.js';
 export * from './components/agent/result-cards.js';

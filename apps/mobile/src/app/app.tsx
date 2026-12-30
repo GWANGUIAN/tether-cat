@@ -1,6 +1,7 @@
 import { useToast } from '@tethercat/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LockCover, LockScreen } from '../features/app-lock/index.js';
+import { PhoneLoginsContext } from '../features/connectors/index.js';
 import { NotificationsContext } from '../features/notifications/index.js';
 import { PairingScreen } from '../features/pairing/index.js';
 import {
@@ -31,7 +32,9 @@ export function App({ session }: { session: Session }) {
   }
   return (
     <NotificationsContext value={session.notifications}>
-      <Paired session={session} {...state} />
+      <PhoneLoginsContext value={session.logins}>
+        <Paired session={session} {...state} />
+      </PhoneLoginsContext>
     </NotificationsContext>
   );
 }
@@ -69,6 +72,14 @@ function Paired({ session, pcs, current }: PairedProps) {
     session.revokedName.set(undefined);
     toast({ title: `‘${revokedName}’에서 이 폰의 연결을 해제해 저장된 대화를 지웠습니다.` });
   }, [revokedName, session, toast]);
+
+  const { problem } = session.logins;
+  const loginProblem = useSyncExternalStore(problem.subscribe, problem.get);
+  useEffect(() => {
+    if (loginProblem === undefined || problem.get() === undefined) return;
+    problem.set(undefined);
+    warn(loginProblem);
+  }, [loginProblem, problem, warn]);
 
   const arrival = useSyncExternalStore(session.arrival.subscribe, session.arrival.get);
   const shared = arrival?.kind === 'share' && !arrival.target ? arrival.shared : undefined;

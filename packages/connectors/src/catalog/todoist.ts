@@ -9,6 +9,7 @@ export const todoist: CatalogEntry = {
   category: '할 일',
   description: '할 일을 찾고 더하고 끝냅니다.',
   methods: directOrClaude('https://ai.todoist.net/mcp', {
+    returnsToApp: true,
     directory: 'todoist',
     scopes: ['data:read_write'],
   }),

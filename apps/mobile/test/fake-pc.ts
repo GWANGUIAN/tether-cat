@@ -44,6 +44,9 @@ interface FakeRoom {
 const PAGE = 50;
 const CHUNK = 192 * 1024;
 
+export const LOGIN_LINK = 'https://login.example.com/authorize';
+export const LOGIN_STATE = 'state-from-pc-0123456789';
+export const LOGIN_CODE = 'ABCD-1234';
 export const CONNECTOR_LINK = 'https://claude.ai/customize/connectors?needed=docs';
 
 /** 화면을 시험하는 PC입니다. 암호화와 전송은 `packages/link`에서 시험합니다. */
@@ -481,15 +484,31 @@ export class FakePc {
         const { connectorId, method, openOn } = request;
         const methods = this.connectors.find(({ id }) => id === connectorId)?.methods;
         // 이전 버전의 PC는 승인 화면을 알리지 않습니다.
-        const isLatest = methods?.find(({ id }) => id === method)?.openOn !== undefined;
+        const { openOn: devices, phoneSignIn } = methods?.find(({ id }) => id === method) ?? {};
+        const signIn = openOn === 'phone' || phoneSignIn === 'code' ? phoneSignIn : undefined;
         this.changeConnector(connectorId, {
           connecting: true,
-          approval: isLatest && openOn ? { openOn, account: 'so***@example.com' } : undefined,
+          approval:
+            devices && openOn
+              ? { openOn, ...(signIn ? { signIn } : { account: 'so***@example.com' }) }
+              : undefined,
         });
         return null;
       }
-      case 'connector.link':
+      case 'connector.link': {
+        const connector = this.connectors.find(({ id }) => id === request.connectorId);
+        const signIn = connector?.approval?.signIn;
+        if (signIn === 'code') return { url: LOGIN_LINK, code: LOGIN_CODE };
+        if (signIn === 'redirect') return { url: LOGIN_LINK, state: LOGIN_STATE };
         return { url: CONNECTOR_LINK };
+      }
+      case 'connector.finish':
+        this.changeConnector(request.connectorId, {
+          status: 'connected',
+          connecting: false,
+          approval: undefined,
+        });
+        return null;
       case 'connector.check':
         if (this.isApproved) {
           this.changeConnector(request.connectorId, {

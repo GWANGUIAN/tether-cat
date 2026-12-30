@@ -24,6 +24,7 @@ const methods: Record<IpcMethod, true> = {
   connectConnector: true,
   checkConnector: true,
   reopenConnectorBrowser: true,
+  readConnectorCode: true,
   disconnectConnector: true,
   testConnector: true,
   addRemoteConnector: true,

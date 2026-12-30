@@ -9,6 +9,7 @@ export const linear: CatalogEntry = {
   category: '업무',
   description: '이슈와 프로젝트를 찾고 만들고 고칩니다.',
   methods: directOrClaude('https://mcp.linear.app/mcp', {
+    returnsToApp: true,
     directory: 'linear',
     scopes: ['read', 'write'],
   }),

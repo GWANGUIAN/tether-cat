@@ -22,6 +22,7 @@ export const atlassian: CatalogEntry = {
   category: '업무',
   description: 'Jira의 이슈와 Confluence의 문서를 찾고 고칩니다.',
   methods: directOrClaude('https://mcp.atlassian.com/v2/mcp', {
+    returnsToApp: true,
     directory: 'atlassian',
     scopes: [
       'offline_access',

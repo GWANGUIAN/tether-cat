@@ -1,6 +1,8 @@
 import type {
   ApprovalDevice,
   ApprovalPreview,
+  ConnectorLink,
+  ConnectorLoginAnswer,
   ConnectorSummary,
   ConnectorTestResult,
 } from '@tethercat/protocol';
@@ -12,8 +14,10 @@ export interface ConnectorPort {
   list(): ConnectorSummary[];
   /** 연결을 시작하면 끝납니다. 로그인을 포함한 결과는 `list`의 상태로 알 수 있습니다. */
   connect(connectorId: string, method?: string, openOn?: ApprovalDevice): Promise<void>;
-  /** 폰에서 열 승인 화면의 주소입니다. 기록하지 않습니다. */
-  approvalLink(connectorId: string): string;
+  /** 폰에서 열 승인 화면의 주소와 코드입니다. 기록하지 않습니다. */
+  approvalLink(connectorId: string): ConnectorLink;
+  /** 폰의 앱이 받은 로그인 답입니다. 기다리는 로그인의 답이 아니면 던집니다. */
+  finishLogin(connectorId: string, answer: ConnectorLoginAnswer): void;
   /** 승인했는지 바로 확인합니다. 찾지 못하면 이유를 던집니다. */
   check(connectorId: string): Promise<void>;
   /** 보관한 토큰도 지웁니다. */

@@ -7,7 +7,7 @@
 - ID는 UUID, 시간은 Unix 밀리초, 금액처럼 표시만 하는 값은 문자열을 씁니다.
 - 연결할 때 **핸드셰이크 안에서** `protocolVersion`을 교환합니다. 주 버전이 다르면 다른 메시지를 읽기 전에 멈추고 업데이트 안내를 띄웁니다.
 - 모르는 필드는 무시하고, 모르는 이벤트와 카드는 `fallbackText`로 표시합니다. 받을 때는 `received*` 스키마를, 만들 때는 엄격한 스키마를 씁니다.
-- 새 이벤트나 카드 종류를 더할 때는 부 버전을, 요청이나 `snapshot`의 선택 값(enum)을 더할 때는 주 버전을 올립니다. 뒤의 경우 이전 버전이 메시지 전체를 읽지 못합니다. 상대가 새 요청을 아는지 `snapshot`의 새 필드로 확인하고 보내면 부 버전만 올려도 됩니다(`pc.rename`, 7.2).
+- 새 이벤트나 카드 종류를 더할 때는 부 버전을, 요청이나 `snapshot`의 선택 값(enum)을 더할 때는 주 버전을 올립니다. 뒤의 경우 이전 버전이 메시지 전체를 읽지 못합니다. 상대가 새 요청을 아는지 `snapshot`의 새 필드로 확인하고 보내면 부 버전만 올려도 됩니다(`pc.rename`, 7.2. `connector.finish`, 7.3).
 - 상태를 바꾸는 요청에는 `id`를 넣습니다. 같은 `id`를 다시 받으면 실행하지 않고 이전 결과를 돌려줍니다.
 
 ## 1. 바깥 봉투
@@ -104,8 +104,9 @@ type Frame = {
 | `schedule.run` | `scheduleId`. 지금 한 번 실행. 다음 실행 시각은 그대로. 이전 실행이 끝나지 않았으면 `INVALID_INPUT` |
 | `schedule.history` | `scheduleId`, `limit`. 최근 실행부터 `{ runs }`로 답함 |
 | `pc.rename` | `name`. 앞뒤 공백을 빼고 30자까지. 비우면 컴퓨터 이름으로 돌아감. 줄바꿈과 제어 문자는 `INVALID_INPUT`. `snapshot`에 `pc.computerName`이 있을 때만 보냄(7.2) |
-| `connector.connect` | `connectorId`, `method?`, `openOn?: 'pc' \| 'phone'`. 연결을 시작하면 답하고 결과는 `snapshot`으로 옴. `phone`은 그 방식의 `openOn`에 있을 때만 보냄. 없으면 PC의 브라우저를 엶 |
-| `connector.link` | `connectorId`. 폰에서 열 승인 화면을 `{ url }`로 답함. `https://claude.ai`만 받음. PC에서 열었거나 끝났으면 `REQUEST_EXPIRED` |
+| `connector.connect` | `connectorId`, `method?`, `openOn?: 'pc' \| 'phone'`. 연결을 시작하면 답하고 결과는 `snapshot`으로 옴. `phone`은 그 방식의 `openOn`에 있거나 `phoneSignIn`이 있을 때만 보냄. `phoneSignIn`은 `code`(코드를 넣음)나 `redirect`(앱으로 돌아옴. 안드로이드만)이며 7.3에서 더함. 없으면 PC의 브라우저를 엶 |
+| `connector.link` | `connectorId`. 폰에서 열 승인 화면을 답함. claude.ai는 `{ url }`이고 `https://claude.ai`만 받음. 직접 로그인은 `{ url, code }`나 `{ url, state }`이고 `https`만 받음. PC에서 열었거나 끝났으면 `REQUEST_EXPIRED` |
+| `connector.finish` | `connectorId`, `answer: { state, code?, iss?, error? }`. 폰이 시작한 로그인의 답을 PC에 넘김. 시작하지 않았거나 이미 받은 답이면 `REQUEST_EXPIRED`(7.3) |
 | `connector.check` | `connectorId`. 승인이 끝났는지 바로 확인함. PC의 계정에서 찾지 못하면 `CONNECTOR_NOT_FOUND_IN_ACCOUNT` |
 | `connector.disconnect` | `connectorId`. 보관한 토큰도 지움 |
 | `connector.test` | `connectorId`. 결과는 `ok`, `message` |

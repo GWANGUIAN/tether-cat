@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { pairByQr } from '@tethercat/client';
+import { USER_CODE } from '@tethercat/connectors/testing';
 import { createMemoryLocalStore } from '@tethercat/client/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from 'vitest';
 import {
@@ -97,7 +98,7 @@ it('폰에서 claude.ai 승인을 열고 돌아오면 연결되며, 승인 주�
   await client.connectConnector('docs', 'claude-ai', 'phone');
   await until(() => docs()?.approval !== undefined);
   expect(docs()?.approval).toEqual({ openOn: 'phone', account: 'so***@example.com' });
-  expect(await client.readConnectorLink('docs')).toBe(APPROVAL_LINK);
+  expect(await client.readConnectorLink('docs')).toEqual({ url: APPROVAL_LINK });
   await expect(client.checkConnector('docs')).rejects.toMatchObject({
     appError: { code: 'CONNECTOR_NOT_FOUND_IN_ACCOUNT' },
   });
@@ -118,6 +119,46 @@ it('폰에서 claude.ai 승인을 열고 돌아오면 연결되며, 승인 주�
   await expect(client.readConnectorLink('docs')).rejects.toMatchObject({
     appError: { code: 'REQUEST_EXPIRED' },
   });
+  await window.stop();
+  await client.stop();
+});
+
+it('폰에서 직접 로그인한 답과 코드는 토큰을 받는 데만 쓰고 어디에도 남기지 않습니다', async () => {
+  const store = createMemoryLocalStore();
+  const { client, synced } = await openPhone(await pairByQr(await pc.createQr(), '내 폰'), store);
+  await synced();
+  const window = await pc.openWindow();
+  const stateOf = (id: string) =>
+    client.getState().snapshot?.connectors.find((connector) => connector.id === id);
+  const everything = async () =>
+    JSON.stringify([
+      client.getState(),
+      window.getState(),
+      await store.readCache(),
+      pc.store.settings.get(),
+      [...installation.ledger.entries],
+    ]);
+
+  await client.connectConnector('notes', 'remote-mcp', 'phone');
+  await until(() => stateOf('notes')?.approval !== undefined);
+  // 가짜 서비스는 http라서 폰이 여는 주소로 받지 않습니다. PC에서 바로 읽습니다.
+  await expect(client.readConnectorLink('notes')).rejects.toBeInstanceOf(Error);
+  const { url, state = '' } = pc.connectors.approvalLink('notes');
+  const back = (await fetch(url, { redirect: 'manual' })).headers.get('location') ?? '';
+  const code = new URL(back).searchParams.get('code') ?? '';
+  await expect(
+    client.finishConnectorLogin('notes', { state: 'not-started', code }),
+  ).rejects.toMatchObject({ appError: { code: 'REQUEST_EXPIRED' } });
+  await client.finishConnectorLogin('notes', { state, code });
+  await until(() => stateOf('notes')?.status === 'connected');
+
+  await client.connectConnector('repos', 'remote-mcp', 'phone');
+  await until(() => stateOf('repos')?.approval !== undefined);
+  expect(pc.connectors.approvalLink('repos').code).toBe(USER_CODE);
+  const saved = await everything();
+  for (const secret of [state, code, USER_CODE]) expect(saved).not.toContain(secret);
+  pc.service.deviceAnswer = 'allow';
+  await until(() => stateOf('repos')?.status === 'connected');
   await window.stop();
   await client.stop();
 });

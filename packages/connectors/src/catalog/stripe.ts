@@ -8,7 +8,10 @@ export const stripe: CatalogEntry = {
   name: 'Stripe',
   category: '결제',
   description: '결제, 고객, 잔액을 조회합니다. 바꾸거나 송금하지 않습니다.',
-  methods: directOrClaude('https://mcp.stripe.com', { directory: 'stripe' }),
+  methods: directOrClaude('https://mcp.stripe.com', {
+    directory: 'stripe',
+    returnsToApp: true,
+  }),
   abilities: { read: ['결제, 고객, 구독, 잔액 조회', '분석과 문서 보기'], ask: [] },
   tools: {
     ...read('할 수 있는 조회를 찾는 중', 'stripe_api_search', 'stripe_api_details'),

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { connectChoices, waitingText } from './connect-choices.js';
 import { PhoneApproval } from './phone-approval.js';
+import { usePhoneLogins } from './phone-logins-context.js';
 import { tileState, unverifiedNote } from './tile-state.js';
 
 export interface ConnectorSheetProps {
@@ -31,7 +32,8 @@ export function ConnectorSheet({ client, connector, onClose }: ConnectorSheetPro
 
 function Detail({ client, connector }: { client: SyncClient; connector: ConnectorSummary }) {
   const { id, description, account, problem, status, approval, connecting = false } = connector;
-  const { permissions = [], help = [] } = connector;
+  const { permissions = [], help = [], methods = [] } = connector;
+  const { isSupported } = usePhoneLogins();
   const toast = useToast();
   const [result, setResult] = useState<ConnectorTestResult>();
   const [pending, setPending] = useState<string>();
@@ -52,6 +54,12 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
   const connect = (method: string, openOn: ApprovalDevice) =>
     void run(`${method} ${openOn}`, () => client.connectConnector(id, method, openOn));
 
+  const { signIn } = approval ?? {};
+  /** 폰에서 하던 방식 그대로 PC에서 이어 합니다. */
+  const approving = signIn
+    ? methods.find(({ phoneSignIn }) => phoneSignIn === signIn)?.id
+    : 'claude-ai';
+
   return (
     <ConnectorDetail
       id={id}
@@ -70,7 +78,8 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
             <PhoneApproval
               client={client}
               connectorId={id}
-              onUsePc={() => connect('claude-ai', 'pc')}
+              signIn={signIn}
+              onUsePc={() => approving !== undefined && connect(approving, 'pc')}
             />
           )}
           <Button block variant="secondary" loading={pending === 'disconnect'} onClick={disconnect}>
@@ -92,7 +101,7 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
           </Button>
         </>
       ) : (
-        connectChoices(connector).map(({ method, openOn, label }, index) => (
+        connectChoices(connector, isSupported).map(({ method, openOn, label }, index) => (
           <Button
             key={`${method} ${openOn}`}
             block

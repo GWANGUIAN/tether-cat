@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, errorMessage, unwrap, useAction } from '../../lib/desktop.js';
 import { ClientForm } from './client-form.js';
+import { ConnectorCode } from './connector-code.js';
 import { tileState, unverifiedNote } from './tile-state.js';
 
 export interface ConnectorDialogProps {
@@ -16,6 +17,10 @@ export interface ConnectorDialogProps {
 
 function waitingText({ approval }: ConnectorSummary): string {
   if (!approval) return '연결을 준비하고 있어요.';
+  if (approval.signIn === 'code') {
+    return '브라우저가 열리면 아래 코드를 넣고 허용해 주세요. 내가 시작한 연결의 코드만 넣어야 해요.';
+  }
+  if (approval.signIn === 'redirect') return '폰에서 로그인하고 있어요.';
   if (approval.account === undefined) return '브라우저가 열리면 로그인해 주세요.';
   return `브라우저에 claude.ai가 열리면 맨 위에 있는 서비스의 연결을 누르고 승인해 주세요. 이 앱에서 쓰는 Claude 계정(${approval.account})으로 로그인해야 해요.`;
 }
@@ -94,7 +99,8 @@ export function ConnectorDialog({
                 다시 확인
               </Button>
             )}
-            {approval && (
+            {approval?.signIn === 'code' && <ConnectorCode id={id} />}
+            {approval && approval.signIn !== 'redirect' && (
               <Button variant="secondary" loading={reopen.pending} onClick={reopen.run}>
                 브라우저 다시 열기
               </Button>

@@ -158,6 +158,9 @@ export function createIpcHandlers({
     reopenConnectorBrowser: handle(ipcContract.reopenConnectorBrowser, ({ id }) =>
       connectors.reopenBrowser(id),
     ),
+    readConnectorCode: handle(ipcContract.readConnectorCode, async ({ id }) => ({
+      code: connectors.userCode(id),
+    })),
     disconnectConnector: handle(ipcContract.disconnectConnector, async ({ id }) => {
       await connectors.disconnect(id);
     }),
