@@ -9,6 +9,7 @@ export * from './components/agent/result-cards.js';
 export * from './components/agent/run-card.js';
 export * from './components/agent/run-timeline.js';
 export * from './components/agent/secret-input-card.js';
+export * from './components/agent/connector-icon.js';
 export {
   ConnectorTile,
   type ConnectorTileProps,

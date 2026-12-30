@@ -6,7 +6,7 @@
 
 ## 목록에 넣은 것
 
-연결 방식의 "직접"은 PC의 브라우저에서 바로 로그인하는 방식이고, "claude.ai"는 [claude.ai의 커넥터](https://claude.ai/settings/connectors)에 연결해 둔 것을 쓰는 방식입니다. 앞에 적은 방식을 권합니다.
+연결 방식의 "직접"은 PC의 브라우저에서 바로 로그인하는 방식이고, "claude.ai"는 claude.ai의 커넥터를 쓰는 방식입니다. 연결하지 않았으면 그 서비스의 승인 화면을 엽니다([ADR 0025](../../adr/0025-connector-approval.md)). PC는 앞에 적은 방식을, 폰은 폰에서 끝낼 수 있는 claude.ai를 먼저 권합니다.
 
 | 서비스 | 공식 제공 | 주소 | 연결 방식 | 개인 계정 | 비용과 제한 | 문서 |
 |---|---|---|---|---|---|---|
@@ -20,15 +20,42 @@
 | Airtable | 원격 MCP | `https://mcp.airtable.com/mcp` | 직접, claude.ai | 가능 | 무료를 포함한 모든 요금제 | [문서](https://airtable.com/developers/agents/mcp/tools) |
 | GitHub | 원격 MCP | `https://api.githubcopilot.com/mcp/` | 직접(**앱 등록 필요**) | 가능 | Copilot 도구는 유료 사용량을 써서 끔. 알림과 Actions는 헤더로 켬 | [문서](https://github.com/github/github-mcp-server) |
 | Sentry | 원격 MCP | `https://mcp.sentry.dev/mcp` | 직접, claude.ai | 가능 | Seer 분석은 유료 사용량을 쓸 수 있어 끔 | [문서](https://docs.sentry.io/product/mcp-servers/) |
-| Vercel | 원격 MCP | `https://mcp.vercel.com` | claude.ai | 가능 | 모든 요금제. Vercel이 검토한 클라이언트만 직접 연결 가능 | [문서](https://vercel.com/docs/agent-resources/vercel-mcp/tools) |
+| Vercel | 원격 MCP | `https://mcp.vercel.com` | 직접, claude.ai | 가능 | 모든 요금제. `offline_access`를 요청해야 갱신 토큰을 줌 | [문서](https://vercel.com/docs/agent-resources/vercel-mcp/tools) |
 | Cloudflare | 원격 MCP | `https://mcp.cloudflare.com/mcp` | 직접 | 가능 | API 사용은 무료, 만든 자원의 요금은 별도 | [문서](https://github.com/cloudflare/mcp) |
 | Supabase | 원격 MCP | `https://mcp.supabase.com/mcp` | 직접, claude.ai | 가능 | 프로젝트와 브랜치를 만들면 요금이 생길 수 있어 끔 | [문서](https://supabase.com/docs/guides/ai-tools/mcp) |
 | Figma | 원격 MCP | `https://mcp.figma.com/mcp` | claude.ai | 가능 | Figma 목록에 있는 클라이언트만 직접 연결 가능. Weave는 크레딧을 써서 끔. 이미지 만들기는 AI 크레딧을 쓴다고 알리고 승인받음 | [문서](https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/) |
-| Canva | 원격 MCP | `https://mcp.canva.com/mcp` | claude.ai | 가능 | 자동 채우기, 크기 변경, 브랜드 기능은 Pro 이상 | [문서](https://www.canva.dev/docs/apps/mcp/tools/) |
+| Canva | 원격 MCP | `https://mcp.canva.com/mcp` | 직접, claude.ai | 가능 | 자동 채우기, 크기 변경, 브랜드 기능은 Pro 이상 | [문서](https://www.canva.dev/docs/apps/mcp/tools/) |
 | Stripe (조회만) | 원격 MCP | `https://mcp.stripe.com` | 직접, claude.ai | 가능 | 14일마다 다시 로그인 | [문서](https://docs.stripe.com/mcp) |
 | 카카오톡 나에게 보내기 | 원격 MCP(PlayMCP) | `https://playmcp.kakao.com/mcp` | 직접, claude.ai | 가능 | PlayMCP 도구함에 "카카오톡 나챗방"을 먼저 담아야 함 | [문서](https://playmcp.kakao.com/llms.txt) |
 
-직접 방식은 모두 OAuth 2.1과 PKCE(S256)를 씁니다. Slack, Asana, Vercel, Figma, Canva는 앱이 스스로 등록할 수 없어 claude.ai 커넥터로만 연결합니다.
+직접 방식은 모두 OAuth 2.1과 PKCE(S256)를 씁니다. Slack, Asana, Figma는 앱이 스스로 등록할 수 없어 claude.ai 커넥터로만 연결합니다.
+
+## 공식 아이콘
+
+각 서비스가 배포한 원본을 `packages/ui/assets/connectors/`에 넣었습니다. **받은 날짜는 모두 2026-12-30**입니다. 사용자가 사용 허락을 받았다고 확인했습니다(2026-12-29). 테더캣은 아래 서비스와 제휴하거나 보증을 받은 앱이 아니며, 상표는 각 회사의 것입니다.
+
+- 연동을 나타낼 때만 쓰고 이름을 함께 적습니다. 모양, 비율, 색을 바꾸지 않습니다. 어두운 화면에서도 밝은 바탕에 둡니다.
+- 바탕이 없는 아이콘은 둘레에 여백을 둡니다. 화면에 맞춰 모서리만 둥글게 잘라 보여 줍니다.
+
+| 서비스 | 받은 곳 | 사용 조건 |
+|---|---|---|
+| Gmail, Google Calendar, Google Drive | [Google Workspace](https://workspace.google.com/products/gmail/)의 제품 아이콘 | 공개된 조건을 찾지 못함. 받은 허락에 따름 |
+| Notion | [notion.com](https://www.notion.com/)의 앱 아이콘 | 공개된 조건을 확인하지 못함. 받은 허락에 따름 |
+| Slack | App Store의 공식 앱 아이콘 | [미디어 키트](https://slack.com/media-kit) |
+| 카카오톡 | App Store의 공식 앱 아이콘 | [상표 정책](https://www.kakao.com/policy/brand/trademark?lang=ko). 받은 허락에 따름 |
+| Linear | [브랜드 파일](https://linear.app/brand)의 `linear-icon.svg` | 같은 페이지 |
+| Jira·Confluence | [Atlassian 로고](https://atlassian.design/foundations/logos)의 회사 마크 | 같은 페이지 |
+| Asana | asana.com의 사이트 아이콘. 파일 형식만 PNG로 바꿈 | [브랜드 규칙](https://asana.com/brand)은 심볼만 쓰는 것을 금지함. 받은 허락에 따름 |
+| Todoist | [브랜드 파일](https://www.todoist.com/press)의 `Icon/Color.svg` | 같은 페이지 |
+| Airtable | airtable.com의 사이트 아이콘 | [보도 자료](https://airtable.com/press) |
+| GitHub | [로고 파일](https://brand.github.com/foundations/logo)의 여백 있는 Invertocat | 연동 표시에 쓸 수 있음. 변형 금지 |
+| Vercel | [브랜드 파일](https://vercel.com/geist/brands)의 밝은 화면용 아이콘 | 허락 필요. 받은 허락에 따름 |
+| Cloudflare | cloudflare.com의 사이트 아이콘 | [프레스 키트](https://www.cloudflare.com/press-kit/) |
+| Supabase | [브랜드 파일](https://supabase.com/brand-assets)의 초록 아이콘 | 연동 표시에 쓸 수 있음. 변형 금지 |
+| Sentry | [로고 도구](https://sentry.io/branding/)의 어두운 글리프 | 같은 페이지 |
+| Figma | [브랜드 파일](https://www.figma.com/using-the-figma-brand/)의 색 있는 아이콘 | 연동 표시에 쓸 수 있음. 변형 금지 |
+| Canva | canva.dev의 사이트 아이콘 | 공개된 조건을 확인하지 못함. 받은 허락에 따름 |
+| Stripe | stripe.com의 사이트 아이콘 | [상표 사용](https://stripe.com/marks/legal). 연동 표시에 쓸 수 있음 |
 
 ## 꺼 둔 도구
 
@@ -64,4 +91,5 @@
 | Google Calendar, Google Drive | 확인함 | 확인함 | 확인 전 | claude.ai |
 | Notion, Slack, Supabase, Figma, Canva | 확인함 | 확인함 | 확인함(거절하면 실행되지 않는 것도 확인) | claude.ai |
 | Vercel | 확인함 | 확인함 | 변경 도구를 모두 꺼서 해당 없음 | claude.ai |
-| 나머지 10개 | 확인 전 | 확인 전 | 확인 전 | - |
+| Todoist | 확인함 | 확인함 | 확인 전 | claude.ai(폰에서 승인) |
+| 나머지 9개 | 확인 전 | 확인 전 | 확인 전 | - |

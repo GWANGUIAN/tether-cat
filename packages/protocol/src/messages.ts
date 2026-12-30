@@ -20,6 +20,10 @@ export const MAX_NOTE_LENGTH = 2_000;
 /** 한 번에 찾을 수 있는 말의 길이입니다. */
 export const MAX_QUERY_LENGTH = 100;
 
+/** 승인 화면을 여는 기기입니다. */
+export const approvalDeviceSchema = z.enum(['pc', 'phone']);
+export type ApprovalDevice = z.infer<typeof approvalDeviceSchema>;
+
 const request = <T extends string>(type: T) => z.object({ id: uuidSchema, type: z.literal(type) });
 
 /** 폰이 PC에 보내는 요청입니다. 같은 `id`를 다시 받으면 실행하지 않고 이전 결과를 돌려줍니다. */
@@ -115,7 +119,16 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     connectorId: connectorIdSchema,
     /** 없으면 PC가 권하는 방식입니다. */
     method: z.string().min(1).optional(),
+    /** 없으면 PC입니다. 폰은 그 방식의 `openOn`에 있을 때만 `phone`을 보냅니다. */
+    openOn: approvalDeviceSchema.optional(),
   }),
+  /**
+   * 폰에서 열 승인 화면의 주소를 받습니다. 결과는 `connectorLinkSchema`입니다. 주소를 남기지 않도록 PC는 중복
+   * 실행 기록에 넣지 않고 폰은 저장하지 않습니다. `approval.openOn`이 `phone`일 때만 보냅니다.
+   */
+  request('connector.link').extend({ connectorId: connectorIdSchema }),
+  /** 승인했는지 바로 확인합니다. 찾지 못하면 `CONNECTOR_NOT_FOUND_IN_ACCOUNT`입니다. `approval`이 있을 때만 보냅니다. */
+  request('connector.check').extend({ connectorId: connectorIdSchema }),
   request('connector.disconnect').extend({ connectorId: connectorIdSchema }),
   request('connector.test').extend({ connectorId: connectorIdSchema }),
   request('browser.watch').extend({ roomId: uuidSchema, enabled: z.boolean() }),
@@ -217,8 +230,18 @@ export const connectorSummarySchema = z.object({
   unverified: z.boolean().optional(),
   /** 연결한 계정입니다. 알 수 없으면 없습니다. */
   account: z.string().optional(),
-  /** PC의 브라우저에서 로그인을 기다리고 있습니다. */
+  /** 로그인이나 승인을 기다리고 있습니다. */
   connecting: z.boolean().optional(),
+  /** 승인 화면이 준비됐습니다. 주소는 넣지 않습니다. */
+  approval: z
+    .object({
+      openOn: approvalDeviceSchema,
+      /** claude.ai에서 승인할 때 써야 하는 계정입니다. 일부를 가립니다. */
+      account: z.string().optional(),
+      /** PC의 화면이 잠겨 있어 브라우저가 보이지 않습니다. */
+      locked: z.boolean().optional(),
+    })
+    .optional(),
   /** 마지막으로 연결하지 못한 이유입니다. */
   problem: z.string().optional(),
   /** 무엇을 할 수 있고 언제 승인을 받는지입니다. */
@@ -232,6 +255,8 @@ export const connectorSummarySchema = z.object({
         description: z.string(),
         /** `false`면 PC에서 먼저 설정해야 합니다. */
         ready: z.boolean(),
+        /** 승인 화면을 열 수 있는 기기입니다. 없으면 PC에서만 엽니다. */
+        openOn: z.array(z.string()).optional(),
         /** 지금 연결한 방식입니다. */
         active: z.boolean(),
       }),
@@ -240,6 +265,11 @@ export const connectorSummarySchema = z.object({
   help: z.array(z.string()).optional(),
 });
 export type ConnectorSummary = z.infer<typeof connectorSummarySchema>;
+
+/** `connector.link`의 결과입니다. 폰의 브라우저로 여므로 다른 앱을 실행하는 주소를 받지 않습니다. */
+export const connectorLinkSchema = z.object({
+  url: z.url({ protocol: /^https$/, hostname: /^claude\.ai$/ }),
+});
 
 /** `connector.test`의 결과입니다. */
 export const connectorTestResultSchema = z.object({ ok: z.boolean(), message: z.string() });

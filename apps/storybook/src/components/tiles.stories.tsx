@@ -24,6 +24,7 @@ export const Tiles: Story = {
       <Specimen name="ConnectorTile" className={column}>
         <List variant="card">
           <ConnectorTile
+            id="google-gmail"
             name="Gmail"
             description="메일을 찾고 보냅니다"
             status="connected"
@@ -31,6 +32,7 @@ export const Tiles: Story = {
             onSelect={fn()}
           />
           <ConnectorTile
+            id="google-calendar"
             name="캘린더"
             description="일정을 확인하고 추가합니다"
             status="attention"
@@ -38,6 +40,7 @@ export const Tiles: Story = {
             action={<ReconnectButton />}
           />
           <ConnectorTile
+            id="notion"
             name="노션"
             status="disconnected"
             statusLabel="연결 안 됨"

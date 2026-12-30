@@ -1,4 +1,9 @@
-import type { ApprovalPreview, ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
+import type {
+  ApprovalDevice,
+  ApprovalPreview,
+  ConnectorSummary,
+  ConnectorTestResult,
+} from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
 import type { ToolAction } from '../approvals/decide-approval.js';
 
@@ -6,7 +11,11 @@ import type { ToolAction } from '../approvals/decide-approval.js';
 export interface ConnectorPort {
   list(): ConnectorSummary[];
   /** 연결을 시작하면 끝납니다. 로그인을 포함한 결과는 `list`의 상태로 알 수 있습니다. */
-  connect(connectorId: string, method?: string): Promise<void>;
+  connect(connectorId: string, method?: string, openOn?: ApprovalDevice): Promise<void>;
+  /** 폰에서 열 승인 화면의 주소입니다. 기록하지 않습니다. */
+  approvalLink(connectorId: string): string;
+  /** 승인했는지 바로 확인합니다. 찾지 못하면 이유를 던집니다. */
+  check(connectorId: string): Promise<void>;
   /** 보관한 토큰도 지웁니다. */
   disconnect(connectorId: string): Promise<void>;
   test(connectorId: string): Promise<ConnectorTestResult>;
@@ -49,7 +58,20 @@ export interface ClaudeConnector {
   status: 'connected' | 'auth_required' | 'error';
 }
 
-/** 사용자가 claude.ai에 연결해 둔 커넥터를 찾습니다. */
+export interface ClaudeApprovalTarget {
+  /** 영문으로 적은 짧은 이름입니다. */
+  name: string;
+  url: string;
+  /** claude.ai의 공식 목록에 있는 이름입니다. */
+  directory?: string;
+  /** 계정에 이미 추가한 커넥터의 이름입니다. 로그인만 다시 합니다. */
+  added?: string;
+}
+
+/** PC에 로그인한 Claude 계정의 커넥터를 찾고 연결합니다. */
 export interface ClaudeConnectorDirectory {
   list(): Promise<ClaudeConnector[]>;
+  account(): Promise<{ signedIn: boolean; email?: string }>;
+  /** 서비스를 승인하는 claude.ai 화면의 주소입니다. 이미 연결돼 있으면 없습니다. */
+  approvalLink(target: ClaudeApprovalTarget): Promise<string | undefined>;
 }

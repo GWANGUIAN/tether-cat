@@ -2,7 +2,13 @@ import { rmSync } from 'node:fs';
 import { pairByQr } from '@tethercat/client';
 import { createMemoryLocalStore } from '@tethercat/client/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from 'vitest';
-import { installPc, type PcInstallation, startPc, type TestPc } from './support/pc.js';
+import {
+  APPROVAL_LINK,
+  installPc,
+  type PcInstallation,
+  startPc,
+  type TestPc,
+} from './support/pc.js';
 import { openPhone, texts, until } from './support/phone.js';
 
 let installation: PcInstallation;
@@ -78,6 +84,41 @@ it('폰에서 연결하고 켠 연동만 쓰며, 발송은 폰에서 승인해�
   await until(() => notes()?.status === 'disconnected');
   expect(pc.secrets.values.size).toBe(0);
   expect(pc.service.revoked).toHaveLength(1);
+  await client.stop();
+});
+
+it('폰에서 claude.ai 승인을 열고 돌아오면 연결되며, 승인 주소는 요청한 폰만 받습니다', async () => {
+  const store = createMemoryLocalStore();
+  const { client, synced } = await openPhone(await pairByQr(await pc.createQr(), '내 폰'), store);
+  await synced();
+  const window = await pc.openWindow();
+  const docs = () => client.getState().snapshot?.connectors.find(({ id }) => id === 'docs');
+
+  await client.connectConnector('docs', 'claude-ai', 'phone');
+  await until(() => docs()?.approval !== undefined);
+  expect(docs()?.approval).toEqual({ openOn: 'phone', account: 'so***@example.com' });
+  expect(await client.readConnectorLink('docs')).toBe(APPROVAL_LINK);
+  await expect(client.checkConnector('docs')).rejects.toMatchObject({
+    appError: { code: 'CONNECTOR_NOT_FOUND_IN_ACCOUNT' },
+  });
+  const everything = JSON.stringify([
+    client.getState(),
+    window.getState(),
+    await store.readCache(),
+    pc.store.settings.get(),
+    [...installation.ledger.entries],
+  ]);
+  expect(everything).not.toContain('claude.ai/customize');
+  expect(everything).not.toContain('someone@');
+
+  pc.claudeAccount.isApproved = true;
+  await client.checkConnector('docs');
+  await until(() => docs()?.status === 'connected');
+  expect(docs()?.approval).toBeUndefined();
+  await expect(client.readConnectorLink('docs')).rejects.toMatchObject({
+    appError: { code: 'REQUEST_EXPIRED' },
+  });
+  await window.stop();
   await client.stop();
 });
 

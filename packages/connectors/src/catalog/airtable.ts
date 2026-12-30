@@ -9,6 +9,7 @@ export const airtable: CatalogEntry = {
   category: '문서',
   description: '베이스의 표와 기록을 찾고 고칩니다.',
   methods: directOrClaude('https://mcp.airtable.com/mcp', {
+    directory: 'airtable',
     scopes: [
       'data.records:read',
       'data.records:write',

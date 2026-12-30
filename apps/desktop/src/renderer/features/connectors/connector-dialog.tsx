@@ -1,8 +1,8 @@
 import type { ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
 import { Button, ConnectorDetail, DialogContent } from '@tethercat/ui';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
-import { desktop, unwrap, useAction } from '../../lib/desktop.js';
+import { desktop, errorMessage, unwrap, useAction } from '../../lib/desktop.js';
 import { ClientForm } from './client-form.js';
 import { tileState, unverifiedNote } from './tile-state.js';
 
@@ -14,6 +14,12 @@ export interface ConnectorDialogProps {
   onClose: () => void;
 }
 
+function waitingText({ approval }: ConnectorSummary): string {
+  if (!approval) return '연결을 준비하고 있어요.';
+  if (approval.account === undefined) return '브라우저가 열리면 로그인해 주세요.';
+  return `브라우저에 claude.ai가 열리면 맨 위에 있는 서비스의 연결을 누르고 승인해 주세요. 이 앱에서 쓰는 Claude 계정(${approval.account})으로 로그인해야 해요.`;
+}
+
 /** 연동 하나를 연결, 시험, 해제합니다. */
 export function ConnectorDialog({
   connector,
@@ -22,7 +28,7 @@ export function ConnectorDialog({
   onClose,
 }: ConnectorDialogProps) {
   const { id, name, description, account, problem, permissions = [], help = [] } = connector;
-  const { methods = [], connecting = false, status } = connector;
+  const { methods = [], connecting = false, status, approval } = connector;
   const [result, setResult] = useState<ConnectorTestResult>();
   const [isRegistering, setIsRegistering] = useState(false);
   const connect = useAction(async (method?: string) => {
@@ -33,6 +39,26 @@ export function ConnectorDialog({
     setResult(undefined);
     setResult(await unwrap(desktop.testConnector({ id })));
   });
+  const reopen = useAction(async () => {
+    await unwrap(desktop.reopenConnectorBrowser({ id }));
+  });
+  /** claude.ai에서 승인할 때만 계정이 있습니다. 직접 로그인은 끝나면 스스로 알려 줍니다. */
+  const isClaude = approval?.account !== undefined;
+  const check = useAction(async () => {
+    setResult(undefined);
+    try {
+      await unwrap(desktop.checkConnector({ id }));
+    } catch (error) {
+      setResult({ ok: false, message: errorMessage(error) });
+    }
+  });
+  const onReturn = useEffectEvent(() => check.run());
+  useEffect(() => {
+    if (!isClaude) return;
+    // 브라우저에서 승인하고 돌아오면 기다리지 않고 확인합니다.
+    window.addEventListener('focus', onReturn);
+    return () => window.removeEventListener('focus', onReturn);
+  }, [isClaude]);
   const disconnect = useAction(async () => {
     setResult(undefined);
     await unwrap(desktop.disconnectConnector({ id }));
@@ -47,13 +73,14 @@ export function ConnectorDialog({
   return (
     <DialogContent title={name} closeLabel="닫기">
       <ConnectorDetail
+        id={id}
         {...tileState(connector)}
         note={connector.unverified ? unverifiedNote : undefined}
         description={description}
         account={account}
         problem={problem}
         result={result}
-        waiting={connecting ? '연결하고 있어요. 브라우저가 열리면 로그인해 주세요.' : undefined}
+        waiting={connecting ? waitingText(connector) : undefined}
         sections={[
           ...permissions,
           { title: '연결 방법', items: help },
@@ -61,9 +88,21 @@ export function ConnectorDialog({
         ]}
       >
         {connecting ? (
-          <Button variant="secondary" loading={disconnect.pending} onClick={disconnect.run}>
-            연결 취소
-          </Button>
+          <>
+            {isClaude && (
+              <Button loading={check.pending} onClick={() => check.run()}>
+                다시 확인
+              </Button>
+            )}
+            {approval && (
+              <Button variant="secondary" loading={reopen.pending} onClick={reopen.run}>
+                브라우저 다시 열기
+              </Button>
+            )}
+            <Button variant="ghost" loading={disconnect.pending} onClick={disconnect.run}>
+              연결 취소
+            </Button>
+          </>
         ) : isConnected ? (
           <>
             <Button variant="secondary" loading={test.pending} onClick={test.run}>

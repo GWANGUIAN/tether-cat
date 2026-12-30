@@ -1,5 +1,5 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
-import type { ClaudeRuntime } from '../claude-cli.js';
+import type { ClaudeRuntime } from '../run-claude.js';
 import { createClaudeEnv } from '../claude-env.js';
 
 /** 모든 실행에 쓰는 격리 설정입니다. */

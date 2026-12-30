@@ -8,7 +8,10 @@ export const todoist: CatalogEntry = {
   name: 'Todoist',
   category: '할 일',
   description: '할 일을 찾고 더하고 끝냅니다.',
-  methods: directOrClaude('https://ai.todoist.net/mcp', { scopes: ['data:read_write'] }),
+  methods: directOrClaude('https://ai.todoist.net/mcp', {
+    directory: 'todoist',
+    scopes: ['data:read_write'],
+  }),
   abilities: {
     read: ['할 일, 프로젝트, 댓글 찾기', '생산성 통계 보기'],
     ask: ['할 일 더하기, 고치기, 끝내기', '프로젝트와 라벨 바꾸기', '댓글 쓰기', '지우기'],
@@ -65,4 +68,5 @@ export const todoist: CatalogEntry = {
   bodyFields: ['tasks', 'comments'],
   help: directHelp('Todoist'),
   source: { url: 'https://github.com/todoist/todoist-mcp', checkedAt: '2026-12-29' },
+  verifiedAt: '2026-12-30',
 };

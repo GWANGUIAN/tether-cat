@@ -57,6 +57,7 @@ export function ConnectorBrowser({ items, labels, empty, onSelect }: ConnectorBr
         {found.map(({ id, name, status, statusLabel, description, note }) => (
           <ConnectorTile
             key={id}
+            id={id}
             name={name}
             status={status}
             statusLabel={statusLabel}

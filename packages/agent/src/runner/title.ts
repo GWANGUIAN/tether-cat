@@ -1,5 +1,5 @@
 import { getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
-import type { ClaudeRuntime } from '../claude-cli.js';
+import type { ClaudeRuntime } from '../run-claude.js';
 import { baseOptions } from './base-options.js';
 
 const TITLE_MODEL = 'haiku';

@@ -17,6 +17,8 @@ const nextSteps: Record<Exclude<ErrorCode, 'CLAUDE_LOGIN_REQUIRED'>, string> = {
   PERMISSION_DENIED: 'PC의 폴더 설정에서 권한을 확인해 주세요.',
   PATH_NOT_ALLOWED: 'PC의 폴더 설정에서 쓸 수 있는 폴더인지 확인해 주세요.',
   CONNECTOR_AUTH_REQUIRED: '연동에 다시 로그인한 뒤 시도해 주세요.',
+  CONNECTOR_NOT_FOUND_IN_ACCOUNT:
+    '브라우저에서 PC와 같은 Claude 계정으로 로그인했는지 확인해 주세요.',
   BROWSER_UNAVAILABLE: 'PC에 브라우저가 설치돼 있는지 확인해 주세요.',
   VERSION_MISMATCH: 'PC와 폰의 앱을 모두 최신 버전으로 바꿔 주세요.',
   SCHEDULE_SKIPPED: '설정의 예약에서 지금 실행하거나, 늦게라도 실행하게 바꿀 수 있어요.',

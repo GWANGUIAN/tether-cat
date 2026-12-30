@@ -35,6 +35,8 @@ import {
   undoResultSchema,
   type UsageLimit,
   usageSchema,
+  type ApprovalDevice,
+  connectorLinkSchema,
   connectorTestResultSchema,
   type ConnectorTestResult,
 } from '@tethercat/protocol';
@@ -311,13 +313,29 @@ export class SyncClient {
     return (await this.#online().request(request, usageSchema)).limits;
   }
 
-  /** PC의 브라우저에서 로그인을 시작합니다. 결과는 `snapshot`의 연동 상태로 알 수 있습니다. */
-  async connectConnector(connectorId: string, method?: string): Promise<void> {
+  /** 로그인을 시작합니다. 결과는 `snapshot`의 연동 상태로 알 수 있습니다. */
+  async connectConnector(
+    connectorId: string,
+    method?: string,
+    openOn?: ApprovalDevice,
+  ): Promise<void> {
     await this.#request({
       type: 'connector.connect',
       connectorId,
       ...(method !== undefined && { method }),
+      ...(openOn !== undefined && { openOn }),
     });
+  }
+
+  /** 이 기기에서 열 승인 화면의 주소입니다. 저장하거나 기록하지 않습니다. */
+  async readConnectorLink(connectorId: string): Promise<string> {
+    const request = { id: this.#createId(), type: 'connector.link', connectorId } as const;
+    return (await this.#online().request(request, connectorLinkSchema)).url;
+  }
+
+  /** 승인했는지 바로 확인합니다. 찾지 못하면 `CONNECTOR_NOT_FOUND_IN_ACCOUNT`를 던집니다. */
+  async checkConnector(connectorId: string): Promise<void> {
+    await this.#request({ type: 'connector.check', connectorId });
   }
 
   async disconnectConnector(connectorId: string): Promise<void> {

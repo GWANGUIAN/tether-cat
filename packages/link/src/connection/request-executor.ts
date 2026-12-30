@@ -4,7 +4,8 @@ import type { LinkLog } from '../log.js';
 import type { RequestLedger, RequestOutcome } from './request-ledger.js';
 
 /**
- * 여러 번 실행해도 결과가 같아 기록하지 않습니다. `my_info.read`의 결과는 값이 들어 있어 남기면 안 됩니다.
+ * 여러 번 실행해도 결과가 같아 기록하지 않습니다. `my_info.read`의 결과에는 값이, `connector.link`의
+ * 결과에는 승인 화면의 주소가 들어 있어 남기면 안 됩니다.
  * `file.write`는 이미 받은 조각이면 다시 쓰지 않습니다.
  */
 const repeatableTypes: ReadonlySet<PhoneRequest['type']> = new Set([
@@ -15,6 +16,8 @@ const repeatableTypes: ReadonlySet<PhoneRequest['type']> = new Set([
   'notification.update',
   'notification.open',
   'my_info.read',
+  'connector.link',
+  'connector.check',
   'file.write',
   'schedule.history',
 ]);

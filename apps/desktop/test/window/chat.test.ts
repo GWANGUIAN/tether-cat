@@ -196,9 +196,10 @@ it(
     await page.keyboard.press('Escape');
     await settings.waitFor({ state: 'detached' });
     expect(await messageInput(page).inputValue()).toBe('쓰는 중');
-    expect(await messageInput(page).evaluate((element) => element === document.activeElement)).toBe(
-      true,
-    );
+    // 초점은 창이 사라진 뒤에 돌아오므로 느린 PC에서는 조금 늦습니다.
+    await expect
+      .poll(() => messageInput(page).evaluate((element) => element === document.activeElement))
+      .toBe(true);
     expect(Math.abs((await topOf()) - top)).toBeLessThan(2);
 
     // 트레이와 알림은 해당 화면을 바로 엽니다.

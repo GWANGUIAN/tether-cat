@@ -8,7 +8,10 @@ export const linear: CatalogEntry = {
   name: 'Linear',
   category: '업무',
   description: '이슈와 프로젝트를 찾고 만들고 고칩니다.',
-  methods: directOrClaude('https://mcp.linear.app/mcp', { scopes: ['read', 'write'] }),
+  methods: directOrClaude('https://mcp.linear.app/mcp', {
+    directory: 'linear',
+    scopes: ['read', 'write'],
+  }),
   abilities: {
     read: ['이슈, 프로젝트, 문서 찾기와 읽기', '팀과 사용자 보기'],
     ask: ['이슈, 프로젝트, 문서 만들기와 고치기', '댓글 쓰기'],

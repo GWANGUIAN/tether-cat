@@ -103,12 +103,14 @@ type Frame = {
 | `schedule.set_enabled` | `scheduleId`, `enabled` |
 | `schedule.run` | `scheduleId`. 지금 한 번 실행. 다음 실행 시각은 그대로. 이전 실행이 끝나지 않았으면 `INVALID_INPUT` |
 | `schedule.history` | `scheduleId`, `limit`. 최근 실행부터 `{ runs }`로 답함 |
-| `connector.connect` | `connectorId`, `method?`. 연결을 시작하면 답함. 로그인은 PC의 브라우저에서 하고 결과는 `snapshot`으로 옴 |
+| `connector.connect` | `connectorId`, `method?`, `openOn?: 'pc' \| 'phone'`. 연결을 시작하면 답하고 결과는 `snapshot`으로 옴. `phone`은 그 방식의 `openOn`에 있을 때만 보냄. 없으면 PC의 브라우저를 엶 |
+| `connector.link` | `connectorId`. 폰에서 열 승인 화면을 `{ url }`로 답함. `https://claude.ai`만 받음. PC에서 열었거나 끝났으면 `REQUEST_EXPIRED` |
+| `connector.check` | `connectorId`. 승인이 끝났는지 바로 확인함. PC의 계정에서 찾지 못하면 `CONNECTOR_NOT_FOUND_IN_ACCOUNT` |
 | `connector.disconnect` | `connectorId`. 보관한 토큰도 지움 |
 | `connector.test` | `connectorId`. 결과는 `ok`, `message` |
 
 - 첨부 파일은 `message.send`보다 먼저 `file.write`로 보냅니다. 한 메시지에 10개, 파일마다 20MB까지입니다. PC는 다 받은 파일만 메시지에 연결합니다. 사진은 Claude에게 바로 보여 주고, 다른 파일은 작업 폴더의 `받은 파일/`에 저장합니다. 끊기면 `received`부터 이어 보내고, 메시지로 이어지지 않은 파일은 7일 뒤 지웁니다.
-- `sync.start`, `room.history`, `room.search`, `usage.read`, `file.read`, `file.write`, `my_info.read`, `schedule.history`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다. 기록에는 결과가 남으므로 값을 돌려주는 요청은 꼭 여기에 넣습니다.
+- `sync.start`, `room.history`, `room.search`, `usage.read`, `file.read`, `file.write`, `my_info.read`, `schedule.history`, `connector.link`, `connector.check`는 상태를 바꾸지 않아 중복 실행을 기록하지 않습니다. 기록에는 결과가 남으므로 값을 돌려주는 요청은 꼭 여기에 넣습니다.
 - PC는 요청을 실행하기 전에 `id`를 기록합니다(`RequestLedger`). 실행 중에 앱이 꺼진 요청은 다시 실행하지 않고 `RUN_FAILED`로 답합니다.
 
 - `timing`은 `once`(`date`), `daily`, `weekdays`, `weekly`(`days`, 0은 일요일), `monthly`(`day`)이고 모두 `time`(자정부터의 분)이 있습니다. 시각은 예약의 `timeZone`을 따릅니다. 매월 예약은 그날이 없는 달이면 마지막 날에 실행합니다.
@@ -121,7 +123,7 @@ type Frame = {
 | 종류 | 내용 |
 |---|---|
 | `response` | 요청 `id`와 성공 결과 또는 `AppError` |
-| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동(이름, 상태, 계정, 권한 설명, 연결 방식), 자주 쓰는 지시, 예약(다음 실행 시각, 마지막 실행, 저절로 멈췄는지), 대기 중인 요청, PC 상태(이름, 새 작업을 받지 않는 중이면 `paused`). `sync.start`의 답이면 `syncId`가 있음 |
+| `snapshot` | 방 목록, 폴더(이름과 기본 권한), 연동(이름, 상태, 계정, 권한 설명, 연결 방식과 열 수 있는 기기, 기다리는 승인의 기기와 일부를 가린 계정), 자주 쓰는 지시, 예약(다음 실행 시각, 마지막 실행, 저절로 멈췄는지), 대기 중인 요청, PC 상태(이름, 새 작업을 받지 않는 중이면 `paused`). `sync.start`의 답이면 `syncId`가 있음 |
 | `room.event` | 저장되는 `RoomEvent` |
 | `ephemeral` | `text.delta`(`messageId`, `offset`, `text`), `browser.frame`, `activity`를 약 80ms 단위로 묶은 `items`. 저장하지 않음 |
 | `blob.chunk` | 이미지와 파일 조각. 마지막에 SHA-256으로 확인. 실패하면 대신 `response`로 오류를 보냄 |
@@ -217,6 +219,7 @@ type AppError = { code: ErrorCode; message: string; retryable: boolean; action?:
 | `PAIRING_FAILED` | PC에서 QR이나 코드를 새로 만들기 |
 | `PERMISSION_DENIED`, `PATH_NOT_ALLOWED` | 권한이나 폴더 설정으로 이동 |
 | `CONNECTOR_AUTH_REQUIRED` | 연동 다시 연결 |
+| `CONNECTOR_NOT_FOUND_IN_ACCOUNT` | 연동 다시 연결. 승인을 마치지 않았거나 다른 Claude 계정에 연결함 |
 | `BROWSER_UNAVAILABLE` | PC의 Chrome 상태 확인 |
 | `VERSION_MISMATCH` | 업데이트 |
 | `SCHEDULE_SKIPPED`, `SCHEDULE_STOPPED` | 놓쳐서 건너뛰었거나 연달아 실패해 멈춘 예약. 예약 화면으로 이동 |

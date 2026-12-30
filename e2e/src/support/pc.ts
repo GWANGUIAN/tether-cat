@@ -9,6 +9,7 @@ import {
   createScheduleTool,
   Notifier,
   type PhoneNotification,
+  type ClaudeConnector,
   type Device,
   MyInfoService,
   RoomService,
@@ -108,16 +109,26 @@ export async function startPc({
   const service = await FakeService.start({
     tools: [{ name: 'find', result: '회의록' }, { name: 'post' }],
   });
+  /** 브라우저에서 승인하면 목록에 커넥터가 생기는 claude.ai 계정입니다. */
+  const claudeAccount = {
+    isApproved: false,
+    account: async () => ({ signedIn: true, email: 'someone@example.com' }),
+    approvalLink: async () => APPROVAL_LINK,
+    list: async (): Promise<ClaudeConnector[]> =>
+      claudeAccount.isApproved
+        ? [{ id: 'c1', url: DOCS_URL, name: '문서', status: 'connected' }]
+        : [],
+  };
   const connectors = new ConnectorService({
     settings: store.settings,
     secrets,
-    directory: { list: async () => [] },
+    directory: claudeAccount,
     openBrowser: service.openBrowser,
     onChange: () => void publish(),
     onError: (error) => {
       throw error;
     },
-    catalog: [sampleConnector(service.url)],
+    catalog: [sampleConnector(service.url), claudeConnector],
   });
   const rooms: RoomService = new RoomService({
     rooms: store.rooms,
@@ -255,6 +266,7 @@ export async function startPc({
     myInfo,
     /** 목록에 항목 하나로 더한 가짜 서비스와 그 토큰입니다. */
     service,
+    claudeAccount,
     secrets,
     screen,
     pushes,
@@ -350,6 +362,21 @@ function createNetwork(connect: RelayClient['connect']) {
 }
 
 export type TestPc = Awaited<ReturnType<typeof startPc>>;
+
+export const APPROVAL_LINK = 'https://claude.ai/customize/connectors?needed=docs&return=terminal';
+const DOCS_URL = 'https://docs.example.com/mcp';
+
+const claudeConnector: CatalogEntry = {
+  id: 'docs',
+  name: '문서',
+  category: '문서',
+  description: '문서를 찾습니다.',
+  methods: [{ kind: 'claude-ai', url: DOCS_URL }],
+  abilities: { read: [], ask: [] },
+  tools: {},
+  help: [],
+  source: { url: 'https://example.com', checkedAt: '2026-12-30' },
+};
 
 const sampleConnector = (url: string): CatalogEntry => ({
   id: 'notes',

@@ -86,6 +86,8 @@ export const ipcContract = {
     input: z.strictObject({ id: connectorId, method: z.string().max(40).optional() }),
     output: none,
   },
+  checkConnector: { input: z.strictObject({ id: connectorId }), output: none },
+  reopenConnectorBrowser: { input: z.strictObject({ id: connectorId }), output: none },
   disconnectConnector: { input: z.strictObject({ id: connectorId }), output: none },
   testConnector: { input: z.strictObject({ id: connectorId }), output: connectorTestResultSchema },
   addRemoteConnector: {

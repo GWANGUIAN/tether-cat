@@ -36,17 +36,21 @@ export const deleteOr =
     /delete|remove/i.test(JSON.stringify([method, action])) ? 'delete' : otherwise;
 
 /** 앱이 스스로 등록할 수 있는 서비스입니다. 바로 로그인하는 방식을 먼저 권합니다. */
-export const directOrClaude = (url: string, oauth: OAuthSetup = {}): ConnectionMethod[] => [
+export const directOrClaude = (
+  url: string,
+  { directory, ...oauth }: OAuthSetup & { directory?: string } = {},
+): ConnectionMethod[] => [
   { kind: 'remote-mcp', url, oauth },
-  { kind: 'claude-ai', url },
-];
-
-export const directHelp = (name: string): string[] => [
-  `"직접 로그인해서 연결"을 누르면 PC의 브라우저에 ${name} 로그인 화면이 열립니다.`,
-  'claude.ai에 이미 연결해 뒀다면 "claude.ai 커넥터로 연결"을 골라도 됩니다.',
+  { kind: 'claude-ai', url, ...(directory !== undefined && { directory }) },
 ];
 
 export const claudeHelp = (name: string): string[] => [
-  `claude.ai의 설정 > 커넥터에서 ${name} 연결을 마친 뒤 여기에서 연결을 누릅니다.`,
+  `claude.ai로 연결하면 claude.ai에 ${name} 연결 화면이 열립니다. 연결을 누르고 승인합니다.`,
+  '이미 연결해 뒀다면 바로 연결됩니다.',
   '여기에서 해제해도 claude.ai의 연결은 그대로 남습니다.',
+];
+
+export const directHelp = (name: string): string[] => [
+  `직접 로그인하면 PC의 브라우저에 ${name} 로그인 화면이 열립니다.`,
+  ...claudeHelp(name),
 ];

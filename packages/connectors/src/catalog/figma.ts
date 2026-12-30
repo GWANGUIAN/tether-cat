@@ -9,7 +9,7 @@ export const figma: CatalogEntry = {
   category: '디자인',
   description: '디자인을 읽고 화면이나 다이어그램을 만듭니다.',
   // Figma의 목록에 있는 클라이언트만 직접 로그인할 수 있습니다.
-  methods: [{ kind: 'claude-ai', url: 'https://mcp.figma.com/mcp' }],
+  methods: [{ kind: 'claude-ai', url: 'https://mcp.figma.com/mcp', directory: 'figma' }],
   abilities: {
     read: ['디자인, 변수, 댓글 읽기', '화면 캡처 보기', '디자인 시스템 찾기'],
     ask: ['파일 만들기와 고치기', '다이어그램 만들기', '이미지 올리기'],

@@ -1,7 +1,7 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { UsageLimit } from '@tethercat/protocol';
 import { z } from 'zod';
-import type { ClaudeRuntime } from './claude-cli.js';
+import type { ClaudeRuntime } from './run-claude.js';
 import { baseOptions } from './runner/base-options.js';
 import { silence } from './silence.js';
 

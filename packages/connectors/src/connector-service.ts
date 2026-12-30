@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type {
   AgentTool,
+  ClaudeConnector,
   ClaudeConnectorDirectory,
   ConnectorPort,
   ConnectorSession,
@@ -12,6 +13,7 @@ import type {
 } from '@tethercat/core';
 import {
   AppErrorException,
+  type ApprovalDevice,
   type ConnectorSummary,
   type ConnectorTestResult,
   createAppError,
@@ -29,28 +31,34 @@ import { logIn } from './oauth/log-in.js';
 import { revoke } from './oauth/revoke.js';
 import { isSecureUrl } from './oauth/secure-fetch.js';
 import { inspectCall } from './policy/inspect-call.js';
-import { summarize } from './summarize.js';
+import { type Approval, summarize } from './summarize.js';
+import { watchConnector, type WatchConnectorOptions } from './watch-connector.js';
 
-const CLAUDE_CONNECTORS_URL = 'https://claude.ai/settings/connectors';
 /** SDK가 로그인하지 않은 커넥터에 붙이는 도구입니다. 로그인은 연동 화면에서만 합니다. */
 const LOGIN_TOOL = /^(authenticate|complete_authentication)$/;
 
 export interface ConnectorServiceOptions {
   settings: SettingsStore;
   secrets: SecretStore;
-  /** 사용자가 claude.ai에 연결해 둔 커넥터를 찾습니다. */
+  /** 사용자가 claude.ai에 연결해 둔 커넥터를 찾고, 없으면 연결할 화면을 만듭니다. */
   directory: ClaudeConnectorDirectory;
   /** PC의 기본 브라우저로 엽니다. */
   openBrowser: (url: string) => Promise<void>;
+  /** PC의 화면이 잠겨 있으면 브라우저를 열어도 보이지 않습니다. */
+  isScreenLocked?: () => boolean;
   /** 목록이나 상태가 바뀌었습니다. */
   onChange: () => void;
   onError: (error: unknown) => void;
   catalog?: readonly CatalogEntry[];
+  /** 테스트에서만 바꿉니다. */
+  watch?: Pick<WatchConnectorOptions, 'intervalMs' | 'timeoutMs'>;
 }
 
 /** 저장하지 않는 상태입니다. */
 interface Activity {
   connecting?: AbortController;
+  /** 열어야 하는 승인 화면입니다. 주소는 `approvalLink`로만 내보냅니다. */
+  approval?: Approval & { url: string; check?: () => Promise<boolean> };
   /** 마지막으로 실패한 이유입니다. */
   problem?: string;
 }
@@ -89,6 +97,7 @@ export class ConnectorService implements ConnectorPort {
       return summarize(entry, {
         saved: this.#saved(entry.id),
         isConnecting: activity?.connecting !== undefined,
+        approval: activity?.approval,
         problem: activity?.problem,
         isReady: (method) => this.#missingClient(method) === undefined,
       });
@@ -115,13 +124,22 @@ export class ConnectorService implements ConnectorPort {
     this.#options.onChange();
   }
 
-  async connect(connectorId: string, methodId?: string): Promise<void> {
+  async connect(
+    connectorId: string,
+    methodId?: string,
+    openOn: ApprovalDevice = 'pc',
+  ): Promise<void> {
     const entry = this.#find(connectorId);
     const method =
       methodId === undefined
         ? entry.methods[0]
         : entry.methods.find(({ kind }) => kind === methodId);
     if (!method) throw notFound();
+    if (openOn === 'phone' && method.kind !== 'claude-ai') {
+      throw new AppErrorException(
+        createAppError('INVALID_INPUT', '이 방식은 PC의 브라우저에서만 연결할 수 있습니다.'),
+      );
+    }
     const missing = this.#missingClient(method);
     if (missing) {
       throw new AppErrorException(
@@ -136,7 +154,28 @@ export class ConnectorService implements ConnectorPort {
     this.#activity.set(connectorId, { connecting });
     this.#options.onChange();
     // 로그인은 몇 분이 걸릴 수 있어 기다리지 않습니다. 결과는 상태로 알립니다.
-    void this.#finishConnecting(entry, method, connecting);
+    void this.#finishConnecting(entry, method, openOn, connecting);
+  }
+
+  approvalLink(connectorId: string): string {
+    const approval = this.#activity.get(connectorId)?.approval;
+    if (approval?.openOn !== 'phone') throw noApproval();
+    return approval.url;
+  }
+
+  /** PC의 브라우저가 뒤에 가려졌거나 닫혔을 때 같은 화면을 다시 엽니다. */
+  async reopenBrowser(connectorId: string): Promise<void> {
+    const approval = this.#activity.get(connectorId)?.approval;
+    if (!approval) throw noApproval();
+    await this.#options.openBrowser(approval.url);
+  }
+
+  async check(connectorId: string): Promise<void> {
+    const entry = this.#find(connectorId);
+    const approval = this.#activity.get(connectorId)?.approval;
+    // 그사이 연결됐거나 그만뒀습니다. 상태는 목록으로 알 수 있습니다.
+    if (!approval?.check || (await approval.check())) return;
+    throw notInAccount(entry, approval.account);
   }
 
   async disconnect(connectorId: string): Promise<void> {
@@ -245,12 +284,13 @@ export class ConnectorService implements ConnectorPort {
   async #finishConnecting(
     entry: Entry,
     method: EntryMethod,
+    openOn: ApprovalDevice,
     connecting: AbortController,
   ): Promise<void> {
     const { id } = entry;
     let problem: string | undefined;
     try {
-      const saved = await this.#establish(entry, method, connecting.signal);
+      const saved = await this.#establish(entry, method, openOn, connecting);
       if (!connecting.signal.aborted) this.#save(id, { id, ...saved });
     } catch (error) {
       problem = this.#explain(entry, error);
@@ -264,13 +304,14 @@ export class ConnectorService implements ConnectorPort {
   async #establish(
     entry: Entry,
     method: EntryMethod,
-    signal: AbortSignal,
+    openOn: ApprovalDevice,
+    connecting: AbortController,
   ): Promise<Omit<SavedConnector, 'id'>> {
     switch (method.kind) {
       case 'claude-ai':
         return {
           method: 'claude-ai',
-          claude: await this.#findClaude(entry, new URL(method.url).host),
+          claude: await this.#connectClaude(entry, method, openOn, connecting),
         };
       case 'local': {
         const connection = await connectServer(method);
@@ -280,24 +321,27 @@ export class ConnectorService implements ConnectorPort {
       case 'remote-mcp': {
         const { url, oauth } = method;
         if (!oauth && !(await needsLogin(url))) return { method: 'remote-mcp' };
-        return { method: 'remote-mcp', ...(await this.#logIn(entry, url, oauth ?? {}, signal)) };
+        return {
+          method: 'remote-mcp',
+          ...(await this.#logIn(entry, url, oauth ?? {}, connecting)),
+        };
       }
       case 'builtin':
         return {
           method: 'builtin',
-          ...(await this.#logIn(entry, method.origins[0] ?? '', method.oauth, signal)),
+          ...(await this.#logIn(entry, method.origins[0] ?? '', method.oauth, connecting)),
         };
     }
   }
 
-  async #logIn(entry: Entry, url: string, setup: OAuthSetup, signal: AbortSignal) {
+  async #logIn(entry: Entry, url: string, setup: OAuthSetup, connecting: AbortController) {
+    const { signal } = connecting;
     const client: OAuthClient | undefined = setup.client && this.#clients.get(setup.client.group);
-    const { openBrowser } = this.#options;
     const { grant, account } = await logIn({
       resource: new URL(url),
       setup,
       client,
-      openBrowser,
+      openBrowser: (link) => this.#offer(entry, connecting, { url: link, openOn: 'pc' }),
       signal,
     });
     if (signal.aborted) throw new LoginError('cancelled');
@@ -305,18 +349,86 @@ export class ConnectorService implements ConnectorPort {
     return account === undefined ? {} : { account };
   }
 
-  async #findClaude({ name }: Entry, host: string) {
-    const found = (await this.#options.directory.list()).find(
-      ({ url }) => URL.canParse(url) && new URL(url).host === host,
-    );
-    if (found?.status === 'connected') return { id: found.id, url: found.url, name: found.name };
-    await this.#options.openBrowser(CLAUDE_CONNECTORS_URL);
-    throw new AppErrorException(
-      createAppError(
-        'CONNECTOR_AUTH_REQUIRED',
-        `PC에 claude.ai의 커넥터 화면을 열었습니다. ${name} 연결을 마친 뒤 이 화면에서 연결을 다시 눌러 주세요.`,
-      ),
-    );
+  /** 이미 연결한 커넥터가 있으면 그대로 쓰고, 없으면 승인 화면을 연 뒤 연결될 때까지 기다립니다. */
+  async #connectClaude(
+    entry: Entry,
+    { url, directory: listed }: Extract<EntryMethod, { kind: 'claude-ai' }>,
+    openOn: ApprovalDevice,
+    connecting: AbortController,
+  ) {
+    const { directory, onError, watch } = this.#options;
+    const { host } = new URL(url);
+    const find = async () =>
+      (await directory.list()).find(
+        (connector) => URL.canParse(connector.url) && new URL(connector.url).host === host,
+      );
+    const findConnected = async () => {
+      const connector = await find();
+      return connector?.status === 'connected' ? connector : undefined;
+    };
+
+    const existing = await find();
+    if (existing?.status === 'connected') return toSaved(existing);
+    const { signedIn, email } = await directory.account();
+    if (!signedIn) {
+      throw new AppErrorException(
+        createAppError('CLAUDE_LOGIN_REQUIRED', 'PC에서 Claude에 로그인한 뒤 다시 연결해 주세요.'),
+      );
+    }
+    const account = email === undefined ? undefined : maskEmail(email);
+    const link = await directory.approvalLink({
+      name: toCommandName(entry),
+      url,
+      ...(listed !== undefined && { directory: listed }),
+      ...(existing && { added: existing.name }),
+    });
+    if (link === undefined) {
+      // 처음 확인한 뒤에 연결됐습니다.
+      const connector = await findConnected();
+      if (connector) return toSaved(connector);
+      throw notInAccount(entry, account);
+    }
+    const { found, check, stop } = watchConnector({
+      ...watch,
+      find: findConnected,
+      signal: connecting.signal,
+      onError,
+    });
+    const offered = this.#offer(entry, connecting, {
+      url: link,
+      openOn,
+      check,
+      ...(account !== undefined && { account }),
+    });
+    try {
+      const [connector] = await Promise.all([found, offered]);
+      return toSaved(connector);
+    } catch (error) {
+      if (error instanceof LoginError && error.reason === 'timeout') {
+        throw notInAccount(entry, account);
+      }
+      throw error;
+    } finally {
+      stop();
+    }
+  }
+
+  /** 승인 화면을 PC에서 열거나, 폰이 열 수 있게 준비합니다. */
+  async #offer(
+    { id }: Entry,
+    connecting: AbortController,
+    approval: NonNullable<Activity['approval']>,
+  ): Promise<void> {
+    // 그사이 다시 누르거나 해제했으면 열지 않습니다.
+    if (connecting.signal.aborted) throw new LoginError('cancelled');
+    const { openBrowser, isScreenLocked, onChange } = this.#options;
+    const isLocked = approval.openOn === 'pc' && (isScreenLocked?.() ?? false);
+    this.#activity.set(id, {
+      connecting,
+      approval: { ...approval, ...(isLocked && { locked: true }) },
+    });
+    onChange();
+    if (approval.openOn === 'pc') await openBrowser(approval.url);
   }
 
   async #testClaude(entry: Entry, saved: SavedConnector): Promise<ConnectorTestResult> {
@@ -501,6 +613,29 @@ const groupOf = ({ methods }: Entry, saved: SavedConnector): string | undefined 
   const method = methods.find(({ kind }) => kind === saved.method);
   return method && clientOf(method)?.group;
 };
+
+const toSaved = ({ id, url, name }: ClaudeConnector) => ({ id, url, name });
+
+/** 명령에는 영문 이름을 넘깁니다. 화면에 보일 이름은 claude.ai가 정합니다. */
+const toCommandName = ({ id, name }: Entry): string =>
+  /^[\w .-]+$/.test(name) ? name.toLowerCase().replaceAll(' ', '-') : id;
+
+/** 어느 계정인지 알아볼 만큼만 보여 줍니다. */
+export const maskEmail = (email: string): string =>
+  email.replace(/^(.{1,2})[^@]*/u, (_all, start: string) => `${start}***`);
+
+const notInAccount = ({ name }: Entry, account: string | undefined) =>
+  new AppErrorException(
+    createAppError(
+      'CONNECTOR_NOT_FOUND_IN_ACCOUNT',
+      `PC의 Claude 계정에서 ${name} 연결을 찾지 못했어요. 승인을 마쳤는지, 브라우저의 Claude 계정이 ${account ?? 'PC와 같은 계정'}인지 확인해 주세요.`,
+    ),
+  );
+
+const noApproval = () =>
+  new AppErrorException(
+    createAppError('REQUEST_EXPIRED', '열어 둔 승인 화면이 없습니다. 연결을 다시 눌러 주세요.'),
+  );
 
 const notFound = () =>
   new AppErrorException(createAppError('NOT_FOUND', '연동을 찾을 수 없습니다.'));

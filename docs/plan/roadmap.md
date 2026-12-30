@@ -32,13 +32,14 @@
 | [S21](sessions/S21.md) | macOS 앱 | S20 | 완료* | [43](https://github.com/GWANGUIAN/tether-cat/pull/43) |
 | [S22](sessions/S22.md) | macOS 배포·랜딩 반영 | S21 | 완료* | [48](https://github.com/GWANGUIAN/tether-cat/pull/48), [49](https://github.com/GWANGUIAN/tether-cat/pull/49) |
 | [S22b](sessions/S22b.md) | 채팅 화면 공유 | S20 | 완료* | [51](https://github.com/GWANGUIAN/tether-cat/pull/51) |
-| [S23](sessions/S23.md) | PC 채팅 | S22, S22b | PR | [53](https://github.com/GWANGUIAN/tether-cat/pull/53), [54](https://github.com/GWANGUIAN/tether-cat/pull/54) |
-| [S24](sessions/S24.md) | 연동 바로 연결 | S23 | 대기 | |
+| [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 완료* | [53](https://github.com/GWANGUIAN/tether-cat/pull/53), [54](https://github.com/GWANGUIAN/tether-cat/pull/54) |
+| [S24](sessions/S24.md) | 연동 바로 연결 | S23 | PR | [57](https://github.com/GWANGUIAN/tether-cat/pull/57) |
+| [S24b](sessions/S24b.md) | 폰에서 직접 로그인·GitHub | S24 | 대기 | |
 
 ## 진행 방법
 
 - 브랜치, 버전, 태그, 배포는 [release.md](../release.md)를 따릅니다. 세션 PR에서는 버전을 올리지 않습니다.
-- 번호 순서대로 진행하는 것이 가장 단순합니다. S21과 S22는 맥북에서 진행합니다. S22b, S23, S24는 Windows PC에서 진행합니다.
+- 번호 순서대로 진행하는 것이 가장 단순합니다. S21과 S22는 맥북에서 진행합니다. S22b, S23, S24, S24b는 Windows PC에서 진행합니다.
 - **동시에 진행할 수 있는 묶음:** `S02→S03`과 `S04→S05`, `S11b`와 `S12`, `S12b→S12c`와 `S13→S14`, `S21→S22`와 `S22b`. 각각 별도 worktree를 쓰고, 나중에 병합하는 쪽이 `main`을 받아 검사를 다시 실행합니다.
 - 한 세션에서 끝내기 어려우면 완료 기준을 낮추지 말고 동작하는 단위로 나눕니다. 남은 일은 `S09b`처럼 세션 문서와 상태표에 추가하고 다음 세션보다 먼저 진행합니다.
 - 병합 순서와 관계없이 `main`은 항상 `pnpm check`를 통과해야 합니다.
@@ -47,6 +48,10 @@
 
 실기기, 계정, 외부 서비스가 없어 확인하지 못한 완료 기준을 적습니다. 확인하면 지웁니다.
 
+- **S24:** 아래는 아직 확인하지 못했습니다. 확인한 것은 [S24](sessions/S24.md)의 시험 결과에 있습니다(2026-12-30).
+  - 로그인이 풀린 claude.ai 커넥터의 재연결, 실제로 다른 Claude 계정의 브라우저, 로그인한 PC 브라우저의 화면
+  - 맥에서 브라우저가 앞에 나오지 않는 문제(작업 7번): 맥북이 필요합니다. 원인은 아직 모릅니다. 열렸다고 단정하던 안내를 없애고 "브라우저 다시 열기"와 화면 잠금 안내를 더했습니다.
+  - 아이폰 실기기와, Claude 앱이 있는 안드로이드에서 링크가 열리는 모습
 - **S23:** 아래는 아직 확인하지 못했습니다. Windows에서 자동 테스트와 실제 앱, 안드로이드 실기기는 시험용 실행기로 확인했습니다(2026-12-29).
   - macOS의 PC 채팅: 단축키(`⌘`), 한글 조합 중 Enter, 알림, 파일 끌어다 놓기, "Finder에서 보기", `pnpm check`와 `test:app`
   - 아이폰 실기기의 채팅: 시험할 아이폰이 없습니다. WebKit 통합 테스트는 통과했습니다.
@@ -108,6 +113,13 @@
 ## 인수인계 메모
 
 최근 세션을 위에 적습니다. 코드나 PR에서 알 수 있는 내용은 빼고, 다음 세션이 모르면 실수할 내용만 5줄 이내로 씁니다.
+
+### S24 (2026-12-30)
+
+- 승인 주소는 `connector.link`의 답으로만 폰에 갑니다. `snapshot`, 이벤트, 오류 문구에 넣지 않습니다. 새 요청이 값을 돌려주면 중복 실행 기록에서 빼는 목록에 꼭 넣습니다.
+- 승인 주소는 Claude 명령의 출력에서 읽습니다. SDK를 올리면 `claude-approval-link.ts`와 실제 출력을 비교합니다. 형식이 바뀌어도 오류 없이 대안 주소로 넘어가므로 테스트만으로는 알 수 없습니다.
+- 연동을 더하면 `packages/ui`에 같은 `id`의 공식 아이콘도 넣습니다. 빠지면 PC 앱의 테스트가 실패합니다.
+- 배포할 때 사용 설명서의 "로그인은 PC에서 합니다"를 고칩니다. 지금 배포된 앱에는 맞는 문장이라 그대로 두었습니다.
 
 ### S23 (2026-12-29)
 
