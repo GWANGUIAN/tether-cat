@@ -40,6 +40,31 @@ const showInMiddle = (page: TestWindow, text: string) =>
 const distanceFromBottom = (page: TestWindow) =>
   page.locator('[data-chat-scroller]').evaluate((element) => Math.abs(element.scrollTop));
 
+/**
+ * 내려가는 중에 휠을 굴리면 그 자리에 멈추는지 봅니다. 느린 CI에서는 더 내려간 뒤에 휠이 닿으므로, 정해 둔
+ * 거리 대신 휠이 닿은 순간의 자리와 비교합니다. 내려가기 전에 부르고, 돌려받은 함수로 휠을 굴립니다.
+ */
+const prepareWheel = async (page: TestWindow) => {
+  const wheel = await page.locator('[data-chat-scroller]').evaluateHandle((element) => {
+    const seen = { distance: -1 };
+    element.addEventListener(
+      'wheel',
+      () => {
+        seen.distance = Math.abs(element.scrollTop);
+      },
+      { once: true, capture: true, passive: true },
+    );
+    return seen;
+  });
+  const distanceAtWheel = () => wheel.evaluate((seen) => seen.distance);
+  return async () => {
+    await page.mouse.wheel(0, -1500);
+    await waitUntil(async () => expect(await distanceAtWheel()).toBeGreaterThanOrEqual(0));
+    await page.waitForTimeout(600);
+    expect(await distanceFromBottom(page)).toBeGreaterThanOrEqual((await distanceAtWheel()) - 2);
+  };
+};
+
 it(
   '메시지 1,000개인 방에서 스트리밍하고 창 크기를 바꿔도 보던 위치가 튀지 않습니다',
   {
@@ -91,12 +116,11 @@ it(
     await showInMiddle(page, anchor);
     await page.waitForTimeout(300);
 
-    // 맨 아래로 내려가는 중에 휠을 위로 굴리면, 끝까지 끌려가지 않고 그 자리에서 올라갑니다.
+    // 맨 아래로 내려가는 중에 휠을 위로 굴리면, 끝까지 끌려가지 않고 그 자리에 멈춥니다.
+    const wheelWhileReturning = await prepareWheel(page);
     await page.getByRole('button', { name: /^맨 아래로/ }).click();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.wheel(0, -1500);
-    await page.waitForTimeout(600);
-    expect(await distanceFromBottom(page)).toBeGreaterThan(1000);
+    await wheelWhileReturning();
     await showInMiddle(page, anchor);
     await page.waitForTimeout(300);
 
@@ -111,13 +135,12 @@ it(
       await turn.say('끝');
     };
     const sent = app.store.rooms.get(roomId)?.lastSeq ?? 0;
+    const wheelAfterSending = await prepareWheel(page);
     await sendText(page, '이어서');
     // 보내면 맨 아래로 내려갑니다. 내려가는 중이라도 휠을 굴리면 그 자리에 멈춥니다.
     // 느린 CI에서 내려가기 전에 굴리면 멈출 것이 없으므로, 맨 아래 근처로 옮긴 것을 보고 굴립니다.
     await waitUntil(async () => expect(await distanceFromBottom(page)).toBeLessThan(2000));
-    await page.mouse.wheel(0, -1500);
-    await page.waitForTimeout(600);
-    expect(await distanceFromBottom(page)).toBeGreaterThan(500);
+    await wheelAfterSending();
     await showInMiddle(page, anchor);
     await page.waitForTimeout(100);
     const reading = await topOf(page, anchor);
