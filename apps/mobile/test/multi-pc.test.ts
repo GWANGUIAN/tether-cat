@@ -48,6 +48,17 @@ function addApproval(pc: FakePc, roomId: string) {
   return requestId;
 }
 
+const askLogin = (pc: FakePc, roomId: string) =>
+  pc.add(roomId, {
+    type: 'secret.requested',
+    runId: pc.startRun(roomId),
+    requestId: createId(),
+    host: 'practice.example.com',
+    reason: '로그인해야 해요',
+    fields: [{ name: 'field1', label: '비밀번호', kind: 'password' }],
+    expiresAt: Date.now() + 600_000,
+  });
+
 const typesOf = (pc: FakePc) => pc.requests.map(({ type }) => type);
 
 afterEach(() => vi.restoreAllMocks());
@@ -155,6 +166,65 @@ describe('다른 PC로 보내지 않기', () => {
     expect(typesOf(home)).not.toContain('approval.respond');
   });
 
+  it('입력하던 로그인 값은 바꾸면 버리고, 새 PC에는 그 PC에서 입력한 값만 보냅니다', async () => {
+    const { home, macbook, homeRoom, macbookRoom } = twoPcs();
+    askLogin(home, homeRoom);
+    askLogin(macbook, macbookRoom);
+    const { session } = await openSyncedApp(home, { others: [macbook] });
+    const password = page.getByRole('textbox', { name: '비밀번호' });
+    await openRoom('여행 사진');
+    await password.fill('home-only');
+    home.disconnect();
+    session.select(macbook.id);
+    await openRoom('회의록');
+    await expect.element(password).toHaveValue('');
+    await password.fill('macbook-only');
+    await button('입력하기').click();
+    await expect.poll(() => typesOf(macbook)).toContain('secret.respond');
+    home.connect();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(typesOf(home)).not.toContain('secret.respond');
+    expect(JSON.stringify(macbook.requests)).not.toContain('home-only');
+  });
+
+  it('폰에서 연동을 승인하는 중에 바꿔도 시작한 PC에만 묻습니다', async () => {
+    const { home, macbook } = twoPcs();
+    for (const pc of [home, macbook]) {
+      pc.connectors.push({
+        id: 'docs',
+        name: '문서',
+        status: 'disconnected',
+        recommended: true,
+        methods: [
+          {
+            id: 'claude-ai',
+            name: 'claude.ai',
+            description: '',
+            ready: true,
+            active: false,
+            openOn: ['pc', 'phone'],
+          },
+        ],
+      });
+    }
+    const { platform, session } = await openSyncedApp(home, { others: [macbook] });
+    await button('연동').click();
+    await button(/^문서/).click();
+    await button('폰에서 연결').click();
+    await button('승인 화면 열기').click();
+    expect(platform.openLink).toHaveBeenCalledOnce();
+    session.select(macbook.id);
+    home.isApproved = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(typesOf(macbook).filter((type) => type.startsWith('connector.'))).toEqual([]);
+    // 돌아오면 시작한 PC에서 이어서 확인합니다.
+    session.select(home.id);
+    await button(/^문서/).click();
+    await expect.element(button('승인 화면 열기')).toBeVisible();
+    expect(typesOf(macbook).filter((type) => type.startsWith('connector.'))).toEqual([]);
+  });
+
   it('첨부를 올리는 중에 바꿔도 시작한 PC로만 갑니다', async () => {
     const { home, macbook } = twoPcs();
     const { session } = await openSyncedApp(home, { others: [macbook] });
@@ -225,6 +295,32 @@ describe('알림과 공유', () => {
     phone.tap(requestId, macbook.id);
     await expect.element(page.getByRole('article', { name: '명령 실행' })).toBeVisible();
     await expect.poll(() => macbook.viewing).toBe(macbookRoom);
+    expect(home.viewing).toBeUndefined();
+  });
+
+  it('잠겨 있을 때 다른 PC의 알림을 누르면 잠금을 푼 뒤에 그 PC의 방을 엽니다', async () => {
+    localStorage.setItem('app-lock', 'on');
+    const { home, macbook, macbookRoom } = twoPcs();
+    const requestId = addApproval(macbook, macbookRoom);
+    const verify = vi.fn<() => Promise<boolean>>(async () => false);
+    const lock = {
+      kind: 'device' as const,
+      isAvailable: async () => true,
+      prepare: verify,
+      verify,
+      reset: () => {},
+      canAskWithoutTap: true,
+    };
+    const { phone } = await openApp({ pc: home, others: [macbook], lock });
+    home.connect();
+    macbook.connect();
+    phone.tap(requestId, macbook.id);
+    await expect.element(page.getByText('확인하지 못했습니다. 다시 해 주세요.')).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/회의록|맥북/);
+    verify.mockResolvedValue(true);
+    await button('잠금 풀기').click();
+    await expect.element(page.getByRole('article', { name: '명령 실행' })).toBeVisible();
+    expect(macbook.viewing).toBe(macbookRoom);
     expect(home.viewing).toBeUndefined();
   });
 

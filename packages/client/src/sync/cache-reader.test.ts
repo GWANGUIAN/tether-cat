@@ -5,8 +5,8 @@ import { CACHE_VERSION } from './cache-reader.js';
 
 /** 바뀌었는지만 봅니다(FNV-1a). 보안에 쓰지 않습니다. */
 const checksum = (text: string) =>
-  [...text].reduce(
-    (hash, char) => Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16_777_619) >>> 0,
+  Array.from(text, (char) => char.codePointAt(0) ?? 0).reduce(
+    (hash, code) => Math.imul(hash ^ code, 16_777_619) >>> 0,
     2_166_136_261,
   );
 
