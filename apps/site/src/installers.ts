@@ -1,7 +1,7 @@
 import { relayUrl } from './deployment.js';
 
 /**
- * 다운로드 버튼에 최신 버전과 크기를 붙입니다. 받을 파일을 확인하지 못하면 눌러도 받을 수 없으므로 버튼을
+ * 앱 이름 옆에 최신 버전과 크기를 보여 줍니다. 받을 파일을 확인하지 못하면 눌러도 받을 수 없으므로 버튼을
  * 숨기고 알립니다. 이 주소가 없는 이전 중계 서버의 답은 CORS에 막혀 네트워크 오류와 구별되지 않습니다.
  */
 export async function showInstallers(): Promise<void> {
@@ -18,6 +18,8 @@ export async function showInstallers(): Promise<void> {
     const description = describe(latest, platform);
     button.hidden = description === undefined;
     info.textContent = description ?? info.dataset['unavailable'] ?? '';
+    // 받을 수 없다는 안내는 숨긴 버튼의 자리에 보여 줍니다.
+    if (description === undefined) button.after(info);
   }
 }
 

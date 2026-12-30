@@ -803,6 +803,16 @@ summary {
   justify-items: start;
   align-content: start;
 }
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+/* 이름 줄의 높이를 바꾸지 않아 옆 카드와 버튼 높이가 맞습니다. */
+.name .small {
+  line-height: 1;
+}
 .get .btn {
   min-height: 48px;
   margin-top: 12px;
