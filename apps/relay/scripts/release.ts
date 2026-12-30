@@ -29,6 +29,7 @@ import {
   type ReleasePlatform,
 } from '@tethercat/protocol/relay';
 import { z } from 'zod';
+import { retryTransient } from './retry.ts';
 
 const KEPT_VERSIONS = 3;
 /** wrangler가 한 번에 올릴 수 있는 크기입니다. */
@@ -178,15 +179,25 @@ function r2(args: string[], expectedFailure?: RegExp): boolean {
   const where = environment === 'local' ? ['--local'] : ['--remote'];
   // CI는 API 토큰을 씁니다. 이 PC에서는 다른 계정의 로그인을 쓰지 않도록 프로필을 정해 둡니다.
   const profile = process.env['CLOUDFLARE_API_TOKEN'] ? [] : ['--profile', 'default'];
-  const { status, stdout, stderr } = spawnSync(
-    process.execPath,
-    [wrangler, 'r2', 'object', ...args, ...where, ...profile],
-    { cwd: root, encoding: 'utf8' },
+  const request = args.slice(0, 2).join(' ');
+  // 올리기, 받기, 지우기 모두 반복해도 결과가 같습니다.
+  const { ok, text } = retryTransient(
+    () => {
+      const { status, stdout, stderr } = spawnSync(
+        process.execPath,
+        [wrangler, 'r2', 'object', ...args, ...where, ...profile],
+        { cwd: root, encoding: 'utf8' },
+      );
+      return { ok: status === 0, text: `${stdout}${stderr}` };
+    },
+    (ms) => {
+      console.warn(`R2 요청이 일시적으로 실패해 ${ms / 1000}초 뒤에 다시 합니다(${request}).`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    },
   );
-  if (status === 0) return true;
-  const text = `${stdout}${stderr}`;
+  if (ok) return true;
   if (expectedFailure?.test(text)) return false;
-  throw new Error(`R2 요청이 실패했습니다(${args.slice(0, 2).join(' ')}): ${text}`);
+  throw new Error(`R2 요청이 실패했습니다(${request}): ${text}`);
 }
 
 function hash(path: string): string {
