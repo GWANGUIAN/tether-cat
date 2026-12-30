@@ -35,7 +35,7 @@
 | [S23](sessions/S23.md) | PC 채팅 | S22, S22b | 완료* | [53](https://github.com/GWANGUIAN/tether-cat/pull/53), [54](https://github.com/GWANGUIAN/tether-cat/pull/54) |
 | [S24](sessions/S24.md) | 연동 바로 연결 | S23 | 완료* | [57](https://github.com/GWANGUIAN/tether-cat/pull/57) |
 | [S24b](sessions/S24b.md) | 폰에서 직접 로그인·GitHub | S24 | 대기 | |
-| [S25](sessions/S25.md) | 여러 PC 연결 | S24 | PR | |
+| [S25](sessions/S25.md) | 여러 PC 연결 | S24 | PR | [59](https://github.com/GWANGUIAN/tether-cat/pull/59) |
 
 ## 진행 방법
 
