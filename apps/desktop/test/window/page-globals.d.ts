@@ -20,6 +20,11 @@ declare class HTMLElement {
   querySelector(selector: string): HTMLElement | null;
   closest(selector: string): HTMLElement | null;
   scrollIntoView(options: { block: 'center'; behavior: 'instant' }): void;
+  addEventListener(
+    type: 'wheel',
+    listener: () => void,
+    options: { once: boolean; capture: boolean; passive: boolean },
+  ): void;
   dispatchEvent(event: PageEvent): boolean;
   getBoundingClientRect(): { top: number; bottom: number; height: number };
 }

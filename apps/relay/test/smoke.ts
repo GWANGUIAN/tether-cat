@@ -43,15 +43,21 @@ if (keyFile !== undefined) {
   await roundTrip((await readFile(keyFile, 'utf8')).trim(), Number(values.idle) * 1000);
 }
 
-/** 배포 직후에는 이전 버전이 잠시 답할 수 있어 기다립니다. */
+/** 배포 직후에는 이전 버전이 답할 수 있어 기다립니다. 1.3.0에서는 30초로 부족했습니다. */
 async function waitForVersion(expected: string | undefined): Promise<void> {
-  for (let attempt = 0; attempt < 15; attempt++) {
-    const response = await fetch(`${httpUrl}/health`).catch(() => undefined);
-    const body = response?.ok ? await response.text() : '';
-    if (body.includes('"status":"ok"') && body.includes(expected ?? '')) return;
+  const deadline = Date.now() + 120_000;
+  let last = '';
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${httpUrl}/health`, { signal: AbortSignal.timeout(10_000) });
+      last = `${response.status} ${(await response.text()).slice(0, 200)}`;
+      if (response.ok && last.includes('"status":"ok"') && last.includes(expected ?? '')) return;
+    } catch (error) {
+      last = String(error);
+    }
     await sleep(2000);
   }
-  throw new Error('새 버전이 응답하지 않습니다.');
+  throw new Error(`새 버전이 응답하지 않습니다. 마지막 응답: ${last}`);
 }
 
 async function roundTrip(registrationKey: string, idleMs: number): Promise<void> {
