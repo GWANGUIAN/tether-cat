@@ -5,6 +5,8 @@ import { join, resolve } from 'node:path';
 
 const dir = resolve(import.meta.dirname, '../.github/workflows');
 const freeRunners = ['ubuntu-latest', 'windows-latest', 'macos-latest'];
+/** 배포할 때만 켜는 맥북입니다. 외부 코드가 실행되지 않게 PR에서 시작하는 워크플로에는 쓰지 않습니다. */
+const macRunner = "${{ vars.MAC_RUNNER || 'macos-latest' }}";
 
 /** 줄마다 찾습니다. */
 const forbidden = [
@@ -61,7 +63,10 @@ function findProblems(source) {
       problems.push(`${name}: 비밀 값을 쓰는 작업은 environment: deploy여야 합니다.`);
     }
     const runner = /^ {4}runs-on:\s*(.*?)\s*$/m.exec(text)?.[1];
-    if (runner !== undefined && !freeRunners.includes(runner)) {
+    if (runner === macRunner) {
+      if (/\bpull_request\b/.test(header))
+        problems.push(`${name}: PR의 코드를 맥북에서 실행합니다.`);
+    } else if (runner !== undefined && !freeRunners.includes(runner)) {
       problems.push(`${name}: 무료 표준 실행 환경이 아닙니다(${runner}).`);
     }
   }
@@ -82,6 +87,8 @@ const bad = {
   '고정하지 않은 액션': sample({ step: 'uses: actions/checkout@v7' }),
   '환경 없는 비밀 값': sample({ step: 'run: echo ${{ secrets.TOKEN }}' }),
   '큰 실행 환경': sample({}).replace('ubuntu-latest', 'macos-latest-xlarge'),
+  '직접 적은 맥북': sample({}).replace('ubuntu-latest', 'tethercat-mac'),
+  'PR에서 쓰는 맥북': sample({ on: 'pull_request' }).replace('ubuntu-latest', () => macRunner),
 };
 const good = {
   기본: sample({ step: `uses: actions/checkout@${hash} # v7` }),
@@ -89,6 +96,7 @@ const good = {
     job: '    environment: deploy\n',
     step: 'run: echo ${{ secrets.TOKEN }}',
   }),
+  '배포에서 쓰는 맥북': sample({}).replace('ubuntu-latest', () => macRunner),
 };
 
 const failures = [];
