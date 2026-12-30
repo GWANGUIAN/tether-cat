@@ -588,6 +588,12 @@ try {
   await openSettings(page, '상태');
   await text(page, '연결됨');
   await shot(page, '3-status');
+  await page.getByRole('button', { name: 'PC 이름 바꾸기' }).click();
+  await page.getByRole('textbox', { name: 'PC 이름' }).fill('집 PC');
+  await shot(page, '3-rename');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await text(page, '집 PC');
+  await shot(page, '3-renamed');
   await closeSettings(page);
   step('다시 켜면 저장된 기기 키로 연결합니다');
 
