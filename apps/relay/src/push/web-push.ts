@@ -47,11 +47,12 @@ export function vapidPublicKey(secret: string): string {
 export async function sendWebPush(
   { vapidKey, webAppUrl }: { vapidKey: string; webAppUrl: string },
   { endpoint, p256dh, auth }: WebPushTarget,
-  { kind, ref, badge }: PushMessage,
+  { kind, ref, pc, badge }: PushMessage,
 ): Promise<PushResult> {
   const { title, body } = TEXT[kind];
   const navigate = new URL(webAppUrl);
   navigate.searchParams.set('notification', ref);
+  navigate.searchParams.set('pc', pc);
   const payload = {
     web_push: 8030,
     // WebKit의 안내와 표준에 적힌 위치가 달라 두 곳에 모두 넣습니다.

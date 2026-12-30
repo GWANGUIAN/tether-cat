@@ -1,11 +1,16 @@
 import { uuidSchema } from '@tethercat/protocol';
 import { type PushTarget, pushTargetSchema } from '@tethercat/protocol/relay';
-import type { NotificationPermission, PhoneNotifications } from '../notifications.js';
+import type {
+  NotificationPermission,
+  OpenedNotification,
+  PhoneNotifications,
+} from '../notifications.js';
 
-/** 알림을 누르면 이 이름으로 식별자가 붙은 주소가 열립니다. */
+/** 알림을 누르면 이 이름으로 식별자와 PC의 ID가 붙은 주소가 열립니다. */
 const PARAMETER = 'notification';
+const PC_PARAMETER = 'pc';
 
-const opened = takeOpened();
+let opened = takeOpened();
 
 /** 홈 화면에 추가한 웹 앱의 웹 푸시입니다. 표시는 iOS가 직접 합니다(선언형 웹 푸시). */
 export const webNotifications: PhoneNotifications = {
@@ -14,12 +19,13 @@ export const webNotifications: PhoneNotifications = {
       ? toPermission(Notification.permission)
       : 'unavailable',
   requestPermission: async () => toPermission(await Notification.requestPermission()),
-  getTarget: async ({ vapidPublicKey }) => {
+  getTarget: async ({ vapidPublicKey }, isInUse) => {
     if (vapidPublicKey === undefined) return undefined;
     const manager = await pushManager();
     const existing = await manager.getSubscription();
     if (existing && usesKey(existing, vapidPublicKey)) return toTarget(existing);
-    // 다른 키로 구독한 주소에는 이 중계 서버가 보낼 수 없습니다.
+    // 다른 키로 구독한 주소에는 이 중계 서버가 보낼 수 없습니다. 구독은 하나만 둘 수 있습니다.
+    if (existing && isInUse) return 'conflict';
     await existing?.unsubscribe();
     return toTarget(
       await manager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidPublicKey }),
@@ -31,9 +37,9 @@ export const webNotifications: PhoneNotifications = {
   },
   onOpen: (listener) => {
     // 알림을 누르면 화면을 새로 열므로 시작할 때 한 번만 옵니다.
-    const ref = opened.ref;
-    delete opened.ref;
-    if (ref !== undefined) listener(ref);
+    const first = opened;
+    opened = undefined;
+    if (first) listener(first);
     return () => {};
   },
   clearDelivered: () => void closeDelivered(),
@@ -43,14 +49,16 @@ export const webNotifications: PhoneNotifications = {
   },
 };
 
-function takeOpened(): { ref?: string } {
+function takeOpened(): OpenedNotification | undefined {
   const url = new URL(window.location.href);
   const ref = uuidSchema.safeParse(url.searchParams.get(PARAMETER)).data;
-  if (!url.searchParams.has(PARAMETER)) return {};
+  const pcId = uuidSchema.safeParse(url.searchParams.get(PC_PARAMETER)).data;
+  if (!url.searchParams.has(PARAMETER)) return undefined;
   // 새로 고침해도 같은 곳으로 다시 가지 않게 합니다.
   url.searchParams.delete(PARAMETER);
+  url.searchParams.delete(PC_PARAMETER);
   history.replaceState(history.state, '', url);
-  return ref === undefined ? {} : { ref };
+  return ref === undefined ? undefined : { ref, ...(pcId !== undefined && { pcId }) };
 }
 
 const toPermission = (permission: globalThis.NotificationPermission): NotificationPermission =>

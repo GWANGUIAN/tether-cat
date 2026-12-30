@@ -1,6 +1,6 @@
-import { openIdbLocalStore } from '@tethercat/chat';
 import type { LocalFile, Platform } from '../platform.js';
 import { copyText } from '../copy-text.js';
+import { idbStores } from '../idb-stores.js';
 import { listenBackGesture } from './back-gesture.js';
 import { createKeyVault } from './key-vault.js';
 import { passkeyLock } from './passkey-lock.js';
@@ -12,7 +12,7 @@ import { webNotifications } from './web-notifications.js';
 export const webPlatform: Platform = {
   scanQr,
   vault: createKeyVault(),
-  openStore: () => openIdbLocalStore(),
+  stores: idbStores,
   // 아이폰은 기기의 이름을 웹에 알려 주지 않습니다.
   deviceName: async () => (/iPhone/.test(navigator.userAgent) ? '아이폰' : '아이패드'),
   openLink: (url) => void window.open(url, '_blank', 'noopener'),

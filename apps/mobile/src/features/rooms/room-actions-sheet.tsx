@@ -44,9 +44,9 @@ type View = 'menu' | 'rename' | 'permission' | 'connectors' | 'export' | 'delete
 /** 채팅방의 이름, 고정, 권한, 연동을 바꾸거나, 보관하거나, 삭제합니다. */
 export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActionsSheetProps) {
   const [view, setView] = useState<View>('menu');
-  const [{ preferences, permission }, notifications] = useNotifications();
+  const [{ preferences, permission, mutedRoomIds }, notifications] = useNotifications();
   const canMute = preferences.isEnabled && permission === 'granted';
-  const isMuted = room !== undefined && preferences.mutedRoomIds.includes(room.id);
+  const isMuted = room !== undefined && mutedRoomIds.includes(room.id);
   const { snapshot } = useSyncExternalStore(client.subscribe, client.getState);
   const connectors = snapshot?.connectors ?? [];
   const toast = useToast();
@@ -168,7 +168,7 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                   }
                   onSelect={() => {
                     close();
-                    notifications.setRoomMuted(room.id, !isMuted);
+                    notifications.setRoomMuted(client, room.id, !isMuted);
                   }}
                 />
               )}

@@ -1,6 +1,7 @@
 import { errorMessage } from '@tethercat/chat';
 import { type PairingRecord, pairByCode, pairByQr } from '@tethercat/client';
-import { Banner, Button, Mascot, Spinner } from '@tethercat/ui';
+import { ArrowLeftIcon } from '@phosphor-icons/react';
+import { Banner, Button, IconButton, Mascot, Spinner } from '@tethercat/ui';
 import { useEffect, useRef, useState } from 'react';
 import { appName } from '../../lib/app-name.js';
 import { useBack } from '../../lib/back-stack.js';
@@ -22,9 +23,11 @@ const notices = {
 export interface PairingScreenProps {
   notice?: keyof typeof notices | undefined;
   onPaired: (record: PairingRecord) => Promise<void>;
+  /** 이미 연결한 PC가 있어 그만두고 돌아갈 수 있습니다. */
+  onCancel?: () => void;
 }
 
-export function PairingScreen({ notice, onPaired }: PairingScreenProps) {
+export function PairingScreen({ notice, onPaired, onCancel }: PairingScreenProps) {
   const platform = usePlatform();
   const [step, setStep] = useState<Step>({ name: 'welcome' });
   const [error, setError] = useState<string>();
@@ -43,6 +46,7 @@ export function PairingScreen({ notice, onPaired }: PairingScreenProps) {
     setError(undefined);
     setStep(next);
   };
+  useBack(onCancel !== undefined, () => onCancel?.());
   useBack(isPairing, () => leave({ name: 'welcome' }));
 
   const connect = async (
@@ -99,12 +103,24 @@ export function PairingScreen({ notice, onPaired }: PairingScreenProps) {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
+      {onCancel && step.name === 'welcome' && (
+        <IconButton
+          label="뒤로"
+          icon={<ArrowLeftIcon weight="bold" />}
+          className="absolute top-[max(8px,env(safe-area-inset-top))] left-2"
+          onClick={onCancel}
+        />
+      )}
       {step.name === 'welcome' && (
         <>
           <Intro
             pose="hello"
-            title="PC와 연결해 주세요"
-            description={`PC의 ${appName} 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다.`}
+            title={onCancel ? '다른 PC를 연결해 주세요' : 'PC와 연결해 주세요'}
+            description={
+              onCancel
+                ? `새 PC의 ${appName} 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다. 지금 연결된 PC와 대화는 그대로 남아요.`
+                : `PC의 ${appName} 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다.`
+            }
           />
           {alert || (notice && <Banner tone="accent" title={notices[notice]} />)}
           <div className="flex flex-col gap-2">

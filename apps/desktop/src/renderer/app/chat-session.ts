@@ -10,7 +10,7 @@ export interface ChatSession {
 /** 대화의 원본이 이 PC에 있어, 쓰던 글과 보내지 못한 메시지와 읽은 위치만 저장합니다. */
 async function start(): Promise<ChatSession> {
   const client = new SyncClient({
-    store: withMemoryCache(await openIdbLocalStore()),
+    store: withMemoryCache(await openIdbLocalStore('tethercat')),
     openLink: (events) =>
       openLocalLink(
         { send: (bytes) => desktop.sendChat(bytes), listen: (receive) => desktop.onChat(receive) },

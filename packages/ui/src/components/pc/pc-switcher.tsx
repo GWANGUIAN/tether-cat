@@ -1,4 +1,5 @@
 import { CaretDownIcon, CloudSlashIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import type { Ref } from 'react';
 import { cn } from '../../lib/cn.js';
 import { Badge } from '../badge.js';
 import { Spinner } from '../spinner.js';
@@ -17,6 +18,7 @@ export interface PcSwitcherProps {
   /** 다른 PC에서 기다리는 일입니다. `label`은 화면 낭독기가 읽습니다. */
   others?: { count: number; label: string } | undefined;
   onOpen: () => void;
+  ref?: Ref<HTMLButtonElement> | undefined;
 }
 
 /** 화면 맨 위에서 지금 쓰는 PC와 연결 상태를 보여 주고, 누르면 PC를 고르게 합니다. */
@@ -28,6 +30,7 @@ export function PcSwitcher({
   noticeable = false,
   others,
   onOpen,
+  ref,
 }: PcSwitcherProps) {
   const hasOthers = others !== undefined && others.count > 0;
   return (
@@ -39,6 +42,7 @@ export function PcSwitcher({
       )}
     >
       <button
+        ref={ref}
         type="button"
         aria-haspopup="dialog"
         onClick={onOpen}

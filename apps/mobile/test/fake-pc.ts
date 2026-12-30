@@ -2,6 +2,7 @@ import type { PushSupport, PushTarget, Release } from '@tethercat/protocol/relay
 import type { ClientLink, LinkEvents } from '@tethercat/client';
 import { createId, type ExecutableRequest } from '@tethercat/link';
 import {
+  type AppError,
   AppErrorException,
   createAppError,
   type MyInfo,
@@ -47,6 +48,10 @@ export const CONNECTOR_LINK = 'https://claude.ai/customize/connectors?needed=doc
 
 /** 화면을 시험하는 PC입니다. 암호화와 전송은 `packages/link`에서 시험합니다. */
 export class FakePc {
+  readonly id = createId();
+  /** 이름 바꾸기를 모르는 이전 버전이면 `undefined`로 바꿉니다. */
+  computerName: string | undefined = '컴퓨터';
+  name: string;
   readonly rooms = new Map<string, FakeRoom>();
   readonly requests: ExecutableRequest[] = [];
   /** 폰이 보고 있다고 알린 방입니다. */
@@ -92,6 +97,10 @@ export class FakePc {
   #sent = new Map<string, number>();
   #now = Date.now() - 60 * 60_000;
 
+  constructor(name = '내 PC') {
+    this.name = name;
+  }
+
   readonly openLink = (events: LinkEvents): ClientLink => {
     this.#link = events;
     this.#sent = new Map(Object.entries(events.cursors));
@@ -117,6 +126,11 @@ export class FakePc {
     };
   };
 
+  /** 폰이 연결을 열어 `connect`를 부를 수 있습니다. */
+  get isOpened(): boolean {
+    return this.#link !== undefined;
+  }
+
   /** 폰과 이어져 놓친 이벤트와 상태를 보냅니다. */
   connect(): void {
     const link = this.#link;
@@ -136,6 +150,40 @@ export class FakePc {
   disconnect(): void {
     this.#online = false;
     this.#link?.onStateChange({ status: 'connecting' });
+  }
+
+  /** PC에서 이 폰을 해제합니다. */
+  revoke(): void {
+    this.fail(createAppError('PAIRING_FAILED', '연결이 해제됐습니다.'));
+  }
+
+  /** 다시 시도해도 풀리지 않는 이유로 끊깁니다. */
+  fail(error: AppError): void {
+    this.#online = false;
+    this.#link?.onStateChange({ status: 'failed', error });
+  }
+
+  /** PC 앱에서 이름을 바꿉니다. */
+  rename(name: string): void {
+    this.name = name === '' ? (this.computerName ?? '') : name;
+    if (this.#online) this.#link?.onSnapshot(this.#snapshot());
+  }
+
+  /** 승인이나 답을 기다리는 일이 생깁니다. */
+  wait(roomId: string, count: number): void {
+    this.pendingRequests = Array.from({ length: count }, (_, i) => ({
+      type: 'approval.requested',
+      roomId,
+      seq: i + 1,
+      id: createId(),
+      ts: this.#now,
+      requestId: createId(),
+      risk: 'command',
+      title: '확인',
+      preview: { facts: [], body: 'echo 1' },
+      expiresAt: Date.now() + 600_000,
+    }));
+    this.#link?.onSnapshot(this.#snapshot());
   }
 
   releaseHistory(): void {
@@ -257,7 +305,13 @@ export class FakePc {
       templates: this.templates,
       schedules: this.schedules,
       pendingRequests: this.pendingRequests,
-      pc: { name: '내 PC', claude: 'ready', browser: 'ready', paused: this.paused },
+      pc: {
+        name: this.name,
+        ...(this.computerName !== undefined && { computerName: this.computerName }),
+        claude: 'ready',
+        browser: 'ready',
+        paused: this.paused,
+      },
     };
   }
 
@@ -307,6 +361,9 @@ export class FakePc {
         this.#sent.set(request.roomId, 0);
         this.#link?.onRoomStart(request.roomId, 0);
         this.#link?.onSnapshot(this.#snapshot());
+        return null;
+      case 'pc.rename':
+        this.rename(request.name);
         return null;
       case 'usage.read':
         return { limits: this.usage };

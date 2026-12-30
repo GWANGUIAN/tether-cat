@@ -42,6 +42,10 @@ export const NEW_CHAT_DRAFT = 'new';
 export interface ChatPageProps {
   client: SyncClient;
   attachments: AttachmentDrafts;
+  /** 새 채팅에서 고른 것을 저장하는 이름입니다. PC마다 다릅니다. */
+  newChatKey: string;
+  /** PC가 여러 대면 이 채팅이 있는 PC의 이름입니다. */
+  pcName: string | undefined;
   session: RoomSession;
   /** 이 방에서 쓰던 글입니다. 늦게 나타나지 않도록 화면을 열기 전에 읽어 둡니다. */
   initialDraft: string;
@@ -56,6 +60,8 @@ export interface ChatPageProps {
 export function ChatPage({
   client,
   attachments,
+  newChatKey,
+  pcName,
   session,
   initialDraft,
   focus,
@@ -75,6 +81,7 @@ export function ChatPage({
   const [choice, setChoice] = useNewChatChoice(
     snapshot?.workspaces ?? [],
     snapshot?.connectors ?? [],
+    newChatKey,
   );
   const toast = useToast();
   const [, notifications] = useNotifications();
@@ -144,10 +151,21 @@ export function ChatPage({
       },
       openFile: setOpenedFile,
       openRun: (id, tab = 'process') => setOpenedRun({ id, tab }),
-      texts: chatTexts,
+      texts: chatTexts(pcName),
       NoteInput: NoteSheet,
     }),
-    [roomId, client, session, platform, canEnterSecrets, report, toast, onOpenRoom, composer],
+    [
+      roomId,
+      client,
+      session,
+      pcName,
+      platform,
+      canEnterSecrets,
+      report,
+      toast,
+      onOpenRoom,
+      composer,
+    ],
   );
 
   /** 입력창에 넣기만 하고, 함께 쓸 폴더와 연동을 맞춥니다. */
@@ -180,6 +198,7 @@ export function ChatPage({
         <ChatHeader
           title={summary?.title ?? '새 채팅'}
           state={header.state}
+          place={pcName}
           statusText={header.text}
           leading={
             <IconButton label="뒤로" icon={<ArrowLeftIcon weight="bold" />} onClick={onBack} />

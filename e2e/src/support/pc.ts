@@ -15,6 +15,7 @@ import {
   RoomService,
   ScheduleService,
   systemClock,
+  PcNameService,
   TemplateService,
 } from '@tethercat/core';
 import {
@@ -185,8 +186,13 @@ export async function startPc({
       throw error;
     },
   });
+  const pcName = new PcNameService({
+    settings: store.settings,
+    computerName: identity.name,
+    onChange: () => {},
+  });
   const phone = createChatRequests({
-    pcName: identity.name,
+    pcName,
     store,
     rooms,
     notifier,
@@ -223,6 +229,7 @@ export async function startPc({
   });
 
   const link: PcLink = new PcLink({
+    pcName: () => pcName.get(),
     identity,
     connect: network.connect,
     ledger,

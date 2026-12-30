@@ -17,7 +17,10 @@ const channels = [
   { id: 'failed', name: '작업 실패', importance: 3 },
 ] as const;
 
-const openedSchema = z.object({ id: z.string(), data: z.object({ ref: uuidSchema }) });
+const openedSchema = z.object({
+  id: z.string(),
+  data: z.object({ ref: uuidSchema, pc: uuidSchema.optional() }),
+});
 
 export const androidNotifications: PhoneNotifications = {
   getPermission: async () =>
@@ -41,7 +44,8 @@ export const androidNotifications: PhoneNotifications = {
         // 최근 앱에서 다시 열면 이전에 누른 알림이 또 옵니다.
         if (!opened || localStorage.getItem(LAST_OPENED) === opened.id) return;
         localStorage.setItem(LAST_OPENED, opened.id);
-        listener(opened.data.ref);
+        const { ref, pc } = opened.data;
+        listener({ ref, ...(pc !== undefined && { pcId: pc }) });
       }),
     ),
   clearDelivered: () => {

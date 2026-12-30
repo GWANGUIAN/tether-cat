@@ -312,8 +312,9 @@ export class Hub extends DurableObject<Env> implements HubApi {
     badge,
   }: Extract<RelayRequest, { type: 'push.request' }>): Promise<RelayErrorCode | undefined> {
     const target = this.#pushTarget(to);
-    if (!target) return 'PUSH_UNAVAILABLE';
-    const result = await sendPush(this.env, target, { kind, ref, badge });
+    const pc = this.#pc();
+    if (!target || !pc) return 'PUSH_UNAVAILABLE';
+    const result = await sendPush(this.env, target, { kind, ref, pc: pc.deviceId, badge });
     log({ event: 'push.sent', deviceId: to, reason: result });
     if (result === 'sent') return undefined;
     // 보내는 동안 폰이 새 주소를 등록했으면 지우지 않습니다.

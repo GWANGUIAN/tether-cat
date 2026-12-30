@@ -184,6 +184,11 @@
   animation: rise-in 240ms var(--ease-out) backwards;
 }
 
+/* 같은 화면의 내용만 바뀔 때 씁니다. */
+@utility motion-appear {
+  animation: fade-in 120ms var(--ease-out);
+}
+
 @utility motion-orbit {
   animation: orbit 900ms linear infinite;
   @media (prefers-reduced-motion: reduce) {

@@ -91,6 +91,8 @@ export interface SyncClientOptions {
   /** PC에서 이 폰을 해제해 저장한 내용을 모두 지웠습니다. 기기 키도 지워야 합니다. */
   onRevoked: () => void;
   log: LinkLog;
+  /** `false`면 최근 방의 이전 대화를 미리 받지 않습니다. 화면에 보이지 않는 PC에 씁니다. */
+  prefetch?: boolean;
   createId?: () => string;
   now?: () => number;
 }
@@ -129,10 +131,12 @@ export class SyncClient {
   #failures = 0;
   /** 지금 화면에 보이는 방입니다. PC가 이 방의 일을 알림으로 보내지 않게 합니다. */
   #viewing: string | undefined;
+  #prefetches: boolean;
   #stopped = false;
 
   constructor(options: SyncClientOptions) {
     this.#options = options;
+    this.#prefetches = options.prefetch ?? true;
     this.#createId = options.createId ?? createLinkId;
     this.outbox = new Outbox({
       store: options.store,
@@ -201,6 +205,14 @@ export class SyncClient {
     this.#stopped = true;
     this.#link?.stop();
     await Promise.all([this.#writer?.settled(), this.reads.settled()]);
+  }
+
+  /** 화면에 보이는 PC가 바뀔 때 부릅니다. 켜면 최근 방의 이전 대화를 바로 받기 시작합니다. */
+  setPrefetch(enabled: boolean): void {
+    if (this.#prefetches === enabled) return;
+    this.#prefetches = enabled;
+    const { snapshot, synced } = this.#state.get();
+    if (enabled && synced && snapshot && this.#writer) void this.#prefetch(snapshot, this.#writer);
   }
 
   /** 앱이 앞으로 왔거나 네트워크가 바뀌었을 때 부릅니다. */
@@ -420,6 +432,19 @@ export class SyncClient {
     await this.#request({ type: 'my_info.forget_site', site });
   }
 
+  /**
+   * PC의 이름을 바꿉니다. 비우면 컴퓨터 이름으로 돌아가고, 바뀐 이름은 `snapshot`으로 옵니다. 이전 버전의
+   * PC면 보내지 않고 `VERSION_MISMATCH`를 던집니다.
+   */
+  async renamePc(name: string): Promise<void> {
+    if (this.#state.get().snapshot?.pc.computerName === undefined) {
+      throw new AppErrorException(
+        createAppError('VERSION_MISMATCH', 'PC 앱을 업데이트하면 바꿀 수 있어요.'),
+      );
+    }
+    await this.#request({ type: 'pc.rename', name });
+  }
+
   /** 같은 ID가 있으면 고칩니다. 바뀐 결과는 `snapshot`으로 옵니다. */
   async saveTemplate(template: Template): Promise<void> {
     await this.#request({ type: 'template.save', template });
@@ -501,8 +526,10 @@ export class SyncClient {
     return this.#relay().setPushTarget(target);
   }
 
+  /** PC가 꺼져 있어도 중계 서버에는 닿을 수 있습니다. */
   #relay(): RelayFeatures {
-    const { relay } = this.#online();
+    if (!this.#link) throw new AppErrorException(createAppError('PC_OFFLINE', '끊겨 있습니다.'));
+    const { relay } = this.#link;
     if (!relay) throw new Error('중계 서버를 거치지 않는 연결입니다.');
     return relay;
   }
@@ -688,6 +715,7 @@ export class SyncClient {
     const open = [...this.#sessions].map(({ roomId }) => roomId);
     for (const roomId of new Set([...open, ...recent])) {
       if (this.#writer !== writer || !this.#state.get().synced) return;
+      if (!this.#prefetches && !open.includes(roomId)) break;
       await this.#fillRoom(roomId);
     }
     await writer.settled();
