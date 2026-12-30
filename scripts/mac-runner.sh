@@ -1,7 +1,7 @@
 # mac-runner.mjs가 별도 계정에서 실행합니다. 직접 실행하지 않습니다.
 # 인자: 러너 주소, SHA-256, 저장소. 표준 입력: 일회용 등록 정보
 set -euo pipefail
-if [ "$(id -un)" != tethercat-runner ]; then
+if [ "$(id -un)" != ci-runner ]; then
   echo '전용 계정에서만 실행합니다. scripts/mac-runner.mjs를 쓰세요.' >&2
   exit 1
 fi
@@ -12,6 +12,9 @@ IFS= read -r jit_config
 dir="$HOME/tethercat-runner"
 rm -rf "$dir"
 mkdir -m 700 "$dir"
+# 정하지 않으면 /tmp를 써서, 다른 계정이 만든 같은 이름의 파일 때문에 빌드가 실패합니다.
+export TMPDIR="$dir/tmp"
+mkdir "$TMPDIR"
 trap 'cd /; rm -rf "$dir"' EXIT
 cd "$dir"
 curl -fsSL --retry 3 -o runner.tar.gz "$url"
