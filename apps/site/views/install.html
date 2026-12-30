@@ -19,7 +19,10 @@
     <h2>{{pc}}</h2>
     <article id="windows" class="card">
       <div class="get">
-        <h3>{{windows-pc}}</h3>
+        <div class="name">
+          <h3>{{windows-pc}}</h3>
+          <p class="small" data-download-info="windows" data-unavailable="{{unavailable}}"></p>
+        </div>
         <p class="ver">{{windows-11}}</p>
         <a
           class="btn"
@@ -27,7 +30,6 @@
           href="https://relay.tethercat.app/v1/installers/windows"
           >{{download-windows}}</a
         >
-        <p class="small" data-download-info="windows" data-unavailable="{{unavailable}}"></p>
       </div>
       <ol>
         <li>{{windows-step-1}}</li>
@@ -37,12 +39,14 @@
     </article>
     <article id="macos" class="card">
       <div class="get">
-        <h3>{{mac}}</h3>
+        <div class="name">
+          <h3>{{mac}}</h3>
+          <p class="small" data-download-info="macos" data-unavailable="{{unavailable}}"></p>
+        </div>
         <p class="ver">{{macos-13-apple-silicon}}</p>
         <a class="btn" data-download="macos" href="https://relay.tethercat.app/v1/installers/macos"
           >{{download-mac}}</a
         >
-        <p class="small" data-download-info="macos" data-unavailable="{{unavailable}}"></p>
       </div>
       <ol>
         <li>{{mac-step-1}}</li>
@@ -58,7 +62,10 @@
     <div class="phones">
       <article id="android" class="card">
         <div class="get">
-          <h3>{{android}}</h3>
+          <div class="name">
+            <h3>{{android}}</h3>
+            <p class="small" data-download-info="android" data-unavailable="{{unavailable}}"></p>
+          </div>
           <p class="ver">{{android-8-or-later}}</p>
           <a
             class="btn"
@@ -66,7 +73,6 @@
             href="https://relay.tethercat.app/v1/installers/android"
             >{{download-android}}</a
           >
-          <p class="small" data-download-info="android" data-unavailable="{{unavailable}}"></p>
           <button hidden class="btn" id="download">{{get-apk}}</button>
           <p
             class="small"
