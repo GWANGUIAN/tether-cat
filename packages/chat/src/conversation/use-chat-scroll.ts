@@ -96,7 +96,10 @@ export function useChatScroll({
     };
     /** 내려가는 중에 손을 대거나 휠을 굴리면 멈춘 자리에 둡니다. */
     const stopReturning = () => {
+      if (!returning.current) return;
       returning.current = undefined;
+      // 부드럽게 내려가는 움직임은 휠을 굴려도 브라우저가 끝까지 이어 가므로 직접 멈춥니다.
+      element.scrollTo({ top: element.scrollTop, behavior: 'instant' });
     };
     let { clientWidth: width } = element;
     const resized = new ResizeObserver(() => {

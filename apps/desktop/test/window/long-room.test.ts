@@ -91,6 +91,15 @@ it(
     await showInMiddle(page, anchor);
     await page.waitForTimeout(300);
 
+    // 맨 아래로 내려가는 중에 휠을 위로 굴리면, 끝까지 끌려가지 않고 그 자리에서 올라갑니다.
+    await page.getByRole('button', { name: /^맨 아래로/ }).click();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -1500);
+    await page.waitForTimeout(600);
+    expect(await distanceFromBottom(page)).toBeGreaterThan(1000);
+    await showInMiddle(page, anchor);
+    await page.waitForTimeout(300);
+
     const before = await topOf(page, anchor);
     const writing = new AbortController();
     app.runner.script = async (turn) => {
