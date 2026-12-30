@@ -12,6 +12,9 @@ IFS= read -r jit_config
 dir="$HOME/tethercat-runner"
 rm -rf "$dir"
 mkdir -m 700 "$dir"
+# 정하지 않으면 /tmp를 써서, 다른 계정이 만든 같은 이름의 파일 때문에 빌드가 실패합니다.
+export TMPDIR="$dir/tmp"
+mkdir "$TMPDIR"
 trap 'cd /; rm -rf "$dir"' EXIT
 cd "$dir"
 curl -fsSL --retry 3 -o runner.tar.gz "$url"
