@@ -12,7 +12,7 @@ import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef } from
 
 const labels: ComposerLabels = {
   input: tr('메시지', 'Message'),
-  placeholder: tr('할 일을 적어 주세요', 'What should I do?'),
+  placeholder: tr('할 일을 적어 주세요', 'Describe a task'),
   attach: tr('첨부', 'Attach'),
   send: tr('보내기', 'Send'),
   sendNow: tr('지금 바로 반영', 'Apply now'),
