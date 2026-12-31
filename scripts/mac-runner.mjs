@@ -1,5 +1,5 @@
 // 이 맥을 배포의 맥 작업 하나만 처리하는 GitHub Actions 러너로 켭니다. 방법은 docs/release.md에 있습니다.
-// 사용법: node scripts/mac-runner.mjs
+// 사용법: pnpm mac-runner
 // GitHub 로그인은 이 계정의 gh만 쓰고, 작업은 권한 없는 별도 계정에서 실행합니다(docs/adr/0028-mac-runner.md).
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';

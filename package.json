@@ -18,6 +18,7 @@
     "dev:mobile": "turbo run dev --filter=@tethercat/mobile",
     "dev:relay": "turbo run dev --filter=@tethercat/relay",
     "dist:desktop": "turbo run package --filter=@tethercat/desktop",
+    "mac-runner": "node scripts/mac-runner.mjs",
     "smoke:web": "node scripts/smoke-web.mjs",
     "smoke:connectors": "pnpm --filter \"@tethercat/connectors...\" build && pnpm --filter @tethercat/connectors smoke",
     "e2e:claude": "pnpm build && pnpm --filter @tethercat/agent --filter @tethercat/desktop test:claude",
