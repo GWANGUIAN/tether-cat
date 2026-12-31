@@ -77,27 +77,36 @@ describe('카드', () => {
     await expect.element(page.getByText('지출이 늘었습니다.')).toBeVisible();
   });
 
-  it('아주 큰 표도 일부만 그려 화면이 멈추지 않고, 펼칠 수 있습니다', async () => {
+  const bigTable: Card = {
+    kind: 'table',
+    columns: Array.from({ length: 10 }, (_, index) => ({ label: `열 ${index}` })),
+    rows: Array.from({ length: 1000 }, (_row, row) =>
+      Array.from({ length: 10 }, (_column, column) => `${row}-${column}`),
+    ),
+  };
+
+  it('아주 큰 표는 일부만 그리고, 펼칠 수 있습니다', async () => {
+    const { show } = await openChat();
+    show(bigTable);
+    await expect.element(page.getByText('0-0', { exact: true })).toBeVisible();
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(8);
+    await button('992개 더 보기').click();
+    await expect.element(page.getByText('999-9', { exact: true })).toBeInTheDocument();
+  });
+
+  // 느린 CI에서는 다른 테스트에 CPU를 빼앗긴 시간까지 잽니다. 정말 무거우면 다시 해도 느립니다.
+  it('아주 큰 표를 받아도 화면이 멈추지 않습니다', { retry: 2 }, async () => {
     const { show } = await openChat();
     const longTasks: number[] = [];
     const observer = new PerformanceObserver((list) => {
       longTasks.push(...list.getEntries().map(({ duration }) => duration));
     });
     observer.observe({ type: 'longtask' });
-    show({
-      kind: 'table',
-      columns: Array.from({ length: 10 }, (_, index) => ({ label: `열 ${index}` })),
-      rows: Array.from({ length: 1000 }, (_row, row) =>
-        Array.from({ length: 10 }, (_column, column) => `${row}-${column}`),
-      ),
-    });
+    show(bigTable);
     await expect.element(page.getByText('0-0', { exact: true })).toBeVisible();
-    expect(document.querySelectorAll('tbody tr')).toHaveLength(8);
+    observer.disconnect();
     // 화면이 멈췄다고 느끼지 않는 한계를 넉넉히 잡았습니다.
     expect(Math.max(0, ...longTasks)).toBeLessThan(500);
-    observer.disconnect();
-    await button('992개 더 보기').click();
-    await expect.element(page.getByText('999-9', { exact: true })).toBeInTheDocument();
   });
 
   it('선택지를 누르면 내 메시지로 보내고, 지난 선택지는 누를 수 없습니다', async () => {
