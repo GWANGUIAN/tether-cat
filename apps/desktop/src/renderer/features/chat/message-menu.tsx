@@ -13,19 +13,19 @@ import {
   type Resend,
   useChatActions,
 } from '@tethercat/chat';
-import { tr } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent, DropdownMenuItem } from '@tethercat/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PointMenu } from '../../lib/point-menu.js';
+import { t } from '../../../messages/index.js';
 
 type ResendAction = 'send' | 'edit';
 /** 확인받을 일입니다. 메뉴가 닫힌 뒤에도 남습니다. */
 type Asking = { kind: ResendAction; resend: Resend } | { kind: 'fork'; messageId: string };
 
 const titles: Record<Asking['kind'], string> = {
-  fork: tr('여기서 대화를 나눌까요?', 'Branch the chat here?'),
-  send: tr('다시 보낼까요?', 'Send it again?'),
-  edit: tr('고쳐서 보낼까요?', 'Edit and send again?'),
+  fork: t('chat.branch-chat-here-question'),
+  send: t('chat.send-it-again'),
+  edit: t('chat.edit-and-send-again'),
 };
 
 /** 메시지를 오른쪽 버튼으로 누르면 여는 메뉴입니다. */
@@ -39,11 +39,7 @@ export function MessageMenu({ target, onClose }: MessageMenuProps) {
   return (
     <>
       {target && (
-        <PointMenu
-          label={tr('메시지 메뉴', 'Message menu')}
-          position={target.position}
-          onClose={onClose}
-        >
+        <PointMenu label={t('chat.message-menu')} position={target.position} onClose={onClose}>
           <Items
             target={target}
             onFork={(messageId) => setAsking({ kind: 'fork', messageId })}
@@ -55,25 +51,20 @@ export function MessageMenu({ target, onClose }: MessageMenuProps) {
       )}
       <Dialog open={asking !== undefined} onOpenChange={(open) => !open && setAsking(undefined)}>
         {asking && (
-          <DialogContent title={titles[asking.kind]} closeLabel={tr('닫기', 'Close')}>
+          <DialogContent title={titles[asking.kind]} closeLabel={t('chat.close')}>
             {asking.kind === 'fork' ? (
               <ForkForm messageId={asking.messageId} />
             ) : (
               <Question
                 actionLabel={
-                  asking.kind === 'send'
-                    ? tr('다시 보내기', 'Send again')
-                    : tr('입력창에 넣기', 'Put in message box')
+                  asking.kind === 'send' ? t('chat.send-again') : t('chat.put-in-message-box')
                 }
                 onConfirm={() => {
                   setAsking(undefined);
                   run(asking.resend, asking.kind);
                 }}
               >
-                {tr(
-                  '이 메시지로 이미 한 일이 있어요. 다시 보내면 파일 수정이나 전송 같은 일을 한 번 더 할 수 있어요. 이미 한 일은 되돌아가지 않아요.',
-                  'This message has already led to some work. Sending it again may repeat things such as editing files or sending messages. What’s already done isn’t undone.',
-                )}
+                {t('chat.this-message-has-already-led')}
               </Question>
             )}
           </DialogContent>
@@ -100,24 +91,24 @@ function Items({
       {resend && (
         <>
           <DropdownMenuItem icon={<ArrowClockwiseIcon />} onSelect={() => onResend(resend, 'send')}>
-            {tr('다시 보내기', 'Send again')}
+            {t('chat.send-again')}
           </DropdownMenuItem>
           <DropdownMenuItem icon={<PencilSimpleIcon />} onSelect={() => onResend(resend, 'edit')}>
-            {tr('고쳐서 보내기', 'Edit and send')}
+            {t('chat.edit-and-send')}
           </DropdownMenuItem>
         </>
       )}
       {selected !== '' && (
         <DropdownMenuItem icon={<CopyIcon />} onSelect={() => void copy.onCopy(selected)}>
-          {tr('선택한 글 복사', 'Copy selected text')}
+          {t('chat.copy-selected-text')}
         </DropdownMenuItem>
       )}
       <DropdownMenuItem icon={<CopyIcon />} onSelect={() => void copy.onCopy(text)}>
-        {tr('메시지 복사', 'Copy message')}
+        {t('chat.copy-message')}
       </DropdownMenuItem>
       {forkFrom !== undefined && (
         <DropdownMenuItem icon={<GitBranchIcon />} onSelect={() => onFork(forkFrom)}>
-          {tr('여기서 대화 나누기', 'Branch the chat here')}
+          {t('chat.branch-chat-here')}
         </DropdownMenuItem>
       )}
       {findLinks(text).map((url) => (
@@ -127,7 +118,7 @@ function Items({
           title={url.href}
           onSelect={() => openLink(url.href)}
         >
-          {tr(`${url.host} 열기`, `Open ${url.host}`)}
+          {t('chat.open-host', { host: url.host })}
         </DropdownMenuItem>
       ))}
     </>
@@ -160,15 +151,12 @@ function ForkForm({ messageId }: { messageId: string }) {
   };
   return (
     <Question
-      actionLabel={tr('새 채팅 만들기', 'Create new chat')}
+      actionLabel={t('chat.create-new-chat')}
       isPending={isForking}
       error={error}
       onConfirm={() => void start()}
     >
-      {tr(
-        '이 답변까지의 대화로 새 채팅을 만들어요. 파일은 그때로 되돌아가지 않아요. 두 채팅은 같은 폴더를 쓰지만, 앞으로 나누는 대화는 서로 영향을 주지 않아요.',
-        'Creates a new chat from the conversation up to this reply. Files don’t go back to that point. Both chats use the same folder, but what you say from now on doesn’t affect the other.',
-      )}
+      {t('chat.creates-new-chat-from-conversation')}
     </Question>
   );
 }

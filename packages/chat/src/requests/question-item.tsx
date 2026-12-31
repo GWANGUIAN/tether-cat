@@ -1,8 +1,9 @@
-import { type TimelineItem, tr } from '@tethercat/protocol';
+import type { TimelineItem } from '@tethercat/protocol';
 import { QuestionCard, type QuestionState } from '@tethercat/ui';
 import { useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
 import { formatTime, questionLabels } from '../labels.js';
+import { t } from '../messages/index.js';
 
 type RequestItem = Extract<TimelineItem, { kind: 'request' }>;
 export type QuestionRequest = Extract<RequestItem['request'], { type: 'question.requested' }>;
@@ -13,10 +14,10 @@ export interface QuestionItemProps extends Pick<RequestItem, 'outcome' | 'answer
 }
 
 const statusTexts: Record<Exclude<QuestionState, 'pending' | 'checking'>, string> = {
-  submitting: tr('답을 전하고 있어요', 'Sending your answer'),
-  answered: tr('답했어요', 'Answered'),
-  cancelled: tr('답하지 않고 넘어갔어요', 'Skipped without an answer'),
-  expired: tr('답할 시간이 지났어요', 'The time to answer has passed'),
+  submitting: t('requests.sending-your-answer'),
+  answered: t('requests.answered'),
+  cancelled: t('requests.skipped-without-answer'),
+  expired: t('requests.time-to-answer-has-passed'),
 };
 
 /** 답하면 기다리던 작업이 그 자리에서 이어집니다. */
@@ -27,14 +28,11 @@ export function QuestionItem({ request, outcome, answers, isOnline }: QuestionIt
   const state = questionState(outcome, isOnline, isSubmitting);
   return (
     <QuestionCard
-      eyebrow={tr('질문', 'Question')}
+      eyebrow={t('requests.question')}
       title={
         questions.length === 1
-          ? tr('하나만 알려 주세요', 'I need one thing from you')
-          : tr(
-              `${questions.length}가지를 알려 주세요`,
-              `I need ${questions.length} things from you`,
-            )
+          ? t('requests.i-need-one-thing')
+          : t('requests.i-need-count-things', { count: questions.length })
       }
       questions={questions}
       state={state}
@@ -44,11 +42,8 @@ export function QuestionItem({ request, outcome, answers, isOnline }: QuestionIt
           : state !== 'pending'
             ? statusTexts[state]
             : expiresAt === undefined
-              ? tr('답을 기다리고 있어요', 'Waiting for your answer')
-              : tr(
-                  `${formatTime(expiresAt)}까지 답할 수 있어요`,
-                  `You can answer until ${formatTime(expiresAt)}`,
-                )
+              ? t('requests.waiting-for-your-answer')
+              : t('requests.you-can-answer-until-time', { time: formatTime(expiresAt) })
       }
       labels={questionLabels}
       answers={answers}

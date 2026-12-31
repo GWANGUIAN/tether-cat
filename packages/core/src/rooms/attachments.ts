@@ -1,14 +1,15 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, win32 } from 'node:path';
-import { AppErrorException, createAppError, type FileRef, tr } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type FileRef } from '@tethercat/protocol';
 import type { AgentImage, AgentInput } from '../ports/agent-runner.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { PendingInput } from '../ports/store.js';
 import { FileAccess } from '../workspaces/file-access.js';
 import { foldName, type PathRules } from '../workspaces/path-rules.js';
+import { t } from '../messages/index.js';
 
 /** 폰이 보낸 파일을 두는 폴더입니다. 작업 폴더의 설정 파일과 섞이지 않게 따로 모읍니다. */
-export const ATTACHMENT_FOLDER = tr('받은 파일', 'Received files');
+export const ATTACHMENT_FOLDER = t('rooms.received-files');
 /** 이보다 큰 사진은 파일로 저장합니다. Claude가 한 번에 받는 크기를 넘지 않게 합니다. */
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
@@ -88,13 +89,7 @@ async function saveFile(files: FileAccess, name: string, data: Uint8Array): Prom
     // 대소문자)로 저장돼 있는 것은 괜찮습니다.
     if (target === undefined || foldName(files.relative(target)) !== foldName(path)) {
       throw new AppErrorException(
-        createAppError(
-          'PATH_NOT_ALLOWED',
-          tr(
-            `'${safeName}' 파일을 작업 폴더에 저장할 수 없습니다.`,
-            `Can’t save “${safeName}” in the working folder.`,
-          ),
-        ),
+        createAppError('PATH_NOT_ALLOWED', t('rooms.cant-save-safe-name', { safeName })),
       );
     }
     await mkdir(dirname(target), { recursive: true });
@@ -124,7 +119,7 @@ export function toSafeName(name: string): string {
   const suffix = ext.length > 20 ? '' : ext;
   const stem = cleaned.slice(0, cleaned.length - suffix.length);
   const short = `${stem.slice(0, MAX_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
-  if (short === '') return tr('첨부 파일', 'Attachment');
+  if (short === '') return t('rooms.attachment');
   return /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i.test(short)
     ? `_${short}`
     : short;

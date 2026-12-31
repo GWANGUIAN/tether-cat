@@ -1,6 +1,6 @@
-import { tr } from '@tethercat/protocol';
 import type { MenuItemConstructorOptions } from 'electron';
 import type { AppMenuActions } from '../desktop-look.js';
+import { t } from '../../../messages/index.js';
 
 export interface AppMenuOptions {
   appName: string;
@@ -22,67 +22,67 @@ export function buildAppMenu({
     {
       label: appName,
       submenu: [
-        { role: 'about', label: tr(`${appName}에 관하여`, `About ${appName}`) },
+        { role: 'about', label: t('platform.about-app-name', { appName }) },
         separator,
         {
-          label: tr('설정…', 'Settings…'),
+          label: t('platform.settings'),
           accelerator: 'Cmd+,',
           click: () => actions.open('settings'),
         },
         separator,
-        { role: 'services', label: tr('서비스', 'Services') },
+        { role: 'services', label: t('platform.services') },
         separator,
-        { role: 'hide', label: tr(`${appName} 가리기`, `Hide ${appName}`) },
-        { role: 'hideOthers', label: tr('기타 가리기', 'Hide Others') },
-        { role: 'unhide', label: tr('모두 보기', 'Show All') },
+        { role: 'hide', label: t('platform.hide-app-name', { appName }) },
+        { role: 'hideOthers', label: t('platform.hide-others') },
+        { role: 'unhide', label: t('platform.show-all') },
         separator,
         {
-          label: tr(`${appName} 종료`, `Quit ${appName}`),
+          label: t('platform.quit-app-name', { appName }),
           accelerator: 'Cmd+Q',
           click: () => actions.quit(),
         },
       ],
     },
     {
-      label: tr('편집', 'Edit'),
+      label: t('platform.edit'),
       submenu: [
-        { role: 'undo', label: tr('실행 취소', 'Undo') },
-        { role: 'redo', label: tr('실행 복귀', 'Redo') },
+        { role: 'undo', label: t('platform.undo') },
+        { role: 'redo', label: t('platform.redo') },
         separator,
-        { role: 'cut', label: tr('오려두기', 'Cut') },
-        { role: 'copy', label: tr('복사하기', 'Copy') },
-        { role: 'paste', label: tr('붙여넣기', 'Paste') },
-        { role: 'delete', label: tr('삭제', 'Delete') },
-        { role: 'selectAll', label: tr('전체 선택', 'Select All') },
+        { role: 'cut', label: t('platform.cut') },
+        { role: 'copy', label: t('platform.copy') },
+        { role: 'paste', label: t('platform.paste') },
+        { role: 'delete', label: t('platform.delete') },
+        { role: 'selectAll', label: t('platform.select-all') },
       ],
     },
     {
-      label: tr('보기', 'View'),
+      label: t('platform.view'),
       submenu: [
         ...(devTools
           ? [
-              { role: 'reload', label: tr('새로 고침', 'Reload') } as const,
-              { role: 'toggleDevTools', label: tr('개발자 도구', 'Developer Tools') } as const,
+              { role: 'reload', label: t('platform.reload') } as const,
+              { role: 'toggleDevTools', label: t('platform.developer-tools') } as const,
               separator,
             ]
           : []),
-        { role: 'togglefullscreen', label: tr('전체 화면', 'Full Screen') },
+        { role: 'togglefullscreen', label: t('platform.full-screen') },
       ],
     },
     {
       role: 'windowMenu',
-      label: tr('윈도우', 'Window'),
+      label: t('platform.window'),
       submenu: [
-        { role: 'close', label: tr('닫기', 'Close') },
-        { role: 'minimize', label: tr('최소화', 'Minimize') },
-        { role: 'zoom', label: tr('확대/축소', 'Zoom') },
+        { role: 'close', label: t('platform.close') },
+        { role: 'minimize', label: t('platform.minimize') },
+        { role: 'zoom', label: t('platform.zoom') },
         separator,
         {
-          label: tr(`${appName} 열기`, `Open ${appName}`),
+          label: t('platform.open-app-name', { appName }),
           accelerator: 'Cmd+0',
           click: () => actions.open(),
         },
-        { role: 'front', label: tr('모두 앞으로 가져오기', 'Bring All to Front') },
+        { role: 'front', label: t('platform.bring-all-to-front') },
       ],
     },
   ];

@@ -1,6 +1,6 @@
 import { errorMessage, MyInfoForm, MyInfoOverview, useMyInfo } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { MY_INFO_ITEMS, type MyInfoItem, myInfoLabels, tr } from '@tethercat/protocol';
+import { MY_INFO_ITEMS, type MyInfoItem, myInfoLabels } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -13,9 +13,10 @@ import {
 } from '@tethercat/ui';
 import { useState } from 'react';
 import { useUnsavedGuard } from '../../lib/use-unsaved-guard.js';
+import { t } from '../../../messages/index.js';
 
 const all = [...MY_INFO_ITEMS];
-const notes = [tr('이 PC에만 암호화해서 저장합니다.', 'It’s encrypted and saved only on this PC.')];
+const notes = [t('my-info.its-encrypted-and-saved-only')];
 
 /** 이름, 전화번호, 생년월일을 등록해 두고 에이전트가 쓸 수 있는지 정합니다. */
 export function MyInfoPage({ client }: { client: SyncClient }) {
@@ -37,14 +38,14 @@ export function MyInfoPage({ client }: { client: SyncClient }) {
           title={error}
           action={
             <Button variant="secondary" size="sm" onClick={reload}>
-              {tr('다시 읽기', 'Read again')}
+              {t('my-info.read-again')}
             </Button>
           }
         />
       )}
       {!info && error === undefined && (
         <div className="grid place-items-center py-10">
-          <Spinner label={tr('내 정보를 읽고 있어요', 'Loading your info')} />
+          <Spinner label={t('my-info.loading-your-info')} />
         </div>
       )}
       {info && (
@@ -62,7 +63,7 @@ export function MyInfoPage({ client }: { client: SyncClient }) {
         onOpenChange={(open) => !open && setEditing(undefined)}
       >
         {info && editing !== undefined && (
-          <DialogContent title={myInfoLabels[editing]} closeLabel={tr('닫기', 'Close')} {...guard}>
+          <DialogContent title={myInfoLabels[editing]} closeLabel={t('my-info.close')} {...guard}>
             <MyInfoForm
               key={editing}
               item={editing}
@@ -86,18 +87,12 @@ export function MyInfoPage({ client }: { client: SyncClient }) {
         <AlertDialogContent
           title={
             deleting?.length === 1 && deleting[0]
-              ? tr(
-                  `${myInfoLabels[deleting[0]]} 항목을 지울까요?`,
-                  `Delete your ${myInfoLabels[deleting[0]].toLowerCase()}?`,
-                )
-              : tr('내 정보를 모두 지울까요?', 'Delete all your info?')
+              ? t('my-info.delete-your-item', { item: myInfoLabels[deleting[0]].toLowerCase() })
+              : t('my-info.delete-all-your-info')
           }
-          description={tr(
-            '이 PC에 저장한 값을 지웁니다. 이미 사이트에 보냈거나 대화에 적힌 값은 지워지지 않습니다.',
-            'This deletes the values saved on this PC. Values already sent to sites or written in chats aren’t deleted.',
-          )}
-          cancelLabel={tr('취소', 'Cancel')}
-          actionLabel={tr('지우기', 'Delete')}
+          description={t('my-info.this-deletes-values-saved')}
+          cancelLabel={t('my-info.cancel')}
+          actionLabel={t('my-info.delete')}
           tone="danger"
           onAction={() => {
             const items = deleting ?? [];

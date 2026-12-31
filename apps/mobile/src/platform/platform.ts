@@ -1,5 +1,6 @@
 import type { LocalStore, SecretVault } from '@tethercat/client';
-import type { ConnectorLoginAnswer, Language } from '@tethercat/protocol';
+import type { Language } from '@tethercat/i18n';
+import type { ConnectorLoginAnswer } from '@tethercat/protocol';
 import type { ThemePreference } from '@tethercat/ui';
 import type { Dictation } from './dictation.js';
 import type { DeviceLock } from './device-lock.js';

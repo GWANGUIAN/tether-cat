@@ -23,9 +23,10 @@
     "smoke": "node dist/check/run.js"
   },
   "dependencies": {
-    "@tethercat/core": "workspace:*",
-    "@tethercat/protocol": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.3",
+    "@tethercat/core": "workspace:*",
+    "@tethercat/i18n": "workspace:*",
+    "@tethercat/protocol": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

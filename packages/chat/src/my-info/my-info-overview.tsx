@@ -1,17 +1,17 @@
 import { EyeIcon, EyeSlashIcon, XIcon } from '@phosphor-icons/react';
+import { localeTag } from '@tethercat/i18n';
 import {
   formatMyInfo,
-  localeTag,
   maskMyInfo,
   MY_INFO_ITEMS,
   type MyInfo,
   type MyInfoItem,
   myInfoLabels,
   type MyInfoUse,
-  tr,
 } from '@tethercat/protocol';
 import { Button, IconButton, List, ListItem, Switch } from '@tethercat/ui';
 import { type ReactNode, useId, useState } from 'react';
+import { t } from '../messages/index.js';
 
 const usedAt = new Intl.DateTimeFormat(localeTag(), {
   month: 'long',
@@ -40,13 +40,8 @@ export function MyInfoOverview({
   const isEmpty = Object.values(values).every((value) => value === undefined);
   return (
     <>
-      <p className="text-label text-text-muted">
-        {tr(
-          '등록해 두면 예약처럼 필요한 일에서 다시 묻지 않고 씁니다. 원하는 항목만 등록해도 됩니다.',
-          'Once added, tasks such as bookings can use it without asking you again. Add only the items you want.',
-        )}
-      </p>
-      <List variant="card" aria-label={tr('등록한 항목', 'Saved items')}>
+      <p className="text-label text-text-muted">{t('my-info.once-added-tasks-such')}</p>
+      <List variant="card" aria-label={t('my-info.saved-items')}>
         {MY_INFO_ITEMS.map((item) => (
           <ItemRow
             key={item}
@@ -58,22 +53,16 @@ export function MyInfoOverview({
         ))}
       </List>
       <Switch
-        label={tr('에이전트가 내 정보 사용', 'Let the agent use my info')}
-        description={tr(
-          '끄면 등록한 값은 PC에 남지만 에이전트가 쓰지 않습니다.',
-          'When off, your info stays on your PC but the agent doesn’t use it.',
-        )}
+        label={t('my-info.let-agent-use-my-info')}
+        description={t('my-info.when-off-your-info-stays')}
         checked={enabled}
         disabled={!isOnline}
         onCheckedChange={onEnabledChange}
       />
       {sites.length > 0 && (
         <Section
-          title={tr('묻지 않고 입력하는 사이트', 'Sites filled in without asking')}
-          description={tr(
-            '지우면 다음에 입력할 때 다시 묻습니다. 양식을 보낼 때는 언제나 묻습니다.',
-            'If you remove a site, you’ll be asked next time. Submitting a form always asks.',
-          )}
+          title={t('my-info.sites-filled-in-without-asking')}
+          description={t('my-info.if-you-remove-site-youll')}
         >
           {sites.map((site) => (
             <ListItem
@@ -81,7 +70,7 @@ export function MyInfoOverview({
               title={<span className="wrap-anywhere">{site}</span>}
               trailing={
                 <IconButton
-                  label={tr(`${site} 지우기`, `Remove ${site}`)}
+                  label={t('my-info.remove-site', { site })}
                   icon={<XIcon weight="bold" />}
                   size="sm"
                   disabled={!isOnline}
@@ -93,10 +82,7 @@ export function MyInfoOverview({
         </Section>
       )}
       {uses.length > 0 && (
-        <Section
-          title={tr('최근에 쓴 기록', 'Recent use')}
-          description={tr('값은 기록하지 않습니다.', 'Values aren’t recorded.')}
-        >
+        <Section title={t('my-info.recent-use')} description={t('my-info.values-arent-recorded')}>
           {uses.map((use, index) => (
             <ListItem
               key={`${use.ts}-${index}`}
@@ -109,7 +95,7 @@ export function MyInfoOverview({
       )}
       {!isEmpty && (
         <Button variant="secondary" disabled={!isOnline} onClick={onDeleteAll}>
-          {tr('내 정보 모두 지우기', 'Delete all my info')}
+          {t('my-info.delete-all-my-info')}
         </Button>
       )}
     </>
@@ -117,9 +103,7 @@ export function MyInfoOverview({
 }
 
 const describeUse = ({ site }: MyInfoUse) =>
-  site === undefined
-    ? tr('Claude에 전달함', 'Sent to Claude')
-    : tr(`${site}에 입력함`, `Entered on ${site}`);
+  site === undefined ? t('my-info.sent-to-claude') : t('my-info.entered-on-site', { site });
 
 function ItemRow({
   item,
@@ -140,7 +124,7 @@ function ItemRow({
   return (
     <ListItem
       title={label}
-      description={value === undefined ? tr('등록하지 않음', 'Not added') : show(item, value)}
+      description={value === undefined ? t('my-info.not-added') : show(item, value)}
       disabled={disabled}
       onSelect={onEdit}
       chevron
@@ -148,9 +132,7 @@ function ItemRow({
         trailing: (
           <IconButton
             label={
-              isShown
-                ? tr(`${label} 가리기`, `Hide ${label}`)
-                : tr(`${label} 보기`, `Show ${label}`)
+              isShown ? t('my-info.hide-label', { label }) : t('my-info.show-label', { label })
             }
             icon={isShown ? <EyeSlashIcon /> : <EyeIcon />}
             size="sm"

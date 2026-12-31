@@ -1,24 +1,15 @@
-import { tr } from '@tethercat/protocol';
 import { useEffect, useRef, useState } from 'react';
 import { usePlatform } from '../../lib/platform-context.js';
 import type { DictationEnd, DictationSession } from '../../platform/index.js';
+import { t } from '../../messages/index.js';
 
 const NOTICED_KEY = 'dictation-noticed';
 
 const problems: Partial<Record<DictationEnd, string>> = {
-  no_speech: tr(
-    '말을 알아듣지 못했습니다. 마이크를 눌러 다시 말해 주세요.',
-    'Couldn’t understand that. Tap the microphone and try again.',
-  ),
-  denied: tr(
-    '마이크를 쓸 수 없습니다. 폰의 설정에서 이 앱의 마이크 권한을 켜 주세요.',
-    'The microphone isn’t available. Allow microphone access for this app in your phone’s settings.',
-  ),
-  offline: tr(
-    '음성 인식 서버에 연결하지 못했습니다.',
-    'Couldn’t reach the speech recognition server.',
-  ),
-  failed: tr('음성을 글로 바꾸지 못했습니다.', 'Couldn’t turn your voice into text.'),
+  no_speech: t('dictation.couldnt-understand-that-tap-microphone'),
+  denied: t('dictation.microphone-isnt-available-allow-microphone'),
+  offline: t('dictation.couldnt-reach-speech-recognition-server'),
+  failed: t('dictation.couldnt-turn-your-voice-into'),
 };
 
 export interface DictationOptions {

@@ -1,9 +1,10 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { type AgentTool, visibleText } from '@tethercat/core';
-import { AppErrorException, tr } from '@tethercat/protocol';
+import { AppErrorException } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type ConnectorRules, inspectCall, isOff } from '../policy/inspect-call.js';
 import type { ServerConnection } from './connect-server.js';
+import { t } from '../messages/index.js';
 
 const MAX_TOOLS = 200;
 const MAX_NAME = 64;
@@ -73,10 +74,7 @@ function toAgentTool(
           } catch (error) {
             if (error instanceof AppErrorException || signal.aborted) throw error;
             return {
-              text: tr(
-                `${rules.name}: 요청을 처리하지 못했습니다.`,
-                `${rules.name}: Couldn’t handle the request.`,
-              ),
+              text: t('mcp.name-couldnt-handle-request', { name: rules.name }),
               isError: true,
             };
           }

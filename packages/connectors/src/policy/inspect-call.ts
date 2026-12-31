@@ -1,8 +1,9 @@
 import { type HostedCall, rawPreview, visibleText } from '@tethercat/core';
-import { type ApprovalPreview, tr } from '@tethercat/protocol';
+import type { ApprovalPreview } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { CatalogEntry, ToolInput } from '../catalog/types.js';
 import { formatValue } from './format-value.js';
+import { t } from '../messages/index.js';
 
 /** 분류에 쓰는 연동의 정보입니다. 사용자가 추가한 연동은 `tools`가 비어 모두 승인을 받습니다. */
 export type ConnectorRules = Pick<CatalogEntry, 'name' | 'tools' | 'off' | 'fields' | 'bodyFields'>;
@@ -26,11 +27,8 @@ export function inspectCall(rules: ConnectorRules, tool: string, rawInput: unkno
   if (!rule || !parsed.success) {
     return {
       risk: 'unknown',
-      label: tr(`${rules.name}의 도구를 쓰는 중`, `Using a ${rules.name} tool`),
-      title: tr(
-        `${rules.name}: ${visibleText(tool)} 실행`,
-        `${rules.name}: Run ${visibleText(tool)}`,
-      ),
+      label: t('policy.using-name-tool', { name: rules.name }),
+      title: t('policy.name-run-tool', { name: rules.name, tool: visibleText(tool) }),
       preview: () => (parsed.success ? describeInput(rules, parsed.data) : rawPreview(rawInput)),
       ...turnedOff,
     };

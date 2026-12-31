@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   countRuns,
   describeMoment,
@@ -6,7 +6,7 @@ import {
   nextOccurrence,
   occurrencesBetween,
 } from './schedule-time.js';
-import { setLanguage } from './language.js';
+import { setLanguage } from '@tethercat/i18n';
 import type { ScheduleTiming } from './schedules.js';
 
 const SEOUL = 'Asia/Seoul';
@@ -132,6 +132,25 @@ describe('영어', () => {
     expect(describeTiming({ kind: 'daily', time: at8 })).toBe('Daily at 8:00 AM');
     expect(describeTiming({ kind: 'once', date: '2027-01-05', time: 12 * 60 + 5 })).toBe(
       'Once on Jan 5, 2027 at 12:05 PM',
+    );
+  });
+
+  it('요일은 파일을 불러올 때의 언어로 정해집니다', async () => {
+    vi.resetModules();
+    const { setLanguage: setNextLanguage } = await import('@tethercat/i18n');
+    setNextLanguage('en');
+    const english = await import('./schedule-time.js');
+    expect(english.describeTiming({ kind: 'weekly', days: [3, 1], time: at8 })).toBe(
+      'Every Mon, Wed at 8:00 AM',
+    );
+    expect(english.describeTiming({ kind: 'monthly', day: 5, time: at8 })).toBe(
+      'Monthly on day 5 at 8:00 AM',
+    );
+    expect(english.describeTiming({ kind: 'monthly', day: 31, time: at8 })).toBe(
+      'Monthly on day 31 at 8:00 AM (last day in shorter months)',
+    );
+    expect(english.describeMoment(Date.parse('2027-01-04T23:00:00Z'), SEOUL)).toBe(
+      'Tue, Jan 5, 8:00 AM',
     );
   });
 });

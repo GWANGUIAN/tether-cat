@@ -1,7 +1,8 @@
-import { type ApprovalPreview, type Risk, type StepKind, tr } from '@tethercat/protocol';
+import type { ApprovalPreview, Risk, StepKind } from '@tethercat/protocol';
 import type { z } from 'zod';
 import { visibleText } from '../approvals/visible-text.js';
 import { describeIssues } from './describe-issues.js';
+import { t } from '../messages/index.js';
 
 export interface AgentToolResult {
   /** 에이전트에게 돌려줄 글입니다. 비밀 값을 넣지 않습니다. */
@@ -87,7 +88,7 @@ export function defineAgentTool<S extends z.ZodObject>(
   const toLabel = (input: unknown) => {
     if (typeof label === 'string') return label;
     const parsed = inputSchema.safeParse(input);
-    return parsed.success ? label(parsed.data) : tr('작업하는 중', 'Working');
+    return parsed.success ? label(parsed.data) : t('agent.working');
   };
   return {
     name,
@@ -122,7 +123,7 @@ export function defineAgentTool<S extends z.ZodObject>(
 }
 
 const invalidCall = (error: z.ZodError, input?: unknown): Omit<InspectedToolCall, 'risk'> => ({
-  title: tr('작업하는 중', 'Working'),
+  title: t('agent.working'),
   preview: () => rawPreview(input),
   execute: async () => ({
     text: `입력이 올바르지 않습니다.\n${describeIssues(error)}`,

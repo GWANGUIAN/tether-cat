@@ -1,34 +1,27 @@
-import { tr } from '@tethercat/protocol';
 import { claudeHelp, rulesFor } from './tool-rules.js';
 import type { CatalogEntry } from './types.js';
+import { t } from '../messages/index.js';
 
 const { read, change } = rulesFor('Figma');
 
 export const figma: CatalogEntry = {
   id: 'figma',
   name: 'Figma',
-  category: tr('디자인', 'Design'),
-  description: tr(
-    '디자인을 읽고 화면이나 다이어그램을 만듭니다.',
-    'Reads designs and creates screens and diagrams.',
-  ),
+  category: t('figma.design'),
+  description: t('figma.reads-designs-and-creates-screens'),
   // Figma의 목록에 있는 클라이언트만 직접 로그인할 수 있습니다.
   methods: [{ kind: 'claude-ai', url: 'https://mcp.figma.com/mcp', directory: 'figma' }],
   abilities: {
     read: [
-      tr('디자인, 변수, 댓글 읽기', 'Read designs, variables and comments'),
-      tr('화면 캡처 보기', 'View screenshots'),
-      tr('디자인 시스템 찾기', 'Search design systems'),
+      t('figma.read-designs-variables-and-comments'),
+      t('figma.view-screenshots'),
+      t('figma.search-design-systems'),
     ],
-    ask: [
-      tr('파일 만들기와 고치기', 'Create and edit files'),
-      tr('다이어그램 만들기', 'Create diagrams'),
-      tr('이미지 올리기', 'Upload images'),
-    ],
+    ask: [t('figma.create-and-edit-files'), t('figma.create-diagrams'), t('figma.upload-images')],
   },
   tools: {
     ...read(
-      tr('디자인을 읽는 중', 'Reading a design'),
+      t('figma.reading-design'),
       'get_design_context',
       'get_metadata',
       'get_screenshot',
@@ -40,7 +33,7 @@ export const figma: CatalogEntry = {
       'download_assets',
     ),
     ...read(
-      tr('디자인 시스템을 찾는 중', 'Searching the design system'),
+      t('figma.searching-design-system'),
       'search_design_system',
       'get_libraries',
       'get_code_connect_map',
@@ -52,55 +45,38 @@ export const figma: CatalogEntry = {
       'get_figma_skill',
     ),
     ...read(
-      tr('플러그인과 셰이더를 보는 중', 'Looking at plugins and shaders'),
+      t('figma.looking-at-plugins-and-shaders'),
       'list_generative_plugins',
       'get_generative_plugin',
       'list_shaders',
       'list_file_shaders',
       'get_shader',
     ),
-    ...read(tr('계정을 보는 중', 'Looking at the account'), 'whoami'),
-    ...change(tr('영상으로 내보내기', 'Export as video'), 'export_video'),
-    ...change(tr('라이브러리 안내 고치기', 'Edit library guidance'), 'update_library_guidelines'),
+    ...read(t('figma.looking-at-account'), 'whoami'),
+    ...change(t('figma.export-as-video'), 'export_video'),
+    ...change(t('figma.edit-library-guidance'), 'update_library_guidelines'),
     ...change(
-      tr('플러그인 만들기나 고치기', 'Create or edit a plugin'),
+      t('figma.create-or-edit-plugin'),
       'create_generative_plugin',
       'update_generative_plugin',
     ),
+    ...change(t('figma.create-or-edit-shader'), 'create_shader', 'update_shader'),
+    ...change(t('figma.create-file'), 'create_new_file'),
+    ...change(t('figma.edit-file'), 'use_figma'),
+    ...change(t('figma.create-diagram'), 'generate_diagram'),
+    ...change(t('figma.import-screen-as-design'), 'generate_figma_design', 'html_to_figma'),
+    ...change(t('figma.send-code-to-figma-may'), 'send_code_to_figma'),
+    ...change(t('figma.upload-image'), 'upload_assets'),
     ...change(
-      tr('셰이더 만들기나 고치기', 'Create or edit a shader'),
-      'create_shader',
-      'update_shader',
-    ),
-    ...change(tr('새 파일 만들기', 'Create a file'), 'create_new_file'),
-    ...change(tr('파일 고치기', 'Edit a file'), 'use_figma'),
-    ...change(tr('다이어그램 만들기', 'Create a diagram'), 'generate_diagram'),
-    ...change(
-      tr('화면을 디자인으로 가져오기', 'Import a screen as a design'),
-      'generate_figma_design',
-      'html_to_figma',
-    ),
-    ...change(
-      tr(
-        '코드를 Figma로 보내기 (AI 크레딧을 쓸 수 있음)',
-        'Send code to Figma (may use AI credits)',
-      ),
-      'send_code_to_figma',
-    ),
-    ...change(tr('이미지 올리기', 'Upload an image'), 'upload_assets'),
-    ...change(
-      tr('이미지 만들어 넣기 (AI 크레딧 사용)', 'Generate and insert an image (uses AI credits)'),
+      t('figma.generate-and-insert-image-uses'),
       'generate_image',
       'generate_vector_illustration',
     ),
-    ...change(tr('브랜치 만들기', 'Create a branch'), 'create_branch'),
-    ...change(tr('버전 저장하기', 'Save a version'), 'save_file_version'),
+    ...change(t('figma.create-branch'), 'create_branch'),
+    ...change(t('figma.save-version'), 'save_file_version'),
+    ...change(t('figma.change-comments-resolved-status'), 'set_comment_resolved_state'),
     ...change(
-      tr('댓글 해결 표시 바꾸기', 'Change a comment’s resolved status'),
-      'set_comment_resolved_state',
-    ),
-    ...change(
-      tr('코드와 컴포넌트 연결하기', 'Link code to components'),
+      t('figma.link-code-to-components'),
       'add_code_connect_map',
       'send_code_connect_mappings',
     ),
@@ -129,12 +105,12 @@ export const figma: CatalogEntry = {
     'weave_get_model_run_output',
   ],
   fields: {
-    fileKey: tr('파일', 'File'),
-    fileName: tr('파일 이름', 'File name'),
-    editorType: tr('종류', 'Type'),
-    nodeId: tr('위치', 'Location'),
-    name: tr('이름', 'Name'),
-    code: tr('실행할 코드', 'Code to run'),
+    fileKey: t('figma.file'),
+    fileName: t('figma.file-name'),
+    editorType: t('figma.type'),
+    nodeId: t('figma.location'),
+    name: t('figma.name'),
+    code: t('figma.code-to-run'),
   },
   bodyFields: ['code'],
   help: claudeHelp('Figma'),

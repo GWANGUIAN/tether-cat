@@ -1,8 +1,8 @@
-import { plural, tr } from '@tethercat/protocol';
 import type { MenuItemConstructorOptions } from 'electron';
 import type { AppState, PageId } from '../../shared/app-state.js';
 import { connectionSummary } from '../../shared/connection-summary.js';
 import { platformWords } from '../../shared/platform-words.js';
+import { t } from '../../messages/index.js';
 
 /** 메뉴에서 고를 수 있는 일입니다. 확인이 필요한 일은 `AppActions`가 묻습니다. */
 export interface TrayActions {
@@ -33,8 +33,8 @@ export function buildTrayMenu(
   state: AppState | undefined,
   { appName, actions }: { appName: string; actions: TrayActions },
 ): MenuItemConstructorOptions[] {
-  const open = { label: tr(`${appName} 열기`, `Open ${appName}`), click: () => actions.open() };
-  const quit = { label: tr('종료', 'Quit'), click: () => actions.quit() };
+  const open = { label: t('shell.open-app-name', { appName }), click: () => actions.open() };
+  const quit = { label: t('shell.quit'), click: () => actions.quit() };
   if (!state) return [open, { type: 'separator' }, quit];
 
   const { work, relay, settings, workspaces, devices } = state;
@@ -45,46 +45,40 @@ export function buildTrayMenu(
   const canInterrupt = work.running > 0 || (work.queued > 0 && !work.paused);
   return [
     info(connectionSummary(state).text),
-    info(
-      online > 0
-        ? tr(`접속한 폰 ${online}대`, `${plural(online, 'phone')} online`)
-        : tr('접속한 폰 없음', 'No phones online'),
-    ),
+    info(online > 0 ? t('shell.online-phones-online', { online }) : t('shell.no-phones-online')),
     info(describeWork(work)),
     { type: 'separator' },
     open,
     {
-      label: tr('폰 연결', 'Connect phone'),
+      label: t('shell.connect-phone'),
       enabled: isReady,
       click: () => actions.open('devices'),
     },
     {
-      label: tr('작업 폴더', 'Working folders'),
+      label: t('shell.working-folders'),
       enabled: workspaces.length > 0,
       submenu: workspaces.map(({ name, path, missing }) => ({
-        label: missing
-          ? tr(`${escapeLabel(name)} (찾을 수 없음)`, `${escapeLabel(name)} (not found)`)
-          : escapeLabel(name),
+        label: missing ? t('shell.name-not-found', { name: escapeLabel(name) }) : escapeLabel(name),
         enabled: !missing,
         click: () => actions.openFolder(path),
       })),
     },
     { type: 'separator' },
     {
-      label: tr('새 작업 받지 않기', 'Pause new tasks'),
+      label: t('shell.pause-new-tasks'),
       type: 'checkbox',
       checked: work.paused,
       enabled: isReady,
       click: () => actions.setPaused(!work.paused),
     },
     {
-      label: tr('진행 중인 작업 모두 중단', 'Stop all running tasks'),
+      label: t('shell.stop-all-running-tasks'),
       enabled: canInterrupt,
       click: () => actions.interruptAll(),
     },
     { type: 'separator' },
     {
-      label: tr('다시 연결', 'Reconnect'),
+      label: t('shell.reconnect'),
       enabled: ['connected', 'disconnected', 'rejected'].includes(relay.status),
       click: () => actions.reconnect(),
     },
@@ -96,20 +90,18 @@ export function buildTrayMenu(
       enabled: settings.launchAtLogin !== null,
       click: () => actions.setLaunchAtLogin(settings.launchAtLogin !== true),
     },
-    { label: tr('설정', 'Settings'), enabled: isReady, click: () => actions.open('settings') },
-    { label: tr('진단 로그', 'Diagnostic log'), click: () => actions.openLogs() },
+    { label: t('shell.settings'), enabled: isReady, click: () => actions.open('settings') },
+    { label: t('shell.diagnostic-log'), click: () => actions.openLogs() },
     { type: 'separator' },
-    info(tr(`버전 ${state.app.version}`, `Version ${state.app.version}`)),
+    info(t('shell.version', { version: state.app.version })),
     {
-      label: hasUpdate
-        ? tr('새 버전 설치', 'Install new version')
-        : tr('업데이트 확인', 'Check for updates'),
+      label: hasUpdate ? t('shell.install-new-version') : t('shell.check-for-updates'),
       enabled: isReady && state.update.status !== 'unsupported',
       click: () => (hasUpdate ? actions.open('settings') : actions.checkForUpdate()),
     },
     // 개발 실행은 앱이 꺼지면 화면 서버도 끝나 다시 켤 수 없습니다.
     {
-      label: tr('다시 시작', 'Restart'),
+      label: t('shell.restart'),
       enabled: !state.app.isDevelopment,
       click: () => actions.restart(),
     },
@@ -120,11 +112,11 @@ export function buildTrayMenu(
 const info = (label: string): MenuItemConstructorOptions => ({ label, enabled: false });
 
 function describeWork({ running, queued, approvals }: AppState['work']): string {
-  if (running + queued === 0) return tr('진행 중인 작업 없음', 'No running tasks');
+  if (running + queued === 0) return t('shell.no-running-tasks');
   return [
-    tr(`진행 중인 작업 ${running}개`, plural(running, 'running task')),
-    ...(queued > 0 ? [tr(`순서 대기 ${queued}개`, `${String(queued)} waiting in line`)] : []),
-    tr(`승인 대기 ${approvals}개`, `${String(approvals)} waiting for approval`),
+    t('shell.running-tasks', { running }),
+    ...(queued > 0 ? [t('shell.queued-waiting-in-line', { queued })] : []),
+    t('shell.approvals-waiting-for-approval', { approvals }),
   ].join(' · ');
 }
 

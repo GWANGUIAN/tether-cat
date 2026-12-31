@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Store } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import { NewerDatabaseError, openDatabase } from '../adapters/store-sqlite/database.js';
 import { createSqliteStore } from '../adapters/store-sqlite/sqlite-store.js';
@@ -11,6 +10,7 @@ import { backupError, unreadableBackup } from './backup-error.js';
 import { BACKUP_DATABASE } from './create-backup.js';
 import { readEncrypted } from './encrypted-file.js';
 import { unpackFiles } from './file-bundle.js';
+import { t } from '../../messages/index.js';
 
 type RestorePaths = Pick<DataPaths, 'root' | 'database' | 'backups' | 'blobs' | 'rooms'>;
 
@@ -68,12 +68,7 @@ function prepareDatabase(
     store = createSqliteStore(openDatabase({ file, backupDir: oldVersions }));
   } catch (error) {
     if (error instanceof NewerDatabaseError) {
-      throw backupError(
-        tr(
-          '더 새 버전의 앱에서 만든 백업입니다. PC 앱을 업데이트한 뒤 복원해 주세요.',
-          'This backup was made by a newer version of the app. Update the PC app, then restore it.',
-        ),
-      );
+      throw backupError(t('backup.this-backup-was-made'));
     }
     throw unreadableBackup();
   }

@@ -1,10 +1,11 @@
 import { BlanksForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type Template, templateBlanks, tr } from '@tethercat/protocol';
+import { type Template, templateBlanks } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent, EmptyState, List, ListItem } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { openSettings } from '../../lib/navigation.js';
 import { useUnsavedGuard } from '../../lib/use-unsaved-guard.js';
+import { t } from '../../../messages/index.js';
 
 export interface TemplatePickerProps {
   client: SyncClient;
@@ -31,19 +32,16 @@ export function TemplatePicker({ client, isOpen, onClose, onUse }: TemplatePicke
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
       <DialogContent
-        title={picked?.name ?? tr('자주 쓰는 지시', 'Saved requests')}
-        closeLabel={tr('닫기', 'Close')}
+        title={picked?.name ?? t('templates.saved-requests')}
+        closeLabel={t('templates.close')}
         {...guard}
       >
         {picked ? (
           <BlanksForm key={picked.id} template={picked} onFill={(text) => use(picked, text)} />
         ) : templates.length === 0 ? (
           <EmptyState
-            title={tr('저장한 지시가 없어요', 'No saved requests')}
-            description={tr(
-              '자주 부탁하는 일을 저장해 두고 골라 쓸 수 있어요.',
-              'Save the things you ask for often and pick them from here.',
-            )}
+            title={t('templates.no-saved-requests')}
+            description={t('templates.save-things-you-ask')}
             action={
               <Button
                 onClick={() => {
@@ -51,12 +49,12 @@ export function TemplatePicker({ client, isOpen, onClose, onUse }: TemplatePicke
                   openSettings('templates');
                 }}
               >
-                {tr('지시 만들기', 'Create request')}
+                {t('templates.create-request')}
               </Button>
             }
           />
         ) : (
-          <List aria-label={tr('지시 고르기', 'Choose a request')}>
+          <List aria-label={t('templates.choose-request')}>
             {templates.map((template) => (
               <ListItem
                 key={template.id}

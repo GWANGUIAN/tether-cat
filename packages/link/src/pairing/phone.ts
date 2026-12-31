@@ -3,7 +3,6 @@ import {
   createAppError,
   isCompatibleVersion,
   PROTOCOL_VERSION,
-  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { bytesToHex, createId, randomBytes } from '../bytes.js';
@@ -27,6 +26,7 @@ import {
   revealMessageSchema,
 } from './messages.js';
 import type { PairingQr } from './offer.js';
+import { t } from '../messages/index.js';
 
 const STEP_TIMEOUT_MS = 10_000;
 const DECISION_TIMEOUT_MS = 2 * 60_000;
@@ -160,45 +160,15 @@ async function receiveUnlessRejected<T>(
 function pairingError(reason: PairingRejection): AppErrorException {
   switch (reason) {
     case 'expired':
-      return failure(
-        'REQUEST_EXPIRED',
-        tr(
-          '유효 시간이 지났습니다. PC에서 새로 만들어 주세요.',
-          'This has expired. Create a new one on your PC.',
-        ),
-      );
+      return failure('REQUEST_EXPIRED', t('pairing.this-has-expired-create-new'));
     case 'used':
-      return failure(
-        'REQUEST_EXPIRED',
-        tr(
-          '이미 사용했습니다. PC에서 새로 만들어 주세요.',
-          'This was already used. Create a new one on your PC.',
-        ),
-      );
+      return failure('REQUEST_EXPIRED', t('pairing.this-was-already-used-create'));
     case 'wrong_code':
-      return failure(
-        'PAIRING_FAILED',
-        tr(
-          '코드가 맞지 않습니다. PC 화면의 코드를 확인해 주세요.',
-          'The code doesn’t match. Check the code on your PC.',
-        ),
-      );
+      return failure('PAIRING_FAILED', t('pairing.code-doesnt-match-check-code'));
     case 'declined':
-      return failure(
-        'PAIRING_FAILED',
-        tr(
-          '확인 숫자가 같지 않아 연결하지 않았습니다.',
-          'The numbers didn’t match, so the phone wasn’t connected.',
-        ),
-      );
+      return failure('PAIRING_FAILED', t('pairing.numbers-didnt-match-so-phone'));
     case 'version_mismatch':
-      return failure(
-        'VERSION_MISMATCH',
-        tr(
-          'PC와 폰의 앱 버전이 맞지 않습니다. 업데이트해 주세요.',
-          'The apps on your PC and phone don’t match. Please update them.',
-        ),
-      );
+      return failure('VERSION_MISMATCH', t('pairing.apps-on-your-pc'));
   }
 }
 
@@ -211,19 +181,7 @@ function toAppError(cause: unknown): AppErrorException {
   // 연결 창이 닫힌 뒤입니다. 해제된 기기라는 원래 문구는 처음 연결하는 사람에게 맞지 않습니다.
   if (cause instanceof TransportRejectedError) return pairingError('expired');
   if (cause instanceof LinkSecurityError) {
-    return failure(
-      'PAIRING_FAILED',
-      tr(
-        'PC를 안전하게 확인하지 못했습니다. 새로 만들어 주세요.',
-        'Couldn’t verify your PC securely. Please create a new code.',
-      ),
-    );
+    return failure('PAIRING_FAILED', t('pairing.couldnt-verify-your-pc-securely'));
   }
-  return failure(
-    'PC_OFFLINE',
-    tr(
-      'PC가 응답하지 않습니다. PC 앱이 켜져 있는지 확인해 주세요.',
-      'Your PC isn’t responding. Check that the PC app is running.',
-    ),
-  );
+  return failure('PC_OFFLINE', t('pairing.your-pc-isnt-responding-check'));
 }

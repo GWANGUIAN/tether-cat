@@ -1,9 +1,10 @@
-import { type TimelineItem, tr } from '@tethercat/protocol';
+import type { TimelineItem } from '@tethercat/protocol';
 import { Button } from '@tethercat/ui';
 import { useChatActions } from '../chat-actions.js';
 import { errorMessage } from '../errors.js';
 import { BytesImage } from './bytes-image.js';
 import { useDownload } from './use-download.js';
+import { t } from '../messages/index.js';
 
 /** 작업 중에 찍은 화면입니다. 누르면 크게 보고 저장할 수 있습니다. */
 export function CaptureItem({ item }: { item: Extract<TimelineItem, { kind: 'image' }> }) {
@@ -20,7 +21,7 @@ export function CaptureItem({ item }: { item: Extract<TimelineItem, { kind: 'ima
             onClick={() =>
               openFile({
                 blobId: item.blobId,
-                name: tr('화면 캡처.jpg', 'Screenshot.jpg'),
+                name: t('files.screenshot-jpg'),
                 mime: 'image/jpeg',
                 size: download.data.length,
               })
@@ -37,13 +38,11 @@ export function CaptureItem({ item }: { item: Extract<TimelineItem, { kind: 'ima
           <div className="flex flex-col items-center gap-2 px-4 text-center text-label text-text-muted">
             {errorMessage(download.error)}
             <Button size="sm" variant="secondary" onClick={restart}>
-              {tr('다시 받기', 'Download again')}
+              {t('files.download-again')}
             </Button>
           </div>
         ) : (
-          <span className="text-label text-text-muted">
-            {tr('화면을 받는 중', 'Loading the screenshot')}
-          </span>
+          <span className="text-label text-text-muted">{t('files.loading-screenshot')}</span>
         )}
       </div>
       <figcaption className="text-caption text-text-muted">{item.alt}</figcaption>

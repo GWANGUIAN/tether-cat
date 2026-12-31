@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { AppErrorException, createAppError, type Question, tr } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type Question } from '@tethercat/protocol';
 import { needsCare } from '../changes/file-rules.js';
 import { diffFile } from '../changes/diff-file.js';
 import { FileAccess } from '../workspaces/file-access.js';
@@ -19,6 +19,7 @@ import type {
 } from '../ports/agent-runner.js';
 import { type Clock, systemClock } from '../ports/clock.js';
 import { hostPathRules } from './host-path-rules.js';
+import { t } from '../messages/index.js';
 
 /**
  * 에이전트가 할 일입니다. 오류를 던지면 실패, `AppErrorException`이면 그 오류로 끝납니다.
@@ -258,7 +259,7 @@ async function editFile(
     risk: 'edit',
     isOutsideFolder: file === undefined,
     needsCare: needsCare(path),
-    title: tr('이 파일을 고칠까요?', 'Edit this file?'),
+    title: t('testing.edit-this-file'),
     preview: async () => {
       const before = file && (await readFile(file).catch(() => undefined));
       const after = new TextEncoder().encode(text);

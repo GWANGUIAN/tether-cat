@@ -4,10 +4,10 @@ import {
   type MyInfoItem,
   type MyInfoValues,
   splitKoreanPhone,
-  tr,
 } from '@tethercat/protocol';
+import { t } from '../messages/index.js';
 
-const MASK = tr('[비공개]', '[hidden]');
+const MASK = t('secrets.hidden');
 
 /**
  * 폰에서 받은 로그인 값과 등록한 내 정보를 메모리에만 두고, 밖으로 나가는 글과 그림에서 지웁니다.

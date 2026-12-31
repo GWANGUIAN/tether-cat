@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { DesktopShell } from '../shell/desktop-shell.js';
+import { t } from '../../messages/index.js';
 
 /** Windows와 맥에서 파일 이름에 쓸 수 없거나, 경로로 읽히는 문자입니다. */
 // oxlint-disable-next-line no-control-regex -- 제어 문자도 파일 이름에 쓸 수 없습니다.
@@ -34,12 +35,7 @@ export class FileSaver {
   reveal(savedId: string): void {
     const path = this.#saved.get(savedId);
     if (path === undefined) {
-      throw new AppErrorException(
-        createAppError(
-          'NOT_FOUND',
-          tr('저장한 파일을 찾지 못했습니다.', 'Couldn’t find the saved file.'),
-        ),
-      );
+      throw new AppErrorException(createAppError('NOT_FOUND', t('files.couldnt-find-saved-file')));
     }
     this.#shell.revealFile(path);
   }
@@ -51,13 +47,7 @@ export class FileSaver {
       await writeFile(path, content);
     } catch {
       throw new AppErrorException(
-        createAppError(
-          'INVALID_INPUT',
-          tr(
-            '파일을 저장하지 못했습니다. 다른 곳을 고르거나, 같은 이름의 파일을 열어 두었으면 닫아 주세요.',
-            'Couldn’t save the file. Choose another location, or close the file if one with the same name is open.',
-          ),
-        ),
+        createAppError('INVALID_INPUT', t('files.couldnt-save-file-choose-another')),
       );
     }
     const savedId = randomUUID();
@@ -69,5 +59,5 @@ export class FileSaver {
 /** 에이전트가 정한 이름일 수 있어 다른 폴더를 가리키거나 확장자를 속이지 못하게 합니다. */
 function toFileName(name: string): string {
   const safe = name.replaceAll(unsafeCharacters, '_').replace(/^[. ]+|[. ]+$/g, '');
-  return safe || tr('파일', 'File');
+  return safe || t('files.file');
 }

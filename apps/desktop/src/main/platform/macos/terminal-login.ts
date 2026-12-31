@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LoginCommand, LoginProcess } from '@tethercat/agent';
-import { tr } from '@tethercat/protocol';
+import { t } from '../../../messages/index.js';
 
 const POLL_MS = 500;
 
@@ -31,7 +31,7 @@ clear
 ${[executable, ...args].map(quote).join(' ')}
 echo $? > ${quote(files.exit)}
 echo
-echo ${quote(tr('이 창은 닫아도 됩니다.', 'You can close this window.'))}
+echo ${quote(t('platform.you-can-close-this-window'))}
 `;
 }
 
@@ -39,7 +39,7 @@ echo ${quote(tr('이 창은 닫아도 됩니다.', 'You can close this window.')
 export function startTerminalLogin(command: LoginCommand): LoginProcess {
   const folder = mkdtempSync(join(tmpdir(), 'tethercat-login-'));
   const files = { pid: join(folder, 'pid'), exit: join(folder, 'exit') };
-  const script = join(folder, tr('Claude 로그인.command', 'Claude sign-in.command'));
+  const script = join(folder, t('platform.claude-sign-in-command'));
   writeFileSync(script, loginScript(command, files));
   chmodSync(script, 0o700);
 

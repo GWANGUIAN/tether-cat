@@ -1,6 +1,6 @@
-import { tr } from '@tethercat/protocol';
 import { directHelp, directOrClaude, rulesFor } from './tool-rules.js';
 import type { CatalogEntry, ToolInput } from './types.js';
+import { t } from '../messages/index.js';
 
 const { read, change, remove, special } = rulesFor('Supabase');
 
@@ -15,11 +15,8 @@ const sqlRisk = (input: ToolInput) =>
 export const supabase: CatalogEntry = {
   id: 'supabase',
   name: 'Supabase',
-  category: tr('개발', 'Development'),
-  description: tr(
-    '프로젝트의 데이터베이스와 로그를 보고 고칩니다.',
-    'Views and edits your project’s database and logs.',
-  ),
+  category: t('supabase.development'),
+  description: t('supabase.views-and-edits-your-projects'),
   methods: directOrClaude('https://mcp.supabase.com/mcp', {
     returnsToApp: true,
     scopes: [
@@ -35,19 +32,19 @@ export const supabase: CatalogEntry = {
   }),
   abilities: {
     read: [
-      tr('프로젝트, 표, 마이그레이션 보기', 'View projects, tables and migrations'),
-      tr('로그와 보안 점검 보기', 'View logs and security checks'),
-      tr('문서 찾기', 'Search the docs'),
+      t('supabase.view-projects-tables-and-migrations'),
+      t('supabase.view-logs-and-security-checks'),
+      t('supabase.search-docs'),
     ],
     ask: [
-      tr('SQL 실행 (조회 포함)', 'Run SQL (including lookups)'),
-      tr('마이그레이션 적용', 'Apply migrations'),
-      tr('Edge Function 배포', 'Deploy Edge Functions'),
+      t('supabase.run-sql-including-lookups'),
+      t('supabase.apply-migrations'),
+      t('supabase.deploy-edge-functions'),
     ],
   },
   tools: {
     ...read(
-      tr('프로젝트를 보는 중', 'Looking at projects'),
+      t('supabase.looking-at-projects'),
       'list_projects',
       'get_project',
       'list_organizations',
@@ -57,39 +54,31 @@ export const supabase: CatalogEntry = {
       'get_cost',
     ),
     ...read(
-      tr('데이터베이스 구조를 보는 중', 'Looking at the database structure'),
+      t('supabase.looking-at-database-structure'),
       'list_tables',
       'list_extensions',
       'list_migrations',
       'generate_typescript_types',
     ),
     ...read(
-      tr('로그와 점검 결과를 보는 중', 'Looking at logs and checks'),
+      t('supabase.looking-at-logs-and-checks'),
       'query_logs',
       'get_logs',
       'get_issues',
       'get_advisors',
     ),
-    ...read(
-      tr('Edge Function을 보는 중', 'Looking at Edge Functions'),
-      'list_edge_functions',
-      'get_edge_function',
-    ),
-    ...read(
-      tr('저장소를 보는 중', 'Looking at storage'),
-      'list_storage_buckets',
-      'get_storage_config',
-    ),
-    ...read(tr('노트북을 보는 중', 'Looking at notebooks'), 'list_notebooks', 'get_notebook'),
-    ...read(tr('문서를 찾는 중', 'Searching the docs'), 'search_docs'),
+    ...read(t('supabase.looking-at-edge-functions'), 'list_edge_functions', 'get_edge_function'),
+    ...read(t('supabase.looking-at-storage'), 'list_storage_buckets', 'get_storage_config'),
+    ...read(t('supabase.looking-at-notebooks'), 'list_notebooks', 'get_notebook'),
+    ...read(t('supabase.searching-docs'), 'search_docs'),
     // 조회처럼 보이는 SQL도 함수를 불러 내용을 바꿀 수 있어 늘 묻습니다.
-    ...special(tr('SQL 실행하기', 'Run SQL'), 'execute_sql', { risk: sqlRisk }),
-    ...special(tr('마이그레이션 적용하기', 'Apply a migration'), 'apply_migration', {
+    ...special(t('supabase.run-sql'), 'execute_sql', { risk: sqlRisk }),
+    ...special(t('supabase.apply-migration'), 'apply_migration', {
       risk: sqlRisk,
     }),
-    ...change(tr('Edge Function 배포하기', 'Deploy an Edge Function'), 'deploy_edge_function'),
-    ...change(tr('노트북 만들기', 'Create a notebook'), 'create_notebook'),
-    ...remove(tr('노트북 지우기', 'Delete a notebook'), 'delete_notebook'),
+    ...change(t('supabase.deploy-edge-function'), 'deploy_edge_function'),
+    ...change(t('supabase.create-notebook'), 'create_notebook'),
+    ...remove(t('supabase.delete-notebook'), 'delete_notebook'),
   },
   off: [
     'create_project',
@@ -110,19 +99,13 @@ export const supabase: CatalogEntry = {
     'delete_feedback',
   ],
   fields: {
-    project_id: tr('프로젝트', 'Project'),
+    project_id: t('supabase.project'),
     query: 'SQL',
-    name: tr('이름', 'Name'),
-    files: tr('파일', 'Files'),
+    name: t('supabase.name'),
+    files: t('supabase.files'),
   },
   bodyFields: ['query', 'files'],
-  help: [
-    ...directHelp('Supabase'),
-    tr(
-      '실제 서비스의 데이터베이스보다 개발용 프로젝트에 쓰는 것을 권합니다.',
-      'We recommend using it with a development project rather than a live database.',
-    ),
-  ],
+  help: [...directHelp('Supabase'), t('supabase.we-recommend-using')],
   source: { url: 'https://supabase.com/docs/guides/ai-tools/mcp', checkedAt: '2026-12-29' },
   verifiedAt: '2026-12-29',
 };

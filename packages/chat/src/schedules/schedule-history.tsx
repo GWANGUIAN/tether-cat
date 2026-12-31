@@ -1,9 +1,10 @@
 import { errorMessage } from '../errors.js';
 import type { SyncClient } from '@tethercat/client';
-import { describeMoment, type ScheduleRun, type ScheduleSummary, tr } from '@tethercat/protocol';
+import { describeMoment, type ScheduleRun, type ScheduleSummary } from '@tethercat/protocol';
 import { Banner, List, ListItem, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { runStatusLabels } from './schedule-text.js';
+import { t } from '../messages/index.js';
 
 export interface ScheduleHistoryProps {
   client: SyncClient;
@@ -35,26 +36,22 @@ export function ScheduleHistory({ client, schedule }: ScheduleHistoryProps) {
   if (!runs) {
     return (
       <div className="grid place-items-center py-10">
-        <Spinner label={tr('실행 기록을 읽고 있어요', 'Loading the run history')} />
+        <Spinner label={t('schedules.loading-run-history')} />
       </div>
     );
   }
   if (runs.length === 0) {
-    return (
-      <p className="pb-4 text-label text-text-muted">
-        {tr('아직 실행한 적이 없어요.', 'It hasn’t run yet.')}
-      </p>
-    );
+    return <p className="pb-4 text-label text-text-muted">{t('schedules.it-hasnt-run-yet')}</p>;
   }
   return (
-    <List aria-label={tr('실행 기록', 'Run history')}>
+    <List aria-label={t('schedules.run-history')}>
       {runs.map(({ id: runId, dueAt, status, manual, message }) => (
         <ListItem
           key={runId}
           title={describeMoment(dueAt, timeZone)}
           meta={runStatusLabels[status]}
           {...((manual || message !== undefined) && {
-            description: [manual && tr('직접 실행', 'Run manually'), message]
+            description: [manual && t('schedules.run-manually'), message]
               .filter(Boolean)
               .join(' · '),
           })}

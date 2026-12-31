@@ -1,7 +1,8 @@
 import { XIcon } from '@phosphor-icons/react';
 import { describeRun, RunDetails, type RunTab } from '@tethercat/chat';
-import { type RoomState, tr } from '@tethercat/protocol';
+import type { RoomState } from '@tethercat/protocol';
 import { IconButton } from '@tethercat/ui';
+import { t } from '../../../messages/index.js';
 
 export interface OpenedRun {
   id: string;
@@ -25,19 +26,19 @@ export function RunPanel({ room, opened, isOnline, isActive, onClose }: RunPanel
   if (!opened || !run) return null;
   return (
     <aside
-      aria-label={tr('작업 상세', 'Task details')}
+      aria-label={t('chat.task-details')}
       className="flex w-90 shrink-0 flex-col border-l border-line bg-bg max-[1199px]:absolute max-[1199px]:inset-y-0 max-[1199px]:right-0 max-[1199px]:z-10 max-[1199px]:shadow-float"
     >
       <header className="flex h-13 shrink-0 items-center gap-2 pr-3 pl-5">
         <div className="min-w-0 flex-1">
-          <h2 className="text-label leading-snug font-bold">{tr('작업 상세', 'Task details')}</h2>
+          <h2 className="text-label leading-snug font-bold">{t('chat.task-details')}</h2>
           <p className="text-caption leading-snug text-text-muted tabular-nums">
             {describeRun(run, isOnline)}
           </p>
         </div>
         <IconButton
           size="sm"
-          label={tr('작업 상세 닫기', 'Close task details')}
+          label={t('chat.close-task-details')}
           icon={<XIcon weight="bold" />}
           onClick={onClose}
         />

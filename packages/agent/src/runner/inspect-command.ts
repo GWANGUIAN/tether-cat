@@ -1,7 +1,7 @@
 import { visibleText } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { CallContext, InspectedCall } from './inspected-call.js';
+import { t } from '../messages/index.js';
 
 /**
  * 화면에 보여 주지 않는 선택 사항이 있으면 받지 않습니다. 백그라운드 명령은 작업을 멈추거나 끝낸
@@ -21,13 +21,13 @@ export async function inspectCommand(raw: unknown, { cwd }: CallContext): Promis
   const { command, description = '' } = input;
   return {
     risk: 'command',
-    title: tr('이 명령을 실행할까요?', 'Run this command?'),
+    title: t('runner.run-this-command'),
     preview: () => ({
       facts: [
-        { label: tr('위치', 'Location'), value: visibleText(cwd) },
+        { label: t('runner.location'), value: visibleText(cwd) },
         ...(description === ''
           ? []
-          : [{ label: tr('Claude의 설명', 'Claude’s note'), value: visibleText(description) }]),
+          : [{ label: t('runner.claudes-note'), value: visibleText(description) }]),
       ],
       body: visibleText(command),
     }),

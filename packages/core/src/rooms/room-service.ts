@@ -12,7 +12,6 @@ import {
   reduceRoom,
   type RoomEvent,
   type RoomState,
-  tr,
   type UndoResult,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
@@ -38,9 +37,10 @@ import { Attachments } from './attachments.js';
 import { copyEvents } from './copy-events.js';
 import { privateFolderId } from './room-folder.js';
 import { describeMessage, RoomLog, toLastMessage } from './room-log.js';
+import { t } from '../messages/index.js';
 
 export const MAX_CONCURRENT_RUNS = 2;
-const DEFAULT_TITLE = tr('새 채팅', 'New chat');
+const DEFAULT_TITLE = t('rooms.new-chat');
 const HISTORY_PAGE = 500;
 
 export interface RoomServiceOptions {
@@ -248,13 +248,7 @@ export class RoomService {
     if (existing) return existing;
     const { sessionId, ...source } = this.#require(roomId);
     if (this.isBusy(roomId)) {
-      throw failure(
-        'INVALID_INPUT',
-        tr(
-          '작업이 끝난 뒤에 나눌 수 있습니다.',
-          'You can branch the chat after the task finishes.',
-        ),
-      );
+      throw failure('INVALID_INPUT', t('rooms.you-can-branch-chat-after'));
     }
     const events = this.#eventsUntil(roomId, messageId);
     const answer = events.at(-1);
@@ -272,7 +266,7 @@ export class RoomService {
       const { title, permissionMode, connectorIds, workspaceId, model } = source;
       this.#rooms.create({
         id: newRoomId,
-        title: tr(`${title} (분기)`, `${title} (branch)`),
+        title: t('rooms.title-branch', { title }),
         updatedAt: clock.now(),
         pinned: false,
         archived: false,
@@ -379,7 +373,7 @@ export class RoomService {
     scheduled,
   }: OutgoingMessage): Promise<void> {
     if (text.trim() === '' && attachments.length === 0)
-      throw failure('INVALID_INPUT', tr('보낼 내용을 입력해 주세요.', 'Enter a message to send.'));
+      throw failure('INVALID_INPUT', t('rooms.enter-message-to-send'));
     const room = this.#require(roomId);
     const received =
       attachments.length === 0
@@ -404,13 +398,7 @@ export class RoomService {
       }
       if (this.#stopped) {
         // 폰은 `PC_OFFLINE`이면 같은 ID로 다시 보내는데, PC는 그 ID의 결과를 이미 기록했습니다.
-        throw failure(
-          'RUN_FAILED',
-          tr(
-            'PC 앱이 꺼지고 있어 받지 못했습니다. 다시 보내 주세요.',
-            'The PC app is closing and didn’t receive this. Please send it again.',
-          ),
-        );
+        throw failure('RUN_FAILED', t('rooms.pc-app-is-closing'));
       }
       if (scheduled && !active) {
         this.#cancelScheduled(roomId);
@@ -461,10 +449,7 @@ export class RoomService {
     const isPending = pendingInputs.some(({ id }) => id === messageId);
     // SDK에는 이미 넘긴 지시를 하나씩 빼는 방법이 없습니다(ADR 0006).
     if (!isPending || this.isBusy(roomId)) {
-      throw failure(
-        'REQUEST_EXPIRED',
-        tr('이미 전달돼 취소할 수 없습니다.', 'It was already delivered and can’t be canceled.'),
-      );
+      throw failure('REQUEST_EXPIRED', t('rooms.it-was-already-delivered'));
     }
     this.#log.append(
       roomId,
@@ -524,13 +509,7 @@ export class RoomService {
       ((answer.allowedEdits && !request.canAllowEdits) ||
         (answer.allowedSite && !request.canAllowSite));
     if (isTooBroad) {
-      throw failure(
-        'INVALID_INPUT',
-        tr(
-          '이 요청은 한 번씩만 허용할 수 있습니다.',
-          'This request can only be allowed once at a time.',
-        ),
-      );
+      throw failure('INVALID_INPUT', t('rooms.this-request-can-only'));
     }
     for (const run of this.#active.values()) if (run.respondToApproval(requestId, answer)) return;
     throw requestExpired();
@@ -542,26 +521,14 @@ export class RoomService {
     { runId, paths, overwrite }: UndoFilesOptions,
   ): Promise<UndoResult> {
     const room = this.#require(roomId);
-    if (this.isBusy(roomId))
-      throw failure(
-        'INVALID_INPUT',
-        tr('작업이 끝난 뒤에 되돌릴 수 있습니다.', 'You can undo after the task finishes.'),
-      );
+    if (this.isBusy(roomId)) throw failure('INVALID_INPUT', t('rooms.you-can-undo-after-task'));
     const changed = this.#replay(roomId).items.find(
       (item) => item.kind === 'files' && item.runId === runId,
     );
     // 다른 방의 작업은 되돌릴 수 없습니다.
-    if (!changed)
-      throw failure(
-        'NOT_FOUND',
-        tr('바뀐 파일의 기록을 찾지 못했습니다.', 'Couldn’t find the record of changed files.'),
-      );
+    if (!changed) throw failure('NOT_FOUND', t('rooms.couldnt-find-record-of-changed'));
     const folder = await this.#options.findFolder(room);
-    if (this.isBusy(roomId))
-      throw failure(
-        'INVALID_INPUT',
-        tr('작업이 끝난 뒤에 되돌릴 수 있습니다.', 'You can undo after the task finishes.'),
-      );
+    if (this.isBusy(roomId)) throw failure('INVALID_INPUT', t('rooms.you-can-undo-after-task'));
     return this.#options.changes.undo({ runId, folder, paths, overwrite }, (undone) => {
       this.#log.append(roomId, { type: 'files.undone', runId, paths: undone });
     });
@@ -572,10 +539,7 @@ export class RoomService {
     const request = this.#pending.get(requestId);
     if (request?.type !== 'question.requested') throw requestExpired();
     if (!isValidAnswer(request.questions, answers)) {
-      throw failure(
-        'INVALID_INPUT',
-        tr('모든 질문에 답해 주세요.', 'Please answer every question.'),
-      );
+      throw failure('INVALID_INPUT', t('rooms.please-answer-every-question'));
     }
     for (const run of this.#active.values()) {
       if (run.respondToQuestions(requestId, answers)) return;
@@ -588,7 +552,7 @@ export class RoomService {
     const request = this.#pending.get(requestId);
     if (request?.type !== 'secret.requested') throw requestExpired();
     if (answer.outcome === 'submitted' && !hasEveryField(request.fields, answer.values)) {
-      throw failure('INVALID_INPUT', tr('모든 칸을 입력해 주세요.', 'Please fill in every field.'));
+      throw failure('INVALID_INPUT', t('rooms.please-fill-in-every-field'));
     }
     for (const run of this.#active.values()) if (run.respondToSecrets(requestId, answer)) return;
     throw requestExpired();
@@ -719,29 +683,15 @@ export class RoomService {
 
   #require(roomId: string): Room {
     const room = this.#deleting.has(roomId) ? undefined : this.#rooms.get(roomId);
-    if (!room)
-      throw failure('NOT_FOUND', tr('채팅방을 찾지 못했습니다.', 'Couldn’t find the chat.'));
+    if (!room) throw failure('NOT_FOUND', t('rooms.couldnt-find-chat'));
     return room;
   }
 }
 
-const unforkable = () =>
-  failure(
-    'NOT_FOUND',
-    tr(
-      '이 답변의 기록이 남아 있지 않아 나눌 수 없습니다.',
-      'There’s no record of this reply, so the chat can’t be branched here.',
-    ),
-  );
+const unforkable = () => failure('NOT_FOUND', t('rooms.theres-no-record'));
 
 const requestExpired = () =>
-  failure(
-    'REQUEST_EXPIRED',
-    tr(
-      '이미 처리했거나 시간이 지난 요청입니다.',
-      'This request was already handled or has expired.',
-    ),
-  );
+  failure('REQUEST_EXPIRED', t('rooms.this-request-was-already-handled'));
 
 function failure(...args: Parameters<typeof createAppError>): AppErrorException {
   return new AppErrorException(createAppError(...args));

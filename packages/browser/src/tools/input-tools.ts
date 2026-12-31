@@ -1,5 +1,4 @@
 import { type AgentTool, defineAgentTool, type InspectedToolCall } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
 import type { ElementHandle, Page } from 'playwright-core';
 import { z } from 'zod';
 import { attempt, browserError } from '../browser-error.js';
@@ -9,6 +8,7 @@ import type { PageSession } from '../session/page-session.js';
 import { hostOf, shortName } from './facts.js';
 import { checkPlace, hostOfElement } from './place.js';
 import { refSchema } from './ref.js';
+import { t } from '../messages/index.js';
 
 const ACTION = { approved: 'none', canSubmit: false } as const;
 
@@ -37,11 +37,10 @@ const inspectInput = (input: Input): Promise<InspectedToolCall> =>
       title,
       preview: () => ({
         facts: [
-          { label: tr('사이트', 'Site'), value: place.host },
+          { label: t('tools.site'), value: place.host },
           {
-            label: tr('칸', 'Field'),
-            value:
-              shortName(session.vault.redact(target.name)) || tr('이름 없는 칸', 'Unnamed field'),
+            label: t('tools.field'),
+            value: shortName(session.vault.redact(target.name)) || t('tools.unnamed-field'),
           },
         ],
         body: session.vault.redact(value),
@@ -61,14 +60,14 @@ export const createInputTools = (session: PageSession): AgentTool[] => [
       '입력 칸의 내용을 바꿉니다. 원래 내용은 지워집니다. 비밀번호, 인증번호, 카드 정보는 입력할 수 없습니다.',
     inputSchema: z.object({ ref: refSchema, text: z.string().max(50_000) }),
     kind: 'browser',
-    label: tr('내용을 입력하는 중', 'Typing'),
+    label: t('tools.typing'),
     inspect: ({ ref, text: value }, { signal }) =>
       inspectInput({
         session,
         signal,
         ref,
         value,
-        title: tr('칸에 내용 입력', 'Type into a field'),
+        title: t('tools.type-into-field'),
         write: async (page, found) => {
           await markSensitiveFields(page, session.vault);
           const { target, element } = await describeTarget(found, 'focus');
@@ -102,14 +101,14 @@ export const createInputTools = (session: PageSession): AgentTool[] => [
     description: '고르는 목록(combobox)에서 보이는 이름으로 항목을 고릅니다.',
     inputSchema: z.object({ ref: refSchema, options: z.array(z.string()).min(1).max(50) }),
     kind: 'browser',
-    label: tr('목록에서 고르는 중', 'Choosing from a list'),
+    label: t('tools.choosing-from-list'),
     inspect: ({ ref, options }, { signal }) =>
       inspectInput({
         session,
         signal,
         ref,
         value: options.join('\n'),
-        title: tr('목록에서 고르기', 'Choose from a list'),
+        title: t('tools.choose-from-list'),
         write: (page, element) =>
           session.act(page, ACTION, undefined, async () => {
             await attempt(

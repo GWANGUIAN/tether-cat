@@ -1,9 +1,10 @@
-import { type FileRef, tr } from '@tethercat/protocol';
+import type { FileRef } from '@tethercat/protocol';
 import { Markdown } from '@tethercat/ui';
 import { useMemo, useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
 import { markdownLabels } from '../labels.js';
 import { BytesImage } from './bytes-image.js';
+import { t } from '../messages/index.js';
 
 /** 긴 글을 한 번에 그리면 화면이 멈춥니다. 나머지는 저장해서 봅니다. */
 const MAX_PREVIEW_CHARS = 50_000;
@@ -49,10 +50,7 @@ function TextPreview({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuff
       )}
       {visible.length < text.length && (
         <p className="pt-3 text-caption text-text-muted">
-          {tr(
-            '앞부분만 보여 드려요. 전체를 보려면 저장해 주세요.',
-            'Only the beginning is shown. Save the file to see all of it.',
-          )}
+          {t('files.only-beginning-is-shown-save')}
         </p>
       )}
     </div>

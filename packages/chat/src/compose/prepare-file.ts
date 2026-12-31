@@ -1,5 +1,6 @@
 import { createId } from '@tethercat/client';
-import { type FileRef, MAX_FILE_BYTES, tr } from '@tethercat/protocol';
+import { type FileRef, MAX_FILE_BYTES } from '@tethercat/protocol';
+import { t } from '../messages/index.js';
 
 /** Claude가 보는 크기보다 조금 큽니다. 글자가 있는 화면도 읽을 수 있습니다. */
 const MAX_IMAGE_SIDE = 2000;
@@ -20,22 +21,16 @@ export class UnusableFileError extends Error {
  * 새로 그릴 수 없는 사진은 위치가 남을 수 있어 받지 않습니다.
  */
 export async function prepareFile(source: File): Promise<PreparedFile> {
-  const name = source.name.trim() || tr('이름 없는 파일', 'Untitled file');
-  if (source.size === 0)
-    throw new UnusableFileError(tr(`'${name}'은 빈 파일입니다.`, `“${name}” is empty.`));
+  const name = source.name.trim() || t('compose.untitled-file');
+  if (source.size === 0) throw new UnusableFileError(t('compose.name-is-empty', { name }));
   const isPhoto = source.type.startsWith('image/') && source.type !== 'image/svg+xml';
   const blob = isPhoto ? await redraw(source, name) : source;
   if (blob.size > MAX_FILE_BYTES) {
-    throw new UnusableFileError(
-      tr(
-        `'${name}'은 20MB보다 커서 보낼 수 없습니다.`,
-        `“${name}” is larger than 20 MB and can’t be sent.`,
-      ),
-    );
+    throw new UnusableFileError(t('compose.name-is-larger-than-20', { name }));
   }
   const bytes = new Uint8Array(
     await blob.arrayBuffer().catch(() => {
-      throw new UnusableFileError(tr(`'${name}'을 읽지 못했습니다.`, `Couldn’t read “${name}”.`));
+      throw new UnusableFileError(t('compose.couldnt-read-name', { name }));
     }),
   );
   return {
@@ -51,12 +46,7 @@ export async function prepareFile(source: File): Promise<PreparedFile> {
 
 async function redraw(source: File, name: string): Promise<Blob> {
   const image = await createImageBitmap(source).catch(() => {
-    throw new UnusableFileError(
-      tr(
-        `'${name}'은 열 수 없는 사진입니다. JPG나 PNG로 바꿔 주세요.`,
-        `“${name}” can’t be opened as a photo. Convert it to JPG or PNG.`,
-      ),
-    );
+    throw new UnusableFileError(t('compose.name-cant-be-opened', { name }));
   });
   const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');
@@ -74,8 +64,6 @@ async function redraw(source: File, name: string): Promise<Blob> {
     canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY);
   });
   if (!context || !blob)
-    throw new UnusableFileError(
-      tr(`'${name}' 사진을 줄이지 못했습니다.`, `Couldn’t resize the photo “${name}”.`),
-    );
+    throw new UnusableFileError(t('compose.couldnt-resize-photo-name', { name }));
   return blob;
 }

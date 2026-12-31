@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/protocol';
 import { cn } from '@tethercat/ui';
 import { memo } from 'react';
 import { CardView } from '../cards/card-view.js';
@@ -12,6 +11,7 @@ import { RunSummary } from '../runs/run-summary.js';
 import { AnswerMessage } from './answer-message.js';
 import { isSameRow, type Row } from './rows.js';
 import { UserMessage } from './user-message.js';
+import { t } from '../messages/index.js';
 
 const rowClass =
   'px-4 compact:mx-auto compact:w-full compact:max-w-190 compact:px-5 [contain-intrinsic-block-size:auto_88px] [content-visibility:auto] group-data-measuring/chat:[content-visibility:visible] group-data-self-anchored/chat:[content-visibility:visible]';
@@ -52,7 +52,7 @@ function RowContent({ row, isOnline }: RowViewProps) {
     case 'day':
       return <Divider>{formatDay(row.ts)}</Divider>;
     case 'unread':
-      return <Divider strong>{tr('여기부터 새 메시지예요', 'New messages')}</Divider>;
+      return <Divider strong>{t('conversation.new-messages')}</Divider>;
     case 'user':
       return <UserMessage row={row} isOnline={isOnline} />;
     case 'answer':
@@ -113,8 +113,7 @@ function OtherItem({ item }: { item: Extract<Row, { kind: 'other' }>['item'] }) 
   if (item.kind === 'image') return <CaptureItem item={item} />;
   return (
     <p className="text-caption text-text-muted">
-      {item.fallbackText ??
-        tr('앱을 업데이트하면 볼 수 있는 내용입니다.', 'Update the app to see this.')}
+      {item.fallbackText ?? t('conversation.update-app-to-see-this')}
     </p>
   );
 }

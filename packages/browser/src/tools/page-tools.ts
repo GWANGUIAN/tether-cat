@@ -1,5 +1,4 @@
 import { type AgentTool, defineAgentTool } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
 import type { Page } from 'playwright-core';
 import { z } from 'zod';
 import { attempt, browserError } from '../browser-error.js';
@@ -8,6 +7,7 @@ import { classifyUrl } from '../policy/classify-risk.js';
 import type { PageSession } from '../session/page-session.js';
 import { PROBLEM_TEXT } from '../session/tabs.js';
 import { hostOf } from './facts.js';
+import { t } from '../messages/index.js';
 
 /** `http`로 적은 주소도 안전한 연결로 엽니다. 이 PC의 테스트 사이트는 그대로 둡니다. */
 export function normalizeUrl(text: string): string {
@@ -34,8 +34,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     }),
     kind: 'browser',
     // 주소에 토큰이 들어 있을 수 있어 사이트 이름만 남깁니다.
-    label: ({ url }) =>
-      tr(`${hostOf(normalizeUrl(url))} 여는 중`, `Opening ${hostOf(normalizeUrl(url))}`),
+    label: ({ url }) => t('tools.opening-host', { host: hostOf(normalizeUrl(url)) }),
     inspect: async ({ url: text, newTab = false }, { signal }) => {
       const url = upgrade(normalizeUrl(text), policy().trustedOrigins);
       const problem = checkDocument(url, policy(), true);
@@ -43,9 +42,9 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
       await session.refreshMyInfo();
       return {
         risk: classifyUrl(url) === 'unknown' ? 'none' : classifyUrl(url),
-        title: tr('이 주소를 열까요?', 'Open this address?'),
+        title: t('tools.open-this-address'),
         preview: () => ({
-          facts: [{ label: tr('주소', 'Address'), value: session.vault.redact(url) }],
+          facts: [{ label: t('tools.address'), value: session.vault.redact(url) }],
         }),
         execute: () =>
           session.run(signal, async () => {
@@ -73,7 +72,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     inputSchema: z.object({}),
     kind: 'browser',
     risk: 'none',
-    label: tr('화면을 읽는 중', 'Reading the page'),
+    label: t('tools.reading-page'),
     execute: (_, { signal }) => session.run(signal, async () => ({ text: await session.read() })),
   }),
   defineAgentTool({
@@ -82,7 +81,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     inputSchema: z.object({}),
     kind: 'browser',
     risk: 'none',
-    label: tr('이전 페이지로 돌아가는 중', 'Going back'),
+    label: t('tools.going-back'),
     execute: (_, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -99,7 +98,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     inputSchema: z.object({ direction: z.enum(['up', 'down']) }),
     kind: 'browser',
     risk: 'none',
-    label: tr('화면을 움직이는 중', 'Scrolling'),
+    label: t('tools.scrolling'),
     execute: ({ direction }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -119,7 +118,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     }),
     kind: 'browser',
     risk: 'none',
-    label: tr('페이지를 기다리는 중', 'Waiting for the page'),
+    label: t('tools.waiting-for-page'),
     execute: ({ seconds, text }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -145,7 +144,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     }),
     kind: 'browser',
     risk: 'none',
-    label: tr('탭을 확인하는 중', 'Checking tabs'),
+    label: t('tools.checking-tabs'),
     execute: ({ action, index }, { signal }) =>
       session.run(signal, async () => {
         const { tabs } = session;
@@ -172,7 +171,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     inputSchema: z.object({ description: z.string().min(1).max(100).describe('사진 설명') }),
     kind: 'browser',
     risk: 'none',
-    label: tr('화면을 찍는 중', 'Taking a screenshot'),
+    label: t('tools.taking-screenshot'),
     execute: ({ description }, { signal }) =>
       session.run(signal, async () => {
         const image = await session.screenshot(await session.page());

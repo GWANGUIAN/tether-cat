@@ -39,6 +39,7 @@ apps/
   relay/src/       worker, hub(Durable Object), pairing(Durable Object), updates(R2)
   storybook/
 packages/
+  i18n/            언어 설정, 문구를 찾는 함수. 문구는 쓰는 곳의 src/messages/에 있음
   protocol/        메시지·이벤트·카드 스키마, reduceRoom. 중계 서버는 ./relay 진입점만 사용
   link/            페어링, 암호화, 재연결, 중계 서버 접속(RelayClient)
   core/            채팅방·실행·승인 규칙, 포트, 도구 정의(AgentTool), 폰 요청 처리
@@ -56,12 +57,13 @@ docs/adr/          기술 결정 기록
 
 ## 의존 규칙
 
-- `protocol`과 `ui`는 다른 내부 패키지에 의존하지 않습니다.
-- `link`, `core`는 `protocol`에만 의존합니다.
+- `i18n`과 `ui`는 다른 내부 패키지에 의존하지 않습니다.
+- `protocol`은 `i18n`에만 의존합니다. 아래 패키지와 PC·폰 앱도 `i18n`을 쓸 수 있습니다.
+- `link`, `core`는 `protocol`에 의존합니다.
 - `client`는 `protocol`, `link`에 의존합니다.
-- `chat`은 `protocol`, `client`, `ui`에만 의존합니다. 플랫폼 기능은 앱이 `ChatActions`로 넘깁니다.
+- `chat`은 `protocol`, `client`, `ui`에 의존합니다. 플랫폼 기능은 앱이 `ChatActions`로 넘깁니다.
 - `agent`, `browser`, `connectors`는 `protocol`, `core`에 의존하며 서로는 참조하지 않습니다.
-- `protocol`, `link`, `client`, `chat`은 Node 내장 모듈, Electron, Capacitor를 쓰지 않습니다.
+- `i18n`, `protocol`, `link`, `client`, `chat`은 Node 내장 모듈, Electron, Capacitor를 쓰지 않습니다.
 - 배포되는 코드에서 `@anthropic-ai/*`는 `agent`만, Playwright는 `browser`만 import합니다. 테스트 코드는 예외입니다.
 - `relay`는 `protocol/relay`와 `link`의 기기 인증 진입점만 씁니다. 채팅 내용의 형식을 몰라야 합니다.
 - `*/testing` 진입점은 테스트와 `e2e`에서만 import합니다.
@@ -133,6 +135,7 @@ core(present) · browser · connectors(내장 도구)  → AgentTool 목록
 
 | 하고 싶은 일 | 수정할 곳 |
 |---|---|
+| 문구 추가·수정 | 쓰는 패키지나 앱의 `src/messages/ko.json`과 `en.json`([ADR 0029](../adr/0029-app-language.md)) |
 | 연동 서비스 추가 | `packages/connectors/src/catalog/`에 항목 하나 추가 |
 | 응답 카드 추가 | `protocol`의 `cards/`에 파일을 만들어 `cardDefinitions`에 추가. 이후 `core`의 `card-guides.ts`(쓰임새)와 `mobile`의 `card-view.tsx`(화면)에 빠진 것을 타입 검사가 알려 줌 |
 | 도구의 진행 문구 변경 | 앱 도구는 `AgentTool`의 `label`, SDK 내장 도구는 `packages/agent/src/runner/builtin-tools.ts` |

@@ -1,4 +1,4 @@
-import { AppErrorException, createAppError, type ErrorCode, tr } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type ErrorCode } from '@tethercat/protocol';
 import {
   clockSkewSchema,
   type DeviceProof,
@@ -15,6 +15,7 @@ import type { DeviceIdentity } from '../identity.js';
 import { type HttpResult, post } from '../relay/http.js';
 import { verifyRelease } from './release-signature.js';
 import { UPDATE_PUBLIC_KEY } from './update-key.js';
+import { t } from '../messages/index.js';
 
 export interface UpdateClientOptions {
   relayUrl: string;
@@ -57,26 +58,14 @@ export class UpdateClient {
       this.#options.publicKey ?? UPDATE_PUBLIC_KEY,
     );
     if (release) return release;
-    throw failure(
-      'PERMISSION_DENIED',
-      tr(
-        '새 버전의 서명을 확인하지 못해 업데이트하지 않았습니다.',
-        'Couldn’t verify the signature of the new version, so it wasn’t installed.',
-      ),
-    );
+    throw failure('PERMISSION_DENIED', t('updates.couldnt-verify-signature-of-new'));
   }
 
   /** PC 전용. 폰에 처음 설치할 때 쓰는 일회용 주소입니다. */
   async createInstallLink(): Promise<{ url: string; expiresAt: number }> {
     const { status, body } = await this.#post(INSTALL_LINK_PATH);
     if (status === 404) {
-      throw failure(
-        'VERSION_MISMATCH',
-        tr(
-          '중계 서버가 이전 버전이라 설치 QR을 만들 수 없습니다.',
-          'The relay server is an older version and can’t create an install QR.',
-        ),
-      );
+      throw failure('VERSION_MISMATCH', t('updates.relay-server-is-older-version'));
     }
     const parsed = installLinkResponseSchema.safeParse(body);
     if (!parsed.success) throw rejected(status);
@@ -121,27 +110,12 @@ export class UpdateClient {
 
 function rejected(status: number): AppErrorException {
   if (status === 403) {
-    return failure(
-      'PAIRING_FAILED',
-      tr(
-        '중계 서버에 등록되지 않은 기기입니다.',
-        'This device isn’t registered with the relay server.',
-      ),
-    );
+    return failure('PAIRING_FAILED', t('updates.this-device-isnt-registered'));
   }
   if (status === 429) {
-    return failure(
-      'INTERNAL',
-      tr(
-        '요청이 너무 많습니다. 잠시 뒤에 다시 해 주세요.',
-        'Too many requests. Please try again shortly.',
-      ),
-    );
+    return failure('INTERNAL', t('updates.too-many-requests-please-try'));
   }
-  return failure(
-    'INTERNAL',
-    tr('중계 서버의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from the relay server.'),
-  );
+  return failure('INTERNAL', t('updates.couldnt-read-reply-from-relay'));
 }
 
 function failure(code: ErrorCode, message: string): AppErrorException {

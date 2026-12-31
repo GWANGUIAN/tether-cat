@@ -1,4 +1,5 @@
-import { localeTag, tr } from '@tethercat/protocol';
+import { localeTag } from '@tethercat/i18n';
+import { t } from '../messages/index.js';
 
 const time = new Intl.DateTimeFormat(localeTag(), { timeStyle: 'short' });
 const day = new Intl.DateTimeFormat(localeTag(), {
@@ -11,8 +12,7 @@ const day = new Intl.DateTimeFormat(localeTag(), {
 export function formatResetTime(resetsAt: number, now = new Date()): string {
   const date = new Date(resetsAt);
   const isToday = date.toDateString() === now.toDateString();
-  return tr(
-    `${isToday ? '' : `${day.format(date)} `}${time.format(date)}에 초기화돼요`,
-    `Resets ${isToday ? 'at ' : `${day.format(date)}, `}${time.format(date)}`,
-  );
+  return isToday
+    ? t('usage.resets-at-time', { time: time.format(date) })
+    : t('usage.resets-day-time', { day: day.format(date), time: time.format(date) });
 }

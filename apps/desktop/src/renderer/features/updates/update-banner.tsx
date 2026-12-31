@@ -1,7 +1,7 @@
-import { tr } from '@tethercat/protocol';
 import { Banner, Button } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
 import { openSettings } from '../../lib/navigation.js';
+import { t } from '../../../messages/index.js';
 
 /** 새 버전이 있을 때 첫 화면에서 알립니다. */
 export function UpdateBanner({ update }: Pick<AppState, 'update'>) {
@@ -9,10 +9,10 @@ export function UpdateBanner({ update }: Pick<AppState, 'update'>) {
   return (
     <Banner
       tone="primary"
-      title={tr(`새 버전 ${update.version}이 있습니다`, `Version ${update.version} is available`)}
+      title={t('updates.new-version', { version: update.version })}
       action={
         <Button variant="secondary" size="sm" onClick={() => openSettings('settings')}>
-          {tr('보기', 'View')}
+          {t('updates.view')}
         </Button>
       }
     />

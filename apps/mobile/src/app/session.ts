@@ -8,7 +8,7 @@ import {
   type RelayFeatures,
   type SavedPc,
 } from '@tethercat/client';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import { AppLock } from '../features/app-lock/index.js';
 import { PhoneLogins } from '../features/connectors/index.js';
 import { NotificationCenter } from '../features/notifications/index.js';
@@ -16,6 +16,7 @@ import { MAX_PCS, openPc, type Pc } from '../features/pcs/index.js';
 import type { Platform } from '../platform/index.js';
 import type { Arrival, ShareTarget } from './arrival.js';
 import { findNotifiedPc } from './find-notified-pc.js';
+import { t } from '../messages/index.js';
 
 export type SessionState =
   /** `notice`는 연결돼 있다가 끊긴 이유입니다. */
@@ -88,10 +89,7 @@ export class Session {
     const previous = this.#pcs.find((pc) => pc.id === id);
     if (!previous && this.#pcs.length >= MAX_PCS) {
       throw new AppErrorException(
-        createAppError(
-          'INVALID_INPUT',
-          tr(`PC는 ${MAX_PCS}대까지 연결할 수 있어요.`, `You can connect up to ${MAX_PCS} PCs.`),
-        ),
+        createAppError('INVALID_INPUT', t('app.you-can-connect-up', { max: MAX_PCS })),
       );
     }
     const store = previous?.saved.store ?? `tethercat-${id}`;

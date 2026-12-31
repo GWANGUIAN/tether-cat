@@ -8,7 +8,6 @@ import {
   type PhoneRequest,
   type ReceivedRoomEvent,
   type Snapshot,
-  tr,
 } from '@tethercat/protocol';
 import type { z } from 'zod';
 import { createId } from '../bytes.js';
@@ -17,6 +16,7 @@ import type { LinkLog } from '../log.js';
 import { decodeMessage, encodeMessage } from '../message-codec.js';
 import { RoomCursors } from './room-cursors.js';
 import { REQUEST_TIMEOUT_MS } from './timings.js';
+import { t } from '../messages/index.js';
 
 export interface MessageClientEvents {
   /** 폰에 저장해 둔 방별 마지막 순번. `onRoomStart`와 `onEvent`에서 받은 값을 저장합니다. */
@@ -99,12 +99,7 @@ export class MessageClient {
     const parsed = resultSchema.safeParse(await this.#send(message, timeoutMs));
     if (parsed.success) return parsed.data;
     this.#options.log({ event: 'response.invalid', requestType: message.type });
-    throw new AppErrorException(
-      createAppError(
-        'INTERNAL',
-        tr('PC의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from your PC.'),
-      ),
-    );
+    throw new AppErrorException(createAppError('INTERNAL', t('connection.couldnt-read-reply')));
   }
 
   /** 파일 조각 하나를 받습니다. 전체를 받으려면 `downloadBlob`을 씁니다. */
@@ -114,12 +109,7 @@ export class MessageClient {
       REQUEST_TIMEOUT_MS,
     );
     if (isBlobChunk(result)) return result;
-    throw new AppErrorException(
-      createAppError(
-        'INTERNAL',
-        tr('PC의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from your PC.'),
-      ),
-    );
+    throw new AppErrorException(createAppError('INTERNAL', t('connection.couldnt-read-reply')));
   }
 
   #send(message: PhoneRequest, timeoutMs: number): Promise<unknown> {
@@ -241,7 +231,7 @@ export class MessageClient {
 
 export function offlineError(): AppErrorException {
   return new AppErrorException(
-    createAppError('PC_OFFLINE', tr('PC와 연결되지 않았습니다.', 'Not connected to your PC.')),
+    createAppError('PC_OFFLINE', t('connection.not-connected-to-your-pc')),
   );
 }
 

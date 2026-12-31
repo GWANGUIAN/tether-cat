@@ -1,18 +1,19 @@
 import type { ClientState, RoomView } from '@tethercat/client';
-import { type RoomState, type RoomStatus, type RoomSummary, tr } from '@tethercat/protocol';
+import type { RoomState, RoomStatus, RoomSummary } from '@tethercat/protocol';
 import type { MascotState } from '@tethercat/ui';
 import type { ChatTexts } from '../chat-actions.js';
 import { isRunShown } from './rows.js';
+import { t } from '../messages/index.js';
 
 /** 방의 상태마다 고양이의 모습과 문구입니다. */
 export const roomStatuses: Record<RoomStatus, { state: MascotState; text: string }> = {
-  idle: { state: 'idle', text: tr('대기 중', 'Idle') },
-  queued: { state: 'thinking', text: tr('순서를 기다리는 중', 'Waiting in line') },
-  running: { state: 'working', text: tr('작업 중', 'Working') },
-  waiting: { state: 'waiting', text: tr('확인을 기다리는 중', 'Waiting for your answer') },
-  done: { state: 'done', text: tr('작업을 마쳤어요', 'Task finished') },
-  failed: { state: 'error', text: tr('작업하지 못했어요', 'Task failed') },
-  interrupted: { state: 'idle', text: tr('작업을 중단했어요', 'Task stopped') },
+  idle: { state: 'idle', text: t('conversation.idle') },
+  queued: { state: 'thinking', text: t('conversation.waiting-in-line') },
+  running: { state: 'working', text: t('conversation.working') },
+  waiting: { state: 'waiting', text: t('conversation.waiting-for-your-answer') },
+  done: { state: 'done', text: t('conversation.task-finished') },
+  failed: { state: 'error', text: t('conversation.task-failed') },
+  interrupted: { state: 'idle', text: t('conversation.task-stopped') },
 };
 
 const activeStatuses: ReadonlySet<RoomStatus> = new Set(['queued', 'running', 'waiting']);
@@ -50,16 +51,14 @@ export function liveStatusText({
 }): string | undefined {
   if (!synced || streaming.length > 0) return undefined;
   if (status === 'queued') {
-    return isPaused
-      ? texts.paused
-      : tr('앞선 작업이 끝나기를 기다리고 있어요', 'Waiting for the previous task to finish');
+    return isPaused ? texts.paused : t('conversation.waiting-for-previous-task');
   }
   // 답할 수 있는 카드가 대화에 있습니다.
   if (status === 'waiting') return undefined;
   if (status === 'running') {
     const run = Object.values(room.runs).findLast((candidate) => candidate.status === 'running');
     // 진행 카드가 지금 하는 일을 보여 줍니다.
-    return run && isRunShown(run) ? undefined : tr('생각하고 있어요', 'Thinking');
+    return run && isRunShown(run) ? undefined : t('conversation.thinking');
   }
   return isSending ? texts.sending : undefined;
 }

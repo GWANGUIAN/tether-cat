@@ -25,6 +25,7 @@
 | `packages/client` | S08, S09 | 폰의 동기화, 캐시, 미전송함 | 기준 1. 폰 앱과 통합 테스트가 함께 사용 |
 | `packages/chat` | S22b | 폰과 PC가 함께 쓰는 채팅 화면 | 기준 1. 폰 앱과 PC 앱(S23)이 같은 이유로 함께 바꿈 |
 | `packages/browser` | S12 | Playwright, 도메인 정책, 비밀 값 가리기 | 기준 2, 3. 느린 브라우저 테스트도 관련 코드가 바뀔 때만 실행 |
+| `packages/i18n` | S26 | 언어 설정, 문구를 찾는 함수 | 기준 1. 통신 형식과 관계없이 거의 모든 패키지와 앱이 사용. 문구는 넣지 않음([0029](0029-app-language.md)) |
 | `e2e` | S08 | 통합 테스트 | 앱을 import하지 않고 여러 부분을 함께 시험 |
 
 `connectors`는 원래 계획에 있던 패키지입니다. `SecretStore`와 `AgentTool`을 쓸 수 있게 `core` 의존을 허용합니다.

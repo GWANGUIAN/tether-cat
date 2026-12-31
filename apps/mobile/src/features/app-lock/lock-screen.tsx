@@ -1,10 +1,10 @@
-import { tr } from '@tethercat/protocol';
 import { AlertDialog, AlertDialogContent, AlertDialogTrigger, Button, Mascot } from '@tethercat/ui';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { appName } from '../../lib/app-name.js';
 import { useBack } from '../../lib/back-stack.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import type { AppLock } from './app-lock.js';
+import { t } from '../../messages/index.js';
 
 export interface LockScreenProps {
   lock: AppLock;
@@ -41,29 +41,26 @@ export function LockScreen({ lock, onUnpair }: LockScreenProps) {
     <main className="flex h-dvh flex-col items-center justify-center gap-6 bg-bg px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-center">
       <Mascot pose="sleeping" size={140} />
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-title font-bold">{tr(`${appName} 잠김`, `${appName} is locked`)}</h1>
+        <h1 className="text-title font-bold">{t('app-lock.app-name-is-locked', { appName })}</h1>
         <output className="text-label text-text-muted">
           {hasFailed
-            ? tr('확인하지 못했습니다. 다시 해 주세요.', 'Couldn’t verify. Please try again.')
-            : tr('본인인지 확인하면 이어서 볼 수 있습니다.', 'Verify it’s you to continue.')}
+            ? t('app-lock.couldnt-verify-please-try-again')
+            : t('app-lock.verify-its-you-to-continue')}
         </output>
       </div>
       <Button size="lg" loading={isAsking} onClick={() => void unlock()}>
-        {tr('잠금 풀기', 'Unlock')}
+        {t('app-lock.unlock')}
       </Button>
       {hasFailed && (
         <AlertDialog open={isUnpairing} onOpenChange={setIsUnpairing}>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost">{tr('잠금을 풀 수 없나요?', 'Can’t unlock?')}</Button>
+            <Button variant="ghost">{t('app-lock.cant-unlock')}</Button>
           </AlertDialogTrigger>
           <AlertDialogContent
-            title={tr('연결을 지울까요?', 'Remove the connection?')}
-            description={tr(
-              '폰의 화면 잠금을 지웠다면 다시 설정하고 열어 주세요. 그래도 안 되면 연결을 지우고 PC의 QR로 다시 연결할 수 있습니다. 이 폰에 저장된 대화와 아직 보내지 못한 메시지는 지워지고, PC의 대화는 그대로 남습니다.',
-              'If you removed your phone’s screen lock, set it up again and try once more. If that doesn’t work, you can remove the connection and connect again with the QR on your PC. Chats saved on this phone and unsent messages are deleted. Chats on your PC stay.',
-            )}
-            cancelLabel={tr('취소', 'Cancel')}
-            actionLabel={tr('지우기', 'Remove')}
+            title={t('app-lock.remove-connection')}
+            description={t('app-lock.if-you-removed-your-phones')}
+            cancelLabel={t('app-lock.cancel')}
+            actionLabel={t('app-lock.remove')}
             tone="danger"
             onAction={onUnpair}
           />

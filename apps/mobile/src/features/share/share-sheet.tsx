@@ -1,10 +1,10 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
 import { List, ListItem, Select, Sheet, SheetContent } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import type { SharedContent } from '../../platform/index.js';
 import { type Pc, usePcs } from '../pcs/index.js';
+import { t } from '../../messages/index.js';
 
 export interface ShareSheetProps {
   /** 다른 앱에서 공유한 글과 파일입니다. 넣을 것이 있으면 열립니다. */
@@ -21,15 +21,12 @@ export function ShareSheet({ shared, onSelect, onClose }: ShareSheetProps) {
   useBack(isOpen, onClose);
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        title={tr('어디에 넣을까요?', 'Where should this go?')}
-        closeLabel={tr('닫기', 'Close')}
-      >
+      <SheetContent title={t('share.where-should-this-go')} closeLabel={t('share.close')}>
         <div className="squircle mb-3 flex flex-col gap-1.5 rounded-card bg-surface px-4 py-3 text-label wrap-anywhere">
           {text !== '' && <p className="line-clamp-4 whitespace-pre-wrap">{text}</p>}
           {files.length > 0 && (
             <p className="line-clamp-4 text-text-muted">
-              {files.map(({ name }) => name || tr('이름 없는 파일', 'Untitled file')).join(', ')}
+              {files.map(({ name }) => name || t('share.untitled-file')).join(', ')}
             </p>
           )}
         </div>
@@ -59,13 +56,10 @@ function Destinations({ onSelect }: Pick<ShareSheetProps, 'onSelect'>) {
           options={pcs.map(({ id, name }) => ({ value: id, label: name.get() }))}
         />
       )}
-      <List aria-label={tr('넣을 채팅', 'Chats')}>
+      <List aria-label={t('share.chats')}>
         <ListItem
-          title={tr('새 채팅', 'New chat')}
-          description={tr(
-            '입력창에 넣고, 보내기 전에 고칠 수 있어요',
-            'It goes in the message box, so you can edit it before sending',
-          )}
+          title={t('share.new-chat')}
+          description={t('share.it-goes-in-message-box')}
           leading={<PlusIcon aria-hidden weight="bold" className="size-6" />}
           onSelect={() => onSelect(pc, undefined)}
         />

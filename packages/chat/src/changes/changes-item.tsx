@@ -1,7 +1,8 @@
-import { type TimelineItem, tr } from '@tethercat/protocol';
+import type { TimelineItem } from '@tethercat/protocol';
 import { List, ListItem } from '@tethercat/ui';
 import { useChatActions } from '../chat-actions.js';
 import { changeLabels } from '../labels.js';
+import { t } from '../messages/index.js';
 
 export type ChangedFiles = Extract<TimelineItem, { kind: 'files' }>;
 
@@ -13,12 +14,12 @@ export function ChangesItem({ item: { runId, files, undone } }: { item: ChangedF
   const open = () => openRun(runId, 'changes');
   const visible = files.length > VISIBLE_FILES + 1 ? files.slice(0, VISIBLE_FILES) : files;
   return (
-    <List variant="card" aria-label={tr('바뀐 파일', 'Changed files')}>
+    <List variant="card" aria-label={t('changes.changed-files')}>
       {visible.map(({ path, change, additions, deletions }) => (
         <ListItem
           key={path}
           title={<span className="wrap-anywhere">{path}</span>}
-          description={undone.includes(path) ? tr('되돌렸어요', 'Undone') : changeLabels[change]}
+          description={undone.includes(path) ? t('changes.undone') : changeLabels[change]}
           meta={[additions > 0 && `+${additions}`, deletions > 0 && `−${deletions}`]
             .filter(Boolean)
             .join(' ')}
@@ -28,10 +29,7 @@ export function ChangesItem({ item: { runId, files, undone } }: { item: ChangedF
       ))}
       {visible.length < files.length && (
         <ListItem
-          title={tr(
-            `바뀐 파일 ${files.length}개 모두 보기`,
-            `View all ${files.length} changed files`,
-          )}
+          title={t('changes.view-all-count-changed-files', { count: files.length })}
           chevron
           onSelect={open}
         />

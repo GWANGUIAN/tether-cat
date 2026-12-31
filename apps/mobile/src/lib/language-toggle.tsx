@@ -1,4 +1,4 @@
-import { currentLanguage, languageNames } from '@tethercat/protocol';
+import { currentLanguage, languageNames } from '@tethercat/i18n';
 import { Button } from '@tethercat/ui';
 import { changeLanguage } from './language.js';
 

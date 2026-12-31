@@ -4,25 +4,25 @@ import {
   type RequestOutcome,
   type RoomState,
   type TimelineItem,
-  tr,
 } from '@tethercat/protocol';
+import { t } from '../messages/index.js';
 
 type ItemOf<K extends TimelineItem['kind']> = Extract<TimelineItem, { kind: K }>;
 
 const outcomes: Record<RequestOutcome, string> = {
-  allowed: tr('허용', 'Allowed'),
-  denied: tr('거절', 'Denied'),
-  answered: tr('답함', 'Answered'),
-  submitted: tr('입력함', 'Entered'),
-  cancelled: tr('취소', 'Canceled'),
-  expired: tr('시간 초과', 'Timed out'),
+  allowed: t('export.allowed'),
+  denied: t('export.denied'),
+  answered: t('export.answered'),
+  submitted: t('export.entered'),
+  cancelled: t('export.canceled'),
+  expired: t('export.timed-out'),
 };
 
 const changes = {
-  added: tr('새 파일', 'New file'),
-  modified: tr('수정', 'Edited'),
-  deleted: tr('삭제', 'Deleted'),
-  renamed: tr('이름 변경', 'Renamed'),
+  added: t('export.new-file'),
+  modified: t('export.edited'),
+  deleted: t('export.deleted'),
+  renamed: t('export.renamed'),
 };
 
 /**
@@ -39,7 +39,7 @@ export function roomToMarkdown(
     if (text === undefined) return [];
     const isMessage = item.kind === 'user' || item.kind === 'assistant';
     if (!isMessage) return [text];
-    const from = item.kind === 'user' ? tr('나', 'Me') : 'Claude';
+    const from = item.kind === 'user' ? t('export.me') : 'Claude';
     return [`## ${from} · ${describeMoment(item.ts, timeZone)}`, text];
   });
   return `${[`# ${title.replaceAll(/\s+/gu, ' ').trim()}`, ...blocks].join('\n\n')}\n`;
@@ -58,15 +58,16 @@ function writeItem(item: TimelineItem, runs: RoomState['runs']): string | undefi
     case 'files':
       return item.files
         .map(({ path, change }) => {
-          const undone = item.undone.includes(path) ? tr(', 되돌림', ', undone') : '';
-          return tr(
-            `- 바뀐 파일: \`${path}\` (${changes[change]}${undone})`,
-            `- Changed file: \`${path}\` (${changes[change]}${undone})`,
-          );
+          const undone = item.undone.includes(path) ? t('export.undone') : '';
+          return t('export.changed-file-path-change-undone', {
+            path,
+            change: changes[change],
+            undone,
+          });
         })
         .join('\n');
     case 'image':
-      return tr(`- 이미지: ${item.alt}`, `- Image: ${item.alt}`);
+      return t('export.image-alt', { alt: item.alt });
     case 'run': {
       const error = runs[item.runId]?.error;
       return error && quote(error.message);
@@ -77,22 +78,18 @@ function writeItem(item: TimelineItem, runs: RoomState['runs']): string | undefi
 }
 
 function writeMessage({ text, attachments, delivery }: ItemOf<'user'>): string | undefined {
-  if (delivery === 'cancelled')
-    return quote(tr('전달하지 않은 메시지입니다.', 'This message was not delivered.'));
+  if (delivery === 'cancelled') return quote(t('export.this-message-was-not-delivered'));
   const files = attachments
-    .map(({ name }: FileRef) => tr(`- 첨부 파일: ${name}`, `- Attachment: ${name}`))
+    .map(({ name }: FileRef) => t('export.attachment-name', { name }))
     .join('\n');
   return [text.trim(), files].filter(Boolean).join('\n\n');
 }
 
 /** 로그인 값은 이벤트에 없습니다. 입력했다는 것만 적습니다. */
 function writeRequest({ request, outcome, answers, note }: ItemOf<'request'>): string {
-  const result =
-    outcome === undefined ? tr('답을 기다리는 중', 'Waiting for an answer') : outcomes[outcome];
+  const result = outcome === undefined ? t('export.waiting-for-answer') : outcomes[outcome];
   if (request.type === 'secret.requested')
-    return quote(
-      tr(`${request.host} 로그인 — ${result}`, `Sign in to ${request.host} — ${result}`),
-    );
+    return quote(t('export.sign-in-to-host-result', { host: request.host, result }));
   if (request.type === 'approval.requested') {
     return quote([`${request.title} — ${result}`, note].filter(Boolean).join('\n'));
   }

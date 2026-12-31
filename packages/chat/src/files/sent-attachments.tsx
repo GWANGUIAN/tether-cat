@@ -1,16 +1,17 @@
 import { FileIcon } from '@phosphor-icons/react';
-import { type FileRef, tr } from '@tethercat/protocol';
+import type { FileRef } from '@tethercat/protocol';
 import { useChatActions } from '../chat-actions.js';
 import { BytesImage } from './bytes-image.js';
 import { formatBytes } from './format-bytes.js';
 import { useDownload } from './use-download.js';
+import { t } from '../messages/index.js';
 
 /** 메시지에 첨부한 사진과 파일입니다. 누르면 크게 보거나 저장할 수 있습니다. */
 export function SentAttachments({ files }: { files: readonly FileRef[] }) {
   const { openFile } = useChatActions();
   return (
     <ul
-      aria-label={tr('첨부한 파일', 'Attachments')}
+      aria-label={t('files.attachments')}
       className="flex max-w-full flex-wrap justify-end gap-1.5"
     >
       {files.map((file) => (
@@ -43,7 +44,7 @@ function Photo({ file, onOpen }: { file: FileRef; onOpen: () => void }) {
   return (
     <button
       type="button"
-      aria-label={tr(`${file.name} 보기`, `View ${file.name}`)}
+      aria-label={t('files.view-name', { name: file.name })}
       className="pressable focus-ring squircle block size-32 overflow-hidden rounded-card bg-surface-strong"
       onClick={onOpen}
     >

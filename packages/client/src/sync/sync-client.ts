@@ -37,7 +37,6 @@ import {
   searchResultSchema,
   type Snapshot,
   type Template,
-  tr,
   type UndoResult,
   undoResultSchema,
   type UsageLimit,
@@ -65,6 +64,7 @@ import { ReadTracker } from './read-tracker.js';
 import { RoomSession } from './room-session.js';
 import { shareUnchanged } from './share-unchanged.js';
 import { addDelta, settleAnswers, type StreamingAnswer } from './streaming-answers.js';
+import { t } from '../messages/index.js';
 
 /** 연결되면 미리 받아 두는 최근 방과 방마다의 이벤트 수입니다. */
 export const PREFETCH_ROOMS = 20;
@@ -298,9 +298,7 @@ export class SyncClient {
   async exportRoom(roomId: string, timeZone: string): Promise<{ title: string; text: string }> {
     const summary = this.#state.get().snapshot?.rooms.find(({ id }) => id === roomId);
     if (!summary)
-      throw new AppErrorException(
-        createAppError('NOT_FOUND', tr('채팅방이 없습니다.', 'There are no chats.')),
-      );
+      throw new AppErrorException(createAppError('NOT_FOUND', t('sync.there-are-no-chats')));
     const pages: ReceivedRoomEvent[][] = [];
     for (let beforeSeq = summary.lastSeq + 1; beforeSeq > 1;) {
       const events = await this.#readHistory(roomId, beforeSeq, EXPORT_EVENTS);
@@ -450,10 +448,7 @@ export class SyncClient {
   async renamePc(name: string): Promise<void> {
     if (this.#state.get().snapshot?.pc.computerName === undefined) {
       throw new AppErrorException(
-        createAppError(
-          'VERSION_MISMATCH',
-          tr('PC 앱을 업데이트하면 바꿀 수 있어요.', 'Update the PC app to change this.'),
-        ),
+        createAppError('VERSION_MISMATCH', t('sync.update-pc-app-to-change')),
       );
     }
     await this.#request({ type: 'pc.rename', name });
@@ -543,9 +538,7 @@ export class SyncClient {
   /** PC가 꺼져 있어도 중계 서버에는 닿을 수 있습니다. */
   #relay(): RelayFeatures {
     if (!this.#link)
-      throw new AppErrorException(
-        createAppError('PC_OFFLINE', tr('PC와 연결되지 않았습니다.', 'Not connected to your PC.')),
-      );
+      throw new AppErrorException(createAppError('PC_OFFLINE', t('sync.not-connected-to-your-pc')));
     const { relay } = this.#link;
     if (!relay) throw new Error('중계 서버를 거치지 않는 연결입니다.');
     return relay;
@@ -787,10 +780,7 @@ export class SyncClient {
     );
     if (events.length === 0 || !isContinuous(events, beforeSeq)) {
       throw new AppErrorException(
-        createAppError(
-          'INTERNAL',
-          tr('이전 대화를 이어서 불러오지 못했습니다.', 'Couldn’t load earlier messages.'),
-        ),
+        createAppError('INTERNAL', t('sync.couldnt-load-earlier-messages')),
       );
     }
     return events;
@@ -885,13 +875,7 @@ export class SyncClient {
         synced: false,
         connection: {
           status: 'failed',
-          error: createAppError(
-            'INTERNAL',
-            tr(
-              '대화를 폰에 저장하지 못했습니다. 저장 공간을 확인하고 앱을 다시 켜 주세요.',
-              'Couldn’t save chats on your phone. Check the free storage and reopen the app.',
-            ),
-          ),
+          error: createAppError('INTERNAL', t('sync.couldnt-save-chats')),
         },
       });
       return;
@@ -940,9 +924,7 @@ export class SyncClient {
 
   #online(): ClientLink {
     if (this.#link && this.#state.get().synced) return this.#link;
-    throw new AppErrorException(
-      createAppError('PC_OFFLINE', tr('PC와 연결되지 않았습니다.', 'Not connected to your PC.')),
-    );
+    throw new AppErrorException(createAppError('PC_OFFLINE', t('sync.not-connected-to-your-pc')));
   }
 
   #update(changes: Partial<ClientState>): void {

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setLanguage } from '@tethercat/i18n';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   formatMyInfo,
   maskMyInfo,
@@ -91,4 +92,14 @@ it('저장할 형식으로 바꾸지 않은 값은 규격에 맞지 않는다', 
   expect(myInfoValuesSchema.safeParse({ phone: '010-1234-5678' }).success).toBe(false);
   expect(myInfoValuesSchema.safeParse({ birthDate: '2999-01-01' }).success).toBe(false);
   expect(myInfoValuesSchema.safeParse({ address: '서울' }).success).toBe(false);
+});
+
+describe('영어', () => {
+  afterEach(() => setLanguage('ko'));
+
+  it('생년월일을 숫자로 적습니다', () => {
+    setLanguage('en');
+    expect(formatMyInfo('birthDate', '1990-05-07')).toBe('1990-05-07');
+    expect(maskMyInfo('birthDate', '1990-05-07')).toBe('1990-••-••');
+  });
 });

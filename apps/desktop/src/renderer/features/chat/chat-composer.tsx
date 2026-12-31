@@ -6,24 +6,25 @@ import {
   useMessageDraft,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { AppErrorException, createAppError, type FileRef, tr } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type FileRef } from '@tethercat/protocol';
 import { Composer, type ComposerLabels, DropdownMenuItem } from '@tethercat/ui';
 import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef } from 'react';
+import { t } from '../../../messages/index.js';
 
 const labels: ComposerLabels = {
-  input: tr('메시지', 'Message'),
-  placeholder: tr('할 일을 적어 주세요', 'Describe a task'),
-  attach: tr('첨부', 'Attach'),
-  send: tr('보내기', 'Send'),
-  sendNow: tr('지금 바로 반영', 'Apply now'),
-  sendOptions: tr('보내는 방법', 'How to send'),
-  stop: tr('작업 중단', 'Stop task'),
-  stopping: tr('중단하는 중', 'Stopping'),
+  input: t('chat.message'),
+  placeholder: t('chat.describe-task'),
+  attach: t('chat.attach'),
+  send: t('chat.send'),
+  sendNow: t('chat.apply-now'),
+  sendOptions: t('chat.how-to-send'),
+  stop: t('chat.stop-task'),
+  stopping: t('chat.stopping'),
   // PC에서는 음성 입력을 쓰지 않습니다.
   startVoice: '',
   stopVoice: '',
-  attachments: tr('첨부한 파일', 'Attachments'),
-  getRemoveAttachment: (name) => tr(`${name} 첨부 취소`, `Remove attachment ${name}`),
+  attachments: t('chat.attachments'),
+  getRemoveAttachment: (name) => t('chat.remove-attachment-name', { name }),
 };
 
 export interface ComposerHandle {
@@ -122,10 +123,10 @@ export function ChatComposer({
         attachMenu={
           <>
             <DropdownMenuItem icon={<PaperclipIcon />} onSelect={() => picker.current?.click()}>
-              {tr('파일 첨부', 'Attach files')}
+              {t('chat.attach-files')}
             </DropdownMenuItem>
             <DropdownMenuItem icon={<NotePencilIcon />} onSelect={onPickTemplate}>
-              {tr('자주 쓰는 지시', 'Saved requests')}
+              {t('chat.saved-requests')}
             </DropdownMenuItem>
           </>
         }
@@ -135,10 +136,7 @@ export function ChatComposer({
           run && (draft.trim() !== '' || attached.length > 0)
             ? {
                 kind: 'info',
-                text: tr(
-                  `하던 단계가 끝나면 반영해요. ${sendNowKey}를 누르면 바로 반영해요.`,
-                  `Applied after the current step. Press ${sendNowKey} to apply it now.`,
-                ),
+                text: t('chat.applied-after-current-step-press', { sendNowKey }),
               }
             : undefined
         }
@@ -148,7 +146,7 @@ export function ChatComposer({
         type="file"
         multiple
         hidden
-        aria-label={tr('첨부할 파일', 'Files to attach')}
+        aria-label={t('chat.files-to-attach')}
         onChange={({ currentTarget }) => {
           void attach([...(currentTarget.files ?? [])]);
           // 같은 파일을 다시 골라도 알 수 있게 비웁니다.

@@ -1,6 +1,6 @@
 import type { RoomService } from '@tethercat/core';
 import { createMemoryStore } from '@tethercat/core/testing';
-import type { Language } from '@tethercat/protocol';
+import type { Language } from '@tethercat/i18n';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppActions } from './app-actions.js';
 import type { DesktopShell } from './desktop-shell.js';

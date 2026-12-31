@@ -30,31 +30,41 @@ export default {
   forbidden: [
     {
       name: 'leaf-packages-have-no-internal-deps',
-      comment: 'protocol과 ui는 다른 내부 패키지에 의존하지 않습니다.',
+      comment: 'i18n과 ui는 다른 내부 패키지에 의존하지 않습니다.',
       severity: 'error',
-      from: { path: '^packages/(protocol|ui)/' },
+      from: { path: '^packages/(i18n|ui)/' },
       to: { path: anyInternal, pathNot: '^(@tethercat|packages)/$1(/|$)' },
     },
     {
+      name: 'protocol-only-uses-i18n',
+      comment: 'protocol은 i18n에만 의존합니다.',
+      severity: 'error',
+      from: { path: '^packages/protocol/' },
+      to: { path: anyInternal, pathNot: internal('protocol|i18n') },
+    },
+    {
       name: 'link-and-core-only-use-protocol',
-      comment: 'link와 core는 protocol에만 의존합니다.',
+      comment: 'link와 core는 protocol과 i18n에만 의존합니다.',
       severity: 'error',
       from: { path: '^packages/(link|core)/' },
-      to: { path: anyInternal, pathNot: ['^(@tethercat|packages)/$1(/|$)', internal('protocol')] },
+      to: {
+        path: anyInternal,
+        pathNot: ['^(@tethercat|packages)/$1(/|$)', internal('protocol|i18n')],
+      },
     },
     {
       name: 'client-only-uses-protocol-and-link',
-      comment: 'client는 protocol과 link에만 의존합니다.',
+      comment: 'client는 protocol, link, i18n에만 의존합니다.',
       severity: 'error',
       from: { path: '^packages/client/' },
-      to: { path: anyInternal, pathNot: internal('client|protocol|link') },
+      to: { path: anyInternal, pathNot: internal('client|protocol|link|i18n') },
     },
     {
       name: 'chat-only-uses-protocol-client-and-ui',
-      comment: 'chat은 protocol, client, ui에만 의존합니다. 암호화와 연결(link)은 모릅니다.',
+      comment: 'chat은 protocol, client, ui, i18n에만 의존합니다. 암호화와 연결(link)은 모릅니다.',
       severity: 'error',
       from: { path: '^packages/chat/' },
-      to: { path: anyInternal, pathNot: internal('chat|protocol|client|ui') },
+      to: { path: anyInternal, pathNot: internal('chat|protocol|client|ui|i18n') },
     },
     {
       name: 'chat-has-no-platform-deps',
@@ -72,12 +82,13 @@ export default {
     },
     {
       name: 'adapters-only-use-protocol-and-core',
-      comment: 'agent, browser, connectors는 protocol과 core에만 의존하고 서로 참조하지 않습니다.',
+      comment:
+        'agent, browser, connectors는 protocol, core, i18n에만 의존하고 서로 참조하지 않습니다.',
       severity: 'error',
       from: { path: '^packages/(agent|browser|connectors)/' },
       to: {
         path: anyInternal,
-        pathNot: ['^(@tethercat|packages)/$1(/|$)', internal('protocol|core')],
+        pathNot: ['^(@tethercat|packages)/$1(/|$)', internal('protocol|core|i18n')],
       },
     },
     {
@@ -148,16 +159,16 @@ export default {
     },
     {
       name: 'protocol-link-client-run-anywhere',
-      comment: 'protocol, link, client는 Node, WebView, Workers에서 모두 동작해야 합니다.',
+      comment: 'i18n, protocol, link, client는 Node, WebView, Workers에서 모두 동작해야 합니다.',
       severity: 'error',
-      from: { path: '^packages/(protocol|link|client)/src/', pathNot: '\\.test\\.ts$' },
+      from: { path: '^packages/(i18n|protocol|link|client)/src/', pathNot: '\\.test\\.ts$' },
       to: { path: platform },
     },
     {
       name: 'protocol-link-client-have-no-node-builtins',
-      comment: 'protocol, link, client는 Node 내장 모듈을 쓰지 않습니다.',
+      comment: 'i18n, protocol, link, client는 Node 내장 모듈을 쓰지 않습니다.',
       severity: 'error',
-      from: { path: '^packages/(protocol|link|client)/src/', pathNot: '\\.test\\.ts$' },
+      from: { path: '^packages/(i18n|protocol|link|client)/src/', pathNot: '\\.test\\.ts$' },
       to: { dependencyTypes: ['core'] },
     },
     {
@@ -207,7 +218,7 @@ export default {
       from: { path: '^packages/protocol/src/relay\\.ts$' },
       to: {
         path: '^packages/protocol/src/',
-        pathNot: '^packages/protocol/src/(relay|ids|version|release|language)\\.ts$',
+        pathNot: '^packages/protocol/src/(relay|ids|version|release)\\.ts$',
         reachable: true,
       },
     },

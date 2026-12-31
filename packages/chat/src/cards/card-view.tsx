@@ -1,4 +1,4 @@
-import { type CardKind, type ReceivedCard, tr } from '@tethercat/protocol';
+import type { CardKind, ReceivedCard } from '@tethercat/protocol';
 import { DataTable, FactsCard, LinksCard, NoticeCard, ReportCard } from '@tethercat/ui';
 import type { ComponentType } from 'react';
 import { useChatActions } from '../chat-actions.js';
@@ -6,6 +6,7 @@ import { reportLabels, reportStatusLabels, showMoreLabels } from '../labels.js';
 import type { CardProps } from './card-props.js';
 import { ChoicesCardView } from './choices-card.js';
 import { FilesCardView } from './files-card.js';
+import { t } from '../messages/index.js';
 
 /** 카드 종류마다의 화면입니다. 종류가 늘면 타입 검사가 이곳에 빠진 것을 알려 줍니다. */
 const cardViews: { [K in CardKind]: ComponentType<CardProps<K>> } = {
@@ -29,12 +30,12 @@ const cardViews: { [K in CardKind]: ComponentType<CardProps<K>> } = {
   table: ({ card }) => (
     <DataTable
       title={card.title}
-      label={tr('표', 'Table')}
+      label={t('cards.table')}
       columns={card.columns}
       rows={card.rows}
       labels={showMoreLabels}
       {...(card.highlightRow !== undefined && {
-        highlight: { row: card.highlightRow, label: tr('추천', 'Recommended') },
+        highlight: { row: card.highlightRow, label: t('cards.recommended') },
       })}
     />
   ),
@@ -48,7 +49,7 @@ const cardViews: { [K in CardKind]: ComponentType<CardProps<K>> } = {
     const { openLink } = useChatActions();
     return (
       <LinksCard
-        label={tr('링크', 'Links')}
+        label={t('cards.links')}
         links={card.links}
         onOpenLink={openLink}
         labels={showMoreLabels}
@@ -73,9 +74,7 @@ function CardText({ text }: { text: string }) {
   return (
     <section className="squircle rounded-card bg-surface p-4">
       <p className="text-label whitespace-pre-line">{text}</p>
-      <p className="mt-2 text-caption text-text-muted">
-        {tr('앱을 업데이트하면 더 보기 좋게 보여요.', 'Update the app for a better view of this.')}
-      </p>
+      <p className="mt-2 text-caption text-text-muted">{t('cards.update-app-for-better-view')}</p>
     </section>
   );
 }

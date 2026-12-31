@@ -1,6 +1,6 @@
-import { tr } from '@tethercat/protocol';
 import { directHelp, directOrClaude, rulesFor } from './tool-rules.js';
 import type { CatalogEntry, ToolInput } from './types.js';
+import { t } from '../messages/index.js';
 
 const { read, change, send, special } = rulesFor('Atlassian');
 
@@ -20,11 +20,8 @@ const refuse = (input: ToolInput) =>
 export const atlassian: CatalogEntry = {
   id: 'atlassian',
   name: 'Jira · Confluence',
-  category: tr('업무', 'Work'),
-  description: tr(
-    'Jira의 이슈와 Confluence의 문서를 찾고 고칩니다.',
-    'Finds and edits Jira issues and Confluence documents.',
-  ),
+  category: t('atlassian.work'),
+  description: t('atlassian.finds-and-edits-jira-issues'),
   methods: directOrClaude('https://mcp.atlassian.com/v2/mcp', {
     returnsToApp: true,
     directory: 'atlassian',
@@ -41,62 +38,55 @@ export const atlassian: CatalogEntry = {
     ],
   }),
   abilities: {
-    read: [tr('이슈와 문서 찾기, 읽기', 'Find and read issues and documents')],
+    read: [t('atlassian.find-and-read-issues')],
     ask: [
-      tr('이슈 만들기, 고치기, 상태 바꾸기', 'Create and edit issues, and change their status'),
-      tr('문서 만들기와 고치기', 'Create and edit documents'),
-      tr('댓글 쓰기', 'Write comments'),
-      tr('그 밖의 작업', 'Other actions'),
+      t('atlassian.create-and-edit-issues'),
+      t('atlassian.create-and-edit-documents'),
+      t('atlassian.write-comments'),
+      t('atlassian.other-actions'),
     ],
   },
   tools: {
     ...read(
-      tr('계정을 보는 중', 'Looking at the account'),
+      t('atlassian.looking-at-account'),
       'atlassianUserInfo',
       'getAccessibleAtlassianResources',
     ),
-    ...read(tr('쓸 수 있는 작업을 찾는 중', 'Looking for available actions'), 'discover'),
+    ...read(t('atlassian.looking-for-available-actions'), 'discover'),
     ...read(
-      tr('이슈를 보는 중', 'Looking at issues'),
+      t('atlassian.looking-at-issues'),
       'getJiraIssue',
       'searchJiraIssuesUsingJql',
       'listJiraIssueComments',
     ),
-    ...read(
-      tr('문서를 보는 중', 'Looking at documents'),
-      'getConfluenceContent',
-      'searchConfluence',
-    ),
-    ...change(tr('이슈 만들기', 'Create an issue'), 'createJiraIssue'),
-    ...change(tr('이슈 고치기', 'Edit an issue'), 'editJiraIssue'),
-    ...change(tr('이슈 상태 바꾸기', 'Change an issue’s status'), 'transitionJiraIssue'),
-    ...change(tr('문서 만들기', 'Create a document'), 'createConfluenceContent'),
-    ...change(tr('문서 고치기', 'Edit a document'), 'updateConfluenceContent'),
-    ...send(
-      tr('이슈에 댓글 쓰기나 고치기', 'Write or edit an issue comment'),
-      'addOrEditJiraIssueComment',
-    ),
+    ...read(t('atlassian.looking-at-documents'), 'getConfluenceContent', 'searchConfluence'),
+    ...change(t('atlassian.create-issue'), 'createJiraIssue'),
+    ...change(t('atlassian.edit-issue'), 'editJiraIssue'),
+    ...change(t('atlassian.change-issues-status'), 'transitionJiraIssue'),
+    ...change(t('atlassian.create-document'), 'createConfluenceContent'),
+    ...change(t('atlassian.edit-document'), 'updateConfluenceContent'),
+    ...send(t('atlassian.write-or-edit-issue-comment'), 'addOrEditJiraIssueComment'),
     // 실제로 할 작업의 이름이 입력에 있는 도구입니다.
-    ...special(tr('다른 조회 실행', 'Run another lookup'), 'executeRead', {
+    ...special(t('atlassian.run-another-lookup'), 'executeRead', {
       risk: 'unknown',
       refuse,
     }),
-    ...special(tr('다른 변경 실행', 'Run another change'), 'executeWrite', {
+    ...special(t('atlassian.run-another-change'), 'executeWrite', {
       risk: 'change',
       refuse,
     }),
-    ...special(tr('다른 삭제 실행', 'Run another deletion'), 'executeDestructive', {
+    ...special(t('atlassian.run-another-deletion'), 'executeDestructive', {
       risk: 'delete',
       refuse,
     }),
   },
   fields: {
-    cloudId: tr('사이트', 'Site'),
-    issueIdOrKey: tr('이슈', 'Issue'),
-    projectKey: tr('프로젝트', 'Project'),
-    summary: tr('제목', 'Title'),
-    description: tr('설명', 'Description'),
-    body: tr('내용', 'Content'),
+    cloudId: t('atlassian.site'),
+    issueIdOrKey: t('atlassian.issue'),
+    projectKey: t('atlassian.project'),
+    summary: t('atlassian.title'),
+    description: t('atlassian.description'),
+    body: t('atlassian.content'),
   },
   bodyFields: ['description', 'body'],
   help: directHelp('Atlassian'),

@@ -1,9 +1,10 @@
 import { deviceTimeZone, errorMessage, exportFileName } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type RoomSummary, tr } from '@tethercat/protocol';
+import type { RoomSummary } from '@tethercat/protocol';
 import { Banner, Button, Spinner, useToast } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { usePlatform } from '../../lib/platform-context.js';
+import { t } from '../../messages/index.js';
 
 export interface ExportFormProps {
   client: SyncClient;
@@ -43,33 +44,26 @@ export function ExportForm({ client, room, onDone }: ExportFormProps) {
     };
     try {
       if (!platform.saveFile) await platform.shareFile(file);
-      else if (await platform.saveFile(file)) toast({ title: tr('저장했습니다', 'Saved') });
+      else if (await platform.saveFile(file)) toast({ title: t('rooms.saved') });
       onDone();
     } catch {
-      toast({ title: tr('내보내지 못했습니다.', 'Couldn’t export.'), tone: 'danger' });
+      toast({ title: t('rooms.couldnt-export'), tone: 'danger' });
       setIsSaving(false);
     }
   };
 
   return (
     <div className="flex flex-col gap-4 pb-2">
-      <p className="text-label text-text-muted">
-        {tr(
-          '대화를 글로 저장해요. 대화에 적힌 개인 정보도 그대로 들어가니 다른 사람에게 보낼 때 확인해 주세요. 첨부 파일은 이름만 적혀요.',
-          'Saves the chat as text. It includes any personal information in the chat, so check it before sharing. Only the names of attachments are included.',
-        )}
-      </p>
+      <p className="text-label text-text-muted">{t('rooms.saves-chat-as-text')}</p>
       {error !== undefined && <Banner tone="danger" role="alert" title={error} />}
       {text === undefined && error === undefined && (
         <div className="grid place-items-center py-6">
-          <Spinner label={tr('PC에서 대화를 받고 있어요', 'Getting the chat from your PC')} />
+          <Spinner label={t('rooms.getting-chat-from-your-pc')} />
         </div>
       )}
       {text !== undefined && (
         <Button block loading={isSaving} onClick={() => void save(text)}>
-          {platform.saveFile
-            ? tr('파일로 저장', 'Save as file')
-            : tr('저장하거나 공유', 'Save or share')}
+          {platform.saveFile ? t('rooms.save-as-file') : t('rooms.save-or-share')}
         </Button>
       )}
     </div>

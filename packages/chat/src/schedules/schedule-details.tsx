@@ -6,7 +6,7 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
-import { describeTiming, type ScheduleSummary, type Snapshot, tr } from '@tethercat/protocol';
+import { describeTiming, type ScheduleSummary, type Snapshot } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -20,6 +20,7 @@ import {
 import { useState } from 'react';
 import { errorMessage } from '../errors.js';
 import { describeNext } from './schedule-text.js';
+import { t } from '../messages/index.js';
 
 export interface ScheduleDetailsProps {
   client: SyncClient;
@@ -66,19 +67,15 @@ export function ScheduleDetails({
   return (
     <div className="flex flex-col gap-4 pb-2">
       {schedule.stopped && (
-        <Banner
-          tone="danger"
-          title={tr('연달아 실패해 멈췄어요', 'Paused after repeated failures')}
-        >
+        <Banner tone="danger" title={t('schedules.paused-after-repeated-failures')}>
           {[
-            schedule.lastRun?.message ??
-              tr('실행 기록에서 이유를 확인해 주세요.', 'Check the reason in the run history.'),
-            tr('고친 뒤 다시 켜 주세요.', 'Fix it, then turn it back on.'),
+            schedule.lastRun?.message ?? t('schedules.check-reason-in-run-history'),
+            t('schedules.fix-it-then-turn'),
           ].join(' ')}
         </Banner>
       )}
       <Switch
-        label={tr('예약 켜기', 'Turn on schedule')}
+        label={t('schedules.turn-on-schedule')}
         description={describeNext(schedule)}
         checked={schedule.enabled}
         disabled={disabled}
@@ -90,21 +87,19 @@ export function ScheduleDetails({
       <p className="squircle rounded-card bg-surface p-4 text-label whitespace-pre-wrap">
         {schedule.prompt}
       </p>
-      <List aria-label={tr('예약으로 할 일', 'Schedule actions')}>
+      <List aria-label={t('schedules.schedule-actions')}>
         <ListItem
-          title={tr('지금 실행', 'Run now')}
+          title={t('schedules.run-now')}
           leading={<PlayIcon aria-hidden className="size-6" />}
           disabled={disabled || schedule.lastRun?.status === 'running'}
           {...(schedule.lastRun?.status === 'running' && {
-            description: tr('실행하고 있어요', 'Running'),
+            description: t('schedules.running'),
           })}
-          onSelect={() =>
-            void run(() => client.runSchedule(schedule.id), tr('실행을 시작했어요', 'Started'))
-          }
+          onSelect={() => void run(() => client.runSchedule(schedule.id), t('schedules.started'))}
         />
         {snapshot?.rooms.some(({ id }) => id === schedule.roomId) && (
           <ListItem
-            title={tr('결과 채팅 열기', 'Open the result chat')}
+            title={t('schedules.open-result-chat')}
             leading={<ChatCircleIcon aria-hidden className="size-6" />}
             onSelect={() => {
               if (schedule.roomId !== undefined) onOpenRoom(schedule.roomId);
@@ -112,17 +107,17 @@ export function ScheduleDetails({
           />
         )}
         <ListItem
-          title={tr('실행 기록', 'Run history')}
+          title={t('schedules.run-history')}
           leading={<ClockCounterClockwiseIcon aria-hidden className="size-6" />}
           onSelect={onShowHistory}
         />
         <ListItem
-          title={tr('수정', 'Edit')}
+          title={t('schedules.edit')}
           leading={<PencilSimpleIcon aria-hidden className="size-6" />}
           onSelect={onEdit}
         />
         <ListItem
-          title={<span className="text-danger-strong">{tr('삭제', 'Delete')}</span>}
+          title={<span className="text-danger-strong">{t('schedules.delete')}</span>}
           leading={<TrashIcon aria-hidden className="size-6 text-danger-strong" />}
           disabled={disabled}
           onSelect={() => onDeletingChange(true)}
@@ -130,16 +125,13 @@ export function ScheduleDetails({
       </List>
       <AlertDialog open={isDeleting} onOpenChange={onDeletingChange}>
         <AlertDialogContent
-          title={tr('이 예약을 삭제할까요?', 'Delete this schedule?')}
-          description={tr(
-            '더 실행하지 않고 실행 기록도 지워요. 결과가 있는 채팅은 그대로 남아요.',
-            'It won’t run again, and its run history is deleted. Chats with results stay.',
-          )}
-          cancelLabel={tr('취소', 'Cancel')}
-          actionLabel={tr('삭제', 'Delete')}
+          title={t('schedules.delete-this-schedule')}
+          description={t('schedules.it-wont-run-again')}
+          cancelLabel={t('schedules.cancel')}
+          actionLabel={t('schedules.delete')}
           tone="danger"
           onAction={() =>
-            void run(() => client.deleteSchedule(schedule.id), tr('삭제했어요', 'Deleted'))
+            void run(() => client.deleteSchedule(schedule.id), t('schedules.deleted'))
           }
         />
       </AlertDialog>
@@ -152,22 +144,22 @@ function facts(schedule: ScheduleSummary, snapshot: Snapshot | undefined) {
   const folder = snapshot?.workspaces.find(({ id }) => id === workspaceId)?.name;
   const connectors = (snapshot?.connectors ?? []).filter(({ id }) => connectorIds.includes(id));
   return [
-    { label: tr('언제', 'When'), value: describeTiming(timing) },
-    { label: tr('시간대', 'Time zone'), value: timeZone },
+    { label: t('schedules.when'), value: describeTiming(timing) },
+    { label: t('schedules.time-zone'), value: timeZone },
     ...(workspaceId === undefined
       ? []
-      : [{ label: tr('폴더', 'Folder'), value: folder ?? tr('해제한 폴더', 'Removed folder') }]),
+      : [{ label: t('schedules.folder'), value: folder ?? t('schedules.removed-folder') }]),
     ...(connectors.length === 0
       ? []
       : [
-          { label: tr('연동', 'Connectors'), value: connectors.map(({ name }) => name).join(', ') },
+          {
+            label: t('schedules.connectors'),
+            value: connectors.map(({ name }) => name).join(', '),
+          },
         ]),
     {
-      label: tr('놓쳤을 때', 'If missed'),
-      value:
-        missed === 'skip'
-          ? tr('건너뛰고 알림', 'Skip and notify')
-          : tr('늦게라도 실행', 'Run late'),
+      label: t('schedules.if-missed'),
+      value: missed === 'skip' ? t('schedules.skip-and-notify') : t('schedules.run-late'),
     },
   ];
 }

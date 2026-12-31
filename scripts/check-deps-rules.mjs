@@ -10,6 +10,7 @@ const depcruise = join(root, 'node_modules/dependency-cruiser/bin/dependency-cru
 
 /** 패키지마다 공개하는 진입점입니다. */
 const packages = {
+  i18n: ['index'],
   protocol: ['index', 'relay'],
   link: ['index', 'device-auth', 'testing/index'],
   core: ['index', 'testing/index'],
@@ -23,7 +24,8 @@ const packages = {
 
 /** [파일, import할 대상, 위반해야 하는 규칙] */
 const violations = [
-  ['packages/protocol/src/a.ts', '@tethercat/link', 'leaf-packages-have-no-internal-deps'],
+  ['packages/i18n/src/a.ts', '@tethercat/protocol', 'leaf-packages-have-no-internal-deps'],
+  ['packages/protocol/src/a.ts', '@tethercat/link', 'protocol-only-uses-i18n'],
   ['packages/ui/src/a.ts', '@tethercat/protocol', 'leaf-packages-have-no-internal-deps'],
   ['packages/link/src/a.ts', '@tethercat/core', 'link-and-core-only-use-protocol'],
   ['packages/core/src/a.ts', '@tethercat/link', 'link-and-core-only-use-protocol'],
@@ -45,6 +47,7 @@ const violations = [
   ['apps/desktop/src/a.ts', '../../mobile/src/main.js', 'apps-do-not-use-other-apps'],
   ['e2e/src/a.ts', '../../apps/relay/src/main.js', 'e2e-does-not-import-apps'],
   ['e2e/src/b.ts', '../../packages/protocol/src/index.js', 'no-relative-import-across-packages'],
+  ['packages/i18n/src/b.ts', 'node:fs', 'protocol-link-client-have-no-node-builtins'],
   ['packages/protocol/src/b.ts', 'node:crypto', 'protocol-link-client-have-no-node-builtins'],
   ['packages/link/src/b.ts', 'fs', 'protocol-link-client-have-no-node-builtins'],
   ['packages/link/src/c.ts', 'electron', 'protocol-link-client-run-anywhere'],
@@ -79,7 +82,12 @@ const violations = [
 
 /** 규칙이 정상 코드까지 막지 않는지 확인합니다. */
 const allowed = [
+  ['packages/protocol/src/ok.ts', '@tethercat/i18n'],
   ['packages/link/src/ok.ts', '@tethercat/protocol'],
+  ['packages/link/src/ok2.ts', '@tethercat/i18n'],
+  ['packages/client/src/ok2.ts', '@tethercat/i18n'],
+  ['packages/chat/src/ok4.ts', '@tethercat/i18n'],
+  ['packages/agent/src/ok3.ts', '@tethercat/i18n'],
   ['packages/client/src/ok.ts', '@tethercat/link'],
   ['packages/chat/src/ok.ts', '@tethercat/protocol'],
   ['packages/chat/src/ok2.ts', '@tethercat/client'],

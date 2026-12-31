@@ -1,5 +1,6 @@
-import { type RoomState, tr } from '@tethercat/protocol';
+import type { RoomState } from '@tethercat/protocol';
 import { useState } from 'react';
+import { t } from '../messages/index.js';
 
 /** 화면 낭독기에 너무 긴 글을 한 번에 읽히지 않습니다. 이어서 읽으려면 대화에서 읽으면 됩니다. */
 const MAX_LENGTH = 600;
@@ -12,10 +13,9 @@ export function AnswerAnnouncer({ room }: { room: RoomState }) {
     <p aria-live="polite" className="sr-only">
       {last &&
         last.seq > openedAt &&
-        tr(
-          `답변: ${toSpeech(last.kind === 'card' ? last.card.fallbackText : last.markdown)}`,
-          `Reply: ${toSpeech(last.kind === 'card' ? last.card.fallbackText : last.markdown)}`,
-        )}
+        t('conversation.reply-answer', {
+          answer: toSpeech(last.kind === 'card' ? last.card.fallbackText : last.markdown),
+        })}
     </p>
   );
 }

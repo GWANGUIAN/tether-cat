@@ -1,13 +1,13 @@
 import { constants, copyFile, readFile, realpath, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { type AgentTool, defineAgentTool, FileAccess } from '@tethercat/core';
-import { plural, tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import { attempt, browserError } from '../browser-error.js';
 import { describeTarget, fingerprint } from '../page/describe-target.js';
 import type { PageSession } from '../session/page-session.js';
 import { previewTarget } from './facts.js';
 import { refSchema } from './ref.js';
+import { t } from '../messages/index.js';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const megabytes = (bytes: number) => `${Math.max(0.1, bytes / 1024 / 1024).toFixed(1)}MB`;
@@ -26,7 +26,7 @@ export const createFileTools = (session: PageSession): AgentTool[] => [
         .describe('작업 폴더에서의 위치나 내려받은 파일의 이름입니다.'),
     }),
     kind: 'browser',
-    label: tr('파일을 올리는 중', 'Uploading files'),
+    label: t('tools.uploading-files'),
     inspect: ({ ref, files }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -39,14 +39,11 @@ export const createFileTools = (session: PageSession): AgentTool[] => [
         const base = await previewTarget({ page, target, vault: session.vault });
         return {
           risk: 'send',
-          title: tr(
-            `파일 ${uploads.length}개를 올릴까요?`,
-            `Upload ${plural(uploads.length, 'file')}?`,
-          ),
+          title: t('tools.upload-count-files', { count: uploads.length }),
           preview: () => {
             const { facts } = base();
             const added = uploads.map(({ name, buffer }) => ({
-              label: tr('파일', 'Files'),
+              label: t('tools.files'),
               value: `${name} (${megabytes(buffer.length)})`,
             }));
             return { facts: [...facts, ...added] };
@@ -85,7 +82,7 @@ export const createFileTools = (session: PageSession): AgentTool[] => [
     inputSchema: z.object({}),
     kind: 'browser',
     risk: 'none',
-    label: tr('내려받은 파일을 확인하는 중', 'Checking downloads'),
+    label: t('tools.checking-downloads'),
     execute: async () => ({
       text:
         session.tabs.downloads.map(({ name }) => name).join('\n') || '내려받은 파일이 없습니다.',
@@ -98,7 +95,7 @@ export const createFileTools = (session: PageSession): AgentTool[] => [
     inputSchema: z.object({ name: z.string().min(1) }),
     kind: 'browser',
     risk: 'none',
-    label: tr('내려받은 파일을 보여 주는 중', 'Showing a downloaded file'),
+    label: t('tools.showing-downloaded-file'),
     execute: async ({ name }) => {
       const { path } = findDownload(session, name);
       await session.host.showFile(await realpath(session.downloadDir), basename(path));
@@ -115,7 +112,7 @@ export const createFileTools = (session: PageSession): AgentTool[] => [
     }),
     kind: 'file',
     risk: 'edit',
-    label: tr('내려받은 파일을 저장하는 중', 'Saving a downloaded file'),
+    label: t('tools.saving-downloaded-file'),
     execute: async ({ name, path }) => {
       const { path: source } = findDownload(session, name);
       const destination = await new FileAccess(session.host.folder, session.pathRules).resolvePath(

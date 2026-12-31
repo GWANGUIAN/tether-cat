@@ -6,21 +6,16 @@ import {
   parsePairingQr,
   RelayClient,
 } from '@tethercat/link';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { PairingRecord } from './pairing-record.js';
+import { t } from '../messages/index.js';
 
 /** 카메라로 읽은 글로 PC와 연결합니다. 실패하면 `AppErrorException`을 던집니다. */
 export async function pairByQr(text: string, phoneName: string): Promise<PairingRecord> {
   const qr = parsePairingQr(text);
   if (!qr) {
     throw new AppErrorException(
-      createAppError(
-        'INVALID_INPUT',
-        tr(
-          '폰 연결용 QR이 아닙니다. PC의 폰 연결 화면을 찍어 주세요.',
-          'This isn’t a phone connection QR. Scan the Connect phone screen on your PC.',
-        ),
-      ),
+      createAppError('INVALID_INPUT', t('pairing.this-isnt-phone-connection-qr')),
     );
   }
   const { relayUrl, pcDeviceId } = qr;

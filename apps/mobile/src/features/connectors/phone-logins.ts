@@ -1,7 +1,8 @@
 import { errorMessage } from '@tethercat/chat';
 import { Observable, type SyncClient } from '@tethercat/client';
-import { type ConnectorLoginAnswer, tr } from '@tethercat/protocol';
+import type { ConnectorLoginAnswer } from '@tethercat/protocol';
 import type { Platform } from '../../platform/index.js';
+import { t } from '../../messages/index.js';
 
 /** PC가 로그인을 기다리는 시간과 같습니다. */
 const TIMEOUT_MS = 5 * 60_000;
@@ -42,12 +43,7 @@ export class PhoneLogins {
     const pending = this.#pending;
     if (!pending) {
       // 브라우저를 보는 동안 폰이 앱을 정리하면 시작한 로그인을 알 수 없습니다.
-      this.problem.set(
-        tr(
-          '이 앱에서 시작한 로그인이 아니에요. 연동에서 연결을 다시 눌러 주세요.',
-          'This sign-in wasn’t started in this app. Tap Connect again in Connectors.',
-        ),
-      );
+      this.problem.set(t('connectors.this-sign-in-wasnt-started'));
       return;
     }
     // 시작하지 않은 답은 쓰지 않고, 진짜 답을 계속 기다립니다.

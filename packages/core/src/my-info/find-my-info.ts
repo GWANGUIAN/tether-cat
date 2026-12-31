@@ -4,9 +4,9 @@ import {
   myInfoLabels,
   type MyInfoValues,
   splitKoreanPhone,
-  tr,
 } from '@tethercat/protocol';
 import { splitName } from './split-name.js';
+import { t } from '../messages/index.js';
 
 /**
  * 라틴, 그리스, 키릴, 아시아 문자의 범위입니다. `\p{L}`은 정규식을 준비하는 데만 1초 가까이 걸려 짧은
@@ -173,7 +173,7 @@ export function findMyInfo(values: MyInfoValues, text: string): MyInfoItem[] {
 }
 
 export const myInfoToken = (item: MyInfoItem) =>
-  tr(`[내 정보: ${myInfoLabels[item]}]`, `[My info: ${myInfoLabels[item]}]`);
+  t('my-info.my-info-item', { item: myInfoLabels[item] });
 
 export interface MyInfoPattern {
   item: MyInfoItem;

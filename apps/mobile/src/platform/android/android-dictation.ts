@@ -1,5 +1,5 @@
 import { type PluginListenerHandle, registerPlugin } from '@capacitor/core';
-import { localeTag } from '@tethercat/protocol';
+import { localeTag } from '@tethercat/i18n';
 import type { Dictation, DictationEnd } from '../dictation.js';
 import { stopLater } from './stop-later.js';
 

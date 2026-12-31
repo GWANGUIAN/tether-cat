@@ -10,10 +10,11 @@ import {
   toDraft,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { describeTiming, type ScheduleSummary, tr } from '@tethercat/protocol';
+import { describeTiming, type ScheduleSummary } from '@tethercat/protocol';
 import { Badge, Button, Dialog, DialogContent, EmptyState, List, ListItem } from '@tethercat/ui';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { useUnsavedGuard } from '../../lib/use-unsaved-guard.js';
+import { t } from '../../../messages/index.js';
 
 export interface SchedulesPageProps {
   client: SyncClient;
@@ -53,22 +54,14 @@ export function SchedulesPage({ client, onOpenRoom }: SchedulesPageProps) {
 
   return (
     <>
-      <p className="text-label text-text-muted">
-        {tr(
-          '정한 시각에 이 PC가 혼자 작업하고 결과를 알려 줍니다. PC가 꺼져 있거나 절전 중이면 실행하지 못하며, 설정에서 예약을 위해 절전하지 않게 할 수 있습니다.',
-          'This PC works by itself at the time you set and tells you the result. It can’t run while the PC is off or asleep. You can keep the PC awake for schedules in Settings.',
-        )}
-      </p>
+      <p className="text-label text-text-muted">{t('schedules.this-pc-works-by-itself')}</p>
       {schedules.length === 0 ? (
         <EmptyState
-          title={tr('예약한 작업이 없어요', 'No scheduled tasks')}
-          description={tr(
-            "채팅에서 '매일 아침 8시에 일정 알려 줘'라고 해도 돼요.",
-            'You can also just ask in a chat: “Tell me my schedule every morning at 8”.',
-          )}
+          title={t('schedules.no-scheduled-tasks')}
+          description={t('schedules.you-can-also-just-ask')}
         />
       ) : (
-        <List variant="card" aria-label={tr('예약 목록', 'Schedules')}>
+        <List variant="card" aria-label={t('schedules.schedules')}>
           {schedules.map((schedule) => (
             <ListItem
               key={schedule.id}
@@ -88,13 +81,13 @@ export function SchedulesPage({ client, onOpenRoom }: SchedulesPageProps) {
         </List>
       )}
       <Button className="self-start" icon={<PlusIcon weight="bold" />} onClick={() => edit()}>
-        {tr('예약 만들기', 'Create schedule')}
+        {t('schedules.create-schedule')}
       </Button>
       <Dialog open={opened !== undefined} onOpenChange={(open) => !open && close()}>
         {opened && (
           <DialogContent
-            title={view === 'history' ? tr('실행 기록', 'Run history') : opened.name}
-            closeLabel={tr('닫기', 'Close')}
+            title={view === 'history' ? t('schedules.run-history') : opened.name}
+            closeLabel={t('schedules.close')}
           >
             {view === 'history' ? (
               // 보고 있는 동안 실행이 시작되거나 끝나면 다시 읽습니다.
@@ -125,8 +118,8 @@ export function SchedulesPage({ client, onOpenRoom }: SchedulesPageProps) {
       <Dialog open={editing !== undefined} onOpenChange={(open) => !open && setEditing(undefined)}>
         {editing && (
           <DialogContent
-            title={editing.isNew ? tr('새 예약', 'New schedule') : tr('예약 수정', 'Edit schedule')}
-            closeLabel={tr('닫기', 'Close')}
+            title={editing.isNew ? t('schedules.new-schedule') : t('schedules.edit-schedule')}
+            closeLabel={t('schedules.close')}
             {...guard}
           >
             <ScheduleForm
@@ -136,7 +129,7 @@ export function SchedulesPage({ client, onOpenRoom }: SchedulesPageProps) {
               workspaces={snapshot?.workspaces ?? []}
               connectors={snapshot?.connectors ?? []}
               isOnline={synced}
-              deviceName={tr('이 PC', 'this PC')}
+              deviceName={t('schedules.this-pc')}
               onSave={async (schedule) => {
                 await client.saveSchedule(schedule);
                 setEditing(undefined);
@@ -151,6 +144,6 @@ export function SchedulesPage({ client, onOpenRoom }: SchedulesPageProps) {
 
 function stateBadge({ stopped, lastRun }: ScheduleSummary): ReactNode {
   if (lastRun?.status === 'running')
-    return <Badge tone="primary">{tr('진행 중', 'In progress')}</Badge>;
-  return stopped ? <Badge tone="danger">{tr('멈춤', 'Paused')}</Badge> : undefined;
+    return <Badge tone="primary">{t('schedules.in-progress')}</Badge>;
+  return stopped ? <Badge tone="danger">{t('schedules.paused')}</Badge> : undefined;
 }

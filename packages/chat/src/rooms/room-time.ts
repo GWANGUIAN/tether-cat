@@ -1,4 +1,4 @@
-import { localeTag } from '@tethercat/protocol';
+import { localeTag } from '@tethercat/i18n';
 
 const time = new Intl.DateTimeFormat(localeTag(), { timeStyle: 'short' });
 const day = new Intl.DateTimeFormat(localeTag(), { month: 'long', day: 'numeric' });

@@ -5,7 +5,6 @@ import {
   phoneRequestSchema,
   type RoomEvent,
   type Snapshot,
-  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { Clock } from '../clock.js';
@@ -14,6 +13,7 @@ import { decodeMessage, encodeMessage } from '../message-codec.js';
 import { EphemeralBatch } from './ephemeral-batch.js';
 import type { PcLinkHandler } from './pc-link-handler.js';
 import { failure, type RequestExecutor } from './request-executor.js';
+import { t } from '../messages/index.js';
 
 const EVENTS_PER_READ = 200;
 /** 조각 하나의 크기입니다. 큰 파일을 보내는 동안에도 채팅이 사이사이 전달됩니다. */
@@ -88,13 +88,7 @@ export class ClientSession {
     this.#log('request.invalid');
     const id = z.object({ id: z.uuid() }).safeParse(value);
     if (id.success) {
-      this.#respond(
-        id.data.id,
-        failure(
-          'INVALID_INPUT',
-          tr('이해할 수 없는 요청입니다.', 'The request wasn’t understood.'),
-        ),
-      );
+      this.#respond(id.data.id, failure('INVALID_INPUT', t('connection.request-wasnt-understood')));
     }
   }
 
@@ -118,7 +112,7 @@ export class ClientSession {
       snapshot = await this.#options.handler.snapshot();
     } catch (error) {
       this.#log('sync.failed', errorName(error));
-      this.#respond(id, failure('INTERNAL', tr('동기화하지 못했습니다.', 'Couldn’t sync.')));
+      this.#respond(id, failure('INTERNAL', t('connection.couldnt-sync')));
       return;
     }
     if (syncNumber !== this.#syncNumber) return;

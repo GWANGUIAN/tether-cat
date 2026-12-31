@@ -16,7 +16,6 @@ import {
   permissionModeSchema,
   roomEventSchema,
   roomStatusSchema,
-  tr,
   uuidSchema,
 } from '@tethercat/protocol';
 import { z } from 'zod';
@@ -25,6 +24,7 @@ import { all, flag, json } from './rows.js';
 import { createScheduleStore } from './schedule-store.js';
 import { toIndexText, toMatchQuery } from './search-index.js';
 import { createTemplateStore } from './template-store.js';
+import { t } from '../../../messages/index.js';
 
 const workspaceRow = z
   .object({
@@ -196,9 +196,7 @@ export function createSqliteStore(db: DatabaseSync): Store {
   const changeRoom = (roomId: string, changes: RoomChanges, addedEvents = 0): Room => {
     const room = readRoom(roomId);
     if (!room) {
-      throw new AppErrorException(
-        createAppError('NOT_FOUND', tr('채팅방을 찾지 못했습니다.', 'Couldn’t find the chat.')),
-      );
+      throw new AppErrorException(createAppError('NOT_FOUND', t('adapters.couldnt-find-chat')));
     }
     const next = { ...room, ...changes };
     sql.updateRoom.run(

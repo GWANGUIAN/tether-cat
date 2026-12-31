@@ -1,7 +1,8 @@
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { Room, WorkspaceStore } from '../ports/store.js';
 import type { PathRules } from '../workspaces/path-rules.js';
 import type { FolderLookup } from '../workspaces/workspace-service.js';
+import { t } from '../messages/index.js';
 
 /** 전용 폴더의 이름입니다. 나눈 방은 원래 방의 폴더를 함께 씁니다. */
 export const privateFolderId = ({ id, folderId }: Pick<Room, 'id' | 'folderId'>): string =>
@@ -25,23 +26,14 @@ export async function findRoomFolder(
   const realPath = await folders.resolveFolder(workspace.path);
   if (realPath === undefined) {
     throw new AppErrorException(
-      createAppError(
-        'NOT_FOUND',
-        tr(
-          `'${workspace.name}' 폴더를 찾지 못했습니다.`,
-          `Couldn’t find the folder “${workspace.name}”.`,
-        ),
-      ),
+      createAppError('NOT_FOUND', t('rooms.couldnt-find-folder-name', { name: workspace.name })),
     );
   }
   if (pathRules.path.relative(workspace.path, realPath) !== '') {
     throw new AppErrorException(
       createAppError(
         'PATH_NOT_ALLOWED',
-        tr(
-          `'${workspace.name}' 폴더의 위치가 바뀌었습니다. PC에서 다시 추가해 주세요.`,
-          `The folder “${workspace.name}” has moved. Add it again on your PC.`,
-        ),
+        t('rooms.folder-name-has-moved-add', { name: workspace.name }),
       ),
     );
   }
