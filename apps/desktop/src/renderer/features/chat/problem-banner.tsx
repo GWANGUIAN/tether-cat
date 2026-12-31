@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Banner, Button } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import type { AppState, PageId } from '../../../shared/app-state.js';

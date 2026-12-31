@@ -13,7 +13,8 @@ import {
 } from '@phosphor-icons/react';
 import { ConnectorSwitches, ContextUsage, errorMessage, permissionOptions } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type RoomSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomSummary } from '@tethercat/protocol';
 import {
   Button,
   List,

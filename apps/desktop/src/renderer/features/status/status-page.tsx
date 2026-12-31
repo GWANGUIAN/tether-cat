@@ -19,7 +19,8 @@ import {
   type TileStatus,
   type Tone,
 } from '@tethercat/ui';
-import { MAX_PC_NAME_LENGTH, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { MAX_PC_NAME_LENGTH } from '@tethercat/protocol';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';

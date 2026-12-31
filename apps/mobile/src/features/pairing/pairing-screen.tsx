@@ -1,7 +1,7 @@
 import { errorMessage } from '@tethercat/chat';
 import { type PairingRecord, pairByCode, pairByQr } from '@tethercat/client';
 import { ArrowLeftIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Banner, Button, IconButton, Mascot, Spinner } from '@tethercat/ui';
 import { useEffect, useRef, useState } from 'react';
 import { appName } from '../../lib/app-name.js';

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { timestampSchema } from './ids.js';
-import { tr } from './language.js';
+import { tr } from '@tethercat/i18n';
 
 /** 사용자가 등록해 두고 에이전트가 필요할 때 쓰는 자신의 정보입니다. */
 export const myInfoItemSchema = z.enum(['name', 'phone', 'birthDate']);

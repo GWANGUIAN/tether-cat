@@ -1,7 +1,7 @@
 import { errorMessage } from '@tethercat/chat';
 import { Observable, type RelayFeatures } from '@tethercat/client';
 import { isNewerVersion } from '@tethercat/link';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { Release } from '@tethercat/protocol/relay';
 import type { Updater } from '../../platform/index.js';
 

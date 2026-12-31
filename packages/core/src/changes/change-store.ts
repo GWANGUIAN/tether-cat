@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
   type FileChange,
   type FileDiff,
-  tr,
   type UndoResult,
 } from '@tethercat/protocol';
 import { z } from 'zod';

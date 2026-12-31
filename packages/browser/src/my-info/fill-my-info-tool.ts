@@ -1,11 +1,11 @@
 import { type AgentTool, defineAgentTool, missingMyInfo, type MyInfoAccess } from '@tethercat/core';
+import { tr } from '@tethercat/i18n';
 import {
   MY_INFO_ITEMS,
   type MyInfoItem,
   myInfoItemSchema,
   myInfoLabels,
   type MyInfoValues,
-  tr,
 } from '@tethercat/protocol';
 import type { ElementHandle, Page } from 'playwright-core';
 import { z } from 'zod';

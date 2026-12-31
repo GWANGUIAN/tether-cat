@@ -1,4 +1,5 @@
-import { type FileRef, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { FileRef } from '@tethercat/protocol';
 import { Markdown } from '@tethercat/ui';
 import { useMemo, useState } from 'react';
 import { useChatActions } from '../chat-actions.js';

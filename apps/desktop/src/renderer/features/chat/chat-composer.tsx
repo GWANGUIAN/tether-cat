@@ -6,7 +6,8 @@ import {
   useMessageDraft,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { AppErrorException, createAppError, type FileRef, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError, type FileRef } from '@tethercat/protocol';
 import { Composer, type ComposerLabels, DropdownMenuItem } from '@tethercat/ui';
 import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef } from 'react';
 

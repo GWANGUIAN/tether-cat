@@ -26,6 +26,7 @@
     "@tethercat/client": "workspace:*",
     "@tethercat/connectors": "workspace:*",
     "@tethercat/core": "workspace:*",
+    "@tethercat/i18n": "workspace:*",
     "@tethercat/link": "workspace:*",
     "@tethercat/protocol": "workspace:*",
     "@tethercat/ui": "workspace:*",

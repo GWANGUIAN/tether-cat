@@ -1,4 +1,5 @@
-import { currentLanguage, uuidSchema } from '@tethercat/protocol';
+import { currentLanguage } from '@tethercat/i18n';
+import { uuidSchema } from '@tethercat/protocol';
 import { type PushTarget, pushTargetSchema } from '@tethercat/protocol/relay';
 import type {
   NotificationPermission,

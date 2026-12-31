@@ -10,7 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { UsageLimits } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { cn, Dialog, WindowDialogContent } from '@tethercat/ui';
 import type { ReactNode } from 'react';
 import type { AppState, PageId } from '../../shared/app-state.js';

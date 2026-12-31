@@ -1,4 +1,4 @@
-import { plural, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
 import {
   Button,
   Dialog,

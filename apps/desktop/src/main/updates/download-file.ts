@@ -4,7 +4,8 @@ import { rename, rm, stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { DownloadRequest } from '@tethercat/link';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { ReleaseFile } from '@tethercat/protocol/relay';
 
 export interface DownloadOptions {

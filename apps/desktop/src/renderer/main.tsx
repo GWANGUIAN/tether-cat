@@ -1,5 +1,5 @@
 import './start-language.js';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { ToastProvider, TooltipProvider } from '@tethercat/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Clock, RoomService, Store } from '@tethercat/core';
-import { plural, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
 import type { WriteLog } from '../diagnostic-log.js';
 import type { DataPaths } from '../paths.js';
 import type { DesktopShell } from '../shell/desktop-shell.js';

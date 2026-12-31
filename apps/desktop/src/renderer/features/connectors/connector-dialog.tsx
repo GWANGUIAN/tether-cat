@@ -1,4 +1,5 @@
-import { type ConnectorSummary, type ConnectorTestResult, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
 import { Button, ConnectorDetail, DialogContent } from '@tethercat/ui';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';

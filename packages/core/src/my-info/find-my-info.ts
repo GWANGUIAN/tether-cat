@@ -1,10 +1,10 @@
+import { tr } from '@tethercat/i18n';
 import {
   MY_INFO_ITEMS,
   type MyInfoItem,
   myInfoLabels,
   type MyInfoValues,
   splitKoreanPhone,
-  tr,
 } from '@tethercat/protocol';
 import { splitName } from './split-name.js';
 

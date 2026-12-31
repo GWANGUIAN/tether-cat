@@ -1,7 +1,8 @@
 import { DotsThreeIcon } from '@phosphor-icons/react';
 import { formatRoomTime, type RoomEntry } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { plural, type RoomSummary, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
+import type { RoomSummary } from '@tethercat/protocol';
 import {
   DropdownMenu,
   DropdownMenuContent,

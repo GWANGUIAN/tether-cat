@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@tethercat/core": "workspace:*",
+    "@tethercat/i18n": "workspace:*",
     "@tethercat/protocol": "workspace:*",
     "playwright-core": "1.66.1",
     "zod": "catalog:"

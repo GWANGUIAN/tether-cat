@@ -1,5 +1,5 @@
 import { visibleText } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import type { CallContext, InspectedCall } from './inspected-call.js';
 

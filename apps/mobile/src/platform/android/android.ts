@@ -8,7 +8,7 @@ import {
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import { type ConnectionStatus, Network } from '@capacitor/network';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { Platform, QrScan } from '../platform.js';
 import { copyText } from '../copy-text.js';
 import { idbStores } from '../idb-stores.js';

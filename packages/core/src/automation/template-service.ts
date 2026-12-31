@@ -1,9 +1,9 @@
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
   MAX_TEMPLATES,
   type Template,
-  tr,
 } from '@tethercat/protocol';
 import type { TemplateStore } from '../ports/store.js';
 

@@ -1,5 +1,5 @@
 import type { ChatTexts } from '@tethercat/chat';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 
 /** `pcName`은 PC가 여러 대일 때만 넣어, 어느 PC에 지시하는지 알게 합니다. */
 export const chatTexts = (pcName: string | undefined): ChatTexts => ({

@@ -1,4 +1,5 @@
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { Room, WorkspaceStore } from '../ports/store.js';
 import type { PathRules } from '../workspaces/path-rules.js';
 import type { FolderLookup } from '../workspaces/workspace-service.js';

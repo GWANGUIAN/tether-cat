@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { type LoginCommand, type LoginProcess, watchLogin } from '@tethercat/agent';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 
 /** 새 명령 창에서 로그인합니다. */
 export function startConsoleLogin({ executable, args, env }: LoginCommand): LoginProcess {

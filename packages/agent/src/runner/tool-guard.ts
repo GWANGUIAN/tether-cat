@@ -17,7 +17,7 @@ import {
   refusalForUser,
   visibleText,
 } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import { findAppTool } from './app-tools.js';
 import { findHostedTool, type RunningTool } from './hosted-connectors.js';

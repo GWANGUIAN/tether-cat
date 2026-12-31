@@ -1,5 +1,6 @@
 import type { SavedConnector } from '@tethercat/core';
-import { type ApprovalDevice, type ConnectorSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ApprovalDevice, ConnectorSummary } from '@tethercat/protocol';
 import type { Entry, EntryMethod } from './entry.js';
 
 /** 사용자가 열어야 하는 승인 화면입니다. */

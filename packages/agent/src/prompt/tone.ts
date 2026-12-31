@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 
 const language = tr(
   '쉬운 한국어 존댓말로, 휴대폰에서 읽기 좋게 짧게 씁니다.',

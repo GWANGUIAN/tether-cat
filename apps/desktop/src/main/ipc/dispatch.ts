@@ -1,4 +1,5 @@
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { IpcResult } from '../../shared/ipc-contract.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import type { IpcHandler } from './handlers.js';

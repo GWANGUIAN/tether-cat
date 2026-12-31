@@ -1,5 +1,5 @@
 import { visibleText } from '@tethercat/core';
-import { localeTag } from '@tethercat/protocol';
+import { localeTag } from '@tethercat/i18n';
 import { z } from 'zod';
 
 /** 승인 화면에 보일 값입니다. 숨은 문자를 드러내고, 모르는 모양은 JSON 그대로 보여 줍니다. */

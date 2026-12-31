@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { tr } from '@tethercat/i18n';
 import {
   type AppError,
   AppErrorException,
@@ -12,7 +13,6 @@ import {
   reduceRoom,
   type RoomEvent,
   type RoomState,
-  tr,
   type UndoResult,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';

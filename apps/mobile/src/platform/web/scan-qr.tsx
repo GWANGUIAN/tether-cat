@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button } from '@tethercat/ui';
 import jsQR from 'jsqr';
 import { useEffect, useEffectEvent, useRef } from 'react';

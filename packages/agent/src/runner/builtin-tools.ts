@@ -1,5 +1,6 @@
 import { win32 } from 'node:path';
-import { type StepKind, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { StepKind } from '@tethercat/protocol';
 import { z } from 'zod';
 import { inspectCommand } from './inspect-command.js';
 import type { CallContext, InspectedCall } from './inspected-call.js';

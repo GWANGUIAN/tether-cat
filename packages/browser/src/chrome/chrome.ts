@@ -1,5 +1,5 @@
 import type { Clock } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { type BrowserContext, chromium } from 'playwright-core';
 import { browserError } from '../browser-error.js';
 import { type AddressPolicy, hostResolverRules } from '../policy/address.js';

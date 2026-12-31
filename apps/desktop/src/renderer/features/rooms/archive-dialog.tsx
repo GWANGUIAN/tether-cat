@@ -1,6 +1,6 @@
 import { useRoomList } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Dialog, DialogContent, EmptyState } from '@tethercat/ui';
 import type { RoomDialogView } from './room-menu.js';
 import { RoomRows } from './room-rows.js';

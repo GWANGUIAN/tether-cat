@@ -1,5 +1,6 @@
 import type { ClientState, RoomView } from '@tethercat/client';
-import { type RoomState, type RoomStatus, type RoomSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomState, RoomStatus, RoomSummary } from '@tethercat/protocol';
 import type { MascotState } from '@tethercat/ui';
 import type { ChatTexts } from '../chat-actions.js';
 import { isRunShown } from './rows.js';

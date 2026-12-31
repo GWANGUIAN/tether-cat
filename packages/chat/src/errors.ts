@@ -1,4 +1,5 @@
-import { type AppError, AppErrorException, type ErrorCode, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { type AppError, AppErrorException, type ErrorCode } from '@tethercat/protocol';
 import type { ChatActions } from './chat-actions.js';
 
 export function errorMessage(error: unknown): string {

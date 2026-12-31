@@ -5,7 +5,8 @@ import type {
   ShowMoreLabels,
   TimelineStatus,
 } from '@tethercat/ui';
-import { type FileDiff, localeTag, plural, type StepKind, tr } from '@tethercat/protocol';
+import { localeTag, plural, tr } from '@tethercat/i18n';
+import type { FileDiff, StepKind } from '@tethercat/protocol';
 
 export const markdownLabels: MarkdownLabels = {
   code: tr('코드', 'Code'),

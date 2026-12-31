@@ -1,5 +1,5 @@
 import { DeviceMobileIcon } from '@phosphor-icons/react';
-import { localeTag, tr } from '@tethercat/protocol';
+import { localeTag, tr } from '@tethercat/i18n';
 import {
   AlertDialog,
   AlertDialogContent,

@@ -1,14 +1,13 @@
 import { EyeIcon, EyeSlashIcon, XIcon } from '@phosphor-icons/react';
+import { localeTag, tr } from '@tethercat/i18n';
 import {
   formatMyInfo,
-  localeTag,
   maskMyInfo,
   MY_INFO_ITEMS,
   type MyInfo,
   type MyInfoItem,
   myInfoLabels,
   type MyInfoUse,
-  tr,
 } from '@tethercat/protocol';
 import { Button, IconButton, List, ListItem, Switch } from '@tethercat/ui';
 import { type ReactNode, useId, useState } from 'react';

@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 
 /** 새 채팅에서 고르는 모델입니다. 값이 없으면 Claude가 권하는 모델을 씁니다. */
 export const models = [

@@ -15,7 +15,7 @@ import {
   type Resend,
   useChatActions,
 } from '@tethercat/chat';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, List, ListItem, Markdown, Sheet, SheetContent } from '@tethercat/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';

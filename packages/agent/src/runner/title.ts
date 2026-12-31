@@ -1,5 +1,5 @@
 import { getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { ClaudeRuntime } from '../run-claude.js';
 import { baseOptions } from './base-options.js';
 

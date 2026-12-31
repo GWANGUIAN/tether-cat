@@ -1,4 +1,5 @@
-import { type ApprovalDevice, type ConnectorSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ApprovalDevice, ConnectorSummary } from '@tethercat/protocol';
 
 export interface ConnectChoice {
   method: string;

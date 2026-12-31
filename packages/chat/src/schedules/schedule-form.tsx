@@ -1,3 +1,4 @@
+import { plural, tr } from '@tethercat/i18n';
 import {
   countRuns,
   describeMoment,
@@ -5,11 +6,9 @@ import {
   MAX_PROMPT_LENGTH,
   MAX_SCHEDULE_NAME,
   nextOccurrence,
-  plural,
   type ScheduleInput,
   type ScheduleTiming,
   type Snapshot,
-  tr,
 } from '@tethercat/protocol';
 import { Banner, Button, RadioGroup, Select, Switch, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';

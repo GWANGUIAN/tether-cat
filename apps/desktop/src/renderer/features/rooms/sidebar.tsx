@@ -7,7 +7,7 @@ import {
 } from '@phosphor-icons/react';
 import { type RoomEntry, useRoomList } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { cn, IconButton, Tooltip } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';

@@ -1,5 +1,6 @@
 import { type HostedCall, rawPreview, visibleText } from '@tethercat/core';
-import { type ApprovalPreview, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ApprovalPreview } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { CatalogEntry, ToolInput } from '../catalog/types.js';
 import { formatValue } from './format-value.js';

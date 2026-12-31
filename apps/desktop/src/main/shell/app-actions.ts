@@ -1,5 +1,5 @@
 import type { RoomService, SettingsStore } from '@tethercat/core';
-import { currentLanguage, type Language, plural, tr } from '@tethercat/protocol';
+import { currentLanguage, type Language, plural, tr } from '@tethercat/i18n';
 import type { DesktopShell } from './desktop-shell.js';
 
 export interface AppActionsOptions {

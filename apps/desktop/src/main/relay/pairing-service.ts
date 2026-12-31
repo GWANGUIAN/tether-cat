@@ -1,5 +1,6 @@
 import { type PairingAttempt, RelayRequestError } from '@tethercat/link';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { AppState } from '../../shared/app-state.js';
 import type { WriteLog } from '../diagnostic-log.js';
 import type { RelayConnection } from './relay-connection.js';

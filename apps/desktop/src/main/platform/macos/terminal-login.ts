@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LoginCommand, LoginProcess } from '@tethercat/agent';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 
 const POLL_MS = 500;
 

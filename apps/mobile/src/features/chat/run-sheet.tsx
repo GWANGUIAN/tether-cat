@@ -1,5 +1,6 @@
 import { describeRun, RunDetails, type RunTab } from '@tethercat/chat';
-import { type RoomState, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomState } from '@tethercat/protocol';
 import { Sheet, SheetContent } from '@tethercat/ui';
 import { useBack } from '../../lib/back-stack.js';
 

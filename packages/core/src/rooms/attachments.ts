@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, win32 } from 'node:path';
-import { AppErrorException, createAppError, type FileRef, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError, type FileRef } from '@tethercat/protocol';
 import type { AgentImage, AgentInput } from '../ports/agent-runner.js';
 import type { BlobStore } from '../ports/blob-store.js';
 import type { PendingInput } from '../ports/store.js';

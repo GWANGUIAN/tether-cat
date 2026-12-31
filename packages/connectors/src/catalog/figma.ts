@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { claudeHelp, rulesFor } from './tool-rules.js';
 import type { CatalogEntry } from './types.js';
 

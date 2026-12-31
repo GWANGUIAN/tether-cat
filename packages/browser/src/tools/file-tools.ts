@@ -1,7 +1,7 @@
 import { constants, copyFile, readFile, realpath, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { type AgentTool, defineAgentTool, FileAccess } from '@tethercat/core';
-import { plural, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import { attempt, browserError } from '../browser-error.js';
 import { describeTarget, fingerprint } from '../page/describe-target.js';

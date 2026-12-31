@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { AppState } from './app-state.js';
 
 /** 운영체제마다 부르는 이름이 다른 문구입니다. 화면, 메뉴, 대화상자가 함께 씁니다. */

@@ -5,7 +5,7 @@ import {
   PencilSimpleIcon,
 } from '@phosphor-icons/react';
 import { UsageLimits } from '@tethercat/chat';
-import { currentLanguage, languageNames, languageSchema, tr } from '@tethercat/protocol';
+import { currentLanguage, languageNames, languageSchema, tr } from '@tethercat/i18n';
 import {
   Button,
   DeviceTile,

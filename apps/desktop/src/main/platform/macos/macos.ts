@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { macPathRules } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { Platform } from '../platform.js';
 import { realPathOf } from '../real-paths.js';
 import { startBrowserLogin } from './browser-login.js';

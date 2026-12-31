@@ -1,5 +1,6 @@
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import { plural, type RoomStatus, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
+import type { RoomStatus } from '@tethercat/protocol';
 import { Button, EmptyState, Mascot, ScrollToBottom, Skeleton } from '@tethercat/ui';
 import {
   type ComponentType,

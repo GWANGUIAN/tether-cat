@@ -1,4 +1,5 @@
-import { createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { createAppError } from '@tethercat/protocol';
 import {
   connectPath,
   decodeFrame,

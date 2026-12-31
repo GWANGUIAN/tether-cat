@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Banner, Button } from '@tethercat/ui';
 import { useState } from 'react';
 import type { PhoneUpdate } from './phone-update.js';

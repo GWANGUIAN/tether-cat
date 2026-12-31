@@ -1,6 +1,7 @@
 import { errorMessage, MyInfoForm, MyInfoOverview, useMyInfo } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { MY_INFO_ITEMS, type MyInfoItem, myInfoLabels, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { MY_INFO_ITEMS, type MyInfoItem, myInfoLabels } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,

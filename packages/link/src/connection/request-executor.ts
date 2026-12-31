@@ -1,4 +1,5 @@
-import { AppErrorException, createAppError, type PhoneRequest, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError, type PhoneRequest } from '@tethercat/protocol';
 import { createId } from '../bytes.js';
 import type { LinkLog } from '../log.js';
 import type { RequestLedger, RequestOutcome } from './request-ledger.js';

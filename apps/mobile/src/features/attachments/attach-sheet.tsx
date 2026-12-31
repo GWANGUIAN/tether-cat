@@ -1,5 +1,5 @@
 import { CameraIcon, FileIcon, ImageIcon, NotePencilIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { List, ListItem, Sheet, SheetContent } from '@tethercat/ui';
 import { useBack } from '../../lib/back-stack.js';
 import { type FileSource, pickFiles } from './pick-files.js';

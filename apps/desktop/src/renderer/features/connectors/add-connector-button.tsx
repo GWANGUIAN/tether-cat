@@ -1,5 +1,5 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, Dialog, DialogContent, DialogTrigger, RadioGroup, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import { desktop, errorMessage, unwrap } from '../../lib/desktop.js';

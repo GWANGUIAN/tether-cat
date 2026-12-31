@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { FilesCard } from '@tethercat/ui';
 import { useChatActions } from '../chat-actions.js';
 import { formatBytes } from '../files/format-bytes.js';

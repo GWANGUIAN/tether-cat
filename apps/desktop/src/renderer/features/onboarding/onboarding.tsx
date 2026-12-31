@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, Mascot, type MascotPose } from '@tethercat/ui';
 import type { ReactNode } from 'react';
 import type { AppState } from '../../../shared/app-state.js';

@@ -1,8 +1,8 @@
+import { languageSchema } from '@tethercat/i18n';
 import {
   type AppError,
   connectorTestResultSchema,
   fileRefSchema,
-  languageSchema,
   permissionModeSchema,
   uuidSchema,
 } from '@tethercat/protocol';

@@ -1,5 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
-import { AppErrorException, type BlobChunk, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, type BlobChunk, createAppError } from '@tethercat/protocol';
 import { bytesToHex } from '../bytes.js';
 
 export interface BlobDownloadOptions {

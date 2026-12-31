@@ -1,5 +1,5 @@
 import type { ChatTexts } from '@tethercat/chat';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { AppState } from '../../../shared/app-state.js';
 import { platformWords } from '../../../shared/platform-words.js';
 

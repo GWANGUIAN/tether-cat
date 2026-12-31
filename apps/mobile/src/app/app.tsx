@@ -1,4 +1,4 @@
-import { plural, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
 import { useToast } from '@tethercat/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LockCover, LockScreen } from '../features/app-lock/index.js';

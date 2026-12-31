@@ -1,5 +1,5 @@
 import type { RoomSession } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, Spinner } from '@tethercat/ui';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../errors.js';

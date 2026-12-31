@@ -1,5 +1,6 @@
 import type { NoteInputProps } from '@tethercat/chat';
-import { MAX_NOTE_LENGTH, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { MAX_NOTE_LENGTH } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent, TextArea } from '@tethercat/ui';
 import { useState } from 'react';
 import { useUnsavedGuard } from '../../lib/use-unsaved-guard.js';

@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/i18n';
 import {
   type AppError,
   AppErrorException,
@@ -6,7 +7,6 @@ import {
   isCompatibleVersion,
   type PhoneRequest,
   PROTOCOL_VERSION,
-  tr,
 } from '@tethercat/protocol';
 import type { Frame } from '@tethercat/protocol/relay';
 import type { z } from 'zod';

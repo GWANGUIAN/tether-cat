@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { contentSize, formatValue } from '../policy/format-value.js';
 import { GOOGLE_CHECKED_AT, googleHelp, googleMethods } from './google.js';
 import type { CatalogEntry, ToolRule } from './types.js';

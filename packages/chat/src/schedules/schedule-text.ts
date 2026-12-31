@@ -1,4 +1,5 @@
-import { describeMoment, type ScheduleRun, type ScheduleSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { describeMoment, type ScheduleRun, type ScheduleSummary } from '@tethercat/protocol';
 
 export const runStatusLabels: Record<ScheduleRun['status'], string> = {
   running: tr('진행 중', 'In progress'),

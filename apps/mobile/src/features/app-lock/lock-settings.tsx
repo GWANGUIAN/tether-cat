@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Switch, useToast } from '@tethercat/ui';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePlatform } from '../../lib/platform-context.js';

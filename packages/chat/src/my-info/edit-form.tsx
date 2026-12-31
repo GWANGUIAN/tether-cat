@@ -1,5 +1,6 @@
 import { errorMessage } from '../errors.js';
-import { formatMyInfo, type MyInfoItem, myInfoLabels, readMyInfo, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { formatMyInfo, type MyInfoItem, myInfoLabels, readMyInfo } from '@tethercat/protocol';
 import { Button, TextField } from '@tethercat/ui';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
 

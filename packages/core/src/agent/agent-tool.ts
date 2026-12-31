@@ -1,4 +1,5 @@
-import { type ApprovalPreview, type Risk, type StepKind, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ApprovalPreview, Risk, StepKind } from '@tethercat/protocol';
 import type { z } from 'zod';
 import { visibleText } from '../approvals/visible-text.js';
 import { describeIssues } from './describe-issues.js';

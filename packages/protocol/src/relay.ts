@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { bytesSchema, type DeviceId, deviceIdSchema, uuidSchema } from './ids.js';
-import { languageSchema } from './language.js';
+import { languageSchema } from '@tethercat/i18n';
 
 /**
  * 중계 서버가 보는 형식입니다. 채팅 내용의 형식은 여기서 import하지 않습니다.

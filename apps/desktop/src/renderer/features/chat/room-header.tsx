@@ -1,6 +1,7 @@
 import { DotsThreeIcon, FolderIcon, SidebarSimpleIcon } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
-import { type RoomSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomSummary } from '@tethercat/protocol';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton } from '@tethercat/ui';
 import { type RoomDialogView, RoomMenuItems } from '../rooms/index.js';
 

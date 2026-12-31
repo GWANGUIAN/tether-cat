@@ -1,4 +1,5 @@
-import { type PermissionMode, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { PermissionMode } from '@tethercat/protocol';
 
 /** PC의 폴더 설정과 같은 이름을 씁니다. */
 export const permissionOptions = [

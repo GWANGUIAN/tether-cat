@@ -11,6 +11,7 @@ import type {
   SecretStore,
   SettingsStore,
 } from '@tethercat/core';
+import { plural, tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   type ApprovalDevice,
@@ -18,8 +19,6 @@ import {
   type ConnectorSummary,
   type ConnectorTestResult,
   createAppError,
-  plural,
-  tr,
 } from '@tethercat/protocol';
 import { catalog as defaultCatalog } from './catalog/index.js';
 import type { CatalogEntry, DeviceSetup, ManualClient, OAuthSetup } from './catalog/types.js';

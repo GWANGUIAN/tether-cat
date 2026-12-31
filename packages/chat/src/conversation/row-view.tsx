@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { cn } from '@tethercat/ui';
 import { memo } from 'react';
 import { CardView } from '../cards/card-view.js';

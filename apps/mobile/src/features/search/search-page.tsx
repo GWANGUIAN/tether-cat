@@ -7,7 +7,8 @@ import {
   useMessageSearch,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type SearchHit, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { SearchHit } from '@tethercat/protocol';
 import { IconButton, List, ListItem, Spinner, TextField } from '@tethercat/ui';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';

@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, Dialog, DialogContent, DialogTrigger, ScrollArea } from '@tethercat/ui';
 import { useState } from 'react';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';

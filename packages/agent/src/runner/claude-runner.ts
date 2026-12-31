@@ -15,7 +15,8 @@ import type {
   AgentRunResult,
   PathRules,
 } from '@tethercat/core';
-import { createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { createAppError } from '@tethercat/protocol';
 import type { ClaudeRuntime } from '../run-claude.js';
 import { createSystemPrompt } from '../prompt/system-prompt.js';
 import { askUserQuestion } from './ask-user-question.js';

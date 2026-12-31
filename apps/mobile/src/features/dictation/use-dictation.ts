@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { usePlatform } from '../../lib/platform-context.js';
 import type { DictationEnd, DictationSession } from '../../platform/index.js';

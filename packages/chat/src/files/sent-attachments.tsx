@@ -1,5 +1,6 @@
 import { FileIcon } from '@phosphor-icons/react';
-import { type FileRef, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { FileRef } from '@tethercat/protocol';
 import { useChatActions } from '../chat-actions.js';
 import { BytesImage } from './bytes-image.js';
 import { formatBytes } from './format-bytes.js';

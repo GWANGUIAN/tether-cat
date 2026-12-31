@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Menu, type WebContents } from 'electron';
 
 /** 입력란과 고른 글에서 오른쪽 버튼을 누르면 여는 메뉴입니다. 화면이 자기 메뉴를 연 곳에서는 열지 않습니다. */

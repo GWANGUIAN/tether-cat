@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/i18n';
 import {
   type AppError,
   AppErrorException,
@@ -5,7 +6,6 @@ import {
   type FileRef,
   fileRefSchema,
   roomOptionsSchema,
-  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { LocalStore, StoredMessage, UploadFile } from '../storage/local-store.js';

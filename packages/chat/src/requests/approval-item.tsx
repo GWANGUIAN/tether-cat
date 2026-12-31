@@ -1,4 +1,5 @@
-import { type TimelineItem, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { TimelineItem } from '@tethercat/protocol';
 import { ApprovalCard, type ApprovalState } from '@tethercat/ui';
 import { useState } from 'react';
 import type { ApprovalAnswer } from '@tethercat/client';

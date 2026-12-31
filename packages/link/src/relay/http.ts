@@ -1,4 +1,5 @@
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 
 export interface HttpResult {
   status: number;

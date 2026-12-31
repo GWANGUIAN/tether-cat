@@ -1,9 +1,9 @@
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
   isCompatibleVersion,
   PROTOCOL_VERSION,
-  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { bytesToHex, createId, randomBytes } from '../bytes.js';

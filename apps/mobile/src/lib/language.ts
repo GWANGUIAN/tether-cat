@@ -1,9 +1,4 @@
-import {
-  currentLanguage,
-  DEFAULT_LANGUAGE,
-  type Language,
-  languageSchema,
-} from '@tethercat/protocol/language';
+import { currentLanguage, DEFAULT_LANGUAGE, type Language, languageSchema } from '@tethercat/i18n';
 
 const KEY = 'language';
 const PARAMETER = 'lang';

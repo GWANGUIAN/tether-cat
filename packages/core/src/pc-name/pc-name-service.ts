@@ -1,4 +1,5 @@
-import { AppErrorException, createAppError, MAX_PC_NAME_LENGTH, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError, MAX_PC_NAME_LENGTH } from '@tethercat/protocol';
 import type { SettingsStore } from '../ports/store.js';
 
 /** 줄바꿈, 제어 문자, 글자의 방향을 바꾸는 문자입니다. 화면의 다른 글을 가리거나 뒤섞을 수 있습니다. */

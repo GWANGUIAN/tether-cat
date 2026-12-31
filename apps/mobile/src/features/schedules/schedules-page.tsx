@@ -8,7 +8,8 @@ import {
   toDraft,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { describeTiming, type ScheduleSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { describeTiming, type ScheduleSummary } from '@tethercat/protocol';
 import {
   Badge,
   Banner,

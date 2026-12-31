@@ -1,4 +1,5 @@
-import { type ConnectorSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ConnectorSummary } from '@tethercat/protocol';
 import type { TileStatus } from '@tethercat/ui';
 
 /** 공식 문서만 확인한 연동에 붙이는 표시입니다. */

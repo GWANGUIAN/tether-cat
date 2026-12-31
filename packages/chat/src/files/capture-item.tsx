@@ -1,4 +1,5 @@
-import { type TimelineItem, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { TimelineItem } from '@tethercat/protocol';
 import { Button } from '@tethercat/ui';
 import { useChatActions } from '../chat-actions.js';
 import { errorMessage } from '../errors.js';

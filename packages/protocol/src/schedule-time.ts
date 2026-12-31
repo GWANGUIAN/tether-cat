@@ -1,5 +1,5 @@
 import type { ScheduleTiming } from './schedules.js';
-import { tr } from './language.js';
+import { tr } from '@tethercat/i18n';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** 1년에 한 번뿐인 날짜는 없으므로 한 달 남짓이면 다음 실행을 찾습니다. */

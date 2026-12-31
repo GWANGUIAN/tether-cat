@@ -1,4 +1,5 @@
-import { AppErrorException, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException } from '@tethercat/protocol';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useToast } from '@tethercat/ui';
 import type { AppState } from '../../shared/app-state.js';

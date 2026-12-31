@@ -1,5 +1,5 @@
 import { SidebarSimpleIcon, TrayArrowDownIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { cn, IconButton, Mascot, Tooltip } from '@tethercat/ui';
 import { useSyncExternalStore } from 'react';
 import type { AppState } from '../../shared/app-state.js';

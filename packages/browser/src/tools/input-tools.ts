@@ -1,5 +1,5 @@
 import { type AgentTool, defineAgentTool, type InspectedToolCall } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { ElementHandle, Page } from 'playwright-core';
 import { z } from 'zod';
 import { attempt, browserError } from '../browser-error.js';

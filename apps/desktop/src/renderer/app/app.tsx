@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { EmptyState, Mascot, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import type { AppState } from '../../shared/app-state.js';

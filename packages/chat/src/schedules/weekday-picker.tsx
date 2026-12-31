@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { cn } from '@tethercat/ui';
 
 const weekdays = [

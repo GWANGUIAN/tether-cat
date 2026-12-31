@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { Authorization } from '../ports/agent-runner.js';
 
 type Refused = Exclude<Authorization, { outcome: 'allowed' }>;

@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Banner, Button } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
 import { openSettings } from '../../lib/navigation.js';

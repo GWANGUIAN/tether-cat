@@ -16,7 +16,8 @@ import {
   useStop,
 } from '@tethercat/chat';
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import { type FileRef, type Template, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { FileRef, Template } from '@tethercat/protocol';
 import { ChatHeader, IconButton, useToast } from '@tethercat/ui';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { appName } from '../../lib/app-name.js';

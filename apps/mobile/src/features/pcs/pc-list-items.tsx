@@ -1,5 +1,5 @@
 import { DesktopTowerIcon, PlusIcon } from '@phosphor-icons/react';
-import { plural, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
 import { ListItem, PcListItem } from '@tethercat/ui';
 import { MAX_PCS, type Pc } from './pc.js';
 import { usePcName, usePcStatus } from './pc-status.js';

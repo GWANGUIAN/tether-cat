@@ -6,7 +6,8 @@ import {
   permissionOptions,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type RoomSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomSummary } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent, RadioGroup, TextField, useToast } from '@tethercat/ui';
 import { type ReactNode, type SubmitEvent, useState, useSyncExternalStore } from 'react';
 import { desktop } from '../../lib/desktop.js';

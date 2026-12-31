@@ -1,5 +1,6 @@
 import { visibleText } from '@tethercat/core';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 
 export interface LocalCommand {
   command: string;

@@ -1,4 +1,5 @@
-import { AppErrorException, type Card, isCardKind, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, type Card, isCardKind } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AgentTool, type AgentToolResult, defineAgentTool } from '../agent/agent-tool.js';
 import { describeIssues } from '../agent/describe-issues.js';

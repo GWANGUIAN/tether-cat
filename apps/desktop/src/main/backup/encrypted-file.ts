@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto';
 import { type FileHandle, open } from 'node:fs/promises';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { backupError, unreadableBackup } from './backup-error.js';
 
 /*

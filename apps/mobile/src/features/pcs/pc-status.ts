@@ -1,6 +1,6 @@
 import { isActiveStatus } from '@tethercat/chat';
 import type { ClientState } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { PcState } from '@tethercat/ui';
 import { useSyncExternalStore } from 'react';
 import { summarizeConnection, useOnline } from '../connection/index.js';

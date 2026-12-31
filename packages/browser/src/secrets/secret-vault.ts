@@ -1,10 +1,10 @@
 import { findMyInfo, myInfoPatterns, redactMyInfo } from '@tethercat/core';
+import { tr } from '@tethercat/i18n';
 import {
   MY_INFO_ITEMS,
   type MyInfoItem,
   type MyInfoValues,
   splitKoreanPhone,
-  tr,
 } from '@tethercat/protocol';
 
 const MASK = tr('[비공개]', '[hidden]');

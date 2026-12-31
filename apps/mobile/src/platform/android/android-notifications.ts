@@ -1,5 +1,6 @@
 import { type PermissionStatus, PushNotifications } from '@capacitor/push-notifications';
-import { tr, uuidSchema } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { uuidSchema } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { NotificationPermission, PhoneNotifications } from '../notifications.js';
 import { stopLater } from './stop-later.js';

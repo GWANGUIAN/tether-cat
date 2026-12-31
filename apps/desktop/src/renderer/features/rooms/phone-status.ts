@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { AppState, PageId } from '../../../shared/app-state.js';
 import { type ConnectionSummary, connectionSummary } from '../../../shared/connection-summary.js';
 

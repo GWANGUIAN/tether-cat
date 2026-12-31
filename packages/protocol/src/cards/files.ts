@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineCard, lines } from './define-card.js';
 import { fileRefSchema } from './file-ref.js';
-import { tr } from '../language.js';
+import { tr } from '@tethercat/i18n';
 
 export const filesCard = defineCard(
   z.object({ kind: z.literal('files'), files: z.array(fileRefSchema).min(1) }),

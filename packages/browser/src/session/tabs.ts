@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { mkdir } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { type Risk, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { Risk } from '@tethercat/protocol';
 import type {
   BrowserContext,
   Dialog,

@@ -6,7 +6,7 @@ import {
   nextOccurrence,
   occurrencesBetween,
 } from './schedule-time.js';
-import { setLanguage } from './language.js';
+import { setLanguage } from '@tethercat/i18n';
 import type { ScheduleTiming } from './schedules.js';
 
 const SEOUL = 'Asia/Seoul';

@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { ConnectionMethod, OAuthSetup, ToolInput, ToolRule } from './types.js';
 
 type Rules = Record<string, ToolRule>;

@@ -1,6 +1,6 @@
 import './language/start-language.js';
 import { join } from 'node:path';
-import { currentLanguage, tr } from '@tethercat/protocol';
+import { currentLanguage, tr } from '@tethercat/i18n';
 import { app, dialog, powerMonitor, safeStorage } from 'electron';
 import { appNameFor } from '../shared/app-name.js';
 import { CHAT_CHANNEL, STATE_CHANNEL } from '../shared/ipc-channels.js';

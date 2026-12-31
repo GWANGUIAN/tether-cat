@@ -1,5 +1,5 @@
 import { TrashIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, IconButton, List, ListItem, TextField } from '@tethercat/ui';
 import { type FormEvent, useState } from 'react';
 import { desktop, errorMessage, unwrap, useAction } from '../../lib/desktop.js';

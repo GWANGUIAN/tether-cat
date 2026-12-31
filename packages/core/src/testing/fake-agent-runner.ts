@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { AppErrorException, createAppError, type Question, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError, type Question } from '@tethercat/protocol';
 import { needsCare } from '../changes/file-rules.js';
 import { diffFile } from '../changes/diff-file.js';
 import { FileAccess } from '../workspaces/file-access.js';

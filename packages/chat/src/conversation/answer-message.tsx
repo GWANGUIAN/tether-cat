@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Markdown, MessageBubble, MessageGroup } from '@tethercat/ui';
 import { useChatActions } from '../chat-actions.js';
 import { formatTime, markdownLabels } from '../labels.js';

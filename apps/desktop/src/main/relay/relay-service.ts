@@ -19,12 +19,12 @@ import {
   UpdateClient,
   type UpdateClientOptions,
 } from '@tethercat/link';
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
   type Ephemeral,
   type Snapshot,
-  tr,
 } from '@tethercat/protocol';
 import type { AppState } from '../../shared/app-state.js';
 import type { WriteLog } from '../diagnostic-log.js';

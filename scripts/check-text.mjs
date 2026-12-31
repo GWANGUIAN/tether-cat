@@ -18,6 +18,7 @@ const FOLDERS = [
   'packages/client/src',
   'packages/connectors/src',
   'packages/core/src',
+  'packages/i18n/src',
   'packages/link/src',
   'packages/protocol/src',
   'packages/ui/src',
@@ -28,7 +29,7 @@ const FOLDERS = [
 const ALLOWED = {
   'apps/desktop/src/main/diagnostic-log.ts': '진단 로그에만 남습니다.',
   'apps/desktop/src/shared/app-name.ts': '언어마다 다른 앱 이름을 정하는 곳입니다.',
-  'packages/protocol/src/language.ts': '언어의 이름은 언제나 그 언어로 적습니다.',
+  'packages/i18n/src/language.ts': '언어의 이름은 언제나 그 언어로 적습니다.',
   'apps/desktop/src/renderer/features/settings/language-select.tsx':
     '잘못 바꿔도 찾을 수 있게 두 언어로 적습니다.',
   'apps/mobile/src/features/settings/settings-page.tsx':

@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { TileStatus } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
 

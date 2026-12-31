@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
@@ -7,7 +8,6 @@ import {
   myInfoSchema,
   type MyInfoUse,
   type MyInfoValues,
-  tr,
 } from '@tethercat/protocol';
 import type { Clock } from '../ports/clock.js';
 import { type SecretStore, SecretStoreError } from '../ports/secret-store.js';

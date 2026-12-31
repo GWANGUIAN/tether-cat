@@ -5,6 +5,7 @@ on:
   pull_request:
     paths: &paths
       - apps/mobile/**
+      - packages/i18n/**
       - packages/protocol/**
       - packages/link/**
       - packages/client/**

@@ -1,6 +1,7 @@
 import { DownloadSimpleIcon, ShareNetworkIcon } from '@phosphor-icons/react';
 import { FileContent, formatBytes, useChatActions, useDownload } from '@tethercat/chat';
-import { type FileRef, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { FileRef } from '@tethercat/protocol';
 import { Button, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';

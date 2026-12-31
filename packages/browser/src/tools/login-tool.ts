@@ -1,5 +1,6 @@
 import { type AgentTool, defineAgentTool } from '@tethercat/core';
-import { type SecretField, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { SecretField } from '@tethercat/protocol';
 import type { ElementHandle } from 'playwright-core';
 import { z } from 'zod';
 import { attempt, browserError } from '../browser-error.js';

@@ -1,4 +1,5 @@
-import { type ConnectorSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ConnectorSummary } from '@tethercat/protocol';
 import { ConnectorIcon, Switch } from '@tethercat/ui';
 
 export interface ConnectorSwitchesProps {

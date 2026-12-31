@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { MessageBubble, type MessageDelivery, MessageGroup } from '@tethercat/ui';
 import { type ChatActions, useChatActions } from '../chat-actions.js';
 import { SentAttachments } from '../files/sent-attachments.js';

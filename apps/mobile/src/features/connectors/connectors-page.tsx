@@ -1,5 +1,5 @@
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { ConnectorBrowser, EmptyState, Mascot } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { ConnectorSheet } from './connector-sheet.js';

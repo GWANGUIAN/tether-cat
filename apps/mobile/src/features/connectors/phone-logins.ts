@@ -1,6 +1,7 @@
 import { errorMessage } from '@tethercat/chat';
 import { Observable, type SyncClient } from '@tethercat/client';
-import { type ConnectorLoginAnswer, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ConnectorLoginAnswer } from '@tethercat/protocol';
 import type { Platform } from '../../platform/index.js';
 
 /** PC가 로그인을 기다리는 시간과 같습니다. */

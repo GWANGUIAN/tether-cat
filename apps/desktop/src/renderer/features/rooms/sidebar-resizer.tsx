@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { changeSidebar, SIDEBAR_WIDTH } from './sidebar-layout.js';
 

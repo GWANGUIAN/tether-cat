@@ -1,6 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { type AgentTool, visibleText } from '@tethercat/core';
-import { AppErrorException, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type ConnectorRules, inspectCall, isOff } from '../policy/inspect-call.js';
 import type { ServerConnection } from './connect-server.js';

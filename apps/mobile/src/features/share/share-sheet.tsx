@@ -1,5 +1,5 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { List, ListItem, Select, Sheet, SheetContent } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';

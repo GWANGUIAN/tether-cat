@@ -13,7 +13,7 @@ import {
   type Resend,
   useChatActions,
 } from '@tethercat/chat';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, Dialog, DialogContent, DropdownMenuItem } from '@tethercat/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PointMenu } from '../../lib/point-menu.js';

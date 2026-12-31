@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/i18n';
 import {
   type Ephemeral,
   type PcMessage,
@@ -5,7 +6,6 @@ import {
   phoneRequestSchema,
   type RoomEvent,
   type Snapshot,
-  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { Clock } from '../clock.js';

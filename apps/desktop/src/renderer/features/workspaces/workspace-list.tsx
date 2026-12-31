@@ -1,5 +1,5 @@
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import {
   AlertDialog,
   AlertDialogContent,

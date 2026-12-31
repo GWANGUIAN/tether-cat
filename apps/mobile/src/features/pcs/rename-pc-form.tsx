@@ -1,5 +1,6 @@
 import { errorMessage } from '@tethercat/chat';
-import { MAX_PC_NAME_LENGTH, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { MAX_PC_NAME_LENGTH } from '@tethercat/protocol';
 import { PcNameForm } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import type { Pc } from './pc.js';

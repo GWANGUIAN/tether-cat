@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, Mascot } from '@tethercat/ui';
 import { useBack } from '../../lib/back-stack.js';
 import type { Pc } from './pc.js';

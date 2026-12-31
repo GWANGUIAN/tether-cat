@@ -1,4 +1,5 @@
-import { type Snapshot, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { Snapshot } from '@tethercat/protocol';
 import { Select } from '@tethercat/ui';
 
 /** Radix는 빈 문자열을 값으로 쓸 수 없습니다. */

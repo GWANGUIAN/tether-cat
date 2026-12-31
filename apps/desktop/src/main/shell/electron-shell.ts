@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import {
   app,
   dialog,

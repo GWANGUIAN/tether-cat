@@ -1,7 +1,8 @@
 import { ArrowLeftIcon, PlusIcon } from '@phosphor-icons/react';
 import { errorMessage, TemplateForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type Template, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { Template } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,

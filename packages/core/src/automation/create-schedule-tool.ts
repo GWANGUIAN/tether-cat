@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { plural, tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   describeMoment,
@@ -9,10 +10,8 @@ import {
   MAX_PROMPT_LENGTH,
   MAX_SCHEDULE_NAME,
   type PermissionMode,
-  plural,
   type ScheduleInput,
   type ScheduleTiming,
-  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AgentTool, type AgentToolResult, defineAgentTool } from '../agent/agent-tool.js';

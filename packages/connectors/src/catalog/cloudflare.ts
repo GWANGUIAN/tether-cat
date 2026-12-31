@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { rulesFor } from './tool-rules.js';
 import type { CatalogEntry, ToolInput } from './types.js';
 

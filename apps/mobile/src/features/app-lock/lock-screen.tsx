@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { AlertDialog, AlertDialogContent, AlertDialogTrigger, Button, Mascot } from '@tethercat/ui';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { appName } from '../../lib/app-name.js';

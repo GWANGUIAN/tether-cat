@@ -8,6 +8,7 @@ import {
   searchableText,
   type Store,
 } from '@tethercat/core';
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
@@ -16,7 +17,6 @@ import {
   permissionModeSchema,
   roomEventSchema,
   roomStatusSchema,
-  tr,
   uuidSchema,
 } from '@tethercat/protocol';
 import { z } from 'zod';

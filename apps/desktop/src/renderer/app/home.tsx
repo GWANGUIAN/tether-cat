@@ -1,6 +1,6 @@
 import { type RowFocus, usePageVisible } from '@tethercat/chat';
 import type { RoomSession } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Spinner } from '@tethercat/ui';
 import {
   useCallback,

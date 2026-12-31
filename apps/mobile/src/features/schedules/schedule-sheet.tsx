@@ -1,6 +1,7 @@
 import { ScheduleDetails, ScheduleHistory } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type ScheduleSummary, type Snapshot, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ScheduleSummary, Snapshot } from '@tethercat/protocol';
 import { Sheet, SheetContent } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';

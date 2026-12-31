@@ -1,6 +1,7 @@
 import { errorMessage } from '../errors.js';
 import { createId } from '@tethercat/client';
-import { type Snapshot, type Template, templateBlanks, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { type Snapshot, type Template, templateBlanks } from '@tethercat/protocol';
 import { Banner, Button, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import { ConnectorSwitches } from '../options/connector-switches.js';

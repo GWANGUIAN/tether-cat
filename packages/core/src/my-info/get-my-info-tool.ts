@@ -1,10 +1,10 @@
+import { tr } from '@tethercat/i18n';
 import {
   formatMyInfo,
   type MyInfoItem,
   myInfoItemSchema,
   myInfoLabels,
   splitKoreanPhone,
-  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AgentTool, defineAgentTool } from '../agent/agent-tool.js';

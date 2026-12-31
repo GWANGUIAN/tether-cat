@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { LoginCode, useToast } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { desktop, unwrap } from '../../lib/desktop.js';

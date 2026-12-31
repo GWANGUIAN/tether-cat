@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Store } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import { NewerDatabaseError, openDatabase } from '../adapters/store-sqlite/database.js';
 import { createSqliteStore } from '../adapters/store-sqlite/sqlite-store.js';

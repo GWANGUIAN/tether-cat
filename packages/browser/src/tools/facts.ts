@@ -1,5 +1,6 @@
 import { myInfoToken } from '@tethercat/core';
-import { type ApprovalPreview, MY_INFO_ITEMS, myInfoLabels, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { type ApprovalPreview, MY_INFO_ITEMS, myInfoLabels } from '@tethercat/protocol';
 import type { Page } from 'playwright-core';
 import { markedMyInfo } from '../page/sensitive-fields.js';
 import type { Target } from '../policy/target.js';

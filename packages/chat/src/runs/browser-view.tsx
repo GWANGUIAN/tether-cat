@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { useEffect, useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
 import { BytesImage } from '../files/bytes-image.js';

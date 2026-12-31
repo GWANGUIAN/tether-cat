@@ -1,5 +1,6 @@
 import type { OutboxMessage } from '@tethercat/client';
-import { type RoomStatus, type RoomSummary, type Snapshot, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomStatus, RoomSummary, Snapshot } from '@tethercat/protocol';
 import { toPlainText } from '../plain-text.js';
 
 export interface RoomEntry {

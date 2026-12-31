@@ -1,6 +1,6 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentEvent, AgentTool, HostedConnector } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import { findAppTool } from './app-tools.js';
 import { ASK_USER_QUESTION, findBuiltinTool } from './builtin-tools.js';

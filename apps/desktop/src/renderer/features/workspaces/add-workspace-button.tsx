@@ -1,5 +1,6 @@
 import { FolderPlusIcon } from '@phosphor-icons/react';
-import { AppErrorException, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException } from '@tethercat/protocol';
 import { Banner, Button } from '@tethercat/ui';
 import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';

@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 
 /** 내보낸 대화의 파일 이름입니다. 파일 이름에 쓸 수 없는 글자를 뺍니다. */
 export function exportFileName(title: string): string {

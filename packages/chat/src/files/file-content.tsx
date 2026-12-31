@@ -1,4 +1,5 @@
-import { type FileRef, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { FileRef } from '@tethercat/protocol';
 import { Banner, Button, Progress } from '@tethercat/ui';
 import { errorMessage } from '../errors.js';
 import { FilePreview } from './file-preview.js';

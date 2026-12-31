@@ -1,5 +1,6 @@
 import type { SettingsStore } from '@tethercat/core';
-import { type RoomEvent, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomEvent } from '@tethercat/protocol';
 import type { DesktopShell } from './desktop-shell.js';
 
 export interface DesktopNotifierOptions {

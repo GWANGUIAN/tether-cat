@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { UsageMeter } from './usage-meter.js';
 
 /** 이 대화가 Claude의 기억에서 차지한 비율입니다. */

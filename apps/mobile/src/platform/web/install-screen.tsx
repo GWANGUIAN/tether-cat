@@ -5,7 +5,7 @@ import {
   ExportIcon,
   PlusSquareIcon,
 } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { AppDownload, type Device, InstallSteps, Mascot } from '@tethercat/ui';
 import type { ReactNode } from 'react';
 import { appName } from '../../lib/app-name.js';

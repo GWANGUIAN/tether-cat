@@ -1,10 +1,10 @@
+import { tr } from '@tethercat/i18n';
 import {
   describeMoment,
   type FileRef,
   type RequestOutcome,
   type RoomState,
   type TimelineItem,
-  tr,
 } from '@tethercat/protocol';
 
 type ItemOf<K extends TimelineItem['kind']> = Extract<TimelineItem, { kind: K }>;

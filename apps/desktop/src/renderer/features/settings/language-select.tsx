@@ -1,4 +1,4 @@
-import { currentLanguage, languageNames, languageSchema, tr } from '@tethercat/protocol';
+import { currentLanguage, languageNames, languageSchema, tr } from '@tethercat/i18n';
 import { Select } from '@tethercat/ui';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 

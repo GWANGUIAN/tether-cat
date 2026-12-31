@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { AlertDialog, AlertDialogContent } from '@tethercat/ui';
 import { useBack } from '../../lib/back-stack.js';
 

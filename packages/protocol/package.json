@@ -9,11 +9,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./language": {
-      "@tethercat/source": "./src/language.ts",
-      "types": "./dist/language.d.ts",
-      "default": "./dist/language.js"
-    },
     "./relay": {
       "@tethercat/source": "./src/relay.ts",
       "types": "./dist/relay.d.ts",
@@ -27,6 +22,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tethercat/i18n": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

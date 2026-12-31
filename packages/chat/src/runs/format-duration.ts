@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 
 export function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000);

@@ -1,6 +1,7 @@
 import { BlanksForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type Template, templateBlanks, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { type Template, templateBlanks } from '@tethercat/protocol';
 import { EmptyState, List, ListItem, Sheet, SheetContent } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';

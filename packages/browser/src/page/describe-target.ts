@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { ElementHandle, JSHandle } from 'playwright-core';
 import type { Target, TargetForm } from '../policy/target.js';
 import { browserError } from '../browser-error.js';

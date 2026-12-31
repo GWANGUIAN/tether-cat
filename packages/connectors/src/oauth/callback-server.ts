@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { createServer, type ServerResponse } from 'node:http';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { type LoginCallback, type LoginCallbackOptions, waitForAnswer } from './login-callback.js';
 
 const PATH = '/callback';

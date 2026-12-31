@@ -1,7 +1,7 @@
 import { ArchiveIcon, PlusIcon } from '@phosphor-icons/react';
 import { type RoomEntry, useRoomList } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, EmptyState, List, ListItem, Mascot, Skeleton } from '@tethercat/ui';
 import { memo, useState } from 'react';
 import { RoomActionsSheet } from './room-actions-sheet.js';

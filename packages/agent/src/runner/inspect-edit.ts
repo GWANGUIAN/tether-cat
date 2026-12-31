@@ -1,7 +1,8 @@
 import { readFile, stat } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { diffFile, needsCare } from '@tethercat/core';
-import { type Fact, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { Fact } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { CallContext, InspectedCall } from './inspected-call.js';
 

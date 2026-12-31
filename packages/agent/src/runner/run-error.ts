@@ -1,5 +1,6 @@
 import type { SDKRateLimitInfo } from '@anthropic-ai/claude-agent-sdk';
-import { type AppError, createAppError, localeTag, tr } from '@tethercat/protocol';
+import { localeTag, tr } from '@tethercat/i18n';
+import { type AppError, createAppError } from '@tethercat/protocol';
 
 const loginErrors = new Set([
   'authentication_failed',

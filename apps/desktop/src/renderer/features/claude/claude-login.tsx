@@ -1,5 +1,5 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Banner, Button, Spinner } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
 import { platformWords } from '../../../shared/platform-words.js';

@@ -1,9 +1,9 @@
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
   fileWriteResultSchema,
   type PhoneRequest,
-  tr,
 } from '@tethercat/protocol';
 import type { z } from 'zod';
 import { createId } from '../bytes.js';

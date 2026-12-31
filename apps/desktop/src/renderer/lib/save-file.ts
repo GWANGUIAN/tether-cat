@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { useToast } from '@tethercat/ui';
 import { useCallback } from 'react';
 import type { IpcResult } from '../../shared/ipc-contract.js';

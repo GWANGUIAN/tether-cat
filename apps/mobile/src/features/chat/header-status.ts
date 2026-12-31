@@ -1,5 +1,6 @@
 import { isActiveStatus, roomStatuses } from '@tethercat/chat';
-import { type RoomStatus, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomStatus } from '@tethercat/protocol';
 import type { MascotState } from '@tethercat/ui';
 import type { ConnectionSummary } from '../connection/index.js';
 

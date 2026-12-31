@@ -1,5 +1,6 @@
 import { CaretRightIcon } from '@phosphor-icons/react';
-import { type PlanItem, plural, type RunState, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
+import type { PlanItem, RunState } from '@tethercat/protocol';
 import { Banner, Button, PlanList, RunCard } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { useChatActions } from '../chat-actions.js';

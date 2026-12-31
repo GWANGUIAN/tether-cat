@@ -6,7 +6,8 @@ import {
   ShieldCheckIcon,
 } from '@phosphor-icons/react';
 import { ConnectorSwitches, models, type NewChatChoice, permissionOptions } from '@tethercat/chat';
-import { type Snapshot, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { Snapshot } from '@tethercat/protocol';
 import {
   Button,
   type ButtonProps,

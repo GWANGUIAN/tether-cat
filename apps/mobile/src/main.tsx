@@ -1,5 +1,5 @@
 import './start-language.js';
-import { currentLanguage, tr } from '@tethercat/protocol';
+import { currentLanguage, tr } from '@tethercat/i18n';
 import { applyTheme, ToastProvider, TooltipProvider } from '@tethercat/ui';
 import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

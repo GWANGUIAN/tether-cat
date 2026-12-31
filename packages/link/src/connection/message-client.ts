@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   type BlobChunk,
@@ -8,7 +9,6 @@ import {
   type PhoneRequest,
   type ReceivedRoomEvent,
   type Snapshot,
-  tr,
 } from '@tethercat/protocol';
 import type { z } from 'zod';
 import { createId } from '../bytes.js';

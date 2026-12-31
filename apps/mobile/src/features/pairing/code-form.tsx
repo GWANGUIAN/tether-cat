@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Button, OtpInput, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import { DEFAULT_RELAY_URL, normalizeRelayUrl } from './relay-url.js';

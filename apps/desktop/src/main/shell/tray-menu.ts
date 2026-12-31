@@ -1,4 +1,4 @@
-import { plural, tr } from '@tethercat/protocol';
+import { plural, tr } from '@tethercat/i18n';
 import type { MenuItemConstructorOptions } from 'electron';
 import type { AppState, PageId } from '../../shared/app-state.js';
 import { connectionSummary } from '../../shared/connection-summary.js';

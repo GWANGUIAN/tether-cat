@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { AppErrorException, createAppError, type PermissionMode, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError, type PermissionMode } from '@tethercat/protocol';
 import type { Workspace, WorkspaceStore } from '../ports/store.js';
 import { checkFolder, type FolderRejection, type ProtectedFolders } from './folder-policy.js';
 import type { PathRules } from './path-rules.js';

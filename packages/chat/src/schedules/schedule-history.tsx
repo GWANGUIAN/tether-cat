@@ -1,6 +1,7 @@
 import { errorMessage } from '../errors.js';
 import type { SyncClient } from '@tethercat/client';
-import { describeMoment, type ScheduleRun, type ScheduleSummary, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { describeMoment, type ScheduleRun, type ScheduleSummary } from '@tethercat/protocol';
 import { Banner, List, ListItem, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { runStatusLabels } from './schedule-text.js';

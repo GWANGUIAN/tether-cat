@@ -1,5 +1,6 @@
 import type { SyncClient } from '@tethercat/client';
-import { tr, type UsageLimit } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { UsageLimit } from '@tethercat/protocol';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { formatResetTime } from './format-reset-time.js';
 import { UsageMeter } from './usage-meter.js';

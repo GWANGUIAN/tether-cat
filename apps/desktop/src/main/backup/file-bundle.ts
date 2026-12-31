@@ -1,7 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { type FileHandle, mkdir, open, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import { backupError, unreadableBackup } from './backup-error.js';
 

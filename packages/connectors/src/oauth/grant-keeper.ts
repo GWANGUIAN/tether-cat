@@ -5,7 +5,8 @@ import {
   UnauthorizedClientError,
 } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type { SecretName, SecretStore } from '@tethercat/core';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type Grant, grantSchema, withTokens } from './grant.js';
 import { createSecureFetch } from './secure-fetch.js';

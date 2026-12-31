@@ -1,5 +1,5 @@
 import type { ApprovalFrameProps } from '@tethercat/chat';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { useToast } from '@tethercat/ui';
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef } from 'react';
 

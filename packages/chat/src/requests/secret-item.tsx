@@ -1,4 +1,5 @@
-import { type TimelineItem, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { TimelineItem } from '@tethercat/protocol';
 import { SecretInputCard, type SecretInputState } from '@tethercat/ui';
 import { useState } from 'react';
 import { useChatActions } from '../chat-actions.js';

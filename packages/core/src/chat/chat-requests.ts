@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
@@ -7,7 +8,6 @@ import {
   type RoomHistoryResult,
   type RoomSummary,
   type Snapshot,
-  tr,
   type UsageLimit,
 } from '@tethercat/protocol';
 import type { BlobStore } from '../ports/blob-store.js';

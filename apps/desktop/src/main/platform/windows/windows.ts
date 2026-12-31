@@ -1,6 +1,6 @@
 import { homedir, hostname } from 'node:os';
 import { windowsPathRules } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { Platform } from '../platform.js';
 import { realPathOf } from '../real-paths.js';
 import { startConsoleLogin } from './console-login.js';

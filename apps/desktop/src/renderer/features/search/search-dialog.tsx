@@ -7,7 +7,8 @@ import {
   useMessageSearch,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type SearchHit, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { SearchHit } from '@tethercat/protocol';
 import { Dialog, DialogContent, List, ListItem, Spinner, TextField } from '@tethercat/ui';
 import {
   type KeyboardEvent,

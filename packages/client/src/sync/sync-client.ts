@@ -5,6 +5,7 @@ import {
   uploadBlob,
   type PhoneLinkState,
 } from '@tethercat/link';
+import { tr } from '@tethercat/i18n';
 import {
   type AppError,
   AppErrorException,
@@ -37,7 +38,6 @@ import {
   searchResultSchema,
   type Snapshot,
   type Template,
-  tr,
   type UndoResult,
   undoResultSchema,
   type UsageLimit,

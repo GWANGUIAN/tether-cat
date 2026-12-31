@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { appName } from '../../lib/app-name.js';
 import type { DeviceLock } from '../device-lock.js';
 

@@ -22,6 +22,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tethercat/i18n": "workspace:*",
     "@tethercat/link": "workspace:*",
     "@tethercat/protocol": "workspace:*",
     "zod": "catalog:"

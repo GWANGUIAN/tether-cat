@@ -23,6 +23,7 @@
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",
     "@tethercat/client": "workspace:*",
+    "@tethercat/i18n": "workspace:*",
     "@tethercat/protocol": "workspace:*",
     "@tethercat/ui": "workspace:*",
     "idb": "8.0.4",

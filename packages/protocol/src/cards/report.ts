@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineCard, lines } from './define-card.js';
 import { factLine, factSchema } from './fact.js';
-import { tr } from '../language.js';
+import { tr } from '@tethercat/i18n';
 
 const statusLabels = {
   success: tr('완료', 'Done'),

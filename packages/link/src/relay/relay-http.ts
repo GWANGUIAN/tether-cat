@@ -1,4 +1,5 @@
-import { AppErrorException, createAppError, type ErrorCode, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError, type ErrorCode } from '@tethercat/protocol';
 import {
   PAIRING_LOOKUP_PATH,
   pairingLookupResponseSchema,

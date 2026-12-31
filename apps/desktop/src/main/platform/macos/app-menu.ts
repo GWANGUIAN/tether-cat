@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { MenuItemConstructorOptions } from 'electron';
 import type { AppMenuActions } from '../desktop-look.js';
 

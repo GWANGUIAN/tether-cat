@@ -1,5 +1,5 @@
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { appName } from '../../lib/app-name.js';
 import type { DeviceLock } from '../device-lock.js';
 import { System } from './system-plugin.js';

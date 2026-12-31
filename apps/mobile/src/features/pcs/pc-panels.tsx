@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, GearSixIcon } from '@phosphor-icons/react';
 import { errorMessage } from '@tethercat/chat';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import {
   AlertDialog,
   AlertDialogContent,

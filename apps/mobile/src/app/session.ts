@@ -8,7 +8,8 @@ import {
   type RelayFeatures,
   type SavedPc,
 } from '@tethercat/client';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import { AppLock } from '../features/app-lock/index.js';
 import { PhoneLogins } from '../features/connectors/index.js';
 import { NotificationCenter } from '../features/notifications/index.js';

@@ -1,5 +1,6 @@
 import { createId, Observable, type UploadFile } from '@tethercat/client';
-import { type FileRef, MAX_ATTACHMENTS, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { type FileRef, MAX_ATTACHMENTS } from '@tethercat/protocol';
 import { type PreparedFile, prepareFile, UnusableFileError } from './prepare-file.js';
 
 export interface DraftAttachment {

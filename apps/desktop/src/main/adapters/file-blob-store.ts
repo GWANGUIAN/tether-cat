@@ -12,12 +12,12 @@ import {
 } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { type BlobStore, FileAccess, type PathRules } from '@tethercat/core';
+import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
   type FileRef,
   MAX_FILE_BYTES,
-  tr,
 } from '@tethercat/protocol';
 import { mimeOf } from './mime-types.js';
 

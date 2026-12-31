@@ -6,7 +6,8 @@ import {
   parsePairingQr,
   RelayClient,
 } from '@tethercat/link';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { PairingRecord } from './pairing-record.js';
 
 /** 카메라로 읽은 글로 PC와 연결합니다. 실패하면 `AppErrorException`을 던집니다. */

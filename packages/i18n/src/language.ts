@@ -13,7 +13,7 @@ let current: Language = DEFAULT_LANGUAGE;
 
 /**
  * 앱의 첫 번째 import에서 한 번만 부릅니다. 파일 맨 위의 문구는 불러올 때 정해지므로, 그 import는
- * `@tethercat/protocol/language`만 불러야 합니다. 언어를 바꾸면 앱을 다시 엽니다(ADR 0029).
+ * `@tethercat/i18n`만 불러야 합니다. 언어를 바꾸면 앱을 다시 엽니다(ADR 0029).
  */
 export function setLanguage(language: Language): void {
   current = language;

@@ -1,5 +1,5 @@
 import type { ClientState } from '@tethercat/client';
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 
 export interface ConnectionSummary {
   /** `failed`는 기다려도 저절로 연결되지 않는 상태입니다. */

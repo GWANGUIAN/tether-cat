@@ -1,6 +1,7 @@
 import { XIcon } from '@phosphor-icons/react';
 import { describeRun, RunDetails, type RunTab } from '@tethercat/chat';
-import { type RoomState, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { RoomState } from '@tethercat/protocol';
 import { IconButton } from '@tethercat/ui';
 
 export interface OpenedRun {

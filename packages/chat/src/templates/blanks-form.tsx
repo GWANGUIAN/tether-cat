@@ -1,4 +1,5 @@
-import { fillTemplate, type Template, templateBlanks, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { fillTemplate, type Template, templateBlanks } from '@tethercat/protocol';
 import { Button, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 

@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Banner, Button, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { desktop, errorMessage, unwrap } from '../../lib/desktop.js';

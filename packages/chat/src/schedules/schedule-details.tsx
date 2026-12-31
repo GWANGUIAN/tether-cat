@@ -6,7 +6,8 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
-import { describeTiming, type ScheduleSummary, type Snapshot, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { describeTiming, type ScheduleSummary, type Snapshot } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,

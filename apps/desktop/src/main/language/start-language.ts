@@ -1,4 +1,4 @@
-import { setLanguage } from '@tethercat/protocol/language';
+import { setLanguage } from '@tethercat/i18n';
 import { app } from 'electron';
 import { resolveDataPaths } from '../paths.js';
 import { loadLanguage } from './language-file.js';

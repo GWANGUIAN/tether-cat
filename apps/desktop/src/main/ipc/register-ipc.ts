@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import { createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { createAppError } from '@tethercat/protocol';
 import { channelOf, CHAT_CHANNEL } from '../../shared/ipc-channels.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import { dispatch } from './dispatch.js';

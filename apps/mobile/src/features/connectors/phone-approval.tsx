@@ -1,6 +1,7 @@
 import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { AppErrorException, type ConnectorLink, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, type ConnectorLink } from '@tethercat/protocol';
 import { Banner, Button, LoginCode } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { usePlatform } from '../../lib/platform-context.js';

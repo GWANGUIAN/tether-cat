@@ -1,11 +1,7 @@
 import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import {
-  type ApprovalDevice,
-  type ConnectorSummary,
-  type ConnectorTestResult,
-  tr,
-} from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import type { ApprovalDevice, ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
 import { Button, ConnectorDetail, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';

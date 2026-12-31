@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DEFAULT_LANGUAGE, type Language, languageSchema } from '@tethercat/protocol/language';
+import { DEFAULT_LANGUAGE, type Language, languageSchema } from '@tethercat/i18n';
 import { z } from 'zod';
 
 const languageFileSchema = z.object({ language: languageSchema });

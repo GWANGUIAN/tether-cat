@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
-import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
+import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { DesktopShell } from '../shell/desktop-shell.js';
 
 /** Windows와 맥에서 파일 이름에 쓸 수 없거나, 경로로 읽히는 문자입니다. */

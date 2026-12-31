@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import { Banner, Button, Switch, TextField } from '@tethercat/ui';
 import { appName } from '../../lib/app-name.js';
 import { usePlatform } from '../../lib/platform-context.js';

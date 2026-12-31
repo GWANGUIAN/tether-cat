@@ -1,4 +1,4 @@
-import { tr } from '@tethercat/protocol';
+import { tr } from '@tethercat/i18n';
 import type { LocalFile, Platform } from '../platform.js';
 import { copyText } from '../copy-text.js';
 import { idbStores } from '../idb-stores.js';
