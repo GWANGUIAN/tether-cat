@@ -1,4 +1,4 @@
-import { AppErrorException } from '@tethercat/protocol';
+import { AppErrorException, tr } from '@tethercat/protocol';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useToast } from '@tethercat/ui';
 import type { AppState } from '../../shared/app-state.js';
@@ -21,7 +21,9 @@ export async function unwrap<T>(result: Promise<IpcResult<T>>): Promise<T> {
 }
 
 export function errorMessage(error: unknown): string {
-  return error instanceof AppErrorException ? error.appError.message : '문제가 생겼습니다.';
+  return error instanceof AppErrorException
+    ? error.appError.message
+    : tr('문제가 생겼습니다.', 'Something went wrong.');
 }
 
 let current: AppState | undefined;

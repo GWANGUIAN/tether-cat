@@ -8,17 +8,23 @@ import {
 import {
   type AppError,
   AppErrorException,
+  type ApprovalDevice,
+  type ConnectorLink,
+  connectorLinkSchema,
+  type ConnectorLoginAnswer,
+  type ConnectorTestResult,
+  connectorTestResultSchema,
   createAppError,
-  type FileRef,
   type Ephemeral,
+  type FileRef,
   forkResultSchema,
   MAX_QUERY_LENGTH,
-  type NotificationSettings,
-  notificationTargetSchema,
   type MyInfo,
   type MyInfoItem,
   myInfoSchema,
   type MyInfoValues,
+  type NotificationSettings,
+  notificationTargetSchema,
   type PermissionMode,
   type QuestionAnswers,
   type ReceivedRoomEvent,
@@ -30,17 +36,12 @@ import {
   type SearchHit,
   searchResultSchema,
   type Snapshot,
-  type UndoResult,
   type Template,
+  tr,
+  type UndoResult,
   undoResultSchema,
   type UsageLimit,
   usageSchema,
-  type ApprovalDevice,
-  type ConnectorLink,
-  connectorLinkSchema,
-  type ConnectorLoginAnswer,
-  connectorTestResultSchema,
-  type ConnectorTestResult,
 } from '@tethercat/protocol';
 import type { PushSupport, PushTarget } from '@tethercat/protocol/relay';
 import { z } from 'zod';
@@ -296,7 +297,10 @@ export class SyncClient {
    */
   async exportRoom(roomId: string, timeZone: string): Promise<{ title: string; text: string }> {
     const summary = this.#state.get().snapshot?.rooms.find(({ id }) => id === roomId);
-    if (!summary) throw new AppErrorException(createAppError('NOT_FOUND', '채팅방이 없습니다.'));
+    if (!summary)
+      throw new AppErrorException(
+        createAppError('NOT_FOUND', tr('채팅방이 없습니다.', 'There are no chats.')),
+      );
     const pages: ReceivedRoomEvent[][] = [];
     for (let beforeSeq = summary.lastSeq + 1; beforeSeq > 1;) {
       const events = await this.#readHistory(roomId, beforeSeq, EXPORT_EVENTS);
@@ -446,7 +450,10 @@ export class SyncClient {
   async renamePc(name: string): Promise<void> {
     if (this.#state.get().snapshot?.pc.computerName === undefined) {
       throw new AppErrorException(
-        createAppError('VERSION_MISMATCH', 'PC 앱을 업데이트하면 바꿀 수 있어요.'),
+        createAppError(
+          'VERSION_MISMATCH',
+          tr('PC 앱을 업데이트하면 바꿀 수 있어요.', 'Update the PC app to change this.'),
+        ),
       );
     }
     await this.#request({ type: 'pc.rename', name });
@@ -535,7 +542,10 @@ export class SyncClient {
 
   /** PC가 꺼져 있어도 중계 서버에는 닿을 수 있습니다. */
   #relay(): RelayFeatures {
-    if (!this.#link) throw new AppErrorException(createAppError('PC_OFFLINE', '끊겨 있습니다.'));
+    if (!this.#link)
+      throw new AppErrorException(
+        createAppError('PC_OFFLINE', tr('PC와 연결되지 않았습니다.', 'Not connected to your PC.')),
+      );
     const { relay } = this.#link;
     if (!relay) throw new Error('중계 서버를 거치지 않는 연결입니다.');
     return relay;
@@ -777,7 +787,10 @@ export class SyncClient {
     );
     if (events.length === 0 || !isContinuous(events, beforeSeq)) {
       throw new AppErrorException(
-        createAppError('INTERNAL', '이전 대화를 이어서 불러오지 못했습니다.'),
+        createAppError(
+          'INTERNAL',
+          tr('이전 대화를 이어서 불러오지 못했습니다.', 'Couldn’t load earlier messages.'),
+        ),
       );
     }
     return events;
@@ -874,7 +887,10 @@ export class SyncClient {
           status: 'failed',
           error: createAppError(
             'INTERNAL',
-            '대화를 폰에 저장하지 못했습니다. 저장 공간을 확인하고 앱을 다시 켜 주세요.',
+            tr(
+              '대화를 폰에 저장하지 못했습니다. 저장 공간을 확인하고 앱을 다시 켜 주세요.',
+              'Couldn’t save chats on your phone. Check the free storage and reopen the app.',
+            ),
           ),
         },
       });
@@ -924,7 +940,9 @@ export class SyncClient {
 
   #online(): ClientLink {
     if (this.#link && this.#state.get().synced) return this.#link;
-    throw new AppErrorException(createAppError('PC_OFFLINE', 'PC와 연결되지 않았습니다.'));
+    throw new AppErrorException(
+      createAppError('PC_OFFLINE', tr('PC와 연결되지 않았습니다.', 'Not connected to your PC.')),
+    );
   }
 
   #update(changes: Partial<ClientState>): void {

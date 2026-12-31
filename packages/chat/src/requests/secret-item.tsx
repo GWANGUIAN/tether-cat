@@ -1,4 +1,4 @@
-import type { TimelineItem } from '@tethercat/protocol';
+import { type TimelineItem, tr } from '@tethercat/protocol';
 import { SecretInputCard, type SecretInputState } from '@tethercat/ui';
 import { useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
@@ -12,10 +12,10 @@ export interface SecretItemProps extends Pick<RequestItem, 'outcome'> {
 }
 
 const statusTexts: Record<Exclude<SecretInputState, 'pending' | 'checking'>, string> = {
-  submitting: '값을 전하고 있어요',
-  submitted: '입력했어요. 값은 저장하지 않았어요',
-  cancelled: '입력하지 않고 넘어갔어요',
-  expired: '입력할 시간이 지났어요',
+  submitting: tr('값을 전하고 있어요', 'Sending the values'),
+  submitted: tr('입력했어요. 값은 저장하지 않았어요', 'Entered. The values weren’t saved'),
+  cancelled: tr('입력하지 않고 넘어갔어요', 'Skipped without entering anything'),
+  expired: tr('입력할 시간이 지났어요', 'The time to enter has passed'),
 };
 
 /** 로그인 값을 PC로 바로 보냅니다. 폰의 미전송함이나 저장소에 넣지 않습니다. */
@@ -35,13 +35,16 @@ export function SecretItem({ request, outcome, isOnline }: SecretItemProps) {
   /** 에이전트가 읽을 글을 먼저 남기고 요청을 닫아, 닫힌 뒤 PC에서 기다리는 도구로 이어지게 합니다. */
   const loginOnPc = () => {
     sendText(
-      '로그인은 PC에서 직접 할게요. 작업하는 브라우저 창에서 로그인할 수 있게 기다려 주세요.',
+      tr(
+        '로그인은 PC에서 직접 할게요. 작업하는 브라우저 창에서 로그인할 수 있게 기다려 주세요.',
+        'I’ll sign in on the PC myself. Please wait so I can sign in using the browser window you’re working in.',
+      ),
     );
     respond(client.cancelSecrets(requestId));
   };
   return (
     <SecretInputCard
-      eyebrow="이 사이트에 로그인할까요?"
+      eyebrow={tr('이 사이트에 로그인할까요?', 'Sign in to this site?')}
       host={host}
       reason={reason}
       fields={fields}
@@ -50,16 +53,25 @@ export function SecretItem({ request, outcome, isOnline }: SecretItemProps) {
         state === 'checking'
           ? texts.inputLater
           : state === 'pending' && !canInput
-            ? `${formatTime(expiresAt)}까지 고를 수 있어요`
+            ? tr(
+                `${formatTime(expiresAt)}까지 고를 수 있어요`,
+                `Choose by ${formatTime(expiresAt)}`,
+              )
             : state === 'pending'
-              ? `${formatTime(expiresAt)}까지 입력할 수 있어요. 값은 저장하지 않아요`
+              ? tr(
+                  `${formatTime(expiresAt)}까지 입력할 수 있어요. 값은 저장하지 않아요`,
+                  `Enter by ${formatTime(expiresAt)}. The values aren’t saved`,
+                )
               : statusTexts[state]
       }
       labels={secretLabels}
       {...(!canInput && {
         elsewhere: {
-          text: '이 폰에서는 로그인 값을 입력하지 않게 되어 있어요. PC의 브라우저 창에서 직접 로그인해 주세요. 설정에서 바꿀 수 있어요.',
-          label: 'PC에서 로그인',
+          text: tr(
+            '이 폰에서는 로그인 값을 입력하지 않게 되어 있어요. PC의 브라우저 창에서 직접 로그인해 주세요. 설정에서 바꿀 수 있어요.',
+            'This phone is set not to enter sign-in details. Sign in using the browser window on your PC. You can change this in Settings.',
+          ),
+          label: tr('PC에서 로그인', 'Sign in on PC'),
           onSelect: loginOnPc,
         },
       })}

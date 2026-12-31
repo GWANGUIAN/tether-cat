@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { UsageLimits } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
+import { tr } from '@tethercat/protocol';
 import { cn, Dialog, WindowDialogContent } from '@tethercat/ui';
 import type { ReactNode } from 'react';
 import type { AppState, PageId } from '../../shared/app-state.js';
@@ -25,14 +26,14 @@ import { closeSettings, openSettings } from '../lib/navigation.js';
 import { useUnsavedGuard } from '../lib/use-unsaved-guard.js';
 
 const pages = [
-  { id: 'status', label: '상태', Icon: PulseIcon },
-  { id: 'devices', label: '폰', Icon: DeviceMobileIcon },
-  { id: 'workspaces', label: '폴더', Icon: FolderIcon },
-  { id: 'connectors', label: '연동', Icon: PlugsIcon },
-  { id: 'schedules', label: '예약', Icon: ClockIcon },
-  { id: 'templates', label: '자주 쓰는 지시', Icon: NotePencilIcon },
-  { id: 'my-info', label: '내 정보', Icon: IdentificationCardIcon },
-  { id: 'settings', label: '설정', Icon: GearSixIcon },
+  { id: 'status', label: tr('상태', 'Status'), Icon: PulseIcon },
+  { id: 'devices', label: tr('폰', 'Phones'), Icon: DeviceMobileIcon },
+  { id: 'workspaces', label: tr('폴더', 'Folders'), Icon: FolderIcon },
+  { id: 'connectors', label: tr('연동', 'Connectors'), Icon: PlugsIcon },
+  { id: 'schedules', label: tr('예약', 'Schedules'), Icon: ClockIcon },
+  { id: 'templates', label: tr('자주 쓰는 지시', 'Saved requests'), Icon: NotePencilIcon },
+  { id: 'my-info', label: tr('내 정보', 'My info'), Icon: IdentificationCardIcon },
+  { id: 'settings', label: tr('설정', 'Settings'), Icon: GearSixIcon },
 ] as const satisfies readonly { id: PageId; label: string; Icon: unknown }[];
 
 export interface SettingsWindowProps {
@@ -54,9 +55,9 @@ export function SettingsWindow({ state, client, page, onOpenRoom }: SettingsWind
     <Dialog open={page !== undefined} onOpenChange={(open) => !open && closeSettings()}>
       {page !== undefined && (
         <WindowDialogContent
-          label="설정"
+          label={tr('설정', 'Settings')}
           title={pages.find(({ id }) => id === page)?.label}
-          closeLabel="설정 닫기"
+          closeLabel={tr('설정 닫기', 'Close settings')}
           nav={<Menu current={page} />}
           {...guard}
         >
@@ -75,7 +76,7 @@ export function SettingsWindow({ state, client, page, onOpenRoom }: SettingsWind
 function Menu({ current }: { current: PageId }) {
   return (
     <nav
-      aria-label="설정 메뉴"
+      aria-label={tr('설정 메뉴', 'Settings menu')}
       className="flex w-46 shrink-0 flex-col gap-0.5 overflow-y-auto bg-surface p-3"
     >
       {pages.map(({ id, label, Icon }) => {

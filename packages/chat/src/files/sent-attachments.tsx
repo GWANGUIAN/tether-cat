@@ -1,5 +1,5 @@
 import { FileIcon } from '@phosphor-icons/react';
-import type { FileRef } from '@tethercat/protocol';
+import { type FileRef, tr } from '@tethercat/protocol';
 import { useChatActions } from '../chat-actions.js';
 import { BytesImage } from './bytes-image.js';
 import { formatBytes } from './format-bytes.js';
@@ -9,7 +9,10 @@ import { useDownload } from './use-download.js';
 export function SentAttachments({ files }: { files: readonly FileRef[] }) {
   const { openFile } = useChatActions();
   return (
-    <ul aria-label="첨부한 파일" className="flex max-w-full flex-wrap justify-end gap-1.5">
+    <ul
+      aria-label={tr('첨부한 파일', 'Attachments')}
+      className="flex max-w-full flex-wrap justify-end gap-1.5"
+    >
       {files.map((file) => (
         <li key={file.blobId} className="max-w-full">
           {file.mime.startsWith('image/') ? (
@@ -40,7 +43,7 @@ function Photo({ file, onOpen }: { file: FileRef; onOpen: () => void }) {
   return (
     <button
       type="button"
-      aria-label={`${file.name} 보기`}
+      aria-label={tr(`${file.name} 보기`, `View ${file.name}`)}
       className="pressable focus-ring squircle block size-32 overflow-hidden rounded-card bg-surface-strong"
       onClick={onOpen}
     >

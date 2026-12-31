@@ -1,4 +1,4 @@
-import type { TimelineItem } from '@tethercat/protocol';
+import { type TimelineItem, tr } from '@tethercat/protocol';
 import { ApprovalCard, type ApprovalState } from '@tethercat/ui';
 import { useState } from 'react';
 import type { ApprovalAnswer } from '@tethercat/client';
@@ -18,16 +18,19 @@ export interface ApprovalItemProps {
 }
 
 const risks: Record<ApprovalRequest['risk'], { label: string; allow: string }> = {
-  edit: { label: '파일 수정', allow: '고치기' },
-  command: { label: '명령 실행', allow: '실행하기' },
-  send: { label: '보내기', allow: '보내기' },
-  payment: { label: '결제', allow: '결제하기' },
-  delete: { label: '삭제', allow: '지우기' },
-  publish: { label: '게시', allow: '게시하기' },
-  personal: { label: '내 정보 사용', allow: '허용하기' },
-  change: { label: '연동 내용 변경', allow: '바꾸기' },
-  schedule: { label: '예약', allow: '예약하기' },
-  unknown: { label: '확인이 필요한 작업', allow: '실행하기' },
+  edit: { label: tr('파일 수정', 'Edit file'), allow: tr('고치기', 'Edit') },
+  command: { label: tr('명령 실행', 'Run command'), allow: tr('실행하기', 'Run') },
+  send: { label: tr('보내기', 'Send'), allow: tr('보내기', 'Send') },
+  payment: { label: tr('결제', 'Payment'), allow: tr('결제하기', 'Pay') },
+  delete: { label: tr('삭제', 'Delete'), allow: tr('지우기', 'Delete') },
+  publish: { label: tr('게시', 'Post'), allow: tr('게시하기', 'Post') },
+  personal: { label: tr('내 정보 사용', 'Use my info'), allow: tr('허용하기', 'Allow') },
+  change: {
+    label: tr('연동 내용 변경', 'Change in a connected service'),
+    allow: tr('바꾸기', 'Change'),
+  },
+  schedule: { label: tr('예약', 'Schedule'), allow: tr('예약하기', 'Save schedule') },
+  unknown: { label: tr('확인이 필요한 작업', 'Needs your approval'), allow: tr('실행하기', 'Run') },
 };
 
 /** 허용하기 전에는 PC에서 실행되지 않습니다. */
@@ -57,14 +60,14 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
       state={state}
       statusText={
         state === 'checking' && isOnline
-          ? '앞의 요청에 먼저 답해 주세요'
+          ? tr('앞의 요청에 먼저 답해 주세요', 'Answer the request above first')
           : state === 'checking'
             ? texts.answerLater
             : statusText(state, item, expiresAt)
       }
       labels={{
-        allow: preview.diff?.change === 'added' ? '만들기' : risks[risk].allow,
-        deny: '거절',
+        allow: preview.diff?.change === 'added' ? tr('만들기', 'Create') : risks[risk].allow,
+        deny: tr('거절', 'Deny'),
       }}
       copy={copy}
       onAllow={() => respond({ decision: 'allow' })}
@@ -73,7 +76,10 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
         ...(canAllowEdits
           ? [
               {
-                label: '이번 작업 동안 이 폴더의 편집 허용',
+                label: tr(
+                  '이번 작업 동안 이 폴더의 편집 허용',
+                  'Allow edits in this folder for this task',
+                ),
                 allows: true,
                 onSelect: () => respond({ decision: 'allow', allowEdits: true }),
               },
@@ -82,13 +88,19 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
         ...(canAllowSite
           ? [
               {
-                label: '허용하고 다음부터 이 사이트에는 묻지 않기',
+                label: tr(
+                  '허용하고 다음부터 이 사이트에는 묻지 않기',
+                  'Allow and stop asking on this site',
+                ),
                 allows: true,
                 onSelect: () => respond({ decision: 'allow', allowSite: true }),
               },
             ]
           : []),
-        { label: '거절하고 지시하기', onSelect: () => setIsWriting(true) },
+        {
+          label: tr('거절하고 지시하기', 'Deny and give instructions'),
+          onSelect: () => setIsWriting(true),
+        },
       ]}
     >
       {preview.diff && <FileDiff diff={preview.diff} />}
@@ -133,18 +145,26 @@ function statusText(
 ): string {
   switch (state) {
     case 'pending':
-      return `${formatTime(expiresAt)}까지 답해 주세요`;
+      return tr(`${formatTime(expiresAt)}까지 답해 주세요`, `Answer by ${formatTime(expiresAt)}`);
     case 'allowing':
     case 'denying':
-      return '답을 전하고 있어요';
+      return tr('답을 전하고 있어요', 'Sending your answer');
     case 'allowed':
-      if (allowedSite) return '허용했고, 다음부터 이 사이트에는 묻지 않아요';
-      return allowedEdits ? '이번 작업 동안 편집을 허용했어요' : '허용했어요';
+      if (allowedSite)
+        return tr(
+          '허용했고, 다음부터 이 사이트에는 묻지 않아요',
+          'Allowed, and this site won’t ask again',
+        );
+      return allowedEdits
+        ? tr('이번 작업 동안 편집을 허용했어요', 'Edits allowed for this task')
+        : tr('허용했어요', 'Allowed');
     case 'denied':
-      return note === undefined ? '거절했어요' : `거절하고 지시했어요: ${note}`;
+      return note === undefined
+        ? tr('거절했어요', 'Denied')
+        : tr(`거절하고 지시했어요: ${note}`, `Denied with instructions: ${note}`);
     case 'expired':
-      return '답할 시간이 지나 실행하지 않았어요';
+      return tr('답할 시간이 지나 실행하지 않았어요', 'Not run because time ran out');
     case 'cancelled':
-      return '작업이 멈춰 실행하지 않았어요';
+      return tr('작업이 멈춰 실행하지 않았어요', 'Not run because the task stopped');
   }
 }

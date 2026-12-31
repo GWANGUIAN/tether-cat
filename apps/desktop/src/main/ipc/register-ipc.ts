@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import { createAppError } from '@tethercat/protocol';
+import { createAppError, tr } from '@tethercat/protocol';
 import { channelOf, CHAT_CHANNEL } from '../../shared/ipc-channels.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import { dispatch } from './dispatch.js';
@@ -28,7 +28,13 @@ export function registerIpc(
     ipcMain.handle(channelOf(method), (event, input: unknown) => {
       if (isTrusted(event)) return dispatch(method, handler, input, log);
       log.write('ipc.untrusted_sender', { method });
-      return { ok: false, error: createAppError('PERMISSION_DENIED', '허용되지 않은 요청입니다.') };
+      return {
+        ok: false,
+        error: createAppError(
+          'PERMISSION_DENIED',
+          tr('허용되지 않은 요청입니다.', 'This request isn’t allowed.'),
+        ),
+      };
     });
   }
 }

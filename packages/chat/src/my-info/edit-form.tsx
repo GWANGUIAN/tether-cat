@@ -1,5 +1,5 @@
 import { errorMessage } from '../errors.js';
-import { formatMyInfo, type MyInfoItem, myInfoLabels, readMyInfo } from '@tethercat/protocol';
+import { formatMyInfo, type MyInfoItem, myInfoLabels, readMyInfo, tr } from '@tethercat/protocol';
 import { Button, TextField } from '@tethercat/ui';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
 
@@ -22,18 +22,27 @@ interface FieldText {
 
 const texts: Record<MyInfoItem, FieldText> = {
   name: {
-    hint: '예: 홍길동',
-    invalid: '이름을 글자로 두 자 이상 적어 주세요.',
+    hint: tr('예: 홍길동', 'e.g. Alex Kim'),
+    invalid: tr('이름을 글자로 두 자 이상 적어 주세요.', 'Enter a name with at least two letters.'),
     input: { type: 'text' },
   },
   phone: {
-    hint: '예: 010-1234-5678. 외국 번호는 +와 국가 번호부터 적어 주세요.',
-    invalid: '전화번호가 맞는지 확인해 주세요. 예: 010-1234-5678',
+    hint: tr(
+      '예: 010-1234-5678. 외국 번호는 +와 국가 번호부터 적어 주세요.',
+      'e.g. +1 415 555 0132. Start with + and the country code, or enter a Korean number as is.',
+    ),
+    invalid: tr(
+      '전화번호가 맞는지 확인해 주세요. 예: 010-1234-5678',
+      'Check the phone number. e.g. +1 415 555 0132',
+    ),
     input: { type: 'tel', inputMode: 'tel' },
   },
   birthDate: {
-    hint: '숫자 8자리로 적어 주세요. 예: 19900517',
-    invalid: '실제로 있는 지난 날짜를 적어 주세요. 예: 19900517',
+    hint: tr('숫자 8자리로 적어 주세요. 예: 19900517', 'Enter 8 digits, year first. e.g. 19900517'),
+    invalid: tr(
+      '실제로 있는 지난 날짜를 적어 주세요. 예: 19900517',
+      'Enter a real date in the past. e.g. 19900517',
+    ),
     input: { type: 'text', inputMode: 'numeric' },
   },
 };
@@ -85,25 +94,32 @@ export function MyInfoForm({
         {...(error !== undefined && { error })}
       />
       <div className="flex flex-col gap-2 text-caption text-text-muted">
-        <p>예약이나 회원 가입처럼 부탁한 일에 필요할 때 씁니다.</p>
+        <p>
+          {tr(
+            '예약이나 회원 가입처럼 부탁한 일에 필요할 때 씁니다.',
+            'Used when a task needs it, such as a booking or a sign-up.',
+          )}
+        </p>
         {notes.map((note) => (
           <p key={note}>{note}</p>
         ))}
         <p>
-          웹 양식은 PC가 직접 입력합니다. 글로 적어야 하는 일에는 값이 Claude에 전달되고 대화에 남을
-          수 있습니다.
+          {tr(
+            '웹 양식은 PC가 직접 입력합니다. 글로 적어야 하는 일에는 값이 Claude에 전달되고 대화에 남을 수 있습니다.',
+            'Your PC fills in web forms directly. When it has to be written as text, the value is sent to Claude and may stay in the chat.',
+          )}
         </p>
       </div>
       <Button type="submit" block loading={isSaving} disabled={!isOnline || text.trim() === ''}>
-        저장
+        {tr('저장', 'Save')}
       </Button>
       <div className="flex gap-2">
         <Button variant="secondary" className="flex-1" onClick={onCancel}>
-          취소
+          {tr('취소', 'Cancel')}
         </Button>
         {value !== undefined && (
           <Button variant="secondary" className="flex-1" disabled={!isOnline} onClick={onDelete}>
-            이 항목 지우기
+            {tr('이 항목 지우기', 'Delete this item')}
           </Button>
         )}
       </div>

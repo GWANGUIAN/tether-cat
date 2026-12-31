@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Button } from '@tethercat/ui';
 import jsQR from 'jsqr';
 import { useEffect, useEffectEvent, useRef } from 'react';
@@ -74,7 +75,7 @@ function QrScanner({ stream, onEnd }: { stream: MediaStream; onEnd: (scan: QrSca
     <dialog
       open
       aria-modal="true"
-      aria-label="QR 스캔"
+      aria-label={tr('QR 스캔', 'Scan QR')}
       className="fixed inset-0 z-50 m-0 flex size-full max-h-none max-w-none border-0 flex-col items-center justify-between bg-black px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] text-white"
     >
       <video
@@ -85,14 +86,14 @@ function QrScanner({ stream, onEnd }: { stream: MediaStream; onEnd: (scan: QrSca
         className="absolute inset-0 size-full object-cover"
       />
       <p className="relative rounded-control bg-black/60 px-5 py-2.5 text-label font-semibold">
-        PC 화면의 QR을 비춰 주세요
+        {tr('PC 화면의 QR을 비춰 주세요', 'Point at the QR on your PC')}
       </p>
       <div
         aria-hidden
         className="squircle relative aspect-square w-full max-w-72 rounded-sheet border-4 border-white"
       />
       <Button size="lg" variant="secondary" className="relative" autoFocus onClick={cancel}>
-        닫기
+        {tr('닫기', 'Close')}
       </Button>
     </dialog>
   );

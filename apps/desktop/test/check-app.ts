@@ -148,6 +148,8 @@ async function checkPhones(page: Page): Promise<void> {
   await text(page, '연결했어요');
   await shot(page, '4-pairing-done');
   await page.getByRole('button', { name: '닫기', exact: true }).click();
+  // 창이 사라질 때 받던 연결을 취소합니다. 그 전에 만든 QR은 함께 취소됩니다.
+  await page.getByText('연결했어요', { exact: true }).waitFor({ state: 'detached' });
   await text(page, '코드로 연결한 폰');
   step('화면의 코드와 확인 숫자로 폰을 연결합니다');
 
@@ -455,6 +457,30 @@ async function checkCloseChoice(app: ElectronApplication, page: Page): Promise<v
   step('창을 닫을 때 처음 한 번 묻고, 고른 대로 트레이에서 계속 동작합니다');
 }
 
+/** 처음 화면에서 영어를 고르면 저장하고, 다시 켰을 때 화면과 앱 이름이 영어입니다. */
+async function checkLanguage(): Promise<void> {
+  const folder = join(root, 'english');
+  let { app, page } = await launch(folder);
+  current = app;
+  await page.getByLabel('등록 키').waitFor();
+  await app.evaluate(({ app: electronApp }) => {
+    // 다시 켜는 것은 이 검사가 합니다.
+    electronApp.relaunch = () => {};
+  });
+  const closed = app.waitForEvent('close');
+  await page.getByLabel('언어 (Language)').click();
+  await page.getByRole('option', { name: 'English' }).click();
+  await closed;
+  ({ app, page } = await launch(folder));
+  current = app;
+  await page.getByRole('heading', { name: 'Hi! Let’s register this PC' }).waitFor();
+  assert.equal((await windowOf(app)).title, 'TetherCat');
+  await shot(page, '8-english');
+  await app.close();
+  current = undefined;
+  step('처음 화면에서 영어를 고르면 다시 켠 앱이 영어로 나옵니다');
+}
+
 const BACKUP_PASSWORD = 'check-app-backup';
 
 async function checkBackup(app: ElectronApplication, page: Page, file: string): Promise<void> {
@@ -741,6 +767,7 @@ try {
     await checkForcedQuit();
   }
   await checkRestore(backupFile, '안녕하세요');
+  await checkLanguage();
 
   const log = readFileSync(join(dataDir, 'logs', 'desktop.log'), 'utf8');
   assert.match(log, /app\.stopped/);

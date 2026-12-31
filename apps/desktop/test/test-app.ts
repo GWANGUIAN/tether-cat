@@ -43,6 +43,7 @@ function startApp(root: string, { encryption, data = 'data' }: AppOptions) {
     backups: join(dataDir, 'backups'),
     secrets: join(dataDir, 'secrets'),
     windowState: join(dataDir, 'window.json'),
+    language: join(dataDir, 'language.json'),
     logs: join(dataDir, 'logs'),
     claude: join(dataDir, 'claude'),
     rooms: join(dataDir, 'rooms'),

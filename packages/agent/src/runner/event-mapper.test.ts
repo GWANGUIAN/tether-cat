@@ -136,6 +136,6 @@ describe('오류와 제목', () => {
   it('제목의 따옴표와 설명을 떼고 길이를 줄입니다', () => {
     expect(cleanTitle('"제주 여행 준비."\n설명')).toBe('제주 여행 준비');
     expect(cleanTitle(' \n')).toBeUndefined();
-    expect(cleanTitle('가'.repeat(100))).toHaveLength(40);
+    expect(cleanTitle('가'.repeat(100))).toHaveLength(60);
   });
 });

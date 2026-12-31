@@ -1,4 +1,4 @@
-import { uuidSchema } from '@tethercat/protocol';
+import { currentLanguage, uuidSchema } from '@tethercat/protocol';
 import { type PushTarget, pushTargetSchema } from '@tethercat/protocol/relay';
 import type {
   NotificationPermission,
@@ -86,6 +86,7 @@ function toTarget(subscription: PushSubscription): PushTarget {
     endpoint: subscription.endpoint,
     p256dh: p256dh && toBase64Url(p256dh),
     auth: auth && toBase64Url(auth),
+    language: currentLanguage(),
   });
 }
 

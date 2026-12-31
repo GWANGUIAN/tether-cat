@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent, DialogTrigger, ScrollArea } from '@tethercat/ui';
 import { useState } from 'react';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
@@ -14,23 +15,26 @@ export function DiagnosticLogDialog() {
     <Dialog onOpenChange={(open) => open && load.run()}>
       <DialogTrigger asChild>
         <Button variant="secondary" size="sm">
-          보기
+          {tr('보기', 'View')}
         </Button>
       </DialogTrigger>
       <DialogContent
-        title="진단 로그"
-        description="최근 기록이 위에 있습니다."
-        closeLabel="닫기"
+        title={tr('진단 로그', 'Diagnostic log')}
+        description={tr('최근 기록이 위에 있습니다.', 'The newest entries are at the top.')}
+        closeLabel={tr('닫기', 'Close')}
         className="max-w-2xl"
         footer={
           <Button variant="secondary" onClick={openFolder.run}>
-            폴더 열기
+            {tr('폴더 열기', 'Open folder')}
           </Button>
         }
       >
-        <ScrollArea label="진단 로그 내용" className="h-80 rounded-md bg-surface">
+        <ScrollArea
+          label={tr('진단 로그 내용', 'Diagnostic log content')}
+          className="h-80 rounded-md bg-surface"
+        >
           <pre className="p-4 font-mono text-caption whitespace-pre-wrap">
-            {lines.length > 0 ? lines.join('\n') : '기록이 없습니다.'}
+            {lines.length > 0 ? lines.join('\n') : tr('기록이 없습니다.', 'There are no entries.')}
           </pre>
         </ScrollArea>
       </DialogContent>

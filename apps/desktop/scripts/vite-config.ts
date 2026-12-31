@@ -46,7 +46,13 @@ export const rendererConfig: InlineConfig = {
   plugins: [react(), tailwindcss()],
   resolve: { conditions: ['@tethercat/source', ...defaultClientConditions] },
   // 이유는 docs/adr/0003-design-system.md에 있습니다.
-  build: { outDir: join(distDir, 'renderer'), emptyOutDir: true, cssTarget: 'chrome140' },
+  build: {
+    outDir: join(distDir, 'renderer'),
+    emptyOutDir: true,
+    cssTarget: 'chrome140',
+    // 언어를 정하는 첫 번째 import가 파일을 나눈 뒤에도 가장 먼저 실행되게 합니다(ADR 0029).
+    rolldownOptions: { output: { strictExecutionOrder: true } },
+  },
 };
 
 /** 의존성이 없는 패키지라 폴더 하나만 있으면 됩니다. 기록을 보는 화면은 쓰지 않아 뺍니다. */

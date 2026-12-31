@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AppErrorException, createAppError, type PermissionMode } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type PermissionMode, tr } from '@tethercat/protocol';
 import type { Workspace, WorkspaceStore } from '../ports/store.js';
 import { checkFolder, type FolderRejection, type ProtectedFolders } from './folder-policy.js';
 import type { PathRules } from './path-rules.js';
@@ -21,12 +21,30 @@ export interface WorkspaceView extends Workspace {
 }
 
 const rejectionMessages: Record<FolderRejection, string> = {
-  not_local_path: '이 위치는 추가할 수 없습니다. 다른 폴더를 골라 주세요.',
-  drive_root: '드라이브 전체는 추가할 수 없습니다. 안쪽의 폴더를 골라 주세요.',
-  system: '운영체제와 프로그램이 쓰는 폴더는 추가할 수 없습니다.',
-  home: '사용자 폴더 전체는 추가할 수 없습니다. 안쪽의 폴더를 골라 주세요.',
-  personal: '로그인 정보나 앱 설정이 있는 폴더는 추가할 수 없습니다.',
-  app_data: '이 앱이 쓰는 폴더는 추가할 수 없습니다.',
+  not_local_path: tr(
+    '이 위치는 추가할 수 없습니다. 다른 폴더를 골라 주세요.',
+    'This location can’t be added. Choose another folder.',
+  ),
+  drive_root: tr(
+    '드라이브 전체는 추가할 수 없습니다. 안쪽의 폴더를 골라 주세요.',
+    'You can’t add a whole drive. Choose a folder inside it.',
+  ),
+  system: tr(
+    '운영체제와 프로그램이 쓰는 폴더는 추가할 수 없습니다.',
+    'Folders used by the system and programs can’t be added.',
+  ),
+  home: tr(
+    '사용자 폴더 전체는 추가할 수 없습니다. 안쪽의 폴더를 골라 주세요.',
+    'You can’t add your whole user folder. Choose a folder inside it.',
+  ),
+  personal: tr(
+    '로그인 정보나 앱 설정이 있는 폴더는 추가할 수 없습니다.',
+    'Folders with sign-in info or app settings can’t be added.',
+  ),
+  app_data: tr(
+    '이 앱이 쓰는 폴더는 추가할 수 없습니다.',
+    'Folders used by this app can’t be added.',
+  ),
 };
 
 /** 에이전트가 작업할 수 있는 폴더를 등록하고 관리합니다. */
@@ -59,7 +77,8 @@ export class WorkspaceService {
 
   async add(path: string): Promise<Workspace> {
     const realPath = await this.#folders.resolveFolder(path);
-    if (realPath === undefined) throw failure('NOT_FOUND', '폴더를 찾지 못했습니다.');
+    if (realPath === undefined)
+      throw failure('NOT_FOUND', tr('폴더를 찾지 못했습니다.', 'Couldn’t find the folder.'));
     const rejection = checkFolder(realPath, this.#protected, this.#rules);
     if (rejection) throw failure('PATH_NOT_ALLOWED', rejectionMessages[rejection]);
     await this.#folders.assertReadable(realPath);
@@ -67,7 +86,11 @@ export class WorkspaceService {
     const isRegistered = this.#store
       .list()
       .some((workspace) => relative(workspace.path, realPath) === '');
-    if (isRegistered) throw failure('INVALID_INPUT', '이미 추가한 폴더입니다.');
+    if (isRegistered)
+      throw failure(
+        'INVALID_INPUT',
+        tr('이미 추가한 폴더입니다.', 'This folder was already added.'),
+      );
 
     const workspace: Workspace = {
       id: randomUUID(),
@@ -83,7 +106,8 @@ export class WorkspaceService {
 
   update(id: string, changes: { name?: string; permissionMode?: PermissionMode }): void {
     const workspace = this.#store.list().find((candidate) => candidate.id === id);
-    if (!workspace) throw failure('NOT_FOUND', '이미 해제한 폴더입니다.');
+    if (!workspace)
+      throw failure('NOT_FOUND', tr('이미 해제한 폴더입니다.', 'This folder was already removed.'));
     this.#store.save({ ...workspace, ...changes });
   }
 

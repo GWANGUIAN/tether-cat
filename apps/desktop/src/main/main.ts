@@ -1,4 +1,6 @@
+import './language/start-language.js';
 import { join } from 'node:path';
+import { currentLanguage, tr } from '@tethercat/protocol';
 import { app, dialog, powerMonitor, safeStorage } from 'electron';
 import { appNameFor } from '../shared/app-name.js';
 import { CHAT_CHANNEL, STATE_CHANNEL } from '../shared/ipc-channels.js';
@@ -39,7 +41,10 @@ if (app.requestSingleInstanceLock()) {
     .then(() => run(log))
     .catch((error: unknown) => {
       log.writeError('app.start_failed', error);
-      dialog.showErrorBox(`${appName()}을 시작하지 못했습니다`, startFailureMessage(error));
+      dialog.showErrorBox(
+        tr(`${appName()}을 시작하지 못했습니다`, `Couldn’t start ${appName()}`),
+        startFailureMessage(error),
+      );
       app.exit(1);
     });
 } else {
@@ -55,7 +60,7 @@ async function run(log: DiagnosticLog): Promise<void> {
   if (!app.isPackaged) await look.showDevIcon(assetsDir, appId);
   const window = new MainWindow({
     appName: appName(),
-    url: `${rendererUrl}/index.html`,
+    url: `${rendererUrl}/index.html?lang=${currentLanguage()}`,
     assetsDir,
     look,
     stateFile: paths.windowState,
@@ -129,9 +134,8 @@ async function run(log: DiagnosticLog): Promise<void> {
   await desktop.start();
 }
 
-/** 운영체제의 표시 언어에 맞춘 이름입니다. 앱이 준비된 뒤에 부릅니다. */
 function appName(): string {
-  return appNameFor(app.getLocale());
+  return appNameFor(currentLanguage());
 }
 
 /** 개발 실행의 설정입니다. 설치한 앱에서는 환경 변수로 실행 파일이나 화면을 바꿀 수 없습니다. */
@@ -195,13 +199,25 @@ function stopBeforeQuit(desktop: DesktopApp, log: DiagnosticLog): void {
 
 function startFailureMessage(error: unknown): string {
   if (error instanceof NewerDatabaseError) {
-    return '저장된 데이터가 이 버전보다 새 버전입니다. 최신 버전을 설치해 주세요.';
+    return tr(
+      '저장된 데이터가 이 버전보다 새 버전입니다. 최신 버전을 설치해 주세요.',
+      'The saved data is from a newer version. Please install the latest version.',
+    );
   }
   if (error instanceof MigrationError) {
-    return `저장된 데이터를 새 버전에 맞게 바꾸지 못했습니다. 데이터는 바꾸기 전 그대로이니 이전 버전을 다시 설치하면 이어서 쓸 수 있습니다.\n${paths.backups}`;
+    return tr(
+      `저장된 데이터를 새 버전에 맞게 바꾸지 못했습니다. 데이터는 바꾸기 전 그대로이니 이전 버전을 다시 설치하면 이어서 쓸 수 있습니다.\n${paths.backups}`,
+      `Couldn’t update the saved data for this version. Your data is unchanged, so you can reinstall the previous version and keep using it.\n${paths.backups}`,
+    );
   }
   if (error instanceof RestoreError) {
-    return `백업으로 되돌리는 일을 끝내지 못했습니다. 열려 있는 파일을 닫거나 PC를 다시 시작한 뒤 앱을 켜면 이어서 합니다.\n${paths.root}`;
+    return tr(
+      `백업으로 되돌리는 일을 끝내지 못했습니다. 열려 있는 파일을 닫거나 PC를 다시 시작한 뒤 앱을 켜면 이어서 합니다.\n${paths.root}`,
+      `Couldn’t finish restoring the backup. Close any open files or restart your PC, then open the app to continue.\n${paths.root}`,
+    );
   }
-  return `자세한 내용은 진단 로그에 있습니다.\n${paths.logs}`;
+  return tr(
+    `자세한 내용은 진단 로그에 있습니다.\n${paths.logs}`,
+    `See the diagnostic log for details.\n${paths.logs}`,
+  );
 }

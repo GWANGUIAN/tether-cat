@@ -1,9 +1,11 @@
 package com.tethercat.app;
 
+import android.app.LocaleManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.LocaleList;
 import android.provider.Settings;
 import android.view.WindowManager;
 import com.getcapacitor.Plugin;
@@ -30,6 +32,20 @@ public class SystemPlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+
+    /**
+     * 푸시 알림처럼 안드로이드가 고르는 문구를 앱의 언어로 맞춥니다. 안드로이드 12까지는 앱의 언어를 따로 정할 수 없어
+     * 폰의 언어를 따릅니다.
+     */
+    @PluginMethod
+    public void setLanguage(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            LocaleManager manager = getContext().getSystemService(LocaleManager.class);
+            LocaleList wanted = LocaleList.forLanguageTags(call.getString("language", ""));
+            if (!wanted.equals(manager.getApplicationLocales())) manager.setApplicationLocales(wanted);
+        }
+        call.resolve();
     }
 
     /** 웹 주소를 Chrome으로 엽니다. Chrome이 없거나 꺼져 있으면 실패합니다. */

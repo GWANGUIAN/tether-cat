@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { ConnectorBrowser, Dialog, EmptyState, Mascot } from '@tethercat/ui';
 import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
@@ -6,10 +7,10 @@ import { ConnectorDialog } from './connector-dialog.js';
 import { tileState, unverifiedNote } from './tile-state.js';
 
 const labels = {
-  recommended: '추천',
-  connected: '연결됨',
-  all: '전체',
-  search: '연동 검색',
+  recommended: tr('추천', 'Recommended'),
+  connected: tr('연결됨', 'Connected'),
+  all: tr('전체', 'All'),
+  search: tr('연동 검색', 'Search connectors'),
 };
 
 export function ConnectorsPage({ state: { connectors } }: { state: AppState }) {
@@ -18,7 +19,10 @@ export function ConnectorsPage({ state: { connectors } }: { state: AppState }) {
   return (
     <>
       <p className="text-label text-text-muted">
-        연결한 서비스는 채팅마다 켜고 끌 수 있습니다. 켜지 않은 연동은 작업에 쓰지 않습니다.
+        {tr(
+          '연결한 서비스는 채팅마다 켜고 끌 수 있습니다. 켜지 않은 연동은 작업에 쓰지 않습니다.',
+          'You can turn connected services on or off for each chat. Connectors that are off aren’t used in tasks.',
+        )}
       </p>
       <ConnectorBrowser
         items={connectors.items.map((connector) => ({
@@ -30,8 +34,11 @@ export function ConnectorsPage({ state: { connectors } }: { state: AppState }) {
         empty={
           <EmptyState
             image={<Mascot pose="connectors" size={140} />}
-            title="여기에는 연동이 없어요"
-            description="전체에서 찾거나 직접 추가해 주세요."
+            title={tr('여기에는 연동이 없어요', 'No connectors here')}
+            description={tr(
+              '전체에서 찾거나 직접 추가해 주세요.',
+              'Look under All or add your own.',
+            )}
           />
         }
         onSelect={setOpenedId}

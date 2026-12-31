@@ -1,4 +1,4 @@
-import { AppErrorException, createAppError, type ErrorCode } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type ErrorCode, tr } from '@tethercat/protocol';
 import {
   PAIRING_LOOKUP_PATH,
   pairingLookupResponseSchema,
@@ -24,9 +24,16 @@ export async function registerPc(
     { Authorization: `Bearer ${registrationKey}` },
   );
   if (status === 204) return;
-  if (status === 401) throw failure('INVALID_INPUT', '등록 키가 맞지 않습니다.');
+  if (status === 401)
+    throw failure(
+      'INVALID_INPUT',
+      tr('등록 키가 맞지 않습니다.', 'The registration key is incorrect.'),
+    );
   if (status === 429) throw busy();
-  throw failure('INTERNAL', '중계 서버에 PC를 등록하지 못했습니다.');
+  throw failure(
+    'INTERNAL',
+    tr('중계 서버에 PC를 등록하지 못했습니다.', 'Couldn’t register your PC with the relay server.'),
+  );
 }
 
 /** 8자리 코드로 PC를 찾습니다. */
@@ -34,10 +41,17 @@ export async function findPcByCode(relayUrl: string, code: string): Promise<stri
   const { status, body } = await post(relayUrl, PAIRING_LOOKUP_PATH, { code });
   if (status === 429) throw busy();
   if (status === 400 || status === 404) {
-    throw failure('PAIRING_FAILED', '코드가 맞지 않거나 유효 시간이 지났습니다.');
+    throw failure(
+      'PAIRING_FAILED',
+      tr('코드가 맞지 않거나 유효 시간이 지났습니다.', 'The code is wrong or has expired.'),
+    );
   }
   const parsed = pairingLookupResponseSchema.safeParse(body);
-  if (!parsed.success) throw failure('INTERNAL', '중계 서버의 답을 이해하지 못했습니다.');
+  if (!parsed.success)
+    throw failure(
+      'INTERNAL',
+      tr('중계 서버의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from the relay server.'),
+    );
   return parsed.data.pcDeviceId;
 }
 
@@ -46,11 +60,22 @@ export async function readPushSupport(relayUrl: string): Promise<PushSupport> {
   const { status, body } = await get(relayUrl, PUSH_SUPPORT_PATH);
   if (status === 404) return { fcm: false };
   const parsed = pushSupportSchema.safeParse(body);
-  if (!parsed.success) throw failure('INTERNAL', '중계 서버의 답을 이해하지 못했습니다.');
+  if (!parsed.success)
+    throw failure(
+      'INTERNAL',
+      tr('중계 서버의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from the relay server.'),
+    );
   return parsed.data;
 }
 
-const busy = () => failure('PAIRING_FAILED', '시도가 너무 많습니다. 5분 뒤에 다시 해 주세요.');
+const busy = () =>
+  failure(
+    'PAIRING_FAILED',
+    tr(
+      '시도가 너무 많습니다. 5분 뒤에 다시 해 주세요.',
+      'Too many attempts. Try again in 5 minutes.',
+    ),
+  );
 
 function failure(code: ErrorCode, message: string): AppErrorException {
   return new AppErrorException(createAppError(code, message));

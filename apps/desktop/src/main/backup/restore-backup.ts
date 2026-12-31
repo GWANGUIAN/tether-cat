@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Store } from '@tethercat/core';
+import { tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import { NewerDatabaseError, openDatabase } from '../adapters/store-sqlite/database.js';
 import { createSqliteStore } from '../adapters/store-sqlite/sqlite-store.js';
@@ -68,7 +69,10 @@ function prepareDatabase(
   } catch (error) {
     if (error instanceof NewerDatabaseError) {
       throw backupError(
-        '더 새 버전의 앱에서 만든 백업입니다. PC 앱을 업데이트한 뒤 복원해 주세요.',
+        tr(
+          '더 새 버전의 앱에서 만든 백업입니다. PC 앱을 업데이트한 뒤 복원해 주세요.',
+          'This backup was made by a newer version of the app. Update the PC app, then restore it.',
+        ),
       );
     }
     throw unreadableBackup();

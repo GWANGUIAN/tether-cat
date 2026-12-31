@@ -6,6 +6,7 @@ import {
   isCompatibleVersion,
   type PhoneRequest,
   PROTOCOL_VERSION,
+  tr,
 } from '@tethercat/protocol';
 import type { Frame } from '@tethercat/protocol/relay';
 import type { z } from 'zod';
@@ -158,7 +159,13 @@ export class PhoneLink {
     if (!hello.success) throw new LinkSecurityError('malformed');
     if (!isCompatibleVersion(hello.data.protocolVersion, PROTOCOL_VERSION)) {
       this.#fail(
-        createAppError('VERSION_MISMATCH', 'PC와 폰의 앱 버전이 다릅니다. 업데이트해 주세요.'),
+        createAppError(
+          'VERSION_MISMATCH',
+          tr(
+            'PC와 폰의 앱 버전이 다릅니다. 업데이트해 주세요.',
+            'The apps on your PC and phone are different versions. Please update them.',
+          ),
+        ),
       );
       return;
     }

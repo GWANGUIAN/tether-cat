@@ -4,7 +4,7 @@ import { rename, rm, stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { DownloadRequest } from '@tethercat/link';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
 import type { ReleaseFile } from '@tethercat/protocol/relay';
 
 export interface DownloadOptions {
@@ -75,12 +75,21 @@ export async function matchesFile(
 
 const rejected = () =>
   new AppErrorException(
-    createAppError('NOT_FOUND', '중계 서버에서 새 버전을 받지 못했습니다. 다시 확인해 주세요.'),
+    createAppError(
+      'NOT_FOUND',
+      tr(
+        '중계 서버에서 새 버전을 받지 못했습니다. 다시 확인해 주세요.',
+        'Couldn’t download the new version from the relay server. Please check again.',
+      ),
+    ),
   );
 const damaged = () =>
   new AppErrorException(
     createAppError(
       'PERMISSION_DENIED',
-      '받은 파일이 배포한 것과 달라 지웠습니다. 다시 받아 주세요.',
+      tr(
+        '받은 파일이 배포한 것과 달라 지웠습니다. 다시 받아 주세요.',
+        'The downloaded file didn’t match the release, so it was deleted. Please download it again.',
+      ),
     ),
   );

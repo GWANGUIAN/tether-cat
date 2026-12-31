@@ -6,7 +6,7 @@ import {
   type NewChatChoice,
   permissionOptions,
 } from '@tethercat/chat';
-import type { Snapshot } from '@tethercat/protocol';
+import { type Snapshot, tr } from '@tethercat/protocol';
 import {
   Button,
   ClaudeIcon,
@@ -37,11 +37,18 @@ export function NewChatChips({ workspaces, connectors, choice, onChange }: NewCh
   return (
     <div className="flex flex-wrap gap-2 px-1">
       <ChoiceChip
-        title="작업할 폴더"
+        title={tr('작업할 폴더', 'Working folder')}
         icon={<FolderIcon weight="fill" />}
-        text={folder?.name ?? '폴더 없이'}
+        text={folder?.name ?? tr('폴더 없이', 'No folder')}
         options={[
-          { value: NONE, label: '폴더 없이', description: '대화만 하거나 임시 폴더에서 작업해요' },
+          {
+            value: NONE,
+            label: tr('폴더 없이', 'No folder'),
+            description: tr(
+              '대화만 하거나 임시 폴더에서 작업해요',
+              'Just chat, or work in a temporary folder',
+            ),
+          },
           ...workspaces.map(({ id, name }) => ({ value: id, label: name })),
         ]}
         value={folder?.id ?? NONE}
@@ -51,10 +58,11 @@ export function NewChatChips({ workspaces, connectors, choice, onChange }: NewCh
         }}
       />
       <ChoiceChip
-        title="권한"
+        title={tr('권한', 'Permission')}
         icon={<ShieldCheckIcon weight="fill" />}
         text={
-          permissionOptions.find(({ value }) => value === choice.permissionMode)?.label ?? '권한'
+          permissionOptions.find(({ value }) => value === choice.permissionMode)?.label ??
+          tr('권한', 'Permission')
         }
         options={permissionOptions}
         value={choice.permissionMode}
@@ -64,9 +72,9 @@ export function NewChatChips({ workspaces, connectors, choice, onChange }: NewCh
         }}
       />
       <ChoiceChip
-        title="모델"
+        title={tr('모델', 'Model')}
         icon={<ClaudeIcon />}
-        text={model?.value === undefined ? '기본 모델' : model.label}
+        text={model?.value === undefined ? tr('기본 모델', 'Default model') : model.label}
         options={modelOptions}
         value={model?.value ?? NONE}
         onSelect={(value) => {
@@ -91,12 +99,12 @@ function ConnectorChip(props: ConnectorSwitchesProps) {
   const { connectors, selected } = props;
   const [first, ...others] = connectors.filter(({ id }) => selected.includes(id));
   const text = !first
-    ? '연동 없이'
+    ? tr('연동 없이', 'No connectors')
     : others.length === 0
       ? first.name
-      : `${first.name} 외 ${others.length}개`;
+      : tr(`${first.name} 외 ${others.length}개`, `${first.name} + ${others.length} more`);
   return (
-    <SheetChip title="연동" icon={<PlugsIcon weight="fill" />} text={text}>
+    <SheetChip title={tr('연동', 'Connectors')} icon={<PlugsIcon weight="fill" />} text={text}>
       {() => <ConnectorSwitches {...props} />}
     </SheetChip>
   );
@@ -163,7 +171,7 @@ function SheetChip({
         <CaretDownIcon weight="bold" aria-hidden className="ml-1 inline size-3.5" />
       </Button>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
-        <SheetContent title={title} closeLabel="닫기">
+        <SheetContent title={title} closeLabel={tr('닫기', 'Close')}>
           {children(() => setIsOpen(false))}
         </SheetContent>
       </Sheet>

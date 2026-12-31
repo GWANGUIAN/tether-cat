@@ -1,5 +1,6 @@
 import { useRoomList } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
+import { tr } from '@tethercat/protocol';
 import { Dialog, DialogContent, EmptyState } from '@tethercat/ui';
 import type { RoomDialogView } from './room-menu.js';
 import { RoomRows } from './room-rows.js';
@@ -25,13 +26,13 @@ export function ArchiveDialog({
   const { archived } = useRoomList(client);
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent title="보관함" closeLabel="닫기">
+      <DialogContent title={tr('보관함', 'Archive')} closeLabel={tr('닫기', 'Close')}>
         {archived.length === 0 ? (
-          <EmptyState title="보관한 채팅이 없어요" />
+          <EmptyState title={tr('보관한 채팅이 없어요', 'No archived chats')} />
         ) : (
           <RoomRows
             client={client}
-            label="보관한 채팅"
+            label={tr('보관한 채팅', 'Archived chats')}
             entries={archived}
             selectedId={selectedId}
             onOpenDialog={onOpenDialog}

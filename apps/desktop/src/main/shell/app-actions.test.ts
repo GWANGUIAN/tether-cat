@@ -1,5 +1,6 @@
 import type { RoomService } from '@tethercat/core';
 import { createMemoryStore } from '@tethercat/core/testing';
+import type { Language } from '@tethercat/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppActions } from './app-actions.js';
 import type { DesktopShell } from './desktop-shell.js';
@@ -33,13 +34,15 @@ function setUp(work = idle, closeOnlyHides = false) {
     installUpdate: vi.fn<DesktopShell['installUpdate']>(),
   };
   const interruptAll = vi.fn<RoomService['interruptAll']>(async () => {});
+  const saveLanguage = vi.fn<(language: Language) => void>();
   const actions = createAppActions({
     rooms: { work: () => work, interruptAll },
     settings,
     shell,
+    saveLanguage,
     closeOnlyHides,
   });
-  return { actions, settings, shell, interruptAll };
+  return { actions, settings, shell, interruptAll, saveLanguage };
 }
 
 const working = { ...idle, running: 1, queued: 1 };
@@ -74,6 +77,21 @@ describe('작업 중 확인', () => {
     expect(interruptAll).toHaveBeenCalledOnce();
     await actions.quit();
     expect(shell.quit).toHaveBeenCalledOnce();
+  });
+
+  it('언어를 바꾸면 저장하고 다시 시작하며, 작업 중에 취소하면 바꾸지 않습니다', async () => {
+    const quiet = setUp();
+    await quiet.actions.changeLanguage('ko');
+    expect(quiet.shell.restart).not.toHaveBeenCalled();
+    await quiet.actions.changeLanguage('en');
+    expect(quiet.saveLanguage).toHaveBeenCalledExactlyOnceWith('en');
+    expect(quiet.shell.restart).toHaveBeenCalledOnce();
+
+    const busy = setUp(working);
+    busy.shell.confirm.mockResolvedValue(false);
+    await busy.actions.changeLanguage('en');
+    expect(busy.saveLanguage).not.toHaveBeenCalled();
+    expect(busy.shell.restart).not.toHaveBeenCalled();
   });
 
   it('묻는 동안 또 눌러도 대화상자를 하나만 띄웁니다', async () => {

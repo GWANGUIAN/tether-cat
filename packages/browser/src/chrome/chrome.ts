@@ -1,4 +1,5 @@
 import type { Clock } from '@tethercat/core';
+import { tr } from '@tethercat/protocol';
 import { type BrowserContext, chromium } from 'playwright-core';
 import { browserError } from '../browser-error.js';
 import { type AddressPolicy, hostResolverRules } from '../policy/address.js';
@@ -86,12 +87,21 @@ export class Chrome {
 function launchFailure(error: unknown): string {
   const text = error instanceof Error ? error.message : '';
   if (/is not found|doesn't exist/i.test(text)) {
-    return 'PC에 Chrome이 없습니다. Chrome을 설치한 뒤 다시 시도해 주세요.';
+    return tr(
+      'PC에 Chrome이 없습니다. Chrome을 설치한 뒤 다시 시도해 주세요.',
+      'Chrome isn’t installed on your PC. Install Chrome and try again.',
+    );
   }
   if (/existing browser session|already in use|ProcessSingleton|SingletonLock/i.test(text)) {
-    return 'TetherCat 전용 Chrome이 이미 켜져 있습니다. PC에서 그 창을 닫은 뒤 다시 시도해 주세요.';
+    return tr(
+      'TetherCat 전용 Chrome이 이미 켜져 있습니다. PC에서 그 창을 닫은 뒤 다시 시도해 주세요.',
+      'TetherCat’s own Chrome is already open. Close that window on your PC and try again.',
+    );
   }
-  return 'PC에서 Chrome을 켜지 못했습니다. TetherCat 전용 Chrome 창이 남아 있으면 닫고 다시 시도해 주세요.';
+  return tr(
+    'PC에서 Chrome을 켜지 못했습니다. TetherCat 전용 Chrome 창이 남아 있으면 닫고 다시 시도해 주세요.',
+    'Couldn’t start Chrome on your PC. If TetherCat’s Chrome window is still open, close it and try again.',
+  );
 }
 
 /** 웹페이지를 여는 프로그램에 앱과 Claude의 설정을 넘기지 않습니다. */

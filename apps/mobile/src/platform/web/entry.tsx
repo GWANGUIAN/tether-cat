@@ -1,6 +1,8 @@
+import '../../start-language.js';
 import { detectDevice } from '@tethercat/ui';
 import { createRoot } from 'react-dom/client';
 import { appName } from '../../lib/app-name.js';
+import { chosenLanguage } from '../../lib/language.js';
 import { sendContextMenuOnLongPress, sendScrollEnd } from './ios-gestures.js';
 import { InstallScreen } from './install-screen.js';
 import { followKeyboard } from './keyboard.js';
@@ -27,14 +29,18 @@ if (device.os === 'ios' && isInstalled) {
   if (container) createRoot(container).render(<InstallScreen device={device} />);
 }
 
-/** Safari는 추가하는 순간의 문서에서 이름을 읽습니다. 처음 값은 한국어이고 다른 언어면 바꿉니다. */
+/**
+ * Safari는 추가하는 순간의 문서에서 이름을 읽습니다. 처음 값은 한국어입니다. 언어를 고르지 않았으면 폰의
+ * 언어로 이름만 바꾸고, 고른 언어는 홈 화면의 앱에도 이어지게 합니다.
+ */
 function setHomeScreenName(): void {
+  const chosen = chosenLanguage();
+  const isKorean = chosen ? chosen === 'ko' : /^ko\b/i.test(navigator.language);
+  if (isKorean) return;
   document
     .querySelector('meta[name="apple-mobile-web-app-title"]')
-    ?.setAttribute('content', appName);
-  if (appName === 'TetherCat') {
-    document
-      .querySelector('link[rel="manifest"]')
-      ?.setAttribute('href', '/manifest.en.webmanifest');
-  }
+    ?.setAttribute('content', 'TetherCat');
+  document
+    .querySelector('link[rel="manifest"]')
+    ?.setAttribute('href', chosen ? '/manifest.chosen-en.webmanifest' : '/manifest.en.webmanifest');
 }

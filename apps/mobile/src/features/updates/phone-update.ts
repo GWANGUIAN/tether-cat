@@ -1,6 +1,7 @@
 import { errorMessage } from '@tethercat/chat';
 import { Observable, type RelayFeatures } from '@tethercat/client';
 import { isNewerVersion } from '@tethercat/link';
+import { tr } from '@tethercat/protocol';
 import type { Release } from '@tethercat/protocol/relay';
 import type { Updater } from '../../platform/index.js';
 
@@ -51,7 +52,11 @@ export class PhoneUpdate {
       this.#release = release && isNewerVersion(release.version, version) ? release : undefined;
       this.state.set(
         this.#release
-          ? { status: 'available', version: this.#release.version, notes: this.#release.notes }
+          ? {
+              status: 'available',
+              version: this.#release.version,
+              notes: tr(this.#release.notes, this.#release.notesEn ?? this.#release.notes),
+            }
           : { status: 'current' },
       );
     } catch (error) {
@@ -74,7 +79,10 @@ export class PhoneUpdate {
     } catch {
       this.state.set({
         status: 'failed',
-        message: '새 버전을 받지 못했거나 배포한 파일과 달라 지웠습니다. 다시 해 주세요.',
+        message: tr(
+          '새 버전을 받지 못했거나 배포한 파일과 달라 지웠습니다. 다시 해 주세요.',
+          'Couldn’t download the new version, or it didn’t match the release and was deleted. Please try again.',
+        ),
       });
       return;
     }
@@ -92,7 +100,10 @@ export class PhoneUpdate {
       // 저장 공간이 부족하면 안드로이드가 임시 파일을 지웁니다.
       this.state.set({
         status: 'failed',
-        message: '설치 화면을 열지 못했습니다. 다시 받아 주세요.',
+        message: tr(
+          '설치 화면을 열지 못했습니다. 다시 받아 주세요.',
+          'Couldn’t open the installer. Please download it again.',
+        ),
       });
     }
   }

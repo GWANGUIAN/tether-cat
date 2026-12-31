@@ -21,11 +21,19 @@ const JWT_REUSE_MS = 6 * 60 * 60_000;
 const VAPID_SUBJECT = 'https://tethercat.app';
 
 /** 화면에 보이는 일반 문구입니다. 안드로이드는 앱의 `strings.xml`에 같은 문구가 있습니다. */
-const TEXT: Record<PushKind, { title: string; body: string }> = {
-  attention: { title: '확인이 필요한 작업이 있어요', body: '눌러서 확인해 주세요.' },
-  done: { title: '작업이 끝났어요', body: '눌러서 결과를 확인해 주세요.' },
-  failed: { title: '작업을 끝내지 못했어요', body: '눌러서 이유를 확인해 주세요.' },
+const TEXT: Record<Language, Record<PushKind, { title: string; body: string }>> = {
+  ko: {
+    attention: { title: '확인이 필요한 작업이 있어요', body: '눌러서 확인해 주세요.' },
+    done: { title: '작업이 끝났어요', body: '눌러서 결과를 확인해 주세요.' },
+    failed: { title: '작업을 끝내지 못했어요', body: '눌러서 이유를 확인해 주세요.' },
+  },
+  en: {
+    attention: { title: 'A task needs your attention', body: 'Tap to review it.' },
+    done: { title: 'A task is done', body: 'Tap to see the result.' },
+    failed: { title: 'A task could not be finished', body: 'Tap to see why.' },
+  },
 };
+type Language = NonNullable<WebPushTarget['language']>;
 
 const vapidKeySchema = z.object({
   kty: z.literal('EC'),
@@ -46,10 +54,10 @@ export function vapidPublicKey(secret: string): string {
 /** 아이폰에 선언형 웹 푸시로 보냅니다. */
 export async function sendWebPush(
   { vapidKey, webAppUrl }: { vapidKey: string; webAppUrl: string },
-  { endpoint, p256dh, auth }: WebPushTarget,
+  { endpoint, p256dh, auth, language = 'ko' }: WebPushTarget,
   { kind, ref, pc, badge }: PushMessage,
 ): Promise<PushResult> {
-  const { title, body } = TEXT[kind];
+  const { title, body } = TEXT[language][kind];
   const navigate = new URL(webAppUrl);
   navigate.searchParams.set('notification', ref);
   navigate.searchParams.set('pc', pc);
@@ -60,7 +68,7 @@ export async function sendWebPush(
     notification: {
       title,
       body,
-      lang: 'ko',
+      lang: language,
       dir: 'ltr',
       navigate: navigate.href,
       silent: false,

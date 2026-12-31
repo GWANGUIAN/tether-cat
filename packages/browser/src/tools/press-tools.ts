@@ -1,5 +1,5 @@
 import { type AgentTool, defineAgentTool, type InspectedToolCall } from '@tethercat/core';
-import type { Risk } from '@tethercat/protocol';
+import { type Risk, tr } from '@tethercat/protocol';
 import type { ElementHandle, Page } from 'playwright-core';
 import { z } from 'zod';
 import { browserError } from '../browser-error.js';
@@ -153,7 +153,7 @@ export const createPressTools = (session: PageSession): AgentTool[] => [
       '화면의 요소를 누릅니다. 보내기, 결제, 삭제, 게시로 보이거나 무엇을 하는지 분명하지 않은 버튼은 앱이 사용자에게 승인을 받습니다. 미리 묻지 말고 바로 부르세요. 누른 뒤의 화면을 돌려줍니다.',
     inputSchema: z.object({ ref: refSchema }),
     kind: 'browser',
-    label: '화면의 버튼을 누르는 중',
+    label: tr('화면의 버튼을 누르는 중', 'Clicking a button on the page'),
     inspect: ({ ref }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -182,7 +182,7 @@ export const createPressTools = (session: PageSession): AgentTool[] => [
       '키보드의 키 하나를 누릅니다. Enter와 Space는 초점이 있는 버튼을 누르거나 폼을 보낼 수 있어, 필요하면 앱이 승인을 받습니다.',
     inputSchema: z.object({ key: z.enum(KEYS) }),
     kind: 'browser',
-    label: ({ key }) => `${key} 키를 누르는 중`,
+    label: ({ key }) => tr(`${key} 키를 누르는 중`, `Pressing ${key}`),
     inspect: ({ key }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -206,7 +206,7 @@ export const createPressTools = (session: PageSession): AgentTool[] => [
           findAgain: find,
           press: () => page.keyboard.press(key),
           signal,
-          title: `${key} 키를 누를까요?`,
+          title: tr(`${key} 키를 누를까요?`, `Press ${key}?`),
         });
       }),
   }),
@@ -225,8 +225,11 @@ function rejectUnusable(target: Target): void {
 }
 
 const pressTitle = ({ vault }: PageSession, { name, kind }: Target): string => {
-  const what = kind === 'link' ? '링크를' : '버튼을';
+  const what = kind === 'link' ? tr('링크를', 'link') : tr('버튼을', 'button');
   return name === ''
-    ? `이름이 없는 ${what} 누를까요?`
-    : `“${shortName(vault.redact(name))}” ${what} 누를까요?`;
+    ? tr(`이름이 없는 ${what} 누를까요?`, `Click an unnamed ${what}?`)
+    : tr(
+        `“${shortName(vault.redact(name))}” ${what} 누를까요?`,
+        `Click the ${what} “${shortName(vault.redact(name))}”?`,
+      );
 };

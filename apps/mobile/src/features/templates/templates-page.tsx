@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, PlusIcon } from '@phosphor-icons/react';
 import { errorMessage, TemplateForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import type { Template } from '@tethercat/protocol';
+import { type Template, tr } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -50,31 +50,44 @@ export function TemplatesPage({ client, onClose }: TemplatesPageProps) {
     <div className="fixed inset-0 z-10 flex flex-col bg-bg pt-[env(safe-area-inset-top)]">
       <div className="flex items-center gap-1 px-2 py-2">
         <IconButton
-          label="자주 쓰는 지시 닫기"
+          label={tr('자주 쓰는 지시 닫기', 'Close saved requests')}
           icon={<ArrowLeftIcon weight="bold" />}
           onClick={onClose}
         />
-        <h1 className="flex-1 text-title font-bold">자주 쓰는 지시</h1>
+        <h1 className="flex-1 text-title font-bold">{tr('자주 쓰는 지시', 'Saved requests')}</h1>
         <IconButton
-          label="지시 만들기"
+          label={tr('지시 만들기', 'Create request')}
           icon={<PlusIcon weight="bold" />}
           onClick={() => setEditing('new')}
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
         {!isOnline && (
-          <Banner tone="accent" title="PC와 연결되지 않아 바꿀 수 없어요">
-            저장된 내용을 보여 주고 있어요.
+          <Banner
+            tone="accent"
+            title={tr(
+              'PC와 연결되지 않아 바꿀 수 없어요',
+              'Can’t change this while your PC isn’t connected',
+            )}
+          >
+            {tr('저장된 내용을 보여 주고 있어요.', 'Showing what was saved.')}
           </Banner>
         )}
         {templates.length === 0 ? (
           <EmptyState
-            title="저장한 지시가 없어요"
-            description="자주 부탁하는 일을 저장해 두면 채팅의 클립 버튼에서 골라 쓸 수 있어요."
-            action={<Button onClick={() => setEditing('new')}>지시 만들기</Button>}
+            title={tr('저장한 지시가 없어요', 'No saved requests')}
+            description={tr(
+              '자주 부탁하는 일을 저장해 두면 채팅의 클립 버튼에서 골라 쓸 수 있어요.',
+              'Save the things you ask for often, then pick them with the paperclip button in a chat.',
+            )}
+            action={
+              <Button onClick={() => setEditing('new')}>
+                {tr('지시 만들기', 'Create request')}
+              </Button>
+            }
           />
         ) : (
-          <List variant="card" aria-label="자주 쓰는 지시 목록">
+          <List variant="card" aria-label={tr('자주 쓰는 지시 목록', 'Saved requests')}>
             {templates.map((item) => (
               <ListItem
                 key={item.id}
@@ -89,7 +102,10 @@ export function TemplatesPage({ client, onClose }: TemplatesPageProps) {
       </div>
       <Sheet open={editing !== undefined} onOpenChange={(open) => !open && setEditing(undefined)}>
         {editing !== undefined && (
-          <SheetContent title={template ? '지시 수정' : '새 지시'} closeLabel="닫기">
+          <SheetContent
+            title={template ? tr('지시 수정', 'Edit request') : tr('새 지시', 'New request')}
+            closeLabel={tr('닫기', 'Close')}
+          >
             <TemplateForm
               key={template?.id ?? 'new'}
               template={template}
@@ -107,10 +123,13 @@ export function TemplatesPage({ client, onClose }: TemplatesPageProps) {
               onOpenChange={(open) => !open && setDeleting(undefined)}
             >
               <AlertDialogContent
-                title="이 지시를 삭제할까요?"
-                description="이미 보낸 메시지와 대화는 그대로 남아요."
-                cancelLabel="취소"
-                actionLabel="삭제"
+                title={tr('이 지시를 삭제할까요?', 'Delete this request?')}
+                description={tr(
+                  '이미 보낸 메시지와 대화는 그대로 남아요.',
+                  'Messages and chats you’ve already sent stay.',
+                )}
+                cancelLabel={tr('취소', 'Cancel')}
+                actionLabel={tr('삭제', 'Delete')}
                 tone="danger"
                 onAction={() => deleting && void remove(deleting)}
               />

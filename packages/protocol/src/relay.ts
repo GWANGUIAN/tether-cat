@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bytesSchema, type DeviceId, deviceIdSchema, uuidSchema } from './ids.js';
+import { languageSchema } from './language.js';
 
 /**
  * 중계 서버가 보는 형식입니다. 채팅 내용의 형식은 여기서 import하지 않습니다.
@@ -119,6 +120,8 @@ export const pushTargetSchema = z.discriminatedUnion('service', [
     endpoint: z.string().max(1024).refine(isApplePushEndpoint),
     p256dh: base64Url(65),
     auth: base64Url(16),
+    /** 알림 문구의 언어입니다. 1.3.0까지의 앱은 보내지 않으며, 그때는 한국어입니다. */
+    language: languageSchema.optional(),
   }),
 ]);
 export type PushTarget = z.infer<typeof pushTargetSchema>;

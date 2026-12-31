@@ -1,4 +1,5 @@
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
+import { tr } from '@tethercat/protocol';
 import { appName } from '../../lib/app-name.js';
 import type { DeviceLock } from '../device-lock.js';
 import { System } from './system-plugin.js';
@@ -6,7 +7,7 @@ import { System } from './system-plugin.js';
 const verify = async (): Promise<boolean> => {
   try {
     await BiometricAuth.authenticate({
-      androidTitle: `${appName} 잠금 풀기`,
+      androidTitle: tr(`${appName} 잠금 풀기`, `Unlock ${appName}`),
       // 지문이나 얼굴을 등록하지 않은 폰은 기기 암호로 확인합니다.
       allowDeviceCredential: true,
       androidConfirmationRequired: false,

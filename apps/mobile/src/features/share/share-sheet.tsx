@@ -1,4 +1,5 @@
 import { PlusIcon } from '@phosphor-icons/react';
+import { tr } from '@tethercat/protocol';
 import { List, ListItem, Select, Sheet, SheetContent } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
@@ -20,12 +21,15 @@ export function ShareSheet({ shared, onSelect, onClose }: ShareSheetProps) {
   useBack(isOpen, onClose);
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent title="어디에 넣을까요?" closeLabel="닫기">
+      <SheetContent
+        title={tr('어디에 넣을까요?', 'Where should this go?')}
+        closeLabel={tr('닫기', 'Close')}
+      >
         <div className="squircle mb-3 flex flex-col gap-1.5 rounded-card bg-surface px-4 py-3 text-label wrap-anywhere">
           {text !== '' && <p className="line-clamp-4 whitespace-pre-wrap">{text}</p>}
           {files.length > 0 && (
             <p className="line-clamp-4 text-text-muted">
-              {files.map(({ name }) => name || '이름 없는 파일').join(', ')}
+              {files.map(({ name }) => name || tr('이름 없는 파일', 'Untitled file')).join(', ')}
             </p>
           )}
         </div>
@@ -55,10 +59,13 @@ function Destinations({ onSelect }: Pick<ShareSheetProps, 'onSelect'>) {
           options={pcs.map(({ id, name }) => ({ value: id, label: name.get() }))}
         />
       )}
-      <List aria-label="넣을 채팅">
+      <List aria-label={tr('넣을 채팅', 'Chats')}>
         <ListItem
-          title="새 채팅"
-          description="입력창에 넣고, 보내기 전에 고칠 수 있어요"
+          title={tr('새 채팅', 'New chat')}
+          description={tr(
+            '입력창에 넣고, 보내기 전에 고칠 수 있어요',
+            'It goes in the message box, so you can edit it before sending',
+          )}
           leading={<PlusIcon aria-hidden weight="bold" className="size-6" />}
           onSelect={() => onSelect(pc, undefined)}
         />

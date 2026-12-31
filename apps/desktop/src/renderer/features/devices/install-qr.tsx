@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Banner, Button, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { desktop, errorMessage, unwrap } from '../../lib/desktop.js';
@@ -32,7 +33,7 @@ function Attempt({ onRetry }: { onRetry: () => void }) {
   if (!link) {
     return (
       <div className="grid min-h-64 place-items-center">
-        <Spinner size="lg" label="준비하는 중" />
+        <Spinner size="lg" label={tr('준비하는 중', 'Preparing')} />
       </div>
     );
   }
@@ -50,17 +51,27 @@ function Link({
 }) {
   const secondsLeft = useCountdown(expiresAt);
   if (secondsLeft === 0) {
-    return <Failure message="유효 시간이 지났습니다. 새로 만들어 주세요." onRetry={onRetry} />;
+    return (
+      <Failure
+        message={tr(
+          '유효 시간이 지났습니다. 새로 만들어 주세요.',
+          'This has expired. Please create a new one.',
+        )}
+        onRetry={onRetry}
+      />
+    );
   }
   return (
     <>
-      <QrImage value={url} label="앱 설치 QR" />
+      <QrImage value={url} label={tr('앱 설치 QR', 'App install QR')} />
       <p className="text-caption text-text-muted tabular-nums">
-        {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} 동안 한 번만 쓸
-        수 있습니다. 다른 사람에게 보여 주지 마세요.
+        {tr(
+          `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} 동안 한 번만 쓸 수 있습니다. 다른 사람에게 보여 주지 마세요.`,
+          `Works once, for the next ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}. Don’t show it to anyone else.`,
+        )}
       </p>
       <Button variant="secondary" size="sm" onClick={onRetry}>
-        새로 만들기
+        {tr('새로 만들기', 'Create new')}
       </Button>
     </>
   );
@@ -71,7 +82,7 @@ function Failure({ message, onRetry }: { message: string; onRetry: () => void })
     <div className="flex w-full flex-col gap-4">
       <Banner role="alert" tone="danger" title={message} />
       <Button variant="secondary" onClick={onRetry}>
-        새로 만들기
+        {tr('새로 만들기', 'Create new')}
       </Button>
     </div>
   );

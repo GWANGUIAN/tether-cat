@@ -2,7 +2,7 @@ import type { ClaudeAuth } from '@tethercat/agent';
 import { parseSite } from '@tethercat/browser';
 import type { ConnectorService } from '@tethercat/connectors';
 import type { PcNameService, Store, WorkspaceService } from '@tethercat/core';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
 import type { z } from 'zod';
 import type { AppState } from '../../shared/app-state.js';
 import { ipcContract, type IpcMethod } from '../../shared/ipc-contract.js';
@@ -45,7 +45,10 @@ function handle<I, O>(
     const input = contract.input.safeParse(raw);
     if (!input.success) {
       throw new AppErrorException(
-        createAppError('INVALID_INPUT', '입력한 값이 올바르지 않습니다.'),
+        createAppError(
+          'INVALID_INPUT',
+          tr('입력한 값이 올바르지 않습니다.', 'The value you entered isn’t valid.'),
+        ),
       );
     }
     return contract.output.parse(await run(input.data));
@@ -135,11 +138,20 @@ export function createIpcHandlers({
         return undefined;
       },
     ),
+    changeLanguage: handle(ipcContract.changeLanguage, async ({ language }) => {
+      await actions.changeLanguage(language);
+    }),
     blockSite: handle(ipcContract.blockSite, ({ site: text }) => {
       const site = parseSite(text);
       if (site === undefined) {
         throw new AppErrorException(
-          createAppError('INVALID_INPUT', '사이트 주소를 확인해 주세요. 예: example.com'),
+          createAppError(
+            'INVALID_INPUT',
+            tr(
+              '사이트 주소를 확인해 주세요. 예: example.com',
+              'Check the site address. e.g. example.com',
+            ),
+          ),
         );
       }
       const { blockedSites } = store.settings.get();
@@ -172,9 +184,12 @@ export function createIpcHandlers({
       const target = splitCommand(text);
       // 확인 창은 main이 띄웁니다. 폰이나 화면이 대신 허용하지 못합니다.
       const isAllowed = await shell.confirm({
-        title: '이 명령을 PC에서 실행할까요?',
-        detail: `${describeCommand(target)}\n\n이 PC의 파일과 인터넷을 모두 쓸 수 있는 프로그램입니다. 만든 곳을 믿을 수 있을 때만 허용하세요. 연동을 켠 채팅에서 작업할 때마다 실행합니다.`,
-        actionLabel: '허용하고 추가',
+        title: tr('이 명령을 PC에서 실행할까요?', 'Run this command on your PC?'),
+        detail: tr(
+          `${describeCommand(target)}\n\n이 PC의 파일과 인터넷을 모두 쓸 수 있는 프로그램입니다. 만든 곳을 믿을 수 있을 때만 허용하세요. 연동을 켠 채팅에서 작업할 때마다 실행합니다.`,
+          `${describeCommand(target)}\n\nThis program can use all files on this PC and the internet. Only allow it if you trust who made it. It runs whenever a chat with this connector turned on is working.`,
+        ),
+        actionLabel: tr('허용하고 추가', 'Allow and add'),
       });
       if (isAllowed) await connectors.addCustom({ name, target: { kind: 'local', ...target } });
       return { added: isAllowed };

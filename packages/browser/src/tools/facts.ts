@@ -1,5 +1,5 @@
 import { myInfoToken } from '@tethercat/core';
-import { type ApprovalPreview, MY_INFO_ITEMS, myInfoLabels } from '@tethercat/protocol';
+import { type ApprovalPreview, MY_INFO_ITEMS, myInfoLabels, tr } from '@tethercat/protocol';
 import type { Page } from 'playwright-core';
 import { markedMyInfo } from '../page/sensitive-fields.js';
 import type { Target } from '../policy/target.js';
@@ -37,31 +37,38 @@ export async function previewTarget({
   const marked = form ? form.fields.map(({ myInfo }) => myInfo) : await markedMyInfo(page);
   const included = MY_INFO_ITEMS.filter((item) => marked.includes(item));
   const facts = [
-    { label: '사이트', value: hostOf(url) },
+    { label: tr('사이트', 'Site'), value: hostOf(url) },
     ...(included.length === 0
       ? []
       : [
           {
-            label: form ? '들어 있는 내 정보' : '화면에 넣은 내 정보',
+            label: form
+              ? tr('들어 있는 내 정보', 'Your info included')
+              : tr('화면에 넣은 내 정보', 'Your info on this page'),
             value: included.map((item) => myInfoLabels[item]).join(', '),
           },
         ]),
-    { label: '페이지', value: shorten(title, 200) },
+    { label: tr('페이지', 'Page'), value: shorten(title, 200) },
     ...(target
-      ? [{ label: '누를 곳', value: shorten(target.name, 300) || '이름이 없는 버튼' }]
+      ? [
+          {
+            label: tr('누를 곳', 'To click'),
+            value: shorten(target.name, 300) || tr('이름이 없는 버튼', 'Unnamed button'),
+          },
+        ]
       : []),
     ...(target?.kind === 'link'
-      ? [{ label: '열 주소', value: shorten(target.href ?? '', 500) }]
+      ? [{ label: tr('열 주소', 'Opens'), value: shorten(target.href ?? '', 500) }]
       : []),
     ...(form && hostOf(form.action) !== hostOf(url)
-      ? [{ label: '보낼 곳', value: hostOf(form.action) }]
+      ? [{ label: tr('보낼 곳', 'Sends to'), value: hostOf(form.action) }]
       : []),
-    ...(note === undefined ? [] : [{ label: '알림', value: note }]),
+    ...(note === undefined ? [] : [{ label: tr('알림', 'Note'), value: note }]),
   ];
   const body = fields
     .map(({ label, value, myInfo }) => {
       const item = MY_INFO_ITEMS.find((candidate) => candidate === myInfo);
-      return `${label || '이름 없는 칸'}: ${item ? myInfoToken(item) : shorten(value, MAX_FIELD)}`;
+      return `${label || tr('이름 없는 칸', 'Unnamed field')}: ${item ? myInfoToken(item) : shorten(value, MAX_FIELD)}`;
     })
     .join('\n');
   return () => ({

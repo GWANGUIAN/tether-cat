@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { currentLanguage } from '@tethercat/protocol';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { build, preview, type PreviewServer } from 'vite';
 import { rendererConfig } from '../../scripts/vite-config.ts';
@@ -70,7 +71,7 @@ export async function startRenderer() {
       page.on('request', (request) => {
         if (request.isNavigationRequest()) app.chat.reset();
       });
-      await page.goto(url);
+      await page.goto(`${url}/?lang=${currentLanguage()}`);
       return Object.assign(page, {
         go: (destination: Destination) => emit('navigate', destination),
       });

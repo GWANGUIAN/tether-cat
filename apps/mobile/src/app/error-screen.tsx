@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Button, Mascot } from '@tethercat/ui';
 import { Component, type ReactNode } from 'react';
 
@@ -5,10 +6,10 @@ export function ErrorScreen({ description }: { description: string }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 px-6 text-center text-balance">
       <Mascot pose="error" size={160} />
-      <h1 className="text-title font-bold">문제가 생겼습니다</h1>
+      <h1 className="text-title font-bold">{tr('문제가 생겼습니다', 'Something went wrong')}</h1>
       <p className="text-label text-text-muted">{description}</p>
       <Button size="lg" onClick={() => window.location.reload()}>
-        다시 시작
+        {tr('다시 시작', 'Restart')}
       </Button>
     </main>
   );
@@ -24,7 +25,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
 
   override render() {
     return this.state.failed ? (
-      <ErrorScreen description="화면을 보여 주지 못했습니다. 대화는 지워지지 않았습니다." />
+      <ErrorScreen
+        description={tr(
+          '화면을 보여 주지 못했습니다. 대화는 지워지지 않았습니다.',
+          'Couldn’t show the screen. Your chats weren’t deleted.',
+        )}
+      />
     ) : (
       this.props.children
     );

@@ -16,7 +16,7 @@ import {
   useStop,
 } from '@tethercat/chat';
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import type { FileRef, Template } from '@tethercat/protocol';
+import { type FileRef, type Template, tr } from '@tethercat/protocol';
 import { ChatHeader, IconButton, useToast } from '@tethercat/ui';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { appName } from '../../lib/app-name.js';
@@ -125,11 +125,12 @@ export function ChatPage({
       canEnterSecrets,
       openLink: platform.openLink,
       copy: {
-        getLabel: (target) => `${target} 복사`,
-        copiedLabel: '복사했습니다',
+        getLabel: (target) => tr(`${target} 복사`, `Copy ${target}`),
+        copiedLabel: tr('복사했습니다', 'Copied'),
         onCopy: async (text) => {
           const isCopied = await platform.copyText(text);
-          if (!isCopied) toast({ title: '복사하지 못했습니다.', tone: 'danger' });
+          if (!isCopied)
+            toast({ title: tr('복사하지 못했습니다.', 'Couldn’t copy.'), tone: 'danger' });
           return isCopied;
         },
       },
@@ -182,8 +183,14 @@ export function ChatPage({
     }
     if (plan.otherFolder !== undefined) {
       toast({
-        title: `'${plan.otherFolder}' 폴더에서 쓰는 지시예요`,
-        description: '이 채팅의 폴더는 바꿀 수 없어요. 새 채팅에서 쓰면 그 폴더로 시작해요.',
+        title: tr(
+          `'${plan.otherFolder}' 폴더에서 쓰는 지시예요`,
+          `This request is for the folder “${plan.otherFolder}”`,
+        ),
+        description: tr(
+          '이 채팅의 폴더는 바꿀 수 없어요. 새 채팅에서 쓰면 그 폴더로 시작해요.',
+          'This chat’s folder can’t be changed. Use the request in a new chat to start in that folder.',
+        ),
       });
     }
   };
@@ -196,17 +203,21 @@ export function ChatPage({
     <ChatActionsContext value={actions}>
       <main className="flex h-dvh flex-col bg-bg">
         <ChatHeader
-          title={summary?.title ?? '새 채팅'}
+          title={summary?.title ?? tr('새 채팅', 'New chat')}
           state={header.state}
           place={pcName}
           statusText={header.text}
           leading={
-            <IconButton label="뒤로" icon={<ArrowLeftIcon weight="bold" />} onClick={onBack} />
+            <IconButton
+              label={tr('뒤로', 'Back')}
+              icon={<ArrowLeftIcon weight="bold" />}
+              onClick={onBack}
+            />
           }
           trailing={
             summary && (
               <IconButton
-                label="더 보기"
+                label={tr('더 보기', 'More')}
                 icon={<DotsThreeVerticalIcon weight="bold" />}
                 onClick={() => setIsMenuOpen(true)}
               />

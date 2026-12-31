@@ -1,4 +1,5 @@
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
+import { tr } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -23,18 +24,29 @@ import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 type Workspace = AppState['workspaces'][number];
 
 const permissionOptions = [
-  { value: 'read_only', label: '읽기 전용', description: '파일을 읽기만 합니다.' },
-  { value: 'ask', label: '확인 후 실행', description: '파일을 바꾸기 전에 물어봅니다.' },
+  {
+    value: 'read_only',
+    label: tr('읽기 전용', 'Read-only'),
+    description: tr('파일을 읽기만 합니다.', 'Only reads files.'),
+  },
+  {
+    value: 'ask',
+    label: tr('확인 후 실행', 'Ask first'),
+    description: tr('파일을 바꾸기 전에 물어봅니다.', 'Asks before changing files.'),
+  },
   {
     value: 'auto_edit',
-    label: '편집 자동 허용',
-    description: '이 폴더의 파일은 묻지 않고 고칩니다. 명령 실행과 외부 발송은 항상 물어봅니다.',
+    label: tr('편집 자동 허용', 'Auto-accept edits'),
+    description: tr(
+      '이 폴더의 파일은 묻지 않고 고칩니다. 명령 실행과 외부 발송은 항상 물어봅니다.',
+      'Edits files in this folder without asking. Always asks before running commands or sending anything out.',
+    ),
   },
 ] satisfies { value: Workspace['permissionMode']; label: string; description: string }[];
 
 export function WorkspaceList({ workspaces }: { workspaces: Workspace[] }) {
   return (
-    <List variant="card" aria-label="등록한 폴더">
+    <List variant="card" aria-label={tr('등록한 폴더', 'Added folders')}>
       {workspaces.map((workspace) => (
         <WorkspaceRow key={workspace.id} workspace={workspace} />
       ))}
@@ -54,25 +66,30 @@ function WorkspaceRow({ workspace }: { workspace: Workspace }) {
         name={workspace.name}
         path={workspace.path}
         status={workspace.missing ? 'attention' : 'connected'}
-        statusLabel={workspace.missing ? '찾을 수 없음' : (permission?.label ?? '')}
+        statusLabel={
+          workspace.missing ? tr('찾을 수 없음', 'Not found') : (permission?.label ?? '')
+        }
         action={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton label={`${workspace.name} 메뉴`} icon={<DotsThreeIcon weight="bold" />} />
+              <IconButton
+                label={tr(`${workspace.name} 메뉴`, `${workspace.name} menu`)}
+                icon={<DotsThreeIcon weight="bold" />}
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 icon={<PencilSimpleIcon weight="bold" />}
                 onSelect={() => setOpen('edit')}
               >
-                이름과 권한 바꾸기
+                {tr('이름과 권한 바꾸기', 'Change name and permission')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 tone="danger"
                 icon={<TrashIcon weight="bold" />}
                 onSelect={() => setOpen('remove')}
               >
-                등록 해제
+                {tr('등록 해제', 'Remove')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -83,10 +100,13 @@ function WorkspaceRow({ workspace }: { workspace: Workspace }) {
       </Dialog>
       <AlertDialog open={open === 'remove'} onOpenChange={(isOpen) => !isOpen && close()}>
         <AlertDialogContent
-          title={`'${workspace.name}' 등록을 해제할까요?`}
-          description={`폴더와 파일은 그대로 남고, ${appName}이 이 폴더에서 작업할 수 없게 됩니다.`}
-          cancelLabel="취소"
-          actionLabel="등록 해제"
+          title={tr(`'${workspace.name}' 등록을 해제할까요?`, `Remove “${workspace.name}”?`)}
+          description={tr(
+            `폴더와 파일은 그대로 남고, ${appName}이 이 폴더에서 작업할 수 없게 됩니다.`,
+            `The folder and its files stay, but ${appName} can no longer work in it.`,
+          )}
+          cancelLabel={tr('취소', 'Cancel')}
+          actionLabel={tr('등록 해제', 'Remove')}
           tone="danger"
           onAction={remove.run}
         />
@@ -107,17 +127,21 @@ function EditDialog({ workspace, onDone }: { workspace: Workspace; onDone: () =>
     save.run();
   };
   return (
-    <DialogContent title="이름과 권한 바꾸기" description={workspace.path} closeLabel="닫기">
+    <DialogContent
+      title={tr('이름과 권한 바꾸기', 'Change name and permission')}
+      description={workspace.path}
+      closeLabel={tr('닫기', 'Close')}
+    >
       <form className="flex flex-col gap-5" onSubmit={submit}>
         <TextField
-          label="이름"
+          label={tr('이름', 'Name')}
           value={name}
           maxLength={60}
           onChange={(event) => setName(event.target.value)}
           required
         />
         <RadioGroup
-          label="기본 권한"
+          label={tr('기본 권한', 'Default permission')}
           options={permissionOptions}
           value={permissionMode}
           onValueChange={(value) => {
@@ -126,7 +150,7 @@ function EditDialog({ workspace, onDone }: { workspace: Workspace; onDone: () =>
           }}
         />
         <Button type="submit" size="lg" loading={save.pending} disabled={name.trim() === ''}>
-          저장
+          {tr('저장', 'Save')}
         </Button>
       </form>
     </DialogContent>

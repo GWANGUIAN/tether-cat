@@ -7,7 +7,7 @@ import {
   useMessageSearch,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import type { SearchHit } from '@tethercat/protocol';
+import { type SearchHit, tr } from '@tethercat/protocol';
 import { Dialog, DialogContent, List, ListItem, Spinner, TextField } from '@tethercat/ui';
 import {
   type KeyboardEvent,
@@ -30,7 +30,11 @@ export interface SearchDialogProps {
 export function SearchDialog({ client, isOpen, onOpen, onClose }: SearchDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent title="채팅 검색" closeLabel="닫기" className="max-w-xl">
+      <DialogContent
+        title={tr('채팅 검색', 'Search chats')}
+        closeLabel={tr('닫기', 'Close')}
+        className="max-w-xl"
+      >
         <Search
           client={client}
           onOpen={(roomId, seq) => {
@@ -53,7 +57,8 @@ function Search({ client, onOpen }: Pick<SearchDialogProps, 'client' | 'onOpen'>
 
   const rooms = snapshot?.rooms ?? [];
   const titled = query === '' ? [] : rooms.filter(({ title }) => includes(title, query));
-  const titleOf = ({ roomId }: SearchHit) => rooms.find(({ id }) => id === roomId)?.title ?? '채팅';
+  const titleOf = ({ roomId }: SearchHit) =>
+    rooms.find(({ id }) => id === roomId)?.title ?? tr('채팅', 'Chat');
   const hits = search.status === 'searching' || search.status === 'done' ? search.hits : [];
 
   return (
@@ -62,29 +67,29 @@ function Search({ client, onOpen }: Pick<SearchDialogProps, 'client' | 'onOpen'>
     <div className="flex min-h-80 flex-col gap-4" onKeyDown={moveBetweenResults}>
       <TextField
         ref={input}
-        label="검색어"
+        label={tr('검색어', 'Search')}
         hideLabel
         type="search"
-        placeholder="제목이나 대화 내용"
+        placeholder={tr('제목이나 대화 내용', 'Chat title or message')}
         icon={<MagnifyingGlassIcon weight="bold" />}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
       {titled.length > 0 && (
-        <Results name="채팅방">
+        <Results name={tr('채팅방', 'Chats')}>
           {titled.map(({ id, title, archived }) => (
             <ListItem
               key={id}
               title={<Highlighted text={title} query={query} />}
               leading={<ChatCircleIcon aria-hidden className="size-5" />}
-              {...(archived && { meta: '보관함' })}
+              {...(archived && { meta: tr('보관함', 'Archive') })}
               onSelect={() => onOpen(id)}
             />
           ))}
         </Results>
       )}
       {hits.length > 0 && (
-        <Results name="대화 내용">
+        <Results name={tr('대화 내용', 'Messages')}>
           {hits.map((hit) => (
             <ListItem
               key={`${hit.roomId}:${String(hit.seq)}`}
@@ -92,7 +97,7 @@ function Search({ client, onOpen }: Pick<SearchDialogProps, 'client' | 'onOpen'>
               meta={formatRoomTime(hit.ts)}
               description={
                 <span className="line-clamp-3" data-allow-clamp>
-                  {hit.from === 'user' && '나: '}
+                  {hit.from === 'user' && tr('나: ', 'Me: ')}
                   <Highlighted text={toPlainText(hit.snippet)} query={query} />
                 </span>
               }
@@ -102,10 +107,12 @@ function Search({ client, onOpen }: Pick<SearchDialogProps, 'client' | 'onOpen'>
         </Results>
       )}
       <output className="flex justify-center px-3 text-center text-label text-text-muted">
-        {search.status === 'searching' && hits.length === 0 && <Spinner label="찾는 중" />}
+        {search.status === 'searching' && hits.length === 0 && (
+          <Spinner label={tr('찾는 중', 'Searching')} />
+        )}
         {search.status === 'done' &&
           hits.length + titled.length === 0 &&
-          '찾은 대화가 없어요. 다른 말로 찾아 보세요.'}
+          tr('찾은 대화가 없어요. 다른 말로 찾아 보세요.', 'No chats found. Try another word.')}
         {search.status === 'failed' && errorMessage(search.error)}
       </output>
     </div>
@@ -127,7 +134,7 @@ function Results({ name, children }: { name: string; children: ReactNode }) {
   return (
     <section>
       <h3 className="px-3 pb-1 text-label font-bold text-text-muted">{name}</h3>
-      <List aria-label={`찾은 ${name}`}>{children}</List>
+      <List aria-label={tr(`찾은 ${name}`, `Found ${name}`)}>{children}</List>
     </section>
   );
 }

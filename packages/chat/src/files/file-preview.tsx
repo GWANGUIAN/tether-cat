@@ -1,4 +1,4 @@
-import type { FileRef } from '@tethercat/protocol';
+import { type FileRef, tr } from '@tethercat/protocol';
 import { Markdown } from '@tethercat/ui';
 import { useMemo, useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
@@ -49,7 +49,10 @@ function TextPreview({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuff
       )}
       {visible.length < text.length && (
         <p className="pt-3 text-caption text-text-muted">
-          앞부분만 보여 드려요. 전체를 보려면 저장해 주세요.
+          {tr(
+            '앞부분만 보여 드려요. 전체를 보려면 저장해 주세요.',
+            'Only the beginning is shown. Save the file to see all of it.',
+          )}
         </p>
       )}
     </div>

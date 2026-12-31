@@ -8,13 +8,13 @@ import { assetLinks, LOGIN_PAGE, loginPage } from './login-page.js';
 const require = createRequire(import.meta.url);
 const icon = (name: string) => readFileSync(require.resolve(`@tethercat/ui/assets/web/${name}`));
 
-const manifest = (lang: string, name: string) =>
+const manifest = (lang: string, name: string, startUrl = '/') =>
   JSON.stringify({
     id: '/',
     lang,
     name,
     short_name: name,
-    start_url: '/',
+    start_url: startUrl,
     scope: '/',
     display: 'standalone',
     background_color: '#ffffff',
@@ -65,6 +65,8 @@ export function iphoneWebApp(contentSecurityPolicy: string): Plugin {
       const files = {
         'manifest.webmanifest': manifest('ko', '테더캣'),
         'manifest.en.webmanifest': manifest('en', 'TetherCat'),
+        // 설치 안내에서 영어를 고른 사람입니다. 홈 화면의 앱도 영어로 시작합니다.
+        'manifest.chosen-en.webmanifest': manifest('en', 'TetherCat', '/?lang=en'),
         'apple-touch-icon.png': icon('apple-touch-icon.png'),
         'icon-192.png': icon('icon-192.png'),
         'icon-512.png': icon('icon-512.png'),

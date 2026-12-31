@@ -1,6 +1,6 @@
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { FileContent, formatBytes, useChatActions, useDownload } from '@tethercat/chat';
-import type { FileRef } from '@tethercat/protocol';
+import { type FileRef, tr } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent } from '@tethercat/ui';
 import { useState } from 'react';
 import { desktop } from '../../lib/desktop.js';
@@ -29,7 +29,7 @@ function OpenedFile({ file }: { file: FileRef }) {
     <DialogContent
       title={<span className="wrap-anywhere">{file.name}</span>}
       description={formatBytes(file.size)}
-      closeLabel="닫기"
+      closeLabel={tr('닫기', 'Close')}
       className="max-w-2xl"
       footer={
         <Button
@@ -37,7 +37,7 @@ function OpenedFile({ file }: { file: FileRef }) {
           loading={isSaving}
           onClick={() => void start()}
         >
-          다른 이름으로 저장
+          {tr('다른 이름으로 저장', 'Save as')}
         </Button>
       }
     >

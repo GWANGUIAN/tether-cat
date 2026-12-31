@@ -1,3 +1,4 @@
+import { plural, tr } from '@tethercat/protocol';
 import type { MenuItemConstructorOptions } from 'electron';
 import type { AppState, PageId } from '../../shared/app-state.js';
 import { connectionSummary } from '../../shared/connection-summary.js';
@@ -32,8 +33,8 @@ export function buildTrayMenu(
   state: AppState | undefined,
   { appName, actions }: { appName: string; actions: TrayActions },
 ): MenuItemConstructorOptions[] {
-  const open = { label: `${appName} 열기`, click: () => actions.open() };
-  const quit = { label: '종료', click: () => actions.quit() };
+  const open = { label: tr(`${appName} 열기`, `Open ${appName}`), click: () => actions.open() };
+  const quit = { label: tr('종료', 'Quit'), click: () => actions.quit() };
   if (!state) return [open, { type: 'separator' }, quit];
 
   const { work, relay, settings, workspaces, devices } = state;
@@ -44,36 +45,46 @@ export function buildTrayMenu(
   const canInterrupt = work.running > 0 || (work.queued > 0 && !work.paused);
   return [
     info(connectionSummary(state).text),
-    info(online > 0 ? `접속한 폰 ${online}대` : '접속한 폰 없음'),
+    info(
+      online > 0
+        ? tr(`접속한 폰 ${online}대`, `${plural(online, 'phone')} online`)
+        : tr('접속한 폰 없음', 'No phones online'),
+    ),
     info(describeWork(work)),
     { type: 'separator' },
     open,
-    { label: '폰 연결', enabled: isReady, click: () => actions.open('devices') },
     {
-      label: '작업 폴더',
+      label: tr('폰 연결', 'Connect phone'),
+      enabled: isReady,
+      click: () => actions.open('devices'),
+    },
+    {
+      label: tr('작업 폴더', 'Working folders'),
       enabled: workspaces.length > 0,
       submenu: workspaces.map(({ name, path, missing }) => ({
-        label: missing ? `${escapeLabel(name)} (찾을 수 없음)` : escapeLabel(name),
+        label: missing
+          ? tr(`${escapeLabel(name)} (찾을 수 없음)`, `${escapeLabel(name)} (not found)`)
+          : escapeLabel(name),
         enabled: !missing,
         click: () => actions.openFolder(path),
       })),
     },
     { type: 'separator' },
     {
-      label: '새 작업 받지 않기',
+      label: tr('새 작업 받지 않기', 'Pause new tasks'),
       type: 'checkbox',
       checked: work.paused,
       enabled: isReady,
       click: () => actions.setPaused(!work.paused),
     },
     {
-      label: '진행 중인 작업 모두 중단',
+      label: tr('진행 중인 작업 모두 중단', 'Stop all running tasks'),
       enabled: canInterrupt,
       click: () => actions.interruptAll(),
     },
     { type: 'separator' },
     {
-      label: '다시 연결',
+      label: tr('다시 연결', 'Reconnect'),
       enabled: ['connected', 'disconnected', 'rejected'].includes(relay.status),
       click: () => actions.reconnect(),
     },
@@ -85,17 +96,23 @@ export function buildTrayMenu(
       enabled: settings.launchAtLogin !== null,
       click: () => actions.setLaunchAtLogin(settings.launchAtLogin !== true),
     },
-    { label: '설정', enabled: isReady, click: () => actions.open('settings') },
-    { label: '진단 로그', click: () => actions.openLogs() },
+    { label: tr('설정', 'Settings'), enabled: isReady, click: () => actions.open('settings') },
+    { label: tr('진단 로그', 'Diagnostic log'), click: () => actions.openLogs() },
     { type: 'separator' },
-    info(`버전 ${state.app.version}`),
+    info(tr(`버전 ${state.app.version}`, `Version ${state.app.version}`)),
     {
-      label: hasUpdate ? '새 버전 설치' : '업데이트 확인',
+      label: hasUpdate
+        ? tr('새 버전 설치', 'Install new version')
+        : tr('업데이트 확인', 'Check for updates'),
       enabled: isReady && state.update.status !== 'unsupported',
       click: () => (hasUpdate ? actions.open('settings') : actions.checkForUpdate()),
     },
     // 개발 실행은 앱이 꺼지면 화면 서버도 끝나 다시 켤 수 없습니다.
-    { label: '다시 시작', enabled: !state.app.isDevelopment, click: () => actions.restart() },
+    {
+      label: tr('다시 시작', 'Restart'),
+      enabled: !state.app.isDevelopment,
+      click: () => actions.restart(),
+    },
     quit,
   ];
 }
@@ -103,11 +120,11 @@ export function buildTrayMenu(
 const info = (label: string): MenuItemConstructorOptions => ({ label, enabled: false });
 
 function describeWork({ running, queued, approvals }: AppState['work']): string {
-  if (running + queued === 0) return '진행 중인 작업 없음';
+  if (running + queued === 0) return tr('진행 중인 작업 없음', 'No running tasks');
   return [
-    `진행 중인 작업 ${running}개`,
-    ...(queued > 0 ? [`순서 대기 ${queued}개`] : []),
-    `승인 대기 ${approvals}개`,
+    tr(`진행 중인 작업 ${running}개`, plural(running, 'running task')),
+    ...(queued > 0 ? [tr(`순서 대기 ${queued}개`, `${String(queued)} waiting in line`)] : []),
+    tr(`승인 대기 ${approvals}개`, `${String(approvals)} waiting for approval`),
   ].join(' · ');
 }
 

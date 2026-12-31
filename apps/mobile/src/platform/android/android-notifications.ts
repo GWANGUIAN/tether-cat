@@ -1,5 +1,5 @@
 import { type PermissionStatus, PushNotifications } from '@capacitor/push-notifications';
-import { uuidSchema } from '@tethercat/protocol';
+import { tr, uuidSchema } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { NotificationPermission, PhoneNotifications } from '../notifications.js';
 import { stopLater } from './stop-later.js';
@@ -12,9 +12,9 @@ const LAST_OPENED = 'last-notification';
 
 /** 종류마다 소리와 표시를 폰의 설정에서 따로 바꿀 수 있습니다. 중계 서버가 이 이름으로 보냅니다. */
 const channels = [
-  { id: 'attention', name: '확인 필요', importance: 4 },
-  { id: 'done', name: '작업 완료', importance: 3 },
-  { id: 'failed', name: '작업 실패', importance: 3 },
+  { id: 'attention', name: tr('확인 필요', 'Needs your approval'), importance: 4 },
+  { id: 'done', name: tr('작업 완료', 'Task finished'), importance: 3 },
+  { id: 'failed', name: tr('작업 실패', 'Task failed'), importance: 3 },
 ] as const;
 
 const openedSchema = z.object({

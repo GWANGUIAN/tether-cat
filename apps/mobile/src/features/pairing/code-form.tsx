@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Button, OtpInput, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import { DEFAULT_RELAY_URL, normalizeRelayUrl } from './relay-url.js';
@@ -22,21 +23,28 @@ export function CodeForm({ onSubmit }: CodeFormProps) {
   return (
     <form className="flex flex-col gap-5" onSubmit={submit}>
       <OtpInput
-        label="연결 코드"
+        label={tr('연결 코드', 'Connection code')}
         length={CODE_LENGTH}
         value={code}
         onValueChange={setCode}
-        getCellLabel={(position, length) => `${length}자리 중 ${position}번째 숫자`}
+        getCellLabel={(position, length) =>
+          tr(`${length}자리 중 ${position}번째 숫자`, `Digit ${position} of ${length}`)
+        }
       />
       {showAddress && (
         <TextField
-          label="중계 서버 주소"
+          label={tr('중계 서버 주소', 'Relay server address')}
           type="url"
           value={address}
           spellCheck={false}
           autoCapitalize="none"
           onChange={(event) => setAddress(event.target.value)}
-          {...(relayUrl === undefined && { error: 'wss://로 시작하는 주소를 입력해 주세요.' })}
+          {...(relayUrl === undefined && {
+            error: tr(
+              'wss://로 시작하는 주소를 입력해 주세요.',
+              'Enter an address that starts with wss://.',
+            ),
+          })}
         />
       )}
       <Button
@@ -45,11 +53,11 @@ export function CodeForm({ onSubmit }: CodeFormProps) {
         block
         disabled={code.length < CODE_LENGTH || relayUrl === undefined}
       >
-        연결
+        {tr('연결', 'Connect')}
       </Button>
       {!showAddress && (
         <Button variant="ghost" onClick={() => setShowAddress(true)}>
-          다른 중계 서버 사용
+          {tr('다른 중계 서버 사용', 'Use another relay server')}
         </Button>
       )}
     </form>

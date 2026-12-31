@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { directHelp, directOrClaude, rulesFor } from './tool-rules.js';
 import type { CatalogEntry, ToolInput } from './types.js';
 
@@ -19,8 +20,11 @@ const refuse = (input: ToolInput) =>
 export const atlassian: CatalogEntry = {
   id: 'atlassian',
   name: 'Jira · Confluence',
-  category: '업무',
-  description: 'Jira의 이슈와 Confluence의 문서를 찾고 고칩니다.',
+  category: tr('업무', 'Work'),
+  description: tr(
+    'Jira의 이슈와 Confluence의 문서를 찾고 고칩니다.',
+    'Finds and edits Jira issues and Confluence documents.',
+  ),
   methods: directOrClaude('https://mcp.atlassian.com/v2/mcp', {
     returnsToApp: true,
     directory: 'atlassian',
@@ -37,32 +41,62 @@ export const atlassian: CatalogEntry = {
     ],
   }),
   abilities: {
-    read: ['이슈와 문서 찾기, 읽기'],
-    ask: ['이슈 만들기, 고치기, 상태 바꾸기', '문서 만들기와 고치기', '댓글 쓰기', '그 밖의 작업'],
+    read: [tr('이슈와 문서 찾기, 읽기', 'Find and read issues and documents')],
+    ask: [
+      tr('이슈 만들기, 고치기, 상태 바꾸기', 'Create and edit issues, and change their status'),
+      tr('문서 만들기와 고치기', 'Create and edit documents'),
+      tr('댓글 쓰기', 'Write comments'),
+      tr('그 밖의 작업', 'Other actions'),
+    ],
   },
   tools: {
-    ...read('계정을 보는 중', 'atlassianUserInfo', 'getAccessibleAtlassianResources'),
-    ...read('쓸 수 있는 작업을 찾는 중', 'discover'),
-    ...read('이슈를 보는 중', 'getJiraIssue', 'searchJiraIssuesUsingJql', 'listJiraIssueComments'),
-    ...read('문서를 보는 중', 'getConfluenceContent', 'searchConfluence'),
-    ...change('이슈 만들기', 'createJiraIssue'),
-    ...change('이슈 고치기', 'editJiraIssue'),
-    ...change('이슈 상태 바꾸기', 'transitionJiraIssue'),
-    ...change('문서 만들기', 'createConfluenceContent'),
-    ...change('문서 고치기', 'updateConfluenceContent'),
-    ...send('이슈에 댓글 쓰기나 고치기', 'addOrEditJiraIssueComment'),
+    ...read(
+      tr('계정을 보는 중', 'Looking at the account'),
+      'atlassianUserInfo',
+      'getAccessibleAtlassianResources',
+    ),
+    ...read(tr('쓸 수 있는 작업을 찾는 중', 'Looking for available actions'), 'discover'),
+    ...read(
+      tr('이슈를 보는 중', 'Looking at issues'),
+      'getJiraIssue',
+      'searchJiraIssuesUsingJql',
+      'listJiraIssueComments',
+    ),
+    ...read(
+      tr('문서를 보는 중', 'Looking at documents'),
+      'getConfluenceContent',
+      'searchConfluence',
+    ),
+    ...change(tr('이슈 만들기', 'Create an issue'), 'createJiraIssue'),
+    ...change(tr('이슈 고치기', 'Edit an issue'), 'editJiraIssue'),
+    ...change(tr('이슈 상태 바꾸기', 'Change an issue’s status'), 'transitionJiraIssue'),
+    ...change(tr('문서 만들기', 'Create a document'), 'createConfluenceContent'),
+    ...change(tr('문서 고치기', 'Edit a document'), 'updateConfluenceContent'),
+    ...send(
+      tr('이슈에 댓글 쓰기나 고치기', 'Write or edit an issue comment'),
+      'addOrEditJiraIssueComment',
+    ),
     // 실제로 할 작업의 이름이 입력에 있는 도구입니다.
-    ...special('다른 조회 실행', 'executeRead', { risk: 'unknown', refuse }),
-    ...special('다른 변경 실행', 'executeWrite', { risk: 'change', refuse }),
-    ...special('다른 삭제 실행', 'executeDestructive', { risk: 'delete', refuse }),
+    ...special(tr('다른 조회 실행', 'Run another lookup'), 'executeRead', {
+      risk: 'unknown',
+      refuse,
+    }),
+    ...special(tr('다른 변경 실행', 'Run another change'), 'executeWrite', {
+      risk: 'change',
+      refuse,
+    }),
+    ...special(tr('다른 삭제 실행', 'Run another deletion'), 'executeDestructive', {
+      risk: 'delete',
+      refuse,
+    }),
   },
   fields: {
-    cloudId: '사이트',
-    issueIdOrKey: '이슈',
-    projectKey: '프로젝트',
-    summary: '제목',
-    description: '설명',
-    body: '내용',
+    cloudId: tr('사이트', 'Site'),
+    issueIdOrKey: tr('이슈', 'Issue'),
+    projectKey: tr('프로젝트', 'Project'),
+    summary: tr('제목', 'Title'),
+    description: tr('설명', 'Description'),
+    body: tr('내용', 'Content'),
   },
   bodyFields: ['description', 'body'],
   help: directHelp('Atlassian'),

@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { EmptyState, Mascot, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import type { AppState } from '../../shared/app-state.js';
@@ -51,7 +52,7 @@ function LoadFailed({ children }: { children: string }) {
     <div className="grid h-full place-items-center">
       <EmptyState
         image={<Mascot pose="error" size={140} />}
-        title="화면을 불러오지 못했습니다"
+        title={tr('화면을 불러오지 못했습니다', 'Couldn’t load the screen')}
         description={children}
       />
     </div>
@@ -61,7 +62,7 @@ function LoadFailed({ children }: { children: string }) {
 function Loading() {
   return (
     <div className="grid h-full place-items-center">
-      <Spinner size="lg" label="불러오는 중" />
+      <Spinner size="lg" label={tr('불러오는 중', 'Loading')} />
     </div>
   );
 }

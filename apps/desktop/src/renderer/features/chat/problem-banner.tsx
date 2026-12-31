@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Banner, Button } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import type { AppState, PageId } from '../../../shared/app-state.js';
@@ -40,21 +41,49 @@ function findProblem(state: AppState, isOffline: boolean): Problem | undefined {
   const page = 'status';
   const { status } = state.claude.account;
   if (status === 'signed_out') {
-    return { title: 'Claude에 로그인해야 작업할 수 있어요', action: '로그인하기', page };
+    return {
+      title: tr('Claude에 로그인해야 작업할 수 있어요', 'Sign in to Claude to start working'),
+      action: tr('로그인하기', 'Sign in'),
+      page,
+    };
   }
   if (status === 'unavailable') {
-    return { title: 'Claude를 실행하지 못했어요', action: '확인하기', page };
+    return {
+      title: tr('Claude를 실행하지 못했어요', 'Couldn’t run Claude'),
+      action: tr('확인하기', 'Check'),
+      page,
+    };
   }
   if (state.restoreNotice) {
-    return { title: '백업으로 되돌렸어요. 다시 할 일이 있어요', action: '확인하기', page };
+    return {
+      title: tr(
+        '백업으로 되돌렸어요. 다시 할 일이 있어요',
+        'Backup restored. A few things need your attention',
+      ),
+      action: tr('확인하기', 'Check'),
+      page,
+    };
   }
-  const detail = '이 PC에서는 그대로 쓸 수 있어요.';
+  const detail = tr('이 PC에서는 그대로 쓸 수 있어요.', 'You can still use it on this PC.');
   if (isOffline) {
-    return { title: '중계 서버와 끊겨 폰에서는 쓸 수 없어요', detail, action: '상태 보기', page };
+    return {
+      title: tr(
+        '중계 서버와 끊겨 폰에서는 쓸 수 없어요',
+        'Disconnected from the relay server, so phones can’t use this PC',
+      ),
+      detail,
+      action: tr('상태 보기', 'View status'),
+      page,
+    };
   }
   const { level, text } = connectionSummary(state);
   return level === 'attention'
-    ? { title: `폰에서 쓸 수 없어요: ${text}`, detail, action: '해결하기', page }
+    ? {
+        title: tr(`폰에서 쓸 수 없어요: ${text}`, `Not available from your phone: ${text}`),
+        detail,
+        action: tr('해결하기', 'Fix'),
+        page,
+      }
     : undefined;
 }
 

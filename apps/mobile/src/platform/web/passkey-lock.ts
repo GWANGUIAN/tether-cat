@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { appName } from '../../lib/app-name.js';
 import type { DeviceLock } from '../device-lock.js';
 
@@ -21,7 +22,11 @@ export const passkeyLock: DeviceLock = {
         publicKey: {
           challenge: random(32),
           rp: { name: appName, id: window.location.hostname },
-          user: { id: random(16), name: `${appName} 앱 잠금`, displayName: `${appName} 앱 잠금` },
+          user: {
+            id: random(16),
+            name: tr(`${appName} 앱 잠금`, `${appName} app lock`),
+            displayName: tr(`${appName} 앱 잠금`, `${appName} app lock`),
+          },
           pubKeyCredParams: [
             { type: 'public-key', alg: -7 },
             { type: 'public-key', alg: -257 },

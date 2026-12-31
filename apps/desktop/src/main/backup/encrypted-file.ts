@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto';
 import { type FileHandle, open } from 'node:fs/promises';
+import { tr } from '@tethercat/protocol';
 import { backupError, unreadableBackup } from './backup-error.js';
 
 /*
@@ -82,7 +83,12 @@ export async function* readEncrypted(path: string, password: string): AsyncGener
     const { size } = await file.stat();
     const header = await readExactly(file, 0, Math.min(size, HEADER_BYTES));
     if (!header.subarray(0, MAGIC.length).equals(MAGIC)) {
-      throw backupError('백업 파일이 아닙니다. 확장자가 .tcbackup인 파일을 골라 주세요.');
+      throw backupError(
+        tr(
+          '백업 파일이 아닙니다. 확장자가 .tcbackup인 파일을 골라 주세요.',
+          'This isn’t a backup file. Choose a file ending in .tcbackup.',
+        ),
+      );
     }
     if (size < HEADER_BYTES + TAG_BYTES) throw unreadableBackup();
     const key = await deriveKey(password, header.subarray(MAGIC.length));

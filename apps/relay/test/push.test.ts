@@ -126,6 +126,17 @@ describe('푸시 전송', () => {
     expect(isValid).toBe(true);
   });
 
+  it('아이폰의 앱이 영어면 알림도 영어로 보낸다', async () => {
+    const phone = createSubscription();
+    const { push } = await pairWithPush({ ...phone.target, language: 'en' });
+    await push();
+    const [sent] = await relay.takePushes();
+    if (!sent) throw new Error('보내지 않았습니다.');
+    expect(phone.decrypt(sent.body)).toMatchObject({
+      notification: { title: 'A task needs your attention', body: 'Tap to review it.', lang: 'en' },
+    });
+  });
+
   it.each([
     ['토큰', fcm, 404, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }],
     ['구독(404)', createSubscription().target, 404, {}],

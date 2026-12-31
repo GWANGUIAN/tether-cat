@@ -18,6 +18,8 @@ import {
   type ConnectorSummary,
   type ConnectorTestResult,
   createAppError,
+  plural,
+  tr,
 } from '@tethercat/protocol';
 import { catalog as defaultCatalog } from './catalog/index.js';
 import type { CatalogEntry, DeviceSetup, ManualClient, OAuthSetup } from './catalog/types.js';
@@ -146,7 +148,13 @@ export class ConnectorService implements ConnectorPort {
     if (!method) throw notFound();
     if (openOn === 'phone' && method.kind !== 'claude-ai' && signInOf(method) === undefined) {
       throw new AppErrorException(
-        createAppError('INVALID_INPUT', '이 방식은 PC의 브라우저에서만 연결할 수 있습니다.'),
+        createAppError(
+          'INVALID_INPUT',
+          tr(
+            '이 방식은 PC의 브라우저에서만 연결할 수 있습니다.',
+            'This method only works in the browser on your PC.',
+          ),
+        ),
       );
     }
     const missing = this.#missingClient(method);
@@ -154,7 +162,10 @@ export class ConnectorService implements ConnectorPort {
       throw new AppErrorException(
         createAppError(
           'INVALID_INPUT',
-          `PC의 연동 화면에서 ${missing.name}부터 먼저 등록해 주세요.`,
+          tr(
+            `PC의 연동 화면에서 ${missing.name}부터 먼저 등록해 주세요.`,
+            `First register ${missing.name} on the Connectors screen on your PC.`,
+          ),
         ),
       );
     }
@@ -222,14 +233,21 @@ export class ConnectorService implements ConnectorPort {
   async test(connectorId: string): Promise<ConnectorTestResult> {
     const entry = this.#find(connectorId);
     const saved = this.#saved(connectorId);
-    if (!saved) return { ok: false, message: '아직 연결하지 않았습니다.' };
+    if (!saved)
+      return { ok: false, message: tr('아직 연결하지 않았습니다.', 'It isn’t connected yet.') };
     try {
       if (saved.method === 'claude-ai') return await this.#testClaude(entry, saved);
       const session = await this.#openDirect(entry, saved);
       const count = session.tools.length;
       await session.close();
       this.#clearProblem(connectorId);
-      return { ok: true, message: `연결됐습니다. 도구 ${count}개를 쓸 수 있습니다.` };
+      return {
+        ok: true,
+        message: tr(
+          `연결됐습니다. 도구 ${count}개를 쓸 수 있습니다.`,
+          `Connected. ${plural(count, 'tool')} available.`,
+        ),
+      };
     } catch (error) {
       return { ok: false, message: this.#explain(entry, error) };
     }
@@ -283,7 +301,10 @@ export class ConnectorService implements ConnectorPort {
       !(URL.canParse(target.url) && isSecureUrl(new URL(target.url)) && !hasCredentials(target.url))
     ) {
       throw new AppErrorException(
-        createAppError('INVALID_INPUT', 'https로 시작하는 주소를 넣어 주세요.'),
+        createAppError(
+          'INVALID_INPUT',
+          tr('https로 시작하는 주소를 넣어 주세요.', 'Enter an address that starts with https.'),
+        ),
       );
     }
     const id = `custom-${randomBytes(6).toString('hex')}`;
@@ -432,7 +453,13 @@ export class ConnectorService implements ConnectorPort {
     const { signedIn, email } = await directory.account();
     if (!signedIn) {
       throw new AppErrorException(
-        createAppError('CLAUDE_LOGIN_REQUIRED', 'PC에서 Claude에 로그인한 뒤 다시 연결해 주세요.'),
+        createAppError(
+          'CLAUDE_LOGIN_REQUIRED',
+          tr(
+            'PC에서 Claude에 로그인한 뒤 다시 연결해 주세요.',
+            'Sign in to Claude on your PC, then connect again.',
+          ),
+        ),
       );
     }
     const account = email === undefined ? undefined : maskEmail(email);
@@ -496,13 +523,19 @@ export class ConnectorService implements ConnectorPort {
     const isConnected = found?.status === 'connected';
     if (found?.status !== 'error') this.#setNeedsLogin(entry.id, !isConnected);
     return isConnected
-      ? { ok: true, message: 'claude.ai에 연결돼 있습니다.' }
+      ? { ok: true, message: tr('claude.ai에 연결돼 있습니다.', 'Connected on claude.ai.') }
       : {
           ok: false,
           message:
             found?.status === 'error'
-              ? '지금은 연결할 수 없습니다. 잠시 뒤 다시 해 보세요.'
-              : 'claude.ai에서 연결이 풀렸습니다. 다시 연결해 주세요.',
+              ? tr(
+                  '지금은 연결할 수 없습니다. 잠시 뒤 다시 해 보세요.',
+                  'Can’t connect right now. Please try again shortly.',
+                )
+              : tr(
+                  'claude.ai에서 연결이 풀렸습니다. 다시 연결해 주세요.',
+                  'The connection on claude.ai was removed. Please connect again.',
+                ),
         };
   }
 
@@ -545,7 +578,13 @@ export class ConnectorService implements ConnectorPort {
       inspect: (tool, input) => {
         const call = inspectCall(entry, tool, input);
         return LOGIN_TOOL.test(tool)
-          ? { ...call, refusal: '로그인은 사용자가 연동 화면에서 직접 해야 합니다.' }
+          ? {
+              ...call,
+              refusal: tr(
+                '로그인은 사용자가 연동 화면에서 직접 해야 합니다.',
+                'You need to sign in yourself on the Connectors screen.',
+              ),
+            }
           : call;
       },
       onStatus: (status) => {
@@ -592,19 +631,34 @@ export class ConnectorService implements ConnectorPort {
     if (error instanceof LoginError) {
       switch (error.reason) {
         case 'denied':
-          return '로그인 화면에서 허용하지 않았습니다.';
+          return tr(
+            '로그인 화면에서 허용하지 않았습니다.',
+            'Access wasn’t allowed on the sign-in page.',
+          );
         case 'timeout':
-          return '5분 안에 로그인하지 않아 그만뒀습니다.';
+          return tr(
+            '5분 안에 로그인하지 않아 그만뒀습니다.',
+            'Stopped because sign-in took longer than 5 minutes.',
+          );
         case 'expired':
-          return '시간 안에 코드를 넣지 않아 그만뒀습니다. 다시 연결하면 새 코드가 나옵니다.';
+          return tr(
+            '시간 안에 코드를 넣지 않아 그만뒀습니다. 다시 연결하면 새 코드가 나옵니다.',
+            'Stopped because the code wasn’t entered in time. Connect again to get a new code.',
+          );
         case 'cancelled':
-          return '연결을 취소했습니다.';
+          return tr('연결을 취소했습니다.', 'The connection was canceled.');
         case 'failed':
-          return '로그인하지 못했습니다. 다시 해 보세요.';
+          return tr(
+            '로그인하지 못했습니다. 다시 해 보세요.',
+            'Couldn’t sign in. Please try again.',
+          );
       }
     }
     this.#options.onError(new Error(`connector failed: ${entry.id} (${errorName(error)})`));
-    return `${entry.name}에 연결하지 못했습니다. 잠시 뒤 다시 해 보세요.`;
+    return tr(
+      `${entry.name}에 연결하지 못했습니다. 잠시 뒤 다시 해 보세요.`,
+      `Couldn’t connect to ${entry.name}. Please try again shortly.`,
+    );
   }
 
   #entries(): Entry[] {
@@ -690,17 +744,28 @@ const notInAccount = ({ name }: Entry, account: string | undefined) =>
   new AppErrorException(
     createAppError(
       'CONNECTOR_NOT_FOUND_IN_ACCOUNT',
-      `PC의 Claude 계정에서 ${name} 연결을 찾지 못했어요. 승인을 마쳤는지, 브라우저의 Claude 계정이 ${account ?? 'PC와 같은 계정'}인지 확인해 주세요.`,
+      tr(
+        `PC의 Claude 계정에서 ${name} 연결을 찾지 못했어요. 승인을 마쳤는지, 브라우저의 Claude 계정이 ${account ?? 'PC와 같은 계정'}인지 확인해 주세요.`,
+        `Couldn’t find a ${name} connection in your PC’s Claude account. Check that you finished approving it and that your browser is signed in as ${account ?? 'the same account as your PC'}.`,
+      ),
     ),
   );
 
 const noApproval = () =>
   new AppErrorException(
-    createAppError('REQUEST_EXPIRED', '열어 둔 승인 화면이 없습니다. 연결을 다시 눌러 주세요.'),
+    createAppError(
+      'REQUEST_EXPIRED',
+      tr(
+        '열어 둔 승인 화면이 없습니다. 연결을 다시 눌러 주세요.',
+        'There’s no approval page open. Click Connect again.',
+      ),
+    ),
   );
 
 const notFound = () =>
-  new AppErrorException(createAppError('NOT_FOUND', '연동을 찾을 수 없습니다.'));
+  new AppErrorException(
+    createAppError('NOT_FOUND', tr('연동을 찾을 수 없습니다.', 'Couldn’t find the connector.')),
+  );
 
 /** 오류 원문에는 토큰이나 메일 내용이 섞일 수 있어 종류만 기록합니다. */
 const errorName = (error: unknown) => (error instanceof Error ? error.name : typeof error);
@@ -713,7 +778,10 @@ const publicFetch =
     if (response.status !== 401) return response;
     onLoginRequired();
     throw new AppErrorException(
-      createAppError('CONNECTOR_AUTH_REQUIRED', `${name}에 로그인해야 합니다.`),
+      createAppError(
+        'CONNECTOR_AUTH_REQUIRED',
+        tr(`${name}에 로그인해야 합니다.`, `You need to sign in to ${name}.`),
+      ),
     );
   };
 

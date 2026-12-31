@@ -8,6 +8,7 @@ import {
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import { type ConnectionStatus, Network } from '@capacitor/network';
+import { tr } from '@tethercat/protocol';
 import type { Platform, QrScan } from '../platform.js';
 import { copyText } from '../copy-text.js';
 import { idbStores } from '../idb-stores.js';
@@ -28,7 +29,7 @@ export const androidPlatform: Platform = {
     try {
       const { ScanResult: text } = await CapacitorBarcodeScanner.scanBarcode({
         hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
-        scanInstructions: 'PC 화면의 QR을 비춰 주세요',
+        scanInstructions: tr('PC 화면의 QR을 비춰 주세요', 'Point at the QR on your PC'),
         android: { scanningLibrary: CapacitorBarcodeScannerAndroidScanningLibrary.ZXING },
       });
       return { status: 'scanned', text };
@@ -74,6 +75,7 @@ export const androidPlatform: Platform = {
     };
     void SystemBars.setStyle({ style: style[theme] });
   },
+  applyLanguage: (language) => void System.setLanguage({ language }),
   onNetworkChange: (listener) => {
     // 신호 세기만 바뀌어도 알림이 오므로 네트워크의 종류가 바뀔 때만 전합니다.
     let last: ConnectionStatus['connectionType'] | undefined;

@@ -1,6 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { type AgentTool, visibleText } from '@tethercat/core';
-import { AppErrorException } from '@tethercat/protocol';
+import { AppErrorException, tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type ConnectorRules, inspectCall, isOff } from '../policy/inspect-call.js';
 import type { ServerConnection } from './connect-server.js';
@@ -72,7 +72,13 @@ function toAgentTool(
             return await connection.call(name, input, { signal, isApproved: risk !== 'none' });
           } catch (error) {
             if (error instanceof AppErrorException || signal.aborted) throw error;
-            return { text: `${rules.name}: 요청을 처리하지 못했습니다.`, isError: true };
+            return {
+              text: tr(
+                `${rules.name}: 요청을 처리하지 못했습니다.`,
+                `${rules.name}: Couldn’t handle the request.`,
+              ),
+              isError: true,
+            };
           }
         },
       };

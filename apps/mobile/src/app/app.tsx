@@ -1,3 +1,4 @@
+import { plural, tr } from '@tethercat/protocol';
 import { useToast } from '@tethercat/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LockCover, LockScreen } from '../features/app-lock/index.js';
@@ -70,7 +71,12 @@ function Paired({ session, pcs, current }: PairedProps) {
   useEffect(() => {
     if (revokedName === undefined || session.revokedName.get() === undefined) return;
     session.revokedName.set(undefined);
-    toast({ title: `‘${revokedName}’에서 이 폰의 연결을 해제해 저장된 대화를 지웠습니다.` });
+    toast({
+      title: tr(
+        `‘${revokedName}’에서 이 폰의 연결을 해제해 저장된 대화를 지웠습니다.`,
+        `This phone was disconnected from “${revokedName}”, so its saved chats were deleted.`,
+      ),
+    });
   }, [revokedName, session, toast]);
 
   const { problem } = session.logins;
@@ -85,7 +91,13 @@ function Paired({ session, pcs, current }: PairedProps) {
   const shared = arrival?.kind === 'share' && !arrival.target ? arrival.shared : undefined;
   useEffect(() => {
     if (!shared || isLocked) return;
-    if (shared.failed > 0) warn(`파일 ${shared.failed}개를 읽지 못했습니다.`);
+    if (shared.failed > 0)
+      warn(
+        tr(
+          `파일 ${shared.failed}개를 읽지 못했습니다.`,
+          `Couldn’t read ${plural(shared.failed, 'file')}.`,
+        ),
+      );
     if (shared.text === '' && shared.files.length === 0) session.finishArrival();
   }, [shared, isLocked, warn, session]);
 
@@ -105,7 +117,10 @@ function Paired({ session, pcs, current }: PairedProps) {
   );
 
   if (isLocked) {
-    const removeAll = () => void session.removeAll().catch(() => warn('연결을 지우지 못했습니다.'));
+    const removeAll = () =>
+      void session
+        .removeAll()
+        .catch(() => warn(tr('연결을 지우지 못했습니다.', 'Couldn’t remove the connection.')));
     return <LockScreen lock={session.lock} onUnpair={removeAll} />;
   }
   // 이름을 정하거나 설정을 보는 동안 그 PC의 연결이 지워질 수 있습니다.

@@ -82,9 +82,11 @@ export function RunCard({
           <Badge tone={toneByState[state]} dot>
             {stateLabel}
           </Badge>
-          <span>{elapsed}</span>
-          <span aria-hidden>·</span>
-          <span>{steps}</span>
+          <span className="inline-flex gap-x-2 whitespace-nowrap">
+            <span>{elapsed}</span>
+            <span aria-hidden>·</span>
+            <span>{steps}</span>
+          </span>
         </p>
       </div>
       {onOpen && (
