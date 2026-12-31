@@ -1,10 +1,11 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { currentLanguage, tr } from '@tethercat/protocol';
+import { currentLanguage } from '@tethercat/i18n';
 import { openDemo, pair } from './usb-recording.js';
 import { expect, inject, it } from 'vitest';
 import { installPc, startPc } from '../support/pc.js';
 import { demo, expenseScript } from './demo-script.js';
+import { tr } from './language.js';
 
 const relayUrl = inject('relayUrl');
 

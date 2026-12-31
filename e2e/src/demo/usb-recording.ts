@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { currentLanguage, tr } from '@tethercat/protocol';
+import { currentLanguage } from '@tethercat/i18n';
 import { _android, type Page } from 'playwright';
+import { tr } from './language.js';
 
 const adb = (...args: string[]) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
 

@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { currentLanguage, localeTag, tr } from '@tethercat/protocol';
+import { currentLanguage, localeTag } from '@tethercat/i18n';
 import { expect, it } from 'vitest';
 import { appDir } from '../../scripts/vite-config.ts';
 import type { TestWindow } from './open-window.js';
 import { sendText, useTestWindow, waitForText } from './use-test-window.js';
+import { tr } from './demo-language.js';
 
 const { start } = useTestWindow();
 const out = join(appDir, 'release', 'landing', currentLanguage());

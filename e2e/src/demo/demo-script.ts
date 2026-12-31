@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FakeScript } from '@tethercat/core/testing';
 import type { AgentEvent } from '@tethercat/core';
-import { tr } from '@tethercat/protocol';
+import { tr } from './language.js';
 
 /** 랜딩 페이지와 README에 쓰는 시연용 대화입니다. 실제 사람, 회사, 주소를 넣지 않습니다. */
 export const demo = {
