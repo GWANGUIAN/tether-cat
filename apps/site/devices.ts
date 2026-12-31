@@ -55,7 +55,7 @@ function deviceRow({ id, name, version, description, button }: SupportedDevice):
   const link = button.opensWebApp
     ? 'data-web href="https://app.tethercat.app/"'
     : `href="/{{lang}}/install/#${id}"`;
-  return `<article data-device="${id}"><h4>{{${name}}}</h4><p class="ver">{{${version}}}</p><p class="desc">{{${description}}}</p><a class="btn soft" ${link}>{{${button.label}}}</a></article>`;
+  return `<article data-device="${id}">{{icon-${id}}}<h4>{{${name}}}</h4><p class="ver">{{${version}}}</p><p class="desc">{{${description}}}</p><a class="btn soft" ${link}>{{${button.label}}}</a></article>`;
 }
 
 /** PC와 모바일로 나눈 목록입니다. */

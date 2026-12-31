@@ -1,16 +1,26 @@
 import ko from './views/ko.json' with { type: 'json' };
 import en from './views/en.json' with { type: 'json' };
 import fontCharacters from './views/font-characters.json' with { type: 'json' };
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { encode } from 'uqr';
 import type { Plugin } from 'vite';
 import { deviceList } from './devices.js';
 import { headingText } from './headings.js';
+import { deviceIcon } from './icons.js';
 
 const languages = ['ko', 'en'] as const;
 type Language = (typeof languages)[number];
 function view(file: string) {
   return readFileSync(new URL('./views/' + file, import.meta.url), 'utf8');
+}
+/** 앱 화면과 영상은 언어마다 따로 둡니다. 한국어 화면은 README도 함께 씁니다. */
+const mediaFolders: Record<Language, string> = { ko: '/landing', en: '/landing/en' };
+/** 파일이 없으면 화면에 빈 자리가 남으므로 빌드를 멈춥니다. */
+function requireMedia(html: string) {
+  for (const [, path = ''] of html.matchAll(/(?:src|poster)="(\/landing\/[^"]+)"/g)) {
+    if (!existsSync(new URL('./public' + path, import.meta.url)))
+      throw new Error('랜딩 페이지에 쓸 파일이 없습니다: ' + path);
+  }
 }
 /** 글꼴에 담지 않은 글자는 다른 글꼴로 보이므로 빌드를 멈춥니다. */
 function requireCharacters(text: string, available: string) {
@@ -101,10 +111,13 @@ export function localizedPages(): Plugin {
           .replace('{{devices}}', deviceList)
           .replace(/\{\{([\w-]+)\}\}/g, (_, key: string) => {
             if (key === 'qr') return qr(message('qr-label'));
+            if (key.startsWith('icon-')) return deviceIcon(key.slice('icon-'.length));
+            if (key === 'media') return mediaFolders[lang];
             if (key === 'lang') return lang;
             if (key === 'other') return other;
             return message(key);
           });
+        requireMedia(body);
         requireCharacters(headingText(body).replace(/[^가-힣]/g, ''), fontCharacters.heading);
         const fonts = ['pretendard', 'smile-latin', ...(lang === 'ko' ? ['smile-korean'] : [])]
           .map(
