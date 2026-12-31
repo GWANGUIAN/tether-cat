@@ -148,6 +148,8 @@ async function checkPhones(page: Page): Promise<void> {
   await text(page, '연결했어요');
   await shot(page, '4-pairing-done');
   await page.getByRole('button', { name: '닫기', exact: true }).click();
+  // 창이 사라질 때 받던 연결을 취소합니다. 그 전에 만든 QR은 함께 취소됩니다.
+  await page.getByText('연결했어요', { exact: true }).waitFor({ state: 'detached' });
   await text(page, '코드로 연결한 폰');
   step('화면의 코드와 확인 숫자로 폰을 연결합니다');
 
