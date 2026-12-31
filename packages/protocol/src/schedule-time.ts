@@ -100,8 +100,8 @@ export function describeTiming(timing: ScheduleTiming): string {
 /** 예: "오전 8:00" */
 export function describeMinute(minute: number): string {
   const hour = Math.floor(minute / 60);
-  const rest = String(minute % 60).padStart(2, '0');
-  return `${hour < 12 ? tr('오전', 'AM') : tr('오후', 'PM')} ${String(hour % 12 || 12)}:${rest}`;
+  const time = `${String(hour % 12 || 12)}:${String(minute % 60).padStart(2, '0')}`;
+  return hour < 12 ? tr(`오전 ${time}`, `${time} AM`) : tr(`오후 ${time}`, `${time} PM`);
 }
 
 /** 예: "1월 5일 (화) 오전 8:00" */

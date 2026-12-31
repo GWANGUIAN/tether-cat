@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   countRuns,
   describeMoment,
@@ -6,6 +6,7 @@ import {
   nextOccurrence,
   occurrencesBetween,
 } from './schedule-time.js';
+import { setLanguage } from './language.js';
 import type { ScheduleTiming } from './schedules.js';
 
 const SEOUL = 'Asia/Seoul';
@@ -121,4 +122,16 @@ it('사람이 읽는 말로 적습니다', () => {
     '2027년 1월 5일 오전 8:00 한 번',
   );
   expect(describeMoment(Date.parse('2027-01-04T23:00:00Z'), SEOUL)).toBe('1월 5일 (화) 오전 8:00');
+});
+
+describe('영어', () => {
+  afterEach(() => setLanguage('ko'));
+
+  it('오전과 오후를 시각 뒤에 적습니다', () => {
+    setLanguage('en');
+    expect(describeTiming({ kind: 'daily', time: at8 })).toBe('Daily at 8:00 AM');
+    expect(describeTiming({ kind: 'once', date: '2027-01-05', time: 12 * 60 + 5 })).toBe(
+      'Once on Jan 5, 2027 at 12:05 PM',
+    );
+  });
 });
