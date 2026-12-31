@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { currentLanguage, tr } from '@tethercat/protocol';
 import { openDemo, pair } from './usb-recording.js';
 import { expect, inject, it } from 'vitest';
 import { installPc, startPc } from '../support/pc.js';
@@ -7,12 +8,12 @@ import { demo, expenseScript } from './demo-script.js';
 
 const relayUrl = inject('relayUrl');
 
-const out = resolve(import.meta.dirname, '../../dist/demo');
+const out = resolve(import.meta.dirname, '../../dist/demo', currentLanguage());
 
 it('시연용 데이터로 채팅 화면을 찍습니다', { timeout: 120_000 }, async () => {
   mkdirSync(out, { recursive: true });
   const installation = await installPc(relayUrl);
-  installation.identity.name = '내 PC';
+  installation.identity.name = tr('내 PC', 'My PC');
   const pc = await startPc(installation);
   const workspaceId = crypto.randomUUID();
   pc.store.workspaces.save({
@@ -27,34 +28,35 @@ it('시연용 데이터로 채팅 화면을 찍습니다', { timeout: 120_000 },
   const recording = await openDemo(relayUrl, out);
   const { page } = recording;
   page.setDefaultTimeout(12_000);
-  const shot = (name: string) => page.screenshot({ path: resolve(out, `${name}.png`) });
+  // 도는 표시는 WebView의 스크린샷에서 자리가 어긋날 수 있어 멈춘 채로 찍습니다.
+  const shot = (name: string) =>
+    page.screenshot({ path: resolve(out, `${name}.png`), animations: 'disabled' });
   try {
     await pair(page, relayUrl, await pc.createCode());
     const room = pc.rooms.create({ workspaceId, permissionMode: 'ask', connectorIds: [] });
     pc.rooms.update(room.id, { title: demo.title });
     await page.getByText(demo.title).first().click();
-    await page.getByRole('textbox', { name: '메시지' }).fill(demo.request);
+    await page.getByRole('textbox', { name: tr('메시지', 'Message') }).fill(demo.request);
     await page.waitForTimeout(500);
-    await page.getByRole('textbox', { name: '메시지' }).blur();
+    await page.getByRole('textbox', { name: tr('메시지', 'Message') }).blur();
+    // 키보드가 다 내려간 뒤부터 녹화해야 화면 크기가 바뀌지 않습니다.
+    await page.waitForTimeout(1000);
     await recording.start();
     await page.waitForTimeout(1500);
     await shot('1-ask');
-    await page.getByRole('button', { name: '보내기', exact: true }).click();
+    await page.getByRole('button', { name: tr('보내기', 'Send'), exact: true }).click();
     await page.waitForTimeout(4200);
     await shot('2-work');
-    await page.getByText('메일을 보낼까요?').first().waitFor();
+    await page.getByText(demo.approval).first().waitFor();
     await page.waitForTimeout(900);
     await shot('3-approve');
+    await page.locator('[data-allows]').first().click();
     await page
-      .getByRole('button', { name: /허용|보내기|승인/ })
-      .first()
-      .click();
-    await page
-      .getByRole('region', { name: '대화' })
-      .getByText('겹치는 영수증 2장은 빼고')
+      .getByRole('region', { name: tr('대화', 'Chat') })
+      .getByText(demo.last)
       .waitFor();
     await page.waitForTimeout(900);
-    expect(await page.getByText('384,200원', { exact: true }).count()).toBeGreaterThan(0);
+    expect(await page.getByText(demo.total, { exact: true }).count()).toBeGreaterThan(0);
     await shot('4-result');
     await page.waitForTimeout(2200);
     await recording.finish();

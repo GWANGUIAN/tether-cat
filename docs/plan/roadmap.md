@@ -200,6 +200,7 @@
 - 고양이 꼬리와 케이블은 같은 상자의 폭(`cqw`)으로 배치합니다. 한쪽만 `vw`로 바꾸면 스크롤바가 있는 창에서 어긋납니다.
 - 시연 영상은 USB 폰의 디버그 앱에서 `pnpm --filter @tethercat/e2e exec vitest run --config vitest.demo.config.ts`로 다시 찍습니다. 새로 찍으면 모든 장면을 사용자에게 확인받습니다.
 - 랜딩 페이지의 연동과 예약 화면은 위 명령에 `src/demo/features.test.ts`를, 파일 비교 화면은 `pnpm --filter @tethercat/desktop exec vitest run --config vitest.demo.config.ts`로 찍습니다. 폰은 `--mode device`로 빌드한 디버그 앱을 켜 두어야 합니다. 일반 빌드는 CSP가 로컬 중계 서버를 막습니다.
+- 영어 화면은 두 명령 앞에 환경 변수 `LANDING_LANGUAGE=en`을 줍니다. 결과는 `e2e/dist/demo/<언어>`와 `apps/desktop/release/landing/<언어>`에 생기고, 줄인 파일을 `apps/site/public/landing/en/`에 한국어와 같은 이름과 크기로 둡니다. 앱 화면이 바뀌면 두 언어를 함께 다시 찍습니다.
 - 앱 다운로드와 웹 앱 버튼은 production 주소를 씁니다. 앱을 배포하지 못했는데 이 화면만 병합하면 없는 주소로 안내합니다.
 
 ### 배포 규칙 (2026-12-29)

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
 import { useTestApp } from '../test-app.js';
+import { tr } from '@tethercat/protocol';
 import { startRenderer, type TestWindow } from './open-window.js';
 
 type Renderer = Awaited<ReturnType<typeof startRenderer>>;
@@ -16,14 +17,14 @@ export function useTestWindow() {
   }, 60_000);
   afterAll(async () => (await renderer).stop());
 
-  /** 최초 설정을 마치고 `문서` 폴더를 등록한 앱입니다. */
-  const start = async () => {
+  /** 최초 설정을 마치고 폴더를 등록한 앱입니다. */
+  const start = async (folderName = '문서') => {
     const started = await startWithPhone();
     const { app } = started;
     await app.invoke('loginClaude', { mode: 'browser' });
     await waitUntil(async () => expect((await app.state()).onboarding).toBe('workspace'));
     for (const step of ['workspace', 'phone']) await app.invoke('finishOnboardingStep', { step });
-    const folder = inRoot('문서');
+    const folder = inRoot(folderName);
     mkdirSync(folder, { recursive: true });
     app.picked.path = folder;
     await app.invoke('addWorkspace');
@@ -42,11 +43,12 @@ export const waitUntil = <T>(check: () => T | Promise<T>): Promise<T> =>
   vi.waitFor(check, { timeout: 10_000 });
 
 export const messageInput = (page: TestWindow) =>
-  page.getByRole('textbox', { name: '메시지', exact: true });
+  page.getByRole('textbox', { name: tr('메시지', 'Message'), exact: true });
 export const sendText = async (page: TestWindow, text: string) => {
   await messageInput(page).fill(text);
   await messageInput(page).press('Enter');
 };
-export const roomList = (page: TestWindow) => page.getByRole('navigation', { name: '채팅' });
+export const roomList = (page: TestWindow) =>
+  page.getByRole('navigation', { name: tr('채팅', 'Chats') });
 export const waitForText = (page: TestWindow, text: string) =>
   page.getByRole('main').getByText(text, { exact: true }).first().waitFor();
