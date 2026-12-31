@@ -5,7 +5,8 @@ import { baseOptions } from './base-options.js';
 
 const TITLE_MODEL = 'haiku';
 const TITLE_TIMEOUT_MS = 30_000;
-const MAX_TITLE_LENGTH = 40;
+// 이름을 바꾸는 화면의 최대 길이와 같습니다. 영어 제목은 40자를 넘기도 합니다.
+const MAX_TITLE_LENGTH = 60;
 const MAX_SOURCE_LENGTH = 2_000;
 
 const form = tr('20자 이내의 한국어 명사구', '다섯 단어 이내의 짧은 영어(English) 명사구');
