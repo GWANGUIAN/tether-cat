@@ -443,6 +443,37 @@ article {
 .ver {
   font-size: 0.95rem;
 }
+.device-icon {
+  height: 64px;
+  width: auto;
+  margin-bottom: 14px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.device-icon .screen {
+  fill: var(--primary);
+}
+.device-icon .line {
+  stroke: var(--text);
+  stroke-width: 3.5;
+}
+.device-icon .base {
+  fill: #fff;
+}
+.device-icon :is(.body, .face) {
+  fill: var(--text);
+}
+.device-icon .fur {
+  fill: #fff;
+}
+.device-icon .ear {
+  fill: #ff7d45;
+}
+.device-icon .mouth {
+  stroke: var(--text);
+  stroke-width: 1.3;
+}
 .end {
   background: var(--ice);
   text-align: center;

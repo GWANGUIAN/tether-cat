@@ -6,6 +6,7 @@ import { encode } from 'uqr';
 import type { Plugin } from 'vite';
 import { deviceList } from './devices.js';
 import { headingText } from './headings.js';
+import { deviceIcon } from './icons.js';
 
 const languages = ['ko', 'en'] as const;
 type Language = (typeof languages)[number];
@@ -101,6 +102,7 @@ export function localizedPages(): Plugin {
           .replace('{{devices}}', deviceList)
           .replace(/\{\{([\w-]+)\}\}/g, (_, key: string) => {
             if (key === 'qr') return qr(message('qr-label'));
+            if (key.startsWith('icon-')) return deviceIcon(key.slice('icon-'.length));
             if (key === 'lang') return lang;
             if (key === 'other') return other;
             return message(key);
