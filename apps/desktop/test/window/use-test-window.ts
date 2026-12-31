@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
 import { useTestApp } from '../test-app.js';
-import { tr } from '@tethercat/protocol';
 import { startRenderer, type TestWindow } from './open-window.js';
+import { tr } from './demo-language.js';
 
 type Renderer = Awaited<ReturnType<typeof startRenderer>>;
 

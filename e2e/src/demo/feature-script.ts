@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { FakeScript } from '@tethercat/core/testing';
 import type { SavedConnector } from '@tethercat/core';
-import { type ScheduleInput, tr } from '@tethercat/protocol';
+import type { ScheduleInput } from '@tethercat/protocol';
+import { tr } from './language.js';
 
 /** 랜딩 페이지의 연동과 예약에 쓰는 시연용 내용입니다. 실제 사람, 회사, 주소를 넣지 않습니다. */
 export const connected: SavedConnector[] = [
