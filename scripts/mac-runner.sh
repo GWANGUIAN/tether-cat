@@ -2,7 +2,7 @@
 # 인자: 러너 주소, SHA-256, 저장소. 표준 입력: 일회용 등록 정보
 set -euo pipefail
 if [ "$(id -un)" != ci-runner ]; then
-  echo '전용 계정에서만 실행합니다. scripts/mac-runner.mjs를 쓰세요.' >&2
+  echo '전용 계정에서만 실행합니다. pnpm mac-runner를 쓰세요.' >&2
   exit 1
 fi
 url=$1 sha256=$2 repo=$3
