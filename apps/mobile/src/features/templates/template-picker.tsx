@@ -1,6 +1,6 @@
 import { BlanksForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type Template, templateBlanks } from '@tethercat/protocol';
+import { type Template, templateBlanks, tr } from '@tethercat/protocol';
 import { EmptyState, List, ListItem, Sheet, SheetContent } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
@@ -31,16 +31,22 @@ export function TemplatePicker({ client, isOpen, onClose, onUse }: TemplatePicke
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && close()}>
-      <SheetContent title={picked?.name ?? '자주 쓰는 지시'} closeLabel="닫기">
+      <SheetContent
+        title={picked?.name ?? tr('자주 쓰는 지시', 'Saved requests')}
+        closeLabel={tr('닫기', 'Close')}
+      >
         {picked ? (
           <BlanksForm key={picked.id} template={picked} onFill={(text) => use(picked, text)} />
         ) : templates.length === 0 ? (
           <EmptyState
-            title="저장한 지시가 없어요"
-            description="설정의 자주 쓰는 지시에서 만들 수 있어요."
+            title={tr('저장한 지시가 없어요', 'No saved requests')}
+            description={tr(
+              '설정의 자주 쓰는 지시에서 만들 수 있어요.',
+              'Create them in Settings under Saved requests.',
+            )}
           />
         ) : (
-          <List aria-label="지시 고르기">
+          <List aria-label={tr('지시 고르기', 'Choose a request')}>
             {templates.map((template) => (
               <ListItem
                 key={template.id}

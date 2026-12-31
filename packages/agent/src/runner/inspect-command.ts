@@ -1,4 +1,5 @@
 import { visibleText } from '@tethercat/core';
+import { tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { CallContext, InspectedCall } from './inspected-call.js';
 
@@ -20,13 +21,13 @@ export async function inspectCommand(raw: unknown, { cwd }: CallContext): Promis
   const { command, description = '' } = input;
   return {
     risk: 'command',
-    title: '이 명령을 실행할까요?',
+    title: tr('이 명령을 실행할까요?', 'Run this command?'),
     preview: () => ({
       facts: [
-        { label: '위치', value: visibleText(cwd) },
+        { label: tr('위치', 'Location'), value: visibleText(cwd) },
         ...(description === ''
           ? []
-          : [{ label: 'Claude의 설명', value: visibleText(description) }]),
+          : [{ label: tr('Claude의 설명', 'Claude’s note'), value: visibleText(description) }]),
       ],
       body: visibleText(command),
     }),

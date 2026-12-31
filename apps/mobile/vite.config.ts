@@ -28,5 +28,10 @@ export default defineConfig(({ mode }) => ({
   resolve: { conditions: ['@tethercat/source', ...defaultClientConditions] },
   define: { 'import.meta.env.VITE_TARGET': 'undefined' },
   // 이유는 docs/adr/0003-design-system.md에 있습니다.
-  build: { cssTarget: 'chrome140', modulePreload: { polyfill: false } },
+  build: {
+    cssTarget: 'chrome140',
+    modulePreload: { polyfill: false },
+    // 언어를 정하는 첫 번째 import가 파일을 나눈 뒤에도 가장 먼저 실행되게 합니다(ADR 0029).
+    rolldownOptions: { output: { strictExecutionOrder: true } },
+  },
 }));

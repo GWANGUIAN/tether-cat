@@ -1,4 +1,5 @@
 import { DeviceMobileIcon } from '@phosphor-icons/react';
+import { localeTag, tr } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -25,10 +26,13 @@ export function DevicesPage({ state: { devices, pairing } }: { state: AppState }
   return (
     <>
       <p className="text-label text-text-muted">
-        연결한 폰에서도 이 PC의 대화를 보고 일을 시킬 수 있습니다.
+        {tr(
+          '연결한 폰에서도 이 PC의 대화를 보고 일을 시킬 수 있습니다.',
+          'Connected phones can see this PC’s chats and give it tasks too.',
+        )}
       </p>
       {devices.length > 0 ? (
-        <List variant="card" aria-label="연결한 폰">
+        <List variant="card" aria-label={tr('연결한 폰', 'Connected phones')}>
           {devices.map((device) => (
             <DeviceRow key={device.id} device={device} />
           ))}
@@ -36,8 +40,11 @@ export function DevicesPage({ state: { devices, pairing } }: { state: AppState }
       ) : (
         <EmptyState
           image={<Mascot pose="connect" size={140} />}
-          title="연결한 폰이 없어요"
-          description={`‘폰 연결’을 누르면 폰에 ${appName}을 설치하는 방법부터 알려 드립니다.`}
+          title={tr('연결한 폰이 없어요', 'No phones connected')}
+          description={tr(
+            `‘폰 연결’을 누르면 폰에 ${appName}을 설치하는 방법부터 알려 드립니다.`,
+            `Choose Connect phone, and we’ll start with how to install ${appName} on your phone.`,
+          )}
         />
       )}
       <PairButton pairing={pairing} />
@@ -52,23 +59,33 @@ function PairButton({ pairing }: Pick<AppState, 'pairing'>) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="lg" icon={<DeviceMobileIcon weight="bold" />}>
-          폰 연결
+          {tr('폰 연결', 'Connect phone')}
         </Button>
       </DialogTrigger>
-      <DialogContent title="폰 연결" closeLabel="닫기" {...guard}>
+      <DialogContent
+        title={tr('폰 연결', 'Connect phone')}
+        closeLabel={tr('닫기', 'Close')}
+        {...guard}
+      >
         <PhoneSetup pairing={pairing} />
       </DialogContent>
     </Dialog>
   );
 }
 
-const dateFormat = new Intl.DateTimeFormat('ko', { dateStyle: 'medium', timeStyle: 'short' });
+const dateFormat = new Intl.DateTimeFormat(localeTag(), {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
 
 function lastSeenText({ online, lastSeenAt, pairedAt }: Device): string {
-  if (online) return '지금 접속해 있어요';
+  if (online) return tr('지금 접속해 있어요', 'Online now');
   return lastSeenAt === null
-    ? `${dateFormat.format(pairedAt)}에 연결`
-    : `${dateFormat.format(lastSeenAt)}에 마지막 접속`;
+    ? tr(`${dateFormat.format(pairedAt)}에 연결`, `Connected ${dateFormat.format(pairedAt)}`)
+    : tr(
+        `${dateFormat.format(lastSeenAt)}에 마지막 접속`,
+        `Last online ${dateFormat.format(lastSeenAt)}`,
+      );
 }
 
 function DeviceRow({ device }: { device: Device }) {
@@ -78,20 +95,23 @@ function DeviceRow({ device }: { device: Device }) {
       kind="phone"
       name={device.name}
       status={device.online ? 'connected' : 'disconnected'}
-      statusLabel={device.online ? '접속 중' : '접속 안 함'}
+      statusLabel={device.online ? tr('접속 중', 'Online') : tr('접속 안 함', 'Offline')}
       lastSeen={lastSeenText(device)}
       action={
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="secondary" size="sm" loading={revoke.pending}>
-              해제
+              {tr('해제', 'Disconnect')}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent
-            title={`'${device.name}'의 연결을 해제할까요?`}
-            description="이 폰은 바로 끊기고, 폰에 저장된 대화도 지워집니다. 다시 쓰려면 새로 연결해야 합니다."
-            cancelLabel="취소"
-            actionLabel="해제"
+            title={tr(`'${device.name}'의 연결을 해제할까요?`, `Disconnect “${device.name}”?`)}
+            description={tr(
+              '이 폰은 바로 끊기고, 폰에 저장된 대화도 지워집니다. 다시 쓰려면 새로 연결해야 합니다.',
+              'This phone is disconnected right away, and the chats saved on it are deleted. To use it again, you’ll need to connect it again.',
+            )}
+            cancelLabel={tr('취소', 'Cancel')}
+            actionLabel={tr('해제', 'Disconnect')}
             tone="danger"
             onAction={revoke.run}
           />

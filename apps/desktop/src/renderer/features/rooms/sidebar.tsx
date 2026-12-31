@@ -7,6 +7,7 @@ import {
 } from '@phosphor-icons/react';
 import { type RoomEntry, useRoomList } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
+import { tr } from '@tethercat/protocol';
 import { cn, IconButton, Tooltip } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
@@ -60,15 +61,15 @@ export function Sidebar({
     .filter((entry) => entry.pinned)
     .toSorted((a, b) => b.updatedAt - a.updatedAt);
   const sections: { name: string; entries: readonly RoomEntry[] }[] = [
-    { name: '고정', entries: pinned },
-    { name: '진행 중', entries: active.filter((entry) => !entry.pinned) },
-    { name: '최근', entries: recent.filter((entry) => !entry.pinned) },
+    { name: tr('고정', 'Pinned'), entries: pinned },
+    { name: tr('진행 중', 'In progress'), entries: active.filter((entry) => !entry.pinned) },
+    { name: tr('최근', 'Recent'), entries: recent.filter((entry) => !entry.pinned) },
   ];
   const shown = sections.filter(({ entries }) => entries.length > 0);
 
   return (
     <nav
-      aria-label="채팅"
+      aria-label={tr('채팅', 'Chats')}
       style={{ width }}
       className={cn(
         'flex shrink-0 flex-col bg-surface',
@@ -82,20 +83,23 @@ export function Sidebar({
           selected={selectedId === undefined}
           onClick={onNewChat}
         >
-          새 채팅
+          {tr('새 채팅', 'New chat')}
         </SideButton>
         <SideButton
           icon={<MagnifyingGlassIcon />}
           shortcut={shortcutText(platform, 'K')}
           onClick={onSearch}
         >
-          검색
+          {tr('검색', 'Search')}
         </SideButton>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {shown.length === 0 && (
           <p className="px-2.5 pt-3 text-caption text-text-muted">
-            아직 대화가 없어요. 새 채팅에서 할 일을 적어 보세요.
+            {tr(
+              '아직 대화가 없어요. 새 채팅에서 할 일을 적어 보세요.',
+              'No chats yet. Start a new chat and say what you need.',
+            )}
           </p>
         )}
         {shown.map(({ name, entries }) => (
@@ -118,7 +122,7 @@ export function Sidebar({
               shortcut={String(archived.length)}
               onClick={() => setIsArchiveOpen(true)}
             >
-              보관함
+              {tr('보관함', 'Archive')}
             </SideButton>
           </div>
         )}
@@ -130,7 +134,7 @@ export function Sidebar({
             shortcut={update.version}
             onClick={() => openSettings('settings')}
           >
-            새 버전
+            {tr('새 버전', 'New version')}
           </SideButton>
         )}
         <div className="flex items-center gap-1">
@@ -145,10 +149,16 @@ export function Sidebar({
             />
             <output className="min-w-0">{status.text}</output>
           </button>
-          <Tooltip content={`설정 ${shortcutText(platform, ',')}`} side="top">
+          <Tooltip
+            content={tr(
+              `설정 ${shortcutText(platform, ',')}`,
+              `Settings ${shortcutText(platform, ',')}`,
+            )}
+            side="top"
+          >
             <IconButton
               size="sm"
-              label="설정"
+              label={tr('설정', 'Settings')}
               icon={<GearSixIcon />}
               onClick={() => openSettings('status')}
             />

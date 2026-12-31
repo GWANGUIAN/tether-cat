@@ -1,4 +1,5 @@
 import { type AgentTool, defineAgentTool } from '@tethercat/core';
+import { tr } from '@tethercat/protocol';
 import type { Page } from 'playwright-core';
 import { z } from 'zod';
 import { attempt, browserError } from '../browser-error.js';
@@ -33,7 +34,8 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     }),
     kind: 'browser',
     // 주소에 토큰이 들어 있을 수 있어 사이트 이름만 남깁니다.
-    label: ({ url }) => `${hostOf(normalizeUrl(url))} 여는 중`,
+    label: ({ url }) =>
+      tr(`${hostOf(normalizeUrl(url))} 여는 중`, `Opening ${hostOf(normalizeUrl(url))}`),
     inspect: async ({ url: text, newTab = false }, { signal }) => {
       const url = upgrade(normalizeUrl(text), policy().trustedOrigins);
       const problem = checkDocument(url, policy(), true);
@@ -41,8 +43,10 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
       await session.refreshMyInfo();
       return {
         risk: classifyUrl(url) === 'unknown' ? 'none' : classifyUrl(url),
-        title: '이 주소를 열까요?',
-        preview: () => ({ facts: [{ label: '주소', value: session.vault.redact(url) }] }),
+        title: tr('이 주소를 열까요?', 'Open this address?'),
+        preview: () => ({
+          facts: [{ label: tr('주소', 'Address'), value: session.vault.redact(url) }],
+        }),
         execute: () =>
           session.run(signal, async () => {
             const tabs = await session.openTabs(signal);
@@ -69,7 +73,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     inputSchema: z.object({}),
     kind: 'browser',
     risk: 'none',
-    label: '화면을 읽는 중',
+    label: tr('화면을 읽는 중', 'Reading the page'),
     execute: (_, { signal }) => session.run(signal, async () => ({ text: await session.read() })),
   }),
   defineAgentTool({
@@ -78,7 +82,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     inputSchema: z.object({}),
     kind: 'browser',
     risk: 'none',
-    label: '이전 페이지로 돌아가는 중',
+    label: tr('이전 페이지로 돌아가는 중', 'Going back'),
     execute: (_, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -95,7 +99,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     inputSchema: z.object({ direction: z.enum(['up', 'down']) }),
     kind: 'browser',
     risk: 'none',
-    label: '화면을 움직이는 중',
+    label: tr('화면을 움직이는 중', 'Scrolling'),
     execute: ({ direction }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -115,7 +119,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     }),
     kind: 'browser',
     risk: 'none',
-    label: '페이지를 기다리는 중',
+    label: tr('페이지를 기다리는 중', 'Waiting for the page'),
     execute: ({ seconds, text }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -141,7 +145,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     }),
     kind: 'browser',
     risk: 'none',
-    label: '탭을 확인하는 중',
+    label: tr('탭을 확인하는 중', 'Checking tabs'),
     execute: ({ action, index }, { signal }) =>
       session.run(signal, async () => {
         const { tabs } = session;
@@ -168,7 +172,7 @@ export const createPageTools = (session: PageSession, policy: () => AddressPolic
     inputSchema: z.object({ description: z.string().min(1).max(100).describe('사진 설명') }),
     kind: 'browser',
     risk: 'none',
-    label: '화면을 찍는 중',
+    label: tr('화면을 찍는 중', 'Taking a screenshot'),
     execute: ({ description }, { signal }) =>
       session.run(signal, async () => {
         const image = await session.screenshot(await session.page());

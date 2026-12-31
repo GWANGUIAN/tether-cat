@@ -1,4 +1,4 @@
-import type { CardKind, ReceivedCard } from '@tethercat/protocol';
+import { type CardKind, type ReceivedCard, tr } from '@tethercat/protocol';
 import { DataTable, FactsCard, LinksCard, NoticeCard, ReportCard } from '@tethercat/ui';
 import type { ComponentType } from 'react';
 import { useChatActions } from '../chat-actions.js';
@@ -29,12 +29,12 @@ const cardViews: { [K in CardKind]: ComponentType<CardProps<K>> } = {
   table: ({ card }) => (
     <DataTable
       title={card.title}
-      label="표"
+      label={tr('표', 'Table')}
       columns={card.columns}
       rows={card.rows}
       labels={showMoreLabels}
       {...(card.highlightRow !== undefined && {
-        highlight: { row: card.highlightRow, label: '추천' },
+        highlight: { row: card.highlightRow, label: tr('추천', 'Recommended') },
       })}
     />
   ),
@@ -47,7 +47,12 @@ const cardViews: { [K in CardKind]: ComponentType<CardProps<K>> } = {
   links: function Links({ card }) {
     const { openLink } = useChatActions();
     return (
-      <LinksCard label="링크" links={card.links} onOpenLink={openLink} labels={showMoreLabels} />
+      <LinksCard
+        label={tr('링크', 'Links')}
+        links={card.links}
+        onOpenLink={openLink}
+        labels={showMoreLabels}
+      />
     );
   },
   choices: ChoicesCardView,
@@ -68,7 +73,9 @@ function CardText({ text }: { text: string }) {
   return (
     <section className="squircle rounded-card bg-surface p-4">
       <p className="text-label whitespace-pre-line">{text}</p>
-      <p className="mt-2 text-caption text-text-muted">앱을 업데이트하면 더 보기 좋게 보여요.</p>
+      <p className="mt-2 text-caption text-text-muted">
+        {tr('앱을 업데이트하면 더 보기 좋게 보여요.', 'Update the app for a better view of this.')}
+      </p>
     </section>
   );
 }

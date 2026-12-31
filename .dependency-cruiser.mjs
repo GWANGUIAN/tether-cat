@@ -207,7 +207,7 @@ export default {
       from: { path: '^packages/protocol/src/relay\\.ts$' },
       to: {
         path: '^packages/protocol/src/',
-        pathNot: '^packages/protocol/src/(relay|ids|version|release)\\.ts$',
+        pathNot: '^packages/protocol/src/(relay|ids|version|release|language)\\.ts$',
         reachable: true,
       },
     },

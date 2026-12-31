@@ -1,4 +1,5 @@
 import type { ScheduleTiming } from './schedules.js';
+import { tr } from './language.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** 1년에 한 번뿐인 날짜는 없으므로 한 달 남짓이면 다음 실행을 찾습니다. */
@@ -52,7 +53,19 @@ export function occurrencesBetween(
 export const countRuns = (timing: ScheduleTiming, timeZone: string, from: number): number =>
   occurrencesBetween(timing, timeZone, from, from + FORECAST_DAYS * DAY_MS).length;
 
-const weekdayNames = ['일', '월', '화', '수', '목', '금', '토'] as const;
+const weekdayNames = [
+  tr('일', 'Sun'),
+  tr('월', 'Mon'),
+  tr('화', 'Tue'),
+  tr('수', 'Wed'),
+  tr('목', 'Thu'),
+  tr('금', 'Fri'),
+  tr('토', 'Sat'),
+] as const;
+
+/** 예: `Jan 5` */
+const englishDate = (date: Date) =>
+  date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** 예: "매주 월·수 오전 8:00" */
 export function describeTiming(timing: ScheduleTiming): string {
@@ -60,18 +73,27 @@ export function describeTiming(timing: ScheduleTiming): string {
   switch (timing.kind) {
     case 'once': {
       const date = new Date(Date.parse(timing.date));
-      return `${String(date.getUTCFullYear())}년 ${String(date.getUTCMonth() + 1)}월 ${String(date.getUTCDate())}일 ${time} 한 번`;
+      return tr(
+        `${String(date.getUTCFullYear())}년 ${String(date.getUTCMonth() + 1)}월 ${String(date.getUTCDate())}일 ${time} 한 번`,
+        `Once on ${englishDate(date)}, ${String(date.getUTCFullYear())} at ${time}`,
+      );
     }
     case 'daily':
-      return `매일 ${time}`;
+      return tr(`매일 ${time}`, `Daily at ${time}`);
     case 'weekdays':
-      return `평일 ${time}`;
+      return tr(`평일 ${time}`, `Weekdays at ${time}`);
     case 'weekly': {
       const days = [...new Set(timing.days)].toSorted((a, b) => mondayFirst(a) - mondayFirst(b));
-      return `매주 ${days.map((day) => weekdayNames[day]).join('·')} ${time}`;
+      return tr(
+        `매주 ${days.map((day) => weekdayNames[day]).join('·')} ${time}`,
+        `Every ${days.map((day) => weekdayNames[day]).join(', ')} at ${time}`,
+      );
     }
     case 'monthly':
-      return `매월 ${String(timing.day)}일 ${time}${timing.day > 28 ? ' (없는 달은 마지막 날)' : ''}`;
+      return tr(
+        `매월 ${String(timing.day)}일 ${time}${timing.day > 28 ? ' (없는 달은 마지막 날)' : ''}`,
+        `Monthly on day ${String(timing.day)} at ${time}${timing.day > 28 ? ' (last day in shorter months)' : ''}`,
+      );
   }
 }
 
@@ -79,14 +101,17 @@ export function describeTiming(timing: ScheduleTiming): string {
 export function describeMinute(minute: number): string {
   const hour = Math.floor(minute / 60);
   const rest = String(minute % 60).padStart(2, '0');
-  return `${hour < 12 ? '오전' : '오후'} ${String(hour % 12 || 12)}:${rest}`;
+  return `${hour < 12 ? tr('오전', 'AM') : tr('오후', 'PM')} ${String(hour % 12 || 12)}:${rest}`;
 }
 
 /** 예: "1월 5일 (화) 오전 8:00" */
 export function describeMoment(at: number, timeZone: string): string {
   const { date, minute } = toLocal(at, timeZone);
   const day = new Date(date);
-  return `${String(day.getUTCMonth() + 1)}월 ${String(day.getUTCDate())}일 (${weekdayNames[day.getUTCDay()] ?? ''}) ${describeMinute(minute)}`;
+  return tr(
+    `${String(day.getUTCMonth() + 1)}월 ${String(day.getUTCDate())}일 (${weekdayNames[day.getUTCDay()] ?? ''}) ${describeMinute(minute)}`,
+    `${weekdayNames[day.getUTCDay()] ?? ''}, ${englishDate(day)}, ${describeMinute(minute)}`,
+  );
 }
 
 /** 그 시간대의 날짜(`2027-01-05`)와 자정부터 센 분입니다. */

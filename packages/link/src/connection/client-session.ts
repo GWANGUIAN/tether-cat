@@ -5,6 +5,7 @@ import {
   phoneRequestSchema,
   type RoomEvent,
   type Snapshot,
+  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { Clock } from '../clock.js';
@@ -87,7 +88,13 @@ export class ClientSession {
     this.#log('request.invalid');
     const id = z.object({ id: z.uuid() }).safeParse(value);
     if (id.success) {
-      this.#respond(id.data.id, failure('INVALID_INPUT', '이해할 수 없는 요청입니다.'));
+      this.#respond(
+        id.data.id,
+        failure(
+          'INVALID_INPUT',
+          tr('이해할 수 없는 요청입니다.', 'The request wasn’t understood.'),
+        ),
+      );
     }
   }
 
@@ -111,7 +118,7 @@ export class ClientSession {
       snapshot = await this.#options.handler.snapshot();
     } catch (error) {
       this.#log('sync.failed', errorName(error));
-      this.#respond(id, failure('INTERNAL', '동기화하지 못했습니다.'));
+      this.#respond(id, failure('INTERNAL', tr('동기화하지 못했습니다.', 'Couldn’t sync.')));
       return;
     }
     if (syncNumber !== this.#syncNumber) return;

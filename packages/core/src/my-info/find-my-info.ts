@@ -4,6 +4,7 @@ import {
   myInfoLabels,
   type MyInfoValues,
   splitKoreanPhone,
+  tr,
 } from '@tethercat/protocol';
 import { splitName } from './split-name.js';
 
@@ -171,7 +172,8 @@ export function findMyInfo(values: MyInfoValues, text: string): MyInfoItem[] {
   });
 }
 
-export const myInfoToken = (item: MyInfoItem) => `[내 정보: ${myInfoLabels[item]}]`;
+export const myInfoToken = (item: MyInfoItem) =>
+  tr(`[내 정보: ${myInfoLabels[item]}]`, `[My info: ${myInfoLabels[item]}]`);
 
 export interface MyInfoPattern {
   item: MyInfoItem;

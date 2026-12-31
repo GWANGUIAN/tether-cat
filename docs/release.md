@@ -24,7 +24,7 @@
 | `feat/sNN-이름` | 세션 작업. 이름은 세션 문서에 있음 |
 | `feat/이름`, `fix/이름` | 세션 밖의 기능, 고침 |
 | `docs/이름`, `chore/이름` | 문서, 도구와 설정 |
-| `release/v1.2.3` | 배포 준비. 버전과 `CHANGELOG.md`만 바꿈 |
+| `release/v1.2.3` | 배포 준비. 버전과 `CHANGELOG.md`, `CHANGELOG.en.md`만 바꿈 |
 
 ## 기능 PR에서 할 일
 
@@ -51,7 +51,7 @@
 
 1. 최신 `main`에서 `release/v1.1.0` 브랜치를 만듭니다.
 2. `apps/desktop/package.json`과 `apps/mobile/package.json`의 버전을 함께 올립니다.
-3. `CHANGELOG.md`의 `## 다음 버전`을 `## 1.1.0`으로 바꾸고, 앱의 업데이트 화면에 보일 글로 다듬습니다.
+3. `CHANGELOG.md`와 `CHANGELOG.en.md`의 `## 다음 버전`을 `## 1.1.0`으로 바꾸고, 앱의 업데이트 화면에 보일 글로 다듬습니다. 영어 글이 없으면 배포가 멈춥니다.
 4. 버전과 글이 맞는지 확인하고 PR을 만듭니다.
 
 ```powershell

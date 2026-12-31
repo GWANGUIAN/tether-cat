@@ -1,3 +1,5 @@
+import './start-language.js';
+import { tr } from '@tethercat/protocol';
 import { ToastProvider, TooltipProvider } from '@tethercat/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -15,7 +17,11 @@ if (!root) throw new Error('#root가 없습니다.');
 createRoot(root).render(
   <StrictMode>
     <TooltipProvider>
-      <ToastProvider label="알림" regionLabel="알림 목록" closeLabel="알림 닫기">
+      <ToastProvider
+        label={tr('알림', 'Notifications')}
+        regionLabel={tr('알림 목록', 'Notifications')}
+        closeLabel={tr('알림 닫기', 'Close notification')}
+      >
         <App />
       </ToastProvider>
     </TooltipProvider>

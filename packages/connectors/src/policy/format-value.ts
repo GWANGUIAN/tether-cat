@@ -1,4 +1,5 @@
 import { visibleText } from '@tethercat/core';
+import { localeTag } from '@tethercat/protocol';
 import { z } from 'zod';
 
 /** 승인 화면에 보일 값입니다. 숨은 문자를 드러내고, 모르는 모양은 JSON 그대로 보여 줍니다. */
@@ -20,7 +21,7 @@ const attachmentsSchema = z.array(
 );
 
 const sizeText = (base64: string) =>
-  `${Math.ceil(Buffer.byteLength(base64, 'base64') / 1024).toLocaleString('ko-KR')}KB`;
+  `${Math.ceil(Buffer.byteLength(base64, 'base64') / 1024).toLocaleString(localeTag())}KB`;
 
 /** base64로 담긴 파일은 읽을 수 없으므로 크기로 보여 줍니다. */
 export const contentSize = (value: unknown): string =>

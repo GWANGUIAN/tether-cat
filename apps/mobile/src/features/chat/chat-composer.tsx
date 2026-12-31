@@ -5,24 +5,24 @@ import {
   useMessageDraft,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { AppErrorException, createAppError, type FileRef } from '@tethercat/protocol';
+import { AppErrorException, createAppError, type FileRef, tr } from '@tethercat/protocol';
 import { Composer, type ComposerLabels } from '@tethercat/ui';
 import { type ReactNode, type Ref, useImperativeHandle, useState } from 'react';
 import { DictationNotice, useDictation } from '../dictation/index.js';
 import { AttachSheet } from '../attachments/index.js';
 
 const composerLabels: ComposerLabels = {
-  input: '메시지',
-  placeholder: '무엇을 도와드릴까요?',
-  attach: '파일 첨부',
-  send: '보내기',
-  sendNow: '지금 바로 반영',
-  stop: '작업 중단',
-  stopping: '중단하는 중',
-  startVoice: '음성으로 입력',
-  stopVoice: '음성 입력 끝내기',
-  attachments: '첨부한 파일',
-  getRemoveAttachment: (name) => `${name} 첨부 취소`,
+  input: tr('메시지', 'Message'),
+  placeholder: tr('무엇을 도와드릴까요?', 'What can I do for you?'),
+  attach: tr('파일 첨부', 'Attach files'),
+  send: tr('보내기', 'Send'),
+  sendNow: tr('지금 바로 반영', 'Apply now'),
+  stop: tr('작업 중단', 'Stop task'),
+  stopping: tr('중단하는 중', 'Stopping'),
+  startVoice: tr('음성으로 입력', 'Speak'),
+  stopVoice: tr('음성 입력 끝내기', 'Stop speaking'),
+  attachments: tr('첨부한 파일', 'Attachments'),
+  getRemoveAttachment: (name) => tr(`${name} 첨부 취소`, `Remove attachment ${name}`),
 };
 
 export interface ComposerHandle {
@@ -116,7 +116,10 @@ export function ChatComposer({
           run && (draft.trim() !== '' || attached.length > 0)
             ? {
                 kind: 'info',
-                text: '하던 단계가 끝나면 반영해요. 보내기를 길게 누르면 바로 반영해요.',
+                text: tr(
+                  '하던 단계가 끝나면 반영해요. 보내기를 길게 누르면 바로 반영해요.',
+                  'Applied after the current step. Press and hold Send to apply it now.',
+                ),
               }
             : undefined
         }

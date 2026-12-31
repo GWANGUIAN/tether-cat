@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import type { ElementHandle, JSHandle } from 'playwright-core';
 import type { Target, TargetForm } from '../policy/target.js';
 import { browserError } from '../browser-error.js';
@@ -18,7 +19,11 @@ export async function describeTarget(
 ): Promise<FoundTarget> {
   if (purpose === 'click') await element.scrollIntoViewIfNeeded().catch(() => {});
   const result: JSHandle<{ description: Description; actor: Element | null }> =
-    await element.evaluateHandle(inspect, { purpose, marks: MARKS });
+    await element.evaluateHandle(inspect, {
+      purpose,
+      marks: MARKS,
+      masked: tr('[가림]', '[masked]'),
+    });
   const { description } = await result.evaluate(({ description: value }) => ({
     description: value,
   }));
@@ -41,7 +46,12 @@ function inspect(
   {
     purpose,
     marks,
-  }: { purpose: 'click' | 'focus'; marks: { private: string; fromUser: string; myInfo: string } },
+    masked,
+  }: {
+    purpose: 'click' | 'focus';
+    marks: { private: string; fromUser: string; myInfo: string };
+    masked: string;
+  },
 ): { description: Description; actor: Element | null } {
   const MAX_TEXT = 2_000;
   const INTERACTIVE =
@@ -154,7 +164,7 @@ function inspect(
       return [
         {
           label: fieldLabel(control),
-          value: text !== '' && isPrivate(control) ? '[가림]' : text,
+          value: text !== '' && isPrivate(control) ? masked : text,
           isFromUser: control.hasAttribute(marks.fromUser),
           ...(control.hasAttribute(marks.myInfo) && {
             myInfo: control.getAttribute(marks.myInfo) ?? '',

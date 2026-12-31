@@ -1,5 +1,5 @@
 import { describeRun, RunDetails, type RunTab } from '@tethercat/chat';
-import type { RoomState } from '@tethercat/protocol';
+import { type RoomState, tr } from '@tethercat/protocol';
 import { Sheet, SheetContent } from '@tethercat/ui';
 import { useBack } from '../../lib/back-stack.js';
 
@@ -19,7 +19,11 @@ export function RunSheet({ room, opened, isOnline, isActive, onClose }: RunSheet
   return (
     <Sheet open={run !== undefined} onOpenChange={(open) => !open && onClose()}>
       {run && opened && (
-        <SheetContent title="작업 상세" description={describeRun(run, isOnline)} closeLabel="닫기">
+        <SheetContent
+          title={tr('작업 상세', 'Task details')}
+          description={describeRun(run, isOnline)}
+          closeLabel={tr('닫기', 'Close')}
+        >
           <RunDetails
             run={run}
             items={room.items}

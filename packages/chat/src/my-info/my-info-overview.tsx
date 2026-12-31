@@ -1,17 +1,19 @@
 import { EyeIcon, EyeSlashIcon, XIcon } from '@phosphor-icons/react';
 import {
   formatMyInfo,
+  localeTag,
   maskMyInfo,
   MY_INFO_ITEMS,
   type MyInfo,
   type MyInfoItem,
-  type MyInfoUse,
   myInfoLabels,
+  type MyInfoUse,
+  tr,
 } from '@tethercat/protocol';
 import { Button, IconButton, List, ListItem, Switch } from '@tethercat/ui';
 import { type ReactNode, useId, useState } from 'react';
 
-const usedAt = new Intl.DateTimeFormat('ko', {
+const usedAt = new Intl.DateTimeFormat(localeTag(), {
   month: 'long',
   day: 'numeric',
   hour: 'numeric',
@@ -39,9 +41,12 @@ export function MyInfoOverview({
   return (
     <>
       <p className="text-label text-text-muted">
-        등록해 두면 예약처럼 필요한 일에서 다시 묻지 않고 씁니다. 원하는 항목만 등록해도 됩니다.
+        {tr(
+          '등록해 두면 예약처럼 필요한 일에서 다시 묻지 않고 씁니다. 원하는 항목만 등록해도 됩니다.',
+          'Once added, tasks such as bookings can use it without asking you again. Add only the items you want.',
+        )}
       </p>
-      <List variant="card" aria-label="등록한 항목">
+      <List variant="card" aria-label={tr('등록한 항목', 'Saved items')}>
         {MY_INFO_ITEMS.map((item) => (
           <ItemRow
             key={item}
@@ -53,16 +58,22 @@ export function MyInfoOverview({
         ))}
       </List>
       <Switch
-        label="에이전트가 내 정보 사용"
-        description="끄면 등록한 값은 PC에 남지만 에이전트가 쓰지 않습니다."
+        label={tr('에이전트가 내 정보 사용', 'Let the agent use my info')}
+        description={tr(
+          '끄면 등록한 값은 PC에 남지만 에이전트가 쓰지 않습니다.',
+          'When off, your info stays on your PC but the agent doesn’t use it.',
+        )}
         checked={enabled}
         disabled={!isOnline}
         onCheckedChange={onEnabledChange}
       />
       {sites.length > 0 && (
         <Section
-          title="묻지 않고 입력하는 사이트"
-          description="지우면 다음에 입력할 때 다시 묻습니다. 양식을 보낼 때는 언제나 묻습니다."
+          title={tr('묻지 않고 입력하는 사이트', 'Sites filled in without asking')}
+          description={tr(
+            '지우면 다음에 입력할 때 다시 묻습니다. 양식을 보낼 때는 언제나 묻습니다.',
+            'If you remove a site, you’ll be asked next time. Submitting a form always asks.',
+          )}
         >
           {sites.map((site) => (
             <ListItem
@@ -70,7 +81,7 @@ export function MyInfoOverview({
               title={<span className="wrap-anywhere">{site}</span>}
               trailing={
                 <IconButton
-                  label={`${site} 지우기`}
+                  label={tr(`${site} 지우기`, `Remove ${site}`)}
                   icon={<XIcon weight="bold" />}
                   size="sm"
                   disabled={!isOnline}
@@ -82,7 +93,10 @@ export function MyInfoOverview({
         </Section>
       )}
       {uses.length > 0 && (
-        <Section title="최근에 쓴 기록" description="값은 기록하지 않습니다.">
+        <Section
+          title={tr('최근에 쓴 기록', 'Recent use')}
+          description={tr('값은 기록하지 않습니다.', 'Values aren’t recorded.')}
+        >
           {uses.map((use, index) => (
             <ListItem
               key={`${use.ts}-${index}`}
@@ -95,7 +109,7 @@ export function MyInfoOverview({
       )}
       {!isEmpty && (
         <Button variant="secondary" disabled={!isOnline} onClick={onDeleteAll}>
-          내 정보 모두 지우기
+          {tr('내 정보 모두 지우기', 'Delete all my info')}
         </Button>
       )}
     </>
@@ -103,7 +117,9 @@ export function MyInfoOverview({
 }
 
 const describeUse = ({ site }: MyInfoUse) =>
-  site === undefined ? 'Claude에 전달함' : `${site}에 입력함`;
+  site === undefined
+    ? tr('Claude에 전달함', 'Sent to Claude')
+    : tr(`${site}에 입력함`, `Entered on ${site}`);
 
 function ItemRow({
   item,
@@ -124,14 +140,18 @@ function ItemRow({
   return (
     <ListItem
       title={label}
-      description={value === undefined ? '등록하지 않음' : show(item, value)}
+      description={value === undefined ? tr('등록하지 않음', 'Not added') : show(item, value)}
       disabled={disabled}
       onSelect={onEdit}
       chevron
       {...(canReveal && {
         trailing: (
           <IconButton
-            label={isShown ? `${label} 가리기` : `${label} 보기`}
+            label={
+              isShown
+                ? tr(`${label} 가리기`, `Hide ${label}`)
+                : tr(`${label} 보기`, `Show ${label}`)
+            }
             icon={isShown ? <EyeSlashIcon /> : <EyeIcon />}
             size="sm"
             onClick={() => setIsShown(!isShown)}

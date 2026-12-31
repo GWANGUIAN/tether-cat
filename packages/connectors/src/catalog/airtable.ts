@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { directHelp, directOrClaude, rulesFor } from './tool-rules.js';
 import type { CatalogEntry } from './types.js';
 
@@ -6,8 +7,11 @@ const { read, change, send, remove, publish } = rulesFor('Airtable');
 export const airtable: CatalogEntry = {
   id: 'airtable',
   name: 'Airtable',
-  category: '문서',
-  description: '베이스의 표와 기록을 찾고 고칩니다.',
+  category: tr('문서', 'Documents'),
+  description: tr(
+    '베이스의 표와 기록을 찾고 고칩니다.',
+    'Finds and edits tables and records in your bases.',
+  ),
   methods: directOrClaude('https://mcp.airtable.com/mcp', {
     returnsToApp: true,
     directory: 'airtable',
@@ -20,12 +24,19 @@ export const airtable: CatalogEntry = {
     ],
   }),
   abilities: {
-    read: ['베이스, 표, 기록 찾기와 읽기', '자동화와 화면 보기'],
-    ask: ['기록과 표 만들기, 고치기', '양식 제출', '지우기'],
+    read: [
+      tr('베이스, 표, 기록 찾기와 읽기', 'Find and read bases, tables and records'),
+      tr('자동화와 화면 보기', 'View automations and interfaces'),
+    ],
+    ask: [
+      tr('기록과 표 만들기, 고치기', 'Create and edit records and tables'),
+      tr('양식 제출', 'Submit forms'),
+      tr('지우기', 'Delete'),
+    ],
   },
   tools: {
     ...read(
-      '베이스를 보는 중',
+      tr('베이스를 보는 중', 'Looking at bases'),
       'list_bases',
       'search_bases',
       'list_workspaces',
@@ -39,7 +50,7 @@ export const airtable: CatalogEntry = {
       'ping',
     ),
     ...read(
-      '기록을 보는 중',
+      tr('기록을 보는 중', 'Looking at records'),
       'list_records_for_table',
       'search_records',
       'display_records_for_table',
@@ -48,27 +59,39 @@ export const airtable: CatalogEntry = {
       'search_candidate_linked_records',
     ),
     ...read(
-      '자동화를 보는 중',
+      tr('자동화를 보는 중', 'Looking at automations'),
       'list_automations',
       'get_automation',
       'get_create_automation_instructions',
     ),
-    ...change('기록 만들기', 'create_records_for_table'),
-    ...change('기록 고치기', 'update_records_for_table'),
-    ...change('방금 한 변경 되돌리기', 'revert_action'),
-    ...change('베이스 만들기', 'create_base'),
-    ...change('표 만들기나 고치기', 'create_table', 'update_table'),
-    ...change('필드 만들기나 고치기', 'create_field', 'update_field'),
-    ...change('자동화 초안 만들기나 고치기', 'create_automation', 'update_automation'),
-    ...send('양식 제출하기', 'submit_form'),
-    ...publish('인터페이스 만들기', 'create_interface', 'create_page'),
-    ...publish('인터페이스 고치기', 'update_page'),
-    ...remove('기록 지우기', 'delete_records_for_table'),
-    ...remove('표와 그 안의 기록을 모두 지우기', 'delete_table'),
-    ...remove('자동화 지우기', 'delete_automation'),
-    ...remove('인터페이스 지우기', 'delete_interface', 'delete_page'),
+    ...change(tr('기록 만들기', 'Create records'), 'create_records_for_table'),
+    ...change(tr('기록 고치기', 'Edit records'), 'update_records_for_table'),
+    ...change(tr('방금 한 변경 되돌리기', 'Undo the last change'), 'revert_action'),
+    ...change(tr('베이스 만들기', 'Create a base'), 'create_base'),
+    ...change(tr('표 만들기나 고치기', 'Create or edit a table'), 'create_table', 'update_table'),
+    ...change(tr('필드 만들기나 고치기', 'Create or edit a field'), 'create_field', 'update_field'),
+    ...change(
+      tr('자동화 초안 만들기나 고치기', 'Create or edit an automation draft'),
+      'create_automation',
+      'update_automation',
+    ),
+    ...send(tr('양식 제출하기', 'Submit a form'), 'submit_form'),
+    ...publish(tr('인터페이스 만들기', 'Create an interface'), 'create_interface', 'create_page'),
+    ...publish(tr('인터페이스 고치기', 'Edit an interface'), 'update_page'),
+    ...remove(tr('기록 지우기', 'Delete records'), 'delete_records_for_table'),
+    ...remove(
+      tr('표와 그 안의 기록을 모두 지우기', 'Delete a table and all its records'),
+      'delete_table',
+    ),
+    ...remove(tr('자동화 지우기', 'Delete an automation'), 'delete_automation'),
+    ...remove(tr('인터페이스 지우기', 'Delete an interface'), 'delete_interface', 'delete_page'),
   },
-  fields: { baseId: '베이스', tableId: '표', records: '기록', recordIds: '기록 번호' },
+  fields: {
+    baseId: tr('베이스', 'Base'),
+    tableId: tr('표', 'Table'),
+    records: tr('기록', 'Record'),
+    recordIds: tr('기록 번호', 'Record ID'),
+  },
   bodyFields: ['records'],
   help: directHelp('Airtable'),
   source: { url: 'https://airtable.com/developers/agents/mcp/tools', checkedAt: '2026-12-29' },

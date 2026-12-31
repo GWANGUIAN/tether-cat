@@ -7,6 +7,7 @@ import {
   myInfoSchema,
   type MyInfoUse,
   type MyInfoValues,
+  tr,
 } from '@tethercat/protocol';
 import type { Clock } from '../ports/clock.js';
 import { type SecretStore, SecretStoreError } from '../ports/secret-store.js';
@@ -184,8 +185,14 @@ export class MyInfoService {
       createAppError(
         'INTERNAL',
         error.reason === 'unavailable'
-          ? '이 PC에서 암호화 저장을 쓸 수 없어 내 정보를 저장하지 않았습니다.'
-          : 'PC에 저장한 내 정보를 열 수 없습니다. 모두 지우고 다시 등록해 주세요.',
+          ? tr(
+              '이 PC에서 암호화 저장을 쓸 수 없어 내 정보를 저장하지 않았습니다.',
+              'Your info wasn’t saved because encrypted storage isn’t available on this PC.',
+            )
+          : tr(
+              'PC에 저장한 내 정보를 열 수 없습니다. 모두 지우고 다시 등록해 주세요.',
+              'The info saved on your PC can’t be opened. Delete it all and add it again.',
+            ),
       ),
     );
   }

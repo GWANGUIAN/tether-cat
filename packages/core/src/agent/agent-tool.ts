@@ -1,4 +1,4 @@
-import type { ApprovalPreview, Risk, StepKind } from '@tethercat/protocol';
+import { type ApprovalPreview, type Risk, type StepKind, tr } from '@tethercat/protocol';
 import type { z } from 'zod';
 import { visibleText } from '../approvals/visible-text.js';
 import { describeIssues } from './describe-issues.js';
@@ -87,7 +87,7 @@ export function defineAgentTool<S extends z.ZodObject>(
   const toLabel = (input: unknown) => {
     if (typeof label === 'string') return label;
     const parsed = inputSchema.safeParse(input);
-    return parsed.success ? label(parsed.data) : '작업하는 중';
+    return parsed.success ? label(parsed.data) : tr('작업하는 중', 'Working');
   };
   return {
     name,
@@ -122,7 +122,7 @@ export function defineAgentTool<S extends z.ZodObject>(
 }
 
 const invalidCall = (error: z.ZodError, input?: unknown): Omit<InspectedToolCall, 'risk'> => ({
-  title: '작업하는 중',
+  title: tr('작업하는 중', 'Working'),
   preview: () => rawPreview(input),
   execute: async () => ({
     text: `입력이 올바르지 않습니다.\n${describeIssues(error)}`,

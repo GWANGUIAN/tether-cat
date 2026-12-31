@@ -1,5 +1,5 @@
 import { createId, Observable, type UploadFile } from '@tethercat/client';
-import { type FileRef, MAX_ATTACHMENTS } from '@tethercat/protocol';
+import { type FileRef, MAX_ATTACHMENTS, tr } from '@tethercat/protocol';
 import { type PreparedFile, prepareFile, UnusableFileError } from './prepare-file.js';
 
 export interface DraftAttachment {
@@ -27,7 +27,14 @@ export class AttachmentDrafts {
     const added = files.slice(0, room).map((file) => ({ id: createId(), name: file.name, file }));
     this.#set(key, [...this.get(key), ...added.map(({ id, name }) => ({ id, name }))]);
     const problems =
-      files.length > room ? [`한 번에 ${String(MAX_ATTACHMENTS)}개까지 보낼 수 있습니다.`] : [];
+      files.length > room
+        ? [
+            tr(
+              `한 번에 ${String(MAX_ATTACHMENTS)}개까지 보낼 수 있습니다.`,
+              `You can send up to ${String(MAX_ATTACHMENTS)} at a time.`,
+            ),
+          ]
+        : [];
     // 큰 사진을 한꺼번에 펼치면 메모리가 모자랄 수 있어 하나씩 처리합니다.
     for (const { id, file } of added) {
       try {
@@ -40,7 +47,9 @@ export class AttachmentDrafts {
       } catch (error) {
         this.remove(key, id);
         problems.push(
-          error instanceof UnusableFileError ? error.message : '파일을 첨부하지 못했습니다.',
+          error instanceof UnusableFileError
+            ? error.message
+            : tr('파일을 첨부하지 못했습니다.', 'Couldn’t attach the file.'),
         );
       }
     }

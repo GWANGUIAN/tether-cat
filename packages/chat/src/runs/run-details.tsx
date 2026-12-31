@@ -1,4 +1,4 @@
-import type { RunState, TimelineItem } from '@tethercat/protocol';
+import { plural, type RunState, type TimelineItem, tr } from '@tethercat/protocol';
 import {
   Markdown,
   PlanList,
@@ -20,18 +20,19 @@ import { formatDuration } from './format-duration.js';
 import { groupSteps, type ProcessItem } from './group-steps.js';
 
 const statusTexts: Record<RunState['status'], string> = {
-  running: '작업 중',
-  done: '완료',
-  failed: '실패',
-  interrupted: '중단함',
+  running: tr('작업 중', 'Working'),
+  done: tr('완료', 'Done'),
+  failed: tr('실패', 'Failed'),
+  interrupted: tr('중단함', 'Stopped'),
 };
 
 /** 작업의 상태, 단계 수, 걸린 시간입니다. */
 export function describeRun(run: RunState, isOnline: boolean): string {
-  const status = run.status === 'running' && !isOnline ? '확인하는 중' : statusTexts[run.status];
+  const status =
+    run.status === 'running' && !isOnline ? tr('확인하는 중', 'Checking') : statusTexts[run.status];
   return [
     status,
-    `${countSteps(run)}단계`,
+    tr(`${countSteps(run)}단계`, plural(countSteps(run), 'step')),
     ...(run.durationMs === undefined ? [] : [formatDuration(run.durationMs)]),
   ].join(' · ');
 }
@@ -58,22 +59,27 @@ export function RunDetails({ run, items, tab, isOnline, canUndo }: RunDetailsPro
   return (
     <Tabs defaultValue={tab}>
       <TabsList className="w-full">
-        <TabsTrigger value="process">과정</TabsTrigger>
-        {usesBrowser && <TabsTrigger value="screen">화면</TabsTrigger>}
-        <TabsTrigger value="result">결과</TabsTrigger>
-        {(changes ?? hasCommand) && <TabsTrigger value="changes">바뀐 파일</TabsTrigger>}
+        <TabsTrigger value="process">{tr('과정', 'Steps')}</TabsTrigger>
+        {usesBrowser && <TabsTrigger value="screen">{tr('화면', 'Screen')}</TabsTrigger>}
+        <TabsTrigger value="result">{tr('결과', 'Result')}</TabsTrigger>
+        {(changes ?? hasCommand) && (
+          <TabsTrigger value="changes">{tr('바뀐 파일', 'Changed files')}</TabsTrigger>
+        )}
       </TabsList>
       <TabsContent value="process" className="flex flex-col gap-4">
         {run.plan.length > 0 && (
-          <PlanList label="할 일" items={run.plan} statusLabels={planStatusLabels} />
+          <PlanList label={tr('할 일', 'To-do')} items={run.plan} statusLabels={planStatusLabels} />
         )}
         {hidden > 0 && (
           <p className="text-caption text-text-muted">
-            앞의 {hidden}단계는 이전 대화를 불러오면 볼 수 있어요.
+            {tr(
+              `앞의 ${hidden}단계는 이전 대화를 불러오면 볼 수 있어요.`,
+              `Load earlier messages to see the first ${plural(hidden, 'step')}.`,
+            )}
           </p>
         )}
         <RunTimeline
-          label="작업 과정"
+          label={tr('작업 과정', 'Task steps')}
           statusLabels={stepStatusLabels}
           items={process.map((item) => toRow(item, openLink))}
         />
@@ -86,7 +92,9 @@ export function RunDetails({ run, items, tab, isOnline, canUndo }: RunDetailsPro
       <TabsContent value="result" className="flex flex-col gap-4">
         {results.length === 0 && (
           <p className="py-6 text-center text-label text-text-muted">
-            {run.status === 'running' ? '아직 결과가 없어요.' : '남긴 결과가 없어요.'}
+            {run.status === 'running'
+              ? tr('아직 결과가 없어요.', 'No result yet.')
+              : tr('남긴 결과가 없어요.', 'There’s no result.')}
           </p>
         )}
         {results.map((item) =>
@@ -152,8 +160,8 @@ function toRow(item: ProcessItem, openLink: (url: string) => void): TimelineRow 
     return {
       type: 'group',
       id: item.id,
-      label: item.kind === undefined ? '여러 작업' : stepKindLabels[item.kind],
-      meta: `${item.stepCount}단계`,
+      label: item.kind === undefined ? tr('여러 작업', 'Several tasks') : stepKindLabels[item.kind],
+      meta: tr(`${item.stepCount}단계`, plural(item.stepCount, 'step')),
       status: 'done',
       children,
     };
@@ -167,7 +175,9 @@ function toRow(item: ProcessItem, openLink: (url: string) => void): TimelineRow 
     label,
     // 끝내지 못한 단계도 눈에 띄어야 합니다.
     status: isCut ? 'failed' : status,
-    ...((detail !== undefined || isCut) && { detail: detail ?? '도중에 멈췄어요' }),
+    ...((detail !== undefined || isCut) && {
+      detail: detail ?? tr('도중에 멈췄어요', 'Stopped partway'),
+    }),
     children,
   };
 }

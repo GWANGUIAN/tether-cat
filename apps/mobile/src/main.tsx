@@ -1,3 +1,5 @@
+import './start-language.js';
+import { currentLanguage, tr } from '@tethercat/protocol';
 import { applyTheme, ToastProvider, TooltipProvider } from '@tethercat/ui';
 import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -21,12 +23,17 @@ async function start(): Promise<ReactNode> {
   applyTheme(theme);
   const platform = await loadPlatform();
   platform.applyTheme(theme);
+  platform.applyLanguage?.(currentLanguage());
   // 저장된 방 목록을 읽을 때까지는 안드로이드의 시작 화면이 보입니다.
   const session = await Session.open(platform);
   return (
     <PlatformContext value={platform}>
       <TooltipProvider>
-        <ToastProvider label="알림" regionLabel="알림 목록" closeLabel="알림 닫기">
+        <ToastProvider
+          label={tr('알림', 'Notifications')}
+          regionLabel={tr('알림 목록', 'Notifications')}
+          closeLabel={tr('알림 닫기', 'Close notification')}
+        >
           <App session={session} />
         </ToastProvider>
       </TooltipProvider>
@@ -35,7 +42,12 @@ async function start(): Promise<ReactNode> {
 }
 
 const screen = await start().catch(() => (
-  <ErrorScreen description="폰의 저장소를 열지 못했습니다. 저장 공간이 있는지 확인해 주세요." />
+  <ErrorScreen
+    description={tr(
+      '폰의 저장소를 열지 못했습니다. 저장 공간이 있는지 확인해 주세요.',
+      'Couldn’t open storage on your phone. Check that there’s free space.',
+    )}
+  />
 ));
 root.render(
   <StrictMode>

@@ -34,5 +34,11 @@ h1 { font-size: 1.375rem }
 <h1>연결을 마치지 못했어요</h1>
 <p>테더캣 앱으로 돌아가지 못했어요. 이 화면에서는 아무것도 저장하거나 보내지 않아요.</p>
 <p>이 창을 닫고, 앱의 연동 화면에서 “PC에서 연결”을 눌러 주세요.</p>
+<hr>
+<section lang="en">
+<h1>Couldn’t finish connecting</h1>
+<p>We couldn’t return to the TetherCat app. Nothing is saved or sent from this page.</p>
+<p>Close this window, then tap “Connect on PC” on the Connectors screen in the app.</p>
+</section>
 </html>
 `;

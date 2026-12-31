@@ -1,10 +1,11 @@
 import {
   type AppError,
-  type FileRef,
   AppErrorException,
   createAppError,
+  type FileRef,
   fileRefSchema,
   roomOptionsSchema,
+  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { LocalStore, StoredMessage, UploadFile } from '../storage/local-store.js';
@@ -93,7 +94,13 @@ export class Outbox {
     } catch {
       this.#remove(message.id);
       throw new AppErrorException(
-        createAppError('INTERNAL', '메시지를 폰에 저장하지 못했습니다. 저장 공간을 확인해 주세요.'),
+        createAppError(
+          'INTERNAL',
+          tr(
+            '메시지를 폰에 저장하지 못했습니다. 저장 공간을 확인해 주세요.',
+            'Couldn’t save the message on your phone. Check the free storage.',
+          ),
+        ),
       );
     }
     this.#sendRoom(message.roomId);
@@ -205,7 +212,10 @@ export class Outbox {
         const appError =
           error instanceof AppErrorException
             ? error.appError
-            : createAppError('INTERNAL', '메시지를 보내지 못했습니다.');
+            : createAppError(
+                'INTERNAL',
+                tr('메시지를 보내지 못했습니다.', 'Couldn’t send the message.'),
+              );
         if (appError.code !== 'PC_OFFLINE') {
           this.#update(id, { status: 'failed', error: appError });
           continue;

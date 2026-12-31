@@ -5,9 +5,11 @@ import {
   MAX_PROMPT_LENGTH,
   MAX_SCHEDULE_NAME,
   nextOccurrence,
+  plural,
   type ScheduleInput,
   type ScheduleTiming,
   type Snapshot,
+  tr,
 } from '@tethercat/protocol';
 import { Banner, Button, RadioGroup, Select, Switch, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
@@ -20,16 +22,16 @@ import { type Repeat, type ScheduleDraft, toInput, toTiming } from './schedule-d
 import { WeekdayPicker } from './weekday-picker.js';
 
 const repeats = [
-  { value: 'once', label: '한 번' },
-  { value: 'daily', label: '매일' },
-  { value: 'weekdays', label: '평일' },
-  { value: 'weekly', label: '매주' },
-  { value: 'monthly', label: '매월' },
+  { value: 'once', label: tr('한 번', 'Once') },
+  { value: 'daily', label: tr('매일', 'Daily') },
+  { value: 'weekdays', label: tr('평일', 'Weekdays') },
+  { value: 'weekly', label: tr('매주', 'Weekly') },
+  { value: 'monthly', label: tr('매월', 'Monthly') },
 ] as const satisfies readonly { value: Repeat; label: string }[];
 
 const daysOfMonth = Array.from({ length: 31 }, (_, index) => ({
   value: String(index + 1),
-  label: `${String(index + 1)}일`,
+  label: tr(`${String(index + 1)}일`, `Day ${String(index + 1)}`),
 }));
 
 export interface ScheduleFormProps {
@@ -79,21 +81,21 @@ export function ScheduleForm({
   return (
     <form className="flex flex-col gap-5 pb-2" onSubmit={(event) => void save(event)}>
       <TextField
-        label="이름"
-        placeholder="아침 일정"
+        label={tr('이름', 'Name')}
+        placeholder={tr('아침 일정', 'Morning briefing')}
         value={draft.name}
         maxLength={MAX_SCHEDULE_NAME}
         onChange={(event) => change({ name: event.target.value })}
       />
       <TextArea
-        label="할 일"
-        placeholder="오늘 일정을 알려 줘"
+        label={tr('할 일', 'Request')}
+        placeholder={tr('오늘 일정을 알려 줘', 'Tell me what’s on my calendar today')}
         value={draft.prompt}
         maxLength={MAX_PROMPT_LENGTH}
         onChange={(event) => change({ prompt: event.target.value })}
       />
       <Select
-        label="반복"
+        label={tr('반복', 'Repeat')}
         options={repeats}
         value={draft.repeat}
         onValueChange={(value) => {
@@ -103,7 +105,7 @@ export function ScheduleForm({
       />
       {draft.repeat === 'once' && (
         <TextField
-          label="날짜"
+          label={tr('날짜', 'Date')}
           type="date"
           value={draft.date}
           onChange={(event) => change({ date: event.target.value })}
@@ -114,15 +116,20 @@ export function ScheduleForm({
       )}
       {draft.repeat === 'monthly' && (
         <Select
-          label="날짜"
+          label={tr('날짜', 'Date')}
           options={daysOfMonth}
           value={String(draft.dayOfMonth)}
           onValueChange={(value) => change({ dayOfMonth: Number(value) })}
-          {...(draft.dayOfMonth > 28 && { hint: '이 날짜가 없는 달에는 마지막 날에 실행해요.' })}
+          {...(draft.dayOfMonth > 28 && {
+            hint: tr(
+              '이 날짜가 없는 달에는 마지막 날에 실행해요.',
+              'In months without this day, it runs on the last day.',
+            ),
+          })}
         />
       )}
       <TextField
-        label="시각"
+        label={tr('시각', 'Time')}
         type="time"
         value={draft.time}
         onChange={(event) => change({ time: event.target.value })}
@@ -135,12 +142,15 @@ export function ScheduleForm({
       <FolderSelect
         workspaces={workspaces}
         value={draft.workspaceId}
-        noneLabel="폴더 없이"
+        noneLabel={tr('폴더 없이', 'No folder')}
         onChange={(workspaceId) => change({ workspaceId })}
       />
       <RadioGroup
-        label="권한"
-        hint="보내기, 결제, 삭제, 게시는 어떤 권한이든 승인해야 실행해요."
+        label={tr('권한', 'Permission')}
+        hint={tr(
+          '보내기, 결제, 삭제, 게시는 어떤 권한이든 승인해야 실행해요.',
+          'Sending, paying, deleting and posting always need your approval, whatever the permission.',
+        )}
         options={permissionOptions}
         value={draft.permissionMode}
         onValueChange={(value) => {
@@ -150,7 +160,7 @@ export function ScheduleForm({
       />
       {connectors.length > 0 && (
         <fieldset className="min-w-0">
-          <legend className="px-1 text-label font-semibold">연동</legend>
+          <legend className="px-1 text-label font-semibold">{tr('연동', 'Connectors')}</legend>
           <ConnectorSwitches
             connectors={connectors}
             selected={draft.connectorIds}
@@ -159,15 +169,18 @@ export function ScheduleForm({
         </fieldset>
       )}
       <Switch
-        label="늦게라도 실행"
-        description="PC가 꺼져 있어 놓쳤으면 켜졌을 때 한 번 실행해요. 끄면 건너뛰고 알려 줘요."
+        label={tr('늦게라도 실행', 'Run late')}
+        description={tr(
+          'PC가 꺼져 있어 놓쳤으면 켜졌을 때 한 번 실행해요. 끄면 건너뛰고 알려 줘요.',
+          'If the PC was off at that time, it runs once when the PC is back on. When off, it’s skipped and you’re notified.',
+        )}
         checked={draft.missed === 'run_late'}
         onCheckedChange={(checked) => change({ missed: checked ? 'run_late' : 'skip' })}
       />
       {timing && <Forecast timing={timing} timeZone={draft.timeZone} now={now} />}
       {error !== undefined && <Banner tone="danger" role="alert" title={error} />}
       <Button type="submit" block loading={isSaving} disabled={!canSave}>
-        저장
+        {tr('저장', 'Save')}
       </Button>
     </form>
   );
@@ -187,8 +200,11 @@ function TimeZoneSelect({
   if (zones.length === 1) return null;
   return (
     <Select
-      label="시간대"
-      hint={`예약과 ${deviceName}의 시간대가 달라요.`}
+      label={tr('시간대', 'Time zone')}
+      hint={tr(
+        `예약과 ${deviceName}의 시간대가 달라요.`,
+        `The schedule and ${deviceName} are in different time zones.`,
+      )}
       options={zones.map((zone) => ({
         value: zone,
         label: zone === deviceTimeZone() ? `${zone} (${deviceName})` : zone,
@@ -209,13 +225,28 @@ function Forecast({
   now: number;
 }) {
   const next = nextOccurrence(timing, timeZone, now);
-  if (next === undefined) return <Banner tone="danger" title="이미 지난 시각이에요" />;
+  if (next === undefined)
+    return (
+      <Banner tone="danger" title={tr('이미 지난 시각이에요', 'That time has already passed')} />
+    );
   const runs = countRuns(timing, timeZone, now);
   return (
-    <Banner tone="accent" title={`다음 실행: ${describeMoment(next, timeZone)}`}>
+    <Banner
+      tone="accent"
+      title={tr(
+        `다음 실행: ${describeMoment(next, timeZone)}`,
+        `Next run: ${describeMoment(next, timeZone)}`,
+      )}
+    >
       {timing.kind === 'once'
-        ? '한 번 실행하고 끝나요. 실행할 때 Claude 사용 한도를 써요.'
-        : `앞으로 ${String(FORECAST_DAYS)}일 동안 ${String(runs)}번 실행해요. 실행할 때마다 Claude 사용 한도를 써요.`}
+        ? tr(
+            '한 번 실행하고 끝나요. 실행할 때 Claude 사용 한도를 써요.',
+            'Runs once and ends. The run counts toward your Claude usage limit.',
+          )
+        : tr(
+            `앞으로 ${String(FORECAST_DAYS)}일 동안 ${String(runs)}번 실행해요. 실행할 때마다 Claude 사용 한도를 써요.`,
+            `Runs ${plural(runs, 'time')} in the next ${String(FORECAST_DAYS)} days. Each run counts toward your Claude usage limit.`,
+          )}
     </Banner>
   );
 }

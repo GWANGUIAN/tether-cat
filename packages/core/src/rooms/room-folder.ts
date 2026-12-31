@@ -1,4 +1,4 @@
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
 import type { Room, WorkspaceStore } from '../ports/store.js';
 import type { PathRules } from '../workspaces/path-rules.js';
 import type { FolderLookup } from '../workspaces/workspace-service.js';
@@ -25,14 +25,23 @@ export async function findRoomFolder(
   const realPath = await folders.resolveFolder(workspace.path);
   if (realPath === undefined) {
     throw new AppErrorException(
-      createAppError('NOT_FOUND', `'${workspace.name}' 폴더를 찾지 못했습니다.`),
+      createAppError(
+        'NOT_FOUND',
+        tr(
+          `'${workspace.name}' 폴더를 찾지 못했습니다.`,
+          `Couldn’t find the folder “${workspace.name}”.`,
+        ),
+      ),
     );
   }
   if (pathRules.path.relative(workspace.path, realPath) !== '') {
     throw new AppErrorException(
       createAppError(
         'PATH_NOT_ALLOWED',
-        `'${workspace.name}' 폴더의 위치가 바뀌었습니다. PC에서 다시 추가해 주세요.`,
+        tr(
+          `'${workspace.name}' 폴더의 위치가 바뀌었습니다. PC에서 다시 추가해 주세요.`,
+          `The folder “${workspace.name}” has moved. Add it again on your PC.`,
+        ),
       ),
     );
   }

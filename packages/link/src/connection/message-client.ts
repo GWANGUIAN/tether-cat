@@ -8,6 +8,7 @@ import {
   type PhoneRequest,
   type ReceivedRoomEvent,
   type Snapshot,
+  tr,
 } from '@tethercat/protocol';
 import type { z } from 'zod';
 import { createId } from '../bytes.js';
@@ -98,7 +99,12 @@ export class MessageClient {
     const parsed = resultSchema.safeParse(await this.#send(message, timeoutMs));
     if (parsed.success) return parsed.data;
     this.#options.log({ event: 'response.invalid', requestType: message.type });
-    throw new AppErrorException(createAppError('INTERNAL', 'PC의 답을 이해하지 못했습니다.'));
+    throw new AppErrorException(
+      createAppError(
+        'INTERNAL',
+        tr('PC의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from your PC.'),
+      ),
+    );
   }
 
   /** 파일 조각 하나를 받습니다. 전체를 받으려면 `downloadBlob`을 씁니다. */
@@ -108,7 +114,12 @@ export class MessageClient {
       REQUEST_TIMEOUT_MS,
     );
     if (isBlobChunk(result)) return result;
-    throw new AppErrorException(createAppError('INTERNAL', 'PC의 답을 이해하지 못했습니다.'));
+    throw new AppErrorException(
+      createAppError(
+        'INTERNAL',
+        tr('PC의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from your PC.'),
+      ),
+    );
   }
 
   #send(message: PhoneRequest, timeoutMs: number): Promise<unknown> {
@@ -229,7 +240,9 @@ export class MessageClient {
 }
 
 export function offlineError(): AppErrorException {
-  return new AppErrorException(createAppError('PC_OFFLINE', 'PC와 연결되지 않았습니다.'));
+  return new AppErrorException(
+    createAppError('PC_OFFLINE', tr('PC와 연결되지 않았습니다.', 'Not connected to your PC.')),
+  );
 }
 
 function isBlobChunk(value: unknown): value is BlobChunk {

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Clock, RoomService, Store } from '@tethercat/core';
+import { plural, tr } from '@tethercat/protocol';
 import type { WriteLog } from '../diagnostic-log.js';
 import type { DataPaths } from '../paths.js';
 import type { DesktopShell } from '../shell/desktop-shell.js';
@@ -47,9 +48,12 @@ export class BackupService {
       await prepareRestore({ file, password, paths, current: store, now: clock.now() });
       const { running } = rooms.work();
       const isAllowed = await shell.confirm({
-        title: '이 백업으로 되돌릴까요?',
-        detail: `지금 대화와 예약, 설정을 백업의 내용으로 바꾸고 앱을 다시 시작합니다. 지금 데이터는 지우지 않고 ${paths.backups} 폴더에 옮겨 둡니다.\n\n연결한 폰은 모두 해제되어 다시 연결해야 합니다.${running > 0 ? `\n진행 중인 작업 ${String(running)}개는 중단됩니다.` : ''}`,
-        actionLabel: '되돌리고 다시 시작',
+        title: tr('이 백업으로 되돌릴까요?', 'Restore this backup?'),
+        detail: tr(
+          `지금 대화와 예약, 설정을 백업의 내용으로 바꾸고 앱을 다시 시작합니다. 지금 데이터는 지우지 않고 ${paths.backups} 폴더에 옮겨 둡니다.\n\n연결한 폰은 모두 해제되어 다시 연결해야 합니다.${running > 0 ? `\n진행 중인 작업 ${String(running)}개는 중단됩니다.` : ''}`,
+          `Your current chats, schedules and settings will be replaced with the backup, and the app will restart. Your current data isn’t deleted; it’s moved to ${paths.backups}.\n\nAll phones will be disconnected and need to be connected again.${running > 0 ? `\n${plural(running, 'running task')} will be stopped.` : ''}`,
+        ),
+        actionLabel: tr('되돌리고 다시 시작', 'Restore and restart'),
       });
       if (!isAllowed) {
         await cancelRestore(paths);
@@ -63,7 +67,10 @@ export class BackupService {
   }
 
   async #alone<T>(run: () => Promise<T>): Promise<T> {
-    if (this.#isBusy) throw backupError('이미 백업하거나 복원하고 있습니다.');
+    if (this.#isBusy)
+      throw backupError(
+        tr('이미 백업하거나 복원하고 있습니다.', 'A backup or restore is already in progress.'),
+      );
     this.#isBusy = true;
     try {
       return await run();

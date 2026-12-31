@@ -1,6 +1,11 @@
 import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import type { ApprovalDevice, ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
+import {
+  type ApprovalDevice,
+  type ConnectorSummary,
+  type ConnectorTestResult,
+  tr,
+} from '@tethercat/protocol';
 import { Button, ConnectorDetail, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
@@ -22,7 +27,7 @@ export function ConnectorSheet({ client, connector, onClose }: ConnectorSheetPro
   return (
     <Sheet open={connector !== undefined} onOpenChange={(open) => !open && onClose()}>
       {connector && (
-        <SheetContent title={connector.name} closeLabel="닫기">
+        <SheetContent title={connector.name} closeLabel={tr('닫기', 'Close')}>
           <Detail key={connector.id} client={client} connector={connector} />
         </SheetContent>
       )}
@@ -70,7 +75,7 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
       problem={problem}
       result={result}
       waiting={connecting ? waitingText(connector) : undefined}
-      sections={[...permissions, { title: '연결 방법', items: help }]}
+      sections={[...permissions, { title: tr('연결 방법', 'How to connect'), items: help }]}
     >
       {connecting ? (
         <>
@@ -83,7 +88,7 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
             />
           )}
           <Button block variant="secondary" loading={pending === 'disconnect'} onClick={disconnect}>
-            연결 취소
+            {tr('연결 취소', 'Cancel')}
           </Button>
         </>
       ) : status === 'connected' ? (
@@ -94,10 +99,10 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
             loading={pending === 'test'}
             onClick={() => void run('test', () => client.testConnector(id))}
           >
-            연결 시험
+            {tr('연결 시험', 'Test connection')}
           </Button>
           <Button block variant="ghost" loading={pending === 'disconnect'} onClick={disconnect}>
-            연결 해제
+            {tr('연결 해제', 'Disconnect')}
           </Button>
         </>
       ) : (

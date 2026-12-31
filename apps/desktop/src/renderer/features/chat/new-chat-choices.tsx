@@ -6,7 +6,7 @@ import {
   ShieldCheckIcon,
 } from '@phosphor-icons/react';
 import { ConnectorSwitches, models, type NewChatChoice, permissionOptions } from '@tethercat/chat';
-import type { Snapshot } from '@tethercat/protocol';
+import { type Snapshot, tr } from '@tethercat/protocol';
 import {
   Button,
   type ButtonProps,
@@ -41,13 +41,16 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
   return (
     <div className="flex flex-wrap justify-center gap-1">
       <ChoiceMenu
-        title="작업할 폴더"
+        title={tr('작업할 폴더', 'Working folder')}
         icon={<FolderIcon weight="fill" />}
-        text={folder?.name ?? '폴더 없이'}
+        text={folder?.name ?? tr('폴더 없이', 'No folder')}
         options={[
           {
-            label: '폴더 없이',
-            description: '대화만 하거나 임시 폴더에서 작업해요',
+            label: tr('폴더 없이', 'No folder'),
+            description: tr(
+              '대화만 하거나 임시 폴더에서 작업해요',
+              'Just chat, or work in a temporary folder',
+            ),
             isSelected: !folder,
             onSelect: withoutFolder,
           },
@@ -60,14 +63,15 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
       >
         <DropdownMenuSeparator />
         <DropdownMenuItem icon={<FolderIcon />} onSelect={() => openSettings('workspaces')}>
-          폴더 추가하거나 바꾸기
+          {tr('폴더 추가하거나 바꾸기', 'Add or change folders')}
         </DropdownMenuItem>
       </ChoiceMenu>
       <ChoiceMenu
-        title="권한"
+        title={tr('권한', 'Permission')}
         icon={<ShieldCheckIcon weight="fill" />}
         text={
-          permissionOptions.find(({ value }) => value === choice.permissionMode)?.label ?? '권한'
+          permissionOptions.find(({ value }) => value === choice.permissionMode)?.label ??
+          tr('권한', 'Permission')
         }
         options={permissionOptions.map(({ value, label, description }) => ({
           label,
@@ -77,9 +81,9 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
         }))}
       />
       <ChoiceMenu
-        title="모델"
+        title={tr('모델', 'Model')}
         icon={<ClaudeIcon />}
-        text={model?.value === undefined ? '기본 모델' : model.label}
+        text={model?.value === undefined ? tr('기본 모델', 'Default model') : model.label}
         options={models.map(({ value, label, description }) => ({
           label,
           description,
@@ -93,19 +97,19 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
       <Dialog>
         <DialogTrigger asChild>
           <ChoiceButton
-            title="연동"
+            title={tr('연동', 'Connectors')}
             icon={<PlugsIcon weight="fill" />}
             text={describeConnectors(connectors, choice.connectorIds)}
           />
         </DialogTrigger>
-        <DialogContent title="연동" closeLabel="닫기">
+        <DialogContent title={tr('연동', 'Connectors')} closeLabel={tr('닫기', 'Close')}>
           <ConnectorSwitches
             connectors={connectors}
             selected={choice.connectorIds}
             onChange={(connectorIds) => onChange({ ...choice, connectorIds })}
           />
           <Button variant="secondary" size="sm" onClick={() => openSettings('connectors')}>
-            연동 연결하기
+            {tr('연동 연결하기', 'Connect a service')}
           </Button>
         </DialogContent>
       </Dialog>
@@ -118,8 +122,13 @@ function describeConnectors(
   selected: readonly string[],
 ): string {
   const [first, ...others] = connectors.filter(({ id }) => selected.includes(id));
-  if (!first) return '연동 없이';
-  return others.length === 0 ? first.name : `${first.name} 외 ${String(others.length)}개`;
+  if (!first) return tr('연동 없이', 'No connectors');
+  return others.length === 0
+    ? first.name
+    : tr(
+        `${first.name} 외 ${String(others.length)}개`,
+        `${first.name} + ${String(others.length)} more`,
+      );
 }
 
 interface Option {
@@ -156,7 +165,7 @@ function ChoiceMenu({
               meta: (
                 <>
                   <CheckIcon weight="bold" aria-hidden className="size-4 text-primary-strong" />
-                  <span className="sr-only">선택함</span>
+                  <span className="sr-only">{tr('선택함', 'Selected')}</span>
                 </>
               ),
             })}

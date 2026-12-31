@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Button, ListItem, Progress } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
 import { platformWords } from '../../../shared/platform-words.js';
@@ -10,17 +11,17 @@ export function UpdateRow({ app, update }: Pick<AppState, 'app' | 'update'>) {
   const install = useAction(() => unwrap(desktop.installUpdate()));
   const action = {
     unsupported: undefined,
-    available: { label: '받기', ...download },
+    available: { label: tr('받기', 'Download'), ...download },
     ready: { label: platformWords[app.platform].installUpdate.label, ...install },
     downloading: undefined,
-    idle: { label: '업데이트 확인', ...check },
-    checking: { label: '업데이트 확인', run: check.run, pending: true },
-    current: { label: '업데이트 확인', ...check },
-    failed: { label: '다시 확인', ...check },
+    idle: { label: tr('업데이트 확인', 'Check for updates'), ...check },
+    checking: { label: tr('업데이트 확인', 'Check for updates'), run: check.run, pending: true },
+    current: { label: tr('업데이트 확인', 'Check for updates'), ...check },
+    failed: { label: tr('다시 확인', 'Check again'), ...check },
   }[update.status];
   return (
     <ListItem
-      title={`버전 ${app.version}`}
+      title={tr(`버전 ${app.version}`, `Version ${app.version}`)}
       description={<Description app={app} update={update} />}
       trailing={
         action && (
@@ -46,18 +47,24 @@ function Description({ app, update }: Pick<AppState, 'app' | 'update'>) {
       return platformWords[app.platform].updateUnsupported;
     case 'idle':
     case 'checking':
-      return '새 버전이 있으면 알려 드립니다.';
+      return tr('새 버전이 있으면 알려 드립니다.', 'You’ll be told when there’s a new version.');
     case 'current':
-      return '최신 버전입니다.';
+      return tr('최신 버전입니다.', 'You’re up to date.');
     case 'failed':
       return <span role="alert">{update.message}</span>;
     case 'downloading':
       return (
         <span className="flex flex-col gap-2">
           <span className="tabular-nums">
-            {update.version} 받는 중 · {update.percent}%
+            {tr(
+              `${update.version} 받는 중 · ${update.percent}%`,
+              `Downloading ${update.version} · ${update.percent}%`,
+            )}
           </span>
-          <Progress label="새 버전 받는 중" value={update.percent} />
+          <Progress
+            label={tr('새 버전 받는 중', 'Downloading the new version')}
+            value={update.percent}
+          />
         </span>
       );
     case 'available':
@@ -66,8 +73,14 @@ function Description({ app, update }: Pick<AppState, 'app' | 'update'>) {
         <span className="flex flex-col gap-1">
           <span>
             {update.status === 'ready'
-              ? `${update.version}을 설치할 준비가 됐습니다. ${platformWords[app.platform].installUpdate.hint}`
-              : `새 버전 ${update.version}이 있습니다.`}
+              ? tr(
+                  `${update.version}을 설치할 준비가 됐습니다. ${platformWords[app.platform].installUpdate.hint}`,
+                  `${update.version} is ready to install. ${platformWords[app.platform].installUpdate.hint}`,
+                )
+              : tr(
+                  `새 버전 ${update.version}이 있습니다.`,
+                  `Version ${update.version} is available.`,
+                )}
           </span>
           <span className="whitespace-pre-line">{update.notes}</span>
         </span>

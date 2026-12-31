@@ -3,6 +3,7 @@ import {
   createAppError,
   MAX_TEMPLATES,
   type Template,
+  tr,
 } from '@tethercat/protocol';
 import type { TemplateStore } from '../ports/store.js';
 
@@ -24,7 +25,10 @@ export class TemplateService {
       throw new AppErrorException(
         createAppError(
           'INVALID_INPUT',
-          `자주 쓰는 지시는 ${String(MAX_TEMPLATES)}개까지 저장할 수 있습니다.`,
+          tr(
+            `자주 쓰는 지시는 ${String(MAX_TEMPLATES)}개까지 저장할 수 있습니다.`,
+            `You can save up to ${String(MAX_TEMPLATES)} requests.`,
+          ),
         ),
       );
     }

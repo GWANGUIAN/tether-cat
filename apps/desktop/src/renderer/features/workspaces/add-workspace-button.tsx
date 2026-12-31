@@ -1,5 +1,5 @@
 import { FolderPlusIcon } from '@phosphor-icons/react';
-import { AppErrorException } from '@tethercat/protocol';
+import { AppErrorException, tr } from '@tethercat/protocol';
 import { Banner, Button } from '@tethercat/ui';
 import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
@@ -32,7 +32,7 @@ export function AddWorkspaceButton({ app }: Pick<AppState, 'app'>) {
         loading={pending}
         onClick={() => void add()}
       >
-        폴더 추가
+        {tr('폴더 추가', 'Add folder')}
       </Button>
       {error !== undefined && (
         <Banner
@@ -48,7 +48,7 @@ export function AddWorkspaceButton({ app }: Pick<AppState, 'app'>) {
                 size="sm"
                 onClick={() => void desktop.openFolderPermissions()}
               >
-                설정 열기
+                {tr('설정 열기', 'Open settings')}
               </Button>
             )
           }

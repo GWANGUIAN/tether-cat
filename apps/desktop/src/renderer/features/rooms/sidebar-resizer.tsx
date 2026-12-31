@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { changeSidebar, SIDEBAR_WIDTH } from './sidebar-layout.js';
 
@@ -23,7 +24,7 @@ export function SidebarResizer({ width }: { width: number }) {
     <div
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
       role="separator"
-      aria-label="채팅 목록 폭"
+      aria-label={tr('채팅 목록 폭', 'Chat list width')}
       aria-orientation="vertical"
       aria-valuenow={width}
       aria-valuemin={SIDEBAR_WIDTH.min}

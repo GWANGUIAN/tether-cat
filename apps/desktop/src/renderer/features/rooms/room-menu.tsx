@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { ContextUsage, errorMessage, permissionOptions } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import type { RoomSummary } from '@tethercat/protocol';
+import { type RoomSummary, tr } from '@tethercat/protocol';
 import { DropdownMenuItem, DropdownMenuSeparator, useToast } from '@tethercat/ui';
 import { useSyncExternalStore } from 'react';
 
@@ -34,10 +34,10 @@ export function RoomMenuItems({ client, room, onOpenDialog }: RoomMenuItemsProps
   const archive = async () => {
     await change({ archived: true });
     toast({
-      title: '보관했어요',
+      title: tr('보관했어요', 'Archived'),
       description: room.title,
       action: {
-        label: '되돌리기',
+        label: tr('되돌리기', 'Undo'),
         onSelect: () => void change({ archived: false }).catch(report),
       },
     });
@@ -50,48 +50,55 @@ export function RoomMenuItems({ client, room, onOpenDialog }: RoomMenuItemsProps
         </div>
       )}
       <DropdownMenuItem icon={<PencilSimpleIcon />} onSelect={() => onOpenDialog('rename')}>
-        이름 바꾸기
+        {tr('이름 바꾸기', 'Rename')}
       </DropdownMenuItem>
       <DropdownMenuItem
         icon={room.pinned ? <PushPinSlashIcon /> : <PushPinIcon />}
         onSelect={() => void change({ pinned: !room.pinned }).catch(report)}
       >
-        {room.pinned ? '고정 풀기' : '맨 위에 고정'}
+        {room.pinned ? tr('고정 풀기', 'Unpin') : tr('맨 위에 고정', 'Pin to top')}
       </DropdownMenuItem>
       <DropdownMenuItem
         icon={<ShieldCheckIcon />}
         meta={permissionOptions.find(({ value }) => value === room.permissionMode)?.label}
         onSelect={() => onOpenDialog('permission')}
       >
-        권한
+        {tr('권한', 'Permission')}
       </DropdownMenuItem>
       {(snapshot?.connectors.length ?? 0) > 0 && (
         <DropdownMenuItem
           icon={<PlugsIcon />}
-          meta={room.connectorIds.length > 0 ? `${String(room.connectorIds.length)}개` : '없음'}
+          meta={
+            room.connectorIds.length > 0
+              ? tr(
+                  `${String(room.connectorIds.length)}개`,
+                  `${String(room.connectorIds.length)} on`,
+                )
+              : tr('없음', 'None')
+          }
           onSelect={() => onOpenDialog('connectors')}
         >
-          연동
+          {tr('연동', 'Connectors')}
         </DropdownMenuItem>
       )}
       <DropdownMenuItem icon={<ExportIcon />} onSelect={() => onOpenDialog('export')}>
-        대화 내보내기
+        {tr('대화 내보내기', 'Export chat')}
       </DropdownMenuItem>
       {room.archived ? (
         <DropdownMenuItem
           icon={<TrayArrowUpIcon />}
           onSelect={() => void change({ archived: false }).catch(report)}
         >
-          보관함에서 꺼내기
+          {tr('보관함에서 꺼내기', 'Unarchive')}
         </DropdownMenuItem>
       ) : (
         <DropdownMenuItem icon={<ArchiveIcon />} onSelect={() => void archive().catch(report)}>
-          보관
+          {tr('보관', 'Archive')}
         </DropdownMenuItem>
       )}
       <DropdownMenuSeparator />
       <DropdownMenuItem tone="danger" icon={<TrashIcon />} onSelect={() => onOpenDialog('delete')}>
-        삭제
+        {tr('삭제', 'Delete')}
       </DropdownMenuItem>
     </>
   );

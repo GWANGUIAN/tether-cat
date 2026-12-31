@@ -1,5 +1,5 @@
 import type { NoteInputProps } from '@tethercat/chat';
-import { MAX_NOTE_LENGTH } from '@tethercat/protocol';
+import { MAX_NOTE_LENGTH, tr } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent, TextArea } from '@tethercat/ui';
 import { useState } from 'react';
 import { useUnsavedGuard } from '../../lib/use-unsaved-guard.js';
@@ -10,7 +10,11 @@ export function NoteDialog({ isOpen, onClose, onSubmit }: NoteInputProps) {
   const guard = useUnsavedGuard();
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent title="거절하고 지시하기" closeLabel="닫기" {...guard}>
+      <DialogContent
+        title={tr('거절하고 지시하기', 'Deny and give instructions')}
+        closeLabel={tr('닫기', 'Close')}
+        {...guard}
+      >
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -19,14 +23,17 @@ export function NoteDialog({ isOpen, onClose, onSubmit }: NoteInputProps) {
           }}
         >
           <TextArea
-            label="대신 할 일"
-            placeholder="예: 원본은 두고 새 파일로 만들어 줘"
+            label={tr('대신 할 일', 'What to do instead')}
+            placeholder={tr(
+              '예: 원본은 두고 새 파일로 만들어 줘',
+              'e.g. Keep the original and make a new file',
+            )}
             value={note}
             maxLength={MAX_NOTE_LENGTH}
             onChange={(event) => setNote(event.target.value)}
           />
           <Button type="submit" block disabled={note.trim() === ''}>
-            거절하고 보내기
+            {tr('거절하고 보내기', 'Deny and send')}
           </Button>
         </form>
       </DialogContent>

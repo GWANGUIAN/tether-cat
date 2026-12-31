@@ -1,4 +1,4 @@
-import type { TimelineItem } from '@tethercat/protocol';
+import { type TimelineItem, tr } from '@tethercat/protocol';
 import { Button } from '@tethercat/ui';
 import { useChatActions } from '../chat-actions.js';
 import { errorMessage } from '../errors.js';
@@ -20,7 +20,7 @@ export function CaptureItem({ item }: { item: Extract<TimelineItem, { kind: 'ima
             onClick={() =>
               openFile({
                 blobId: item.blobId,
-                name: '화면 캡처.jpg',
+                name: tr('화면 캡처.jpg', 'Screenshot.jpg'),
                 mime: 'image/jpeg',
                 size: download.data.length,
               })
@@ -37,11 +37,13 @@ export function CaptureItem({ item }: { item: Extract<TimelineItem, { kind: 'ima
           <div className="flex flex-col items-center gap-2 px-4 text-center text-label text-text-muted">
             {errorMessage(download.error)}
             <Button size="sm" variant="secondary" onClick={restart}>
-              다시 받기
+              {tr('다시 받기', 'Download again')}
             </Button>
           </div>
         ) : (
-          <span className="text-label text-text-muted">화면을 받는 중</span>
+          <span className="text-label text-text-muted">
+            {tr('화면을 받는 중', 'Loading the screenshot')}
+          </span>
         )}
       </div>
       <figcaption className="text-caption text-text-muted">{item.alt}</figcaption>

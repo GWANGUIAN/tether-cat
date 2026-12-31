@@ -1,5 +1,5 @@
 import { visibleText } from '@tethercat/core';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
 
 export interface LocalCommand {
   command: string;
@@ -14,7 +14,13 @@ export function splitCommand(text: string): LocalCommand {
   const [command, ...args] = parts;
   if (!command || (text.split('"').length - 1) % 2 !== 0) {
     throw new AppErrorException(
-      createAppError('INVALID_INPUT', '명령을 확인해 주세요. 따옴표는 짝을 맞춰야 합니다.'),
+      createAppError(
+        'INVALID_INPUT',
+        tr(
+          '명령을 확인해 주세요. 따옴표는 짝을 맞춰야 합니다.',
+          'Check the command. Quotation marks must be in pairs.',
+        ),
+      ),
     );
   }
   return { command, args };

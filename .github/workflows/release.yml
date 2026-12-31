@@ -244,6 +244,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build --filter=@tethercat/relay^...
       - run: node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/notes.md"
+      - run: node scripts/release-notes.mjs "$VERSION" en > "$RUNNER_TEMP/notes.en.md"
       - name: Sign and announce
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -252,7 +253,7 @@ jobs:
           WINDOWS_SHA256: ${{ needs.windows.outputs.sha256 }}
           MACOS_SHA256: ${{ needs.macos.outputs.sha256 }}
         working-directory: apps/relay
-        run: node scripts/release.ts "$ENVIRONMENT" announce "$VERSION" "$RUNNER_TEMP/notes.md"
+        run: node scripts/release.ts "$ENVIRONMENT" announce "$VERSION" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/notes.en.md"
       # 설치 안내 화면의 다운로드 링크가 방금 빌드한 파일을 주는지 봅니다.
       - name: Check the public downloads
         env:

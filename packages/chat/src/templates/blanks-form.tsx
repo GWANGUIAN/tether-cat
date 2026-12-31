@@ -1,4 +1,4 @@
-import { fillTemplate, type Template, templateBlanks } from '@tethercat/protocol';
+import { fillTemplate, type Template, templateBlanks, tr } from '@tethercat/protocol';
 import { Button, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 
@@ -27,7 +27,7 @@ export function BlanksForm({ template, onFill }: BlanksFormProps) {
       ))}
       <p className="squircle rounded-card bg-surface p-4 text-label whitespace-pre-wrap">{text}</p>
       <Button type="submit" block>
-        입력창에 넣기
+        {tr('입력창에 넣기', 'Add to message')}
       </Button>
     </form>
   );

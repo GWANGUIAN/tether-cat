@@ -2,7 +2,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RoomService } from '@tethercat/core';
 import { isNewerVersion, type UpdateClient } from '@tethercat/link';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
 import type { Release } from '@tethercat/protocol/relay';
 import type { AppState } from '../../shared/app-state.js';
 import type { Platform } from '../platform/index.js';
@@ -68,7 +68,13 @@ export class UpdateService {
     this.#set({ status: 'checking' });
     try {
       const client = findClient();
-      if (!client) throw failure('중계 서버에 등록하면 업데이트를 확인할 수 있습니다.');
+      if (!client)
+        throw failure(
+          tr(
+            '중계 서버에 등록하면 업데이트를 확인할 수 있습니다.',
+            'Register with the relay server to check for updates.',
+          ),
+        );
       const release = await client.readRelease();
       log.write('update.checked', { version: release?.version });
       // 이 컴퓨터에 맞는 파일이 없는 버전은 알리지 않습니다.
@@ -79,11 +85,11 @@ export class UpdateService {
       this.#release = isNewer ? release : undefined;
       this.#set(
         isNewer
-          ? { status: 'available', version: release.version, notes: release.notes }
+          ? { status: 'available', version: release.version, notes: notesOf(release) }
           : { status: 'current' },
       );
     } catch (error) {
-      this.#fail(error, '업데이트를 확인하지 못했습니다.');
+      this.#fail(error, tr('업데이트를 확인하지 못했습니다.', 'Couldn’t check for updates.'));
     }
   }
 
@@ -94,7 +100,7 @@ export class UpdateService {
     const file = releaseFile && release?.files[releaseFile];
     if (!file || !client) return;
     if (['downloading', 'ready'].includes(this.#state.status)) return;
-    const { version, notes } = release;
+    const { version } = release;
     const download = new AbortController();
     this.#download = download;
     this.#set({ status: 'downloading', version, percent: 0 });
@@ -108,9 +114,15 @@ export class UpdateService {
         onProgress: (percent) => this.#set({ status: 'downloading', version, percent }),
       });
       log.write('update.downloaded', { version });
-      this.#set({ status: 'ready', version, notes });
+      this.#set({ status: 'ready', version, notes: notesOf(release) });
     } catch (error) {
-      this.#fail(error, '새 버전을 받지 못했습니다. 인터넷 연결을 확인해 주세요.');
+      this.#fail(
+        error,
+        tr(
+          '새 버전을 받지 못했습니다. 인터넷 연결을 확인해 주세요.',
+          'Couldn’t download the new version. Check your internet connection.',
+        ),
+      );
     }
   }
 
@@ -124,7 +136,12 @@ export class UpdateService {
     const installer = join(dir, file.name);
     // 받은 뒤에 다른 프로그램이 바꿨을 수 있어 실행하기 직전에 다시 확인합니다.
     if (!(await matchesFile(installer, file))) {
-      const error = failure('받은 파일이 바뀌어 설치하지 않았습니다. 다시 받아 주세요.');
+      const error = failure(
+        tr(
+          '받은 파일이 바뀌어 설치하지 않았습니다. 다시 받아 주세요.',
+          'The downloaded file changed, so it wasn’t installed. Please download it again.',
+        ),
+      );
       this.#fail(error, error.appError.message);
       return;
     }
@@ -138,7 +155,9 @@ export class UpdateService {
   #assertIdle(): void {
     const { running, queued, paused } = this.#options.rooms.work();
     if (running + (paused ? 0 : queued) === 0) return;
-    throw failure('진행 중인 작업이 끝난 뒤에 설치해 주세요.');
+    throw failure(
+      tr('진행 중인 작업이 끝난 뒤에 설치해 주세요.', 'Install it after the running tasks finish.'),
+    );
   }
 
   #schedule(delay: number): void {
@@ -172,3 +191,5 @@ export class UpdateService {
 
 const failure = (message: string) =>
   new AppErrorException(createAppError('INVALID_INPUT', message));
+
+const notesOf = ({ notes, notesEn }: Release): string => tr(notes, notesEn ?? notes);

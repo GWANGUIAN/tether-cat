@@ -8,7 +8,7 @@ import {
   type RelayFeatures,
   type SavedPc,
 } from '@tethercat/client';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
 import { AppLock } from '../features/app-lock/index.js';
 import { PhoneLogins } from '../features/connectors/index.js';
 import { NotificationCenter } from '../features/notifications/index.js';
@@ -88,7 +88,10 @@ export class Session {
     const previous = this.#pcs.find((pc) => pc.id === id);
     if (!previous && this.#pcs.length >= MAX_PCS) {
       throw new AppErrorException(
-        createAppError('INVALID_INPUT', `PC는 ${MAX_PCS}대까지 연결할 수 있어요.`),
+        createAppError(
+          'INVALID_INPUT',
+          tr(`PC는 ${MAX_PCS}대까지 연결할 수 있어요.`, `You can connect up to ${MAX_PCS} PCs.`),
+        ),
       );
     }
     const store = previous?.saved.store ?? `tethercat-${id}`;

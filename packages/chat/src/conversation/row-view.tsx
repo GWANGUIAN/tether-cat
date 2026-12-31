@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { cn } from '@tethercat/ui';
 import { memo } from 'react';
 import { CardView } from '../cards/card-view.js';
@@ -51,7 +52,7 @@ function RowContent({ row, isOnline }: RowViewProps) {
     case 'day':
       return <Divider>{formatDay(row.ts)}</Divider>;
     case 'unread':
-      return <Divider strong>여기부터 새 메시지예요</Divider>;
+      return <Divider strong>{tr('여기부터 새 메시지예요', 'New messages')}</Divider>;
     case 'user':
       return <UserMessage row={row} isOnline={isOnline} />;
     case 'answer':
@@ -112,7 +113,8 @@ function OtherItem({ item }: { item: Extract<Row, { kind: 'other' }>['item'] }) 
   if (item.kind === 'image') return <CaptureItem item={item} />;
   return (
     <p className="text-caption text-text-muted">
-      {item.fallbackText ?? '앱을 업데이트하면 볼 수 있는 내용입니다.'}
+      {item.fallbackText ??
+        tr('앱을 업데이트하면 볼 수 있는 내용입니다.', 'Update the app to see this.')}
     </p>
   );
 }

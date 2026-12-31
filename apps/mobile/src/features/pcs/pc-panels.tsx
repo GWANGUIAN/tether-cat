@@ -1,5 +1,6 @@
 import { ArrowLeftIcon, GearSixIcon } from '@phosphor-icons/react';
 import { errorMessage } from '@tethercat/chat';
+import { tr } from '@tethercat/protocol';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -71,14 +72,14 @@ function ChooseSheet({
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
-        title="PC 선택"
-        closeLabel="닫기"
+        title={tr('PC 선택', 'Choose a PC')}
+        closeLabel={tr('닫기', 'Close')}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onClosed();
         }}
       >
-        <List aria-label="등록한 PC">
+        <List aria-label={tr('등록한 PC', 'Connected PCs')}>
           {pcs.map((pc) => (
             <PcItem
               key={pc.id}
@@ -91,11 +92,11 @@ function ChooseSheet({
             />
           ))}
         </List>
-        <List className="mt-2" aria-label="PC 추가와 관리">
+        <List className="mt-2" aria-label={tr('PC 추가와 관리', 'Add and manage PCs')}>
           <AddPcItem />
           <ListItem
-            title="PC 관리"
-            description="이름을 바꾸거나 연결을 지워요"
+            title={tr('PC 관리', 'Manage PCs')}
+            description={tr('이름을 바꾸거나 연결을 지워요', 'Rename or remove connections')}
             leading={<GearSixIcon aria-hidden className="size-6" />}
             chevron
             onSelect={() => openPanel({ name: 'manage' })}
@@ -113,14 +114,14 @@ function ManagePage({ back }: { back: RefObject<HTMLButtonElement | null> }) {
       <header className="flex items-center gap-1 px-2 py-2">
         <IconButton
           ref={back}
-          label="뒤로"
+          label={tr('뒤로', 'Back')}
           icon={<ArrowLeftIcon weight="bold" />}
           onClick={() => openPanel(undefined)}
         />
-        <h2 className="text-title font-bold">PC 관리</h2>
+        <h2 className="text-title font-bold">{tr('PC 관리', 'Manage PCs')}</h2>
       </header>
       <div className="flex flex-col gap-4 px-4 pb-6">
-        <List variant="card" aria-label="등록한 PC">
+        <List variant="card" aria-label={tr('등록한 PC', 'Connected PCs')}>
           {pcs.map((pc) => (
             <PcItem
               key={pc.id}
@@ -130,7 +131,7 @@ function ManagePage({ back }: { back: RefObject<HTMLButtonElement | null> }) {
             />
           ))}
         </List>
-        <List variant="card" aria-label="PC 추가">
+        <List variant="card" aria-label={tr('PC 추가', 'Add PC')}>
           <AddPcItem />
         </List>
       </div>
@@ -152,16 +153,19 @@ function PcSheetContent({
   const { openPanel } = usePcs();
   const name = usePcName(pc);
   return (
-    <SheetContent title={view === 'pc' ? name : 'PC 이름 바꾸기'} closeLabel="닫기">
+    <SheetContent
+      title={view === 'pc' ? name : tr('PC 이름 바꾸기', 'Rename PC')}
+      closeLabel={tr('닫기', 'Close')}
+    >
       <div className="flex flex-col gap-3">
-        <RenamePcForm pc={pc} submitLabel="저장" onDone={onClose} />
+        <RenamePcForm pc={pc} submitLabel={tr('저장', 'Save')} onDone={onClose} />
         {view === 'pc' && (
           <Button
             variant="ghost"
             className="text-danger-strong"
             onClick={() => openPanel({ name: 'remove', pc, ...(from && { from }) })}
           >
-            이 폰에서 연결 지우기
+            {tr('이 폰에서 연결 지우기', 'Remove from this phone')}
           </Button>
         )}
       </div>
@@ -175,14 +179,20 @@ function RemoveContent({ pc }: { pc: Pc }) {
   const toast = useToast();
   return (
     <AlertDialogContent
-      title={`‘${name}’ 연결을 지울까요?`}
+      title={tr(`‘${name}’ 연결을 지울까요?`, `Remove the connection to “${name}”?`)}
       description={
         pcs.length > 1
-          ? '이 폰에 저장된 이 PC의 대화와 아직 보내지 못한 메시지가 지워집니다. PC에 있는 대화는 남습니다. 다른 PC의 연결과 대화는 그대로입니다.'
-          : '이 폰에 저장된 대화와 아직 보내지 못한 메시지가 지워집니다. PC에 있는 대화는 남지만, 다시 연결할 때까지 이 폰에서 보거나 승인할 수 없습니다.'
+          ? tr(
+              '이 폰에 저장된 이 PC의 대화와 아직 보내지 못한 메시지가 지워집니다. PC에 있는 대화는 남습니다. 다른 PC의 연결과 대화는 그대로입니다.',
+              'This PC’s chats saved on this phone and any unsent messages are deleted. Chats on the PC stay. Other PCs and their chats aren’t affected.',
+            )
+          : tr(
+              '이 폰에 저장된 대화와 아직 보내지 못한 메시지가 지워집니다. PC에 있는 대화는 남지만, 다시 연결할 때까지 이 폰에서 보거나 승인할 수 없습니다.',
+              'Chats saved on this phone and any unsent messages are deleted. Chats on your PC stay, but you can’t view or approve anything on this phone until you connect again.',
+            )
       }
-      cancelLabel="취소"
-      actionLabel="지우기"
+      cancelLabel={tr('취소', 'Cancel')}
+      actionLabel={tr('지우기', 'Remove')}
       tone="danger"
       onAction={() =>
         void remove(pc).catch((error: unknown) =>

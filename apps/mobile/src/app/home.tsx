@@ -1,6 +1,7 @@
 import { ChatCircleIcon, GearSixIcon, MagnifyingGlassIcon, PlugsIcon } from '@phosphor-icons/react';
 import { errorMessage, type RowFocus, usePageVisible } from '@tethercat/chat';
 import type { RoomSession } from '@tethercat/client';
+import { tr } from '@tethercat/protocol';
 import { cn, IconButton, useToast } from '@tethercat/ui';
 import {
   type RefObject,
@@ -34,9 +35,9 @@ import type { Arrival } from './arrival.js';
 import type { Session } from './session.js';
 
 const tabs = [
-  { id: 'rooms', name: '채팅', Icon: ChatCircleIcon },
-  { id: 'connectors', name: '연동', Icon: PlugsIcon },
-  { id: 'settings', name: '설정', Icon: GearSixIcon },
+  { id: 'rooms', name: tr('채팅', 'Chats'), Icon: ChatCircleIcon },
+  { id: 'connectors', name: tr('연동', 'Connectors'), Icon: PlugsIcon },
+  { id: 'settings', name: tr('설정', 'Settings'), Icon: GearSixIcon },
 ] as const;
 export type TabId = (typeof tabs)[number]['id'];
 
@@ -255,7 +256,7 @@ export function Home({
             <h1 className="text-display font-bold">{tabs.find(({ id }) => id === tab)?.name}</h1>
             {tab === 'rooms' && (
               <IconButton
-                label="채팅 검색"
+                label={tr('채팅 검색', 'Search chats')}
                 icon={<MagnifyingGlassIcon weight="bold" />}
                 onClick={() => setOverlay('search')}
               />
@@ -333,7 +334,7 @@ const wait = (ms: number) =>
 function TabBar({ current, onSelect }: { current: TabId; onSelect: (tab: TabId) => void }) {
   return (
     <nav
-      aria-label="주 메뉴"
+      aria-label={tr('주 메뉴', 'Main menu')}
       className="flex bg-bg px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
     >
       {tabs.map(({ id, name, Icon }) => (

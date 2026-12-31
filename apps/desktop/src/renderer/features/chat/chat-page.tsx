@@ -15,7 +15,7 @@ import {
   useStop,
 } from '@tethercat/chat';
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import type { FileRef, Template } from '@tethercat/protocol';
+import { type FileRef, type Template, tr } from '@tethercat/protocol';
 import { cn, Mascot, useToast } from '@tethercat/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
@@ -101,14 +101,14 @@ export function ChatPage({
       canEnterSecrets: true,
       openLink: (url) => void unwrap(desktop.openLink({ url })).catch(report),
       copy: {
-        getLabel: (target) => `${target} 복사`,
-        copiedLabel: '복사했습니다',
+        getLabel: (target) => tr(`${target} 복사`, `Copy ${target}`),
+        copiedLabel: tr('복사했습니다', 'Copied'),
         onCopy: async (text) => {
           try {
             await navigator.clipboard.writeText(text);
             return true;
           } catch {
-            toast({ title: '복사하지 못했습니다.', tone: 'danger' });
+            toast({ title: tr('복사하지 못했습니다.', 'Couldn’t copy.'), tone: 'danger' });
             return false;
           }
         },
@@ -161,8 +161,14 @@ export function ChatPage({
     }
     if (plan.otherFolder !== undefined) {
       toast({
-        title: `'${plan.otherFolder}' 폴더에서 쓰는 지시예요`,
-        description: '이 채팅의 폴더는 바꿀 수 없어요. 새 채팅에서 쓰면 그 폴더로 시작해요.',
+        title: tr(
+          `'${plan.otherFolder}' 폴더에서 쓰는 지시예요`,
+          `This request is for the folder “${plan.otherFolder}”`,
+        ),
+        description: tr(
+          '이 채팅의 폴더는 바꿀 수 없어요. 새 채팅에서 쓰면 그 폴더로 시작해요.',
+          'This chat’s folder can’t be changed. Use the request in a new chat to start in that folder.',
+        ),
       });
     }
   };
@@ -188,7 +194,7 @@ export function ChatPage({
         {!isNew && (
           <RoomHeader
             client={client}
-            title={summary?.title ?? '새 채팅'}
+            title={summary?.title ?? tr('새 채팅', 'New chat')}
             folder={folder}
             statusText={roomStatuses[status].text}
             room={summary}
@@ -212,7 +218,9 @@ export function ChatPage({
           {isNew ? (
             <div className={cn(columnClass, 'mt-auto flex flex-col items-center gap-1 pt-6 pb-5')}>
               <Mascot pose="hello" size={132} />
-              <h1 className="text-center text-display font-bold">무엇을 도와드릴까요?</h1>
+              <h1 className="text-center text-display font-bold">
+                {tr('무엇을 도와드릴까요?', 'What can I do for you?')}
+              </h1>
             </div>
           ) : (
             <MessageList

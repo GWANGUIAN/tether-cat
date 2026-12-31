@@ -15,7 +15,7 @@ import type {
   AgentRunResult,
   PathRules,
 } from '@tethercat/core';
-import { createAppError } from '@tethercat/protocol';
+import { createAppError, tr } from '@tethercat/protocol';
 import type { ClaudeRuntime } from '../run-claude.js';
 import { createSystemPrompt } from '../prompt/system-prompt.js';
 import { askUserQuestion } from './ask-user-question.js';
@@ -159,7 +159,13 @@ class ClaudeRun implements AgentRun {
       return {
         status: 'failed',
         error: unsafe
-          ? createAppError('INTERNAL', '권한을 확인하지 못한 도구가 있어 작업을 멈췄습니다.')
+          ? createAppError(
+              'INTERNAL',
+              tr(
+                '권한을 확인하지 못한 도구가 있어 작업을 멈췄습니다.',
+                'The task was stopped because the permission for a tool couldn’t be checked.',
+              ),
+            )
           : toRunError(this.#errorKind, this.#rateLimit),
       };
     } finally {
@@ -308,7 +314,10 @@ class ClaudeRun implements AgentRun {
           sessionLost: true,
           error: createAppError(
             'RUN_FAILED',
-            '이전 대화의 기록을 찾지 못했습니다. 다시 보내면 새 대화로 시작합니다.',
+            tr(
+              '이전 대화의 기록을 찾지 못했습니다. 다시 보내면 새 대화로 시작합니다.',
+              'Couldn’t find the earlier conversation. Send it again to start a new one.',
+            ),
           ),
         };
       }

@@ -1,10 +1,12 @@
 import { errorMessage } from '@tethercat/chat';
 import { type PairingRecord, pairByCode, pairByQr } from '@tethercat/client';
 import { ArrowLeftIcon } from '@phosphor-icons/react';
+import { tr } from '@tethercat/protocol';
 import { Banner, Button, IconButton, Mascot, Spinner } from '@tethercat/ui';
 import { useEffect, useRef, useState } from 'react';
 import { appName } from '../../lib/app-name.js';
 import { useBack } from '../../lib/back-stack.js';
+import { LanguageToggle } from '../../lib/language-toggle.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { CodeForm } from './code-form.js';
 import { ConfirmDigits } from './confirm-digits.js';
@@ -16,8 +18,14 @@ type Step =
   | { name: 'confirm'; pcName: string; digits: string; answer: (matches: boolean) => void };
 
 const notices = {
-  revoked: 'PC에서 이 폰의 연결을 해제해 저장된 대화를 지웠습니다.',
-  unreadable: '저장된 연결 정보를 읽을 수 없습니다. PC와 다시 연결해 주세요.',
+  revoked: tr(
+    'PC에서 이 폰의 연결을 해제해 저장된 대화를 지웠습니다.',
+    'Your PC disconnected this phone, so its saved chats were deleted.',
+  ),
+  unreadable: tr(
+    '저장된 연결 정보를 읽을 수 없습니다. PC와 다시 연결해 주세요.',
+    'The saved connection can’t be read. Please connect to your PC again.',
+  ),
 };
 
 export interface PairingScreenProps {
@@ -73,7 +81,12 @@ export function PairingScreen({ notice, onPaired, onCancel }: PairingScreenProps
     if (result.status === 'scanned') {
       await connect({ name: 'welcome' }, (name) => pairByQr(result.text, name));
     } else if (result.status === 'unavailable') {
-      setError('카메라를 쓸 수 없습니다. PC 화면에서 코드를 만들어 숫자로 연결해 주세요.');
+      setError(
+        tr(
+          '카메라를 쓸 수 없습니다. PC 화면에서 코드를 만들어 숫자로 연결해 주세요.',
+          'The camera isn’t available. Create a code on your PC and connect with the numbers.',
+        ),
+      );
       setStep({ name: 'code' });
     }
   };
@@ -105,7 +118,7 @@ export function PairingScreen({ notice, onPaired, onCancel }: PairingScreenProps
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       {onCancel && step.name === 'welcome' && (
         <IconButton
-          label="뒤로"
+          label={tr('뒤로', 'Back')}
           icon={<ArrowLeftIcon weight="bold" />}
           className="absolute top-[max(8px,env(safe-area-inset-top))] left-2"
           onClick={onCancel}
@@ -115,21 +128,32 @@ export function PairingScreen({ notice, onPaired, onCancel }: PairingScreenProps
         <>
           <Intro
             pose="hello"
-            title={onCancel ? '다른 PC를 연결해 주세요' : 'PC와 연결해 주세요'}
+            title={
+              onCancel
+                ? tr('다른 PC를 연결해 주세요', 'Connect another PC')
+                : tr('PC와 연결해 주세요', 'Connect to your PC')
+            }
             description={
               onCancel
-                ? `새 PC의 ${appName} 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다. 지금 연결된 PC와 대화는 그대로 남아요.`
-                : `PC의 ${appName} 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다.`
+                ? tr(
+                    `새 PC의 ${appName} 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다. 지금 연결된 PC와 대화는 그대로 남아요.`,
+                    `Choose ‘Connect phone’ in the ${appName} app on the new PC to see a QR. Your current PCs and chats stay as they are.`,
+                  )
+                : tr(
+                    `PC의 ${appName} 앱에서 ‘폰 연결’을 누르면 QR이 나옵니다.`,
+                    `Choose ‘Connect phone’ in the ${appName} app on your PC to see a QR.`,
+                  )
             }
           />
           {alert || (notice && <Banner tone="accent" title={notices[notice]} />)}
           <div className="flex flex-col gap-2">
             <Button size="lg" block onClick={() => void scan()}>
-              QR 스캔
+              {tr('QR 스캔', 'Scan QR')}
             </Button>
             <Button size="lg" variant="secondary" block onClick={() => leave({ name: 'code' })}>
-              코드로 연결
+              {tr('코드로 연결', 'Connect with code')}
             </Button>
+            {!onCancel && <LanguageToggle />}
           </div>
         </>
       )}
@@ -137,8 +161,11 @@ export function PairingScreen({ notice, onPaired, onCancel }: PairingScreenProps
         <>
           <Intro
             pose="connect"
-            title="코드로 연결"
-            description="PC의 폰 연결 화면에서 ‘카메라 대신 코드로 연결’을 누르면 숫자 8자리가 나옵니다."
+            title={tr('코드로 연결', 'Connect with code')}
+            description={tr(
+              'PC의 폰 연결 화면에서 ‘카메라 대신 코드로 연결’을 누르면 숫자 8자리가 나옵니다.',
+              'On the Connect phone screen on your PC, choose ‘Connect with a code instead’ to see an 8-digit code.',
+            )}
           />
           {alert}
           <CodeForm onSubmit={(input) => void connectByCode(input)} />
@@ -147,8 +174,8 @@ export function PairingScreen({ notice, onPaired, onCancel }: PairingScreenProps
       {step.name === 'connecting' && (
         <div className="grid place-items-center gap-4 text-center">
           <Mascot pose="connect" size={140} />
-          <Spinner size="lg" label="PC와 연결하는 중" />
-          <p className="text-label text-text-muted">PC와 연결하는 중</p>
+          <Spinner size="lg" label={tr('PC와 연결하는 중', 'Connecting to PC')} />
+          <p className="text-label text-text-muted">{tr('PC와 연결하는 중', 'Connecting to PC')}</p>
         </div>
       )}
       {step.name === 'confirm' && <ConfirmDigits {...step} onAnswer={step.answer} />}

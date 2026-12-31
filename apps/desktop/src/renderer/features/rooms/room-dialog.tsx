@@ -6,7 +6,7 @@ import {
   permissionOptions,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import type { RoomSummary } from '@tethercat/protocol';
+import { type RoomSummary, tr } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent, RadioGroup, TextField, useToast } from '@tethercat/ui';
 import { type ReactNode, type SubmitEvent, useState, useSyncExternalStore } from 'react';
 import { desktop } from '../../lib/desktop.js';
@@ -17,11 +17,11 @@ import type { RoomDialogView } from './room-menu.js';
 const MAX_TITLE_LENGTH = 60;
 
 const titles: Record<RoomDialogView, string> = {
-  rename: '이름 바꾸기',
-  permission: '권한',
-  connectors: '연동',
-  export: '대화 내보내기',
-  delete: '이 채팅을 삭제할까요?',
+  rename: tr('이름 바꾸기', 'Rename'),
+  permission: tr('권한', 'Permission'),
+  connectors: tr('연동', 'Connectors'),
+  export: tr('대화 내보내기', 'Export chat'),
+  delete: tr('이 채팅을 삭제할까요?', 'Delete this chat?'),
 };
 
 export interface RoomDialogProps {
@@ -39,7 +39,7 @@ export function RoomDialog({ client, opened, onClose }: RoomDialogProps) {
   return (
     <Dialog open={room !== undefined} onOpenChange={(open) => !open && onClose()}>
       {opened && room && (
-        <DialogContent title={titles[opened.view]} closeLabel="닫기" {...guard}>
+        <DialogContent title={titles[opened.view]} closeLabel={tr('닫기', 'Close')} {...guard}>
           <Body client={client} room={room} view={opened.view} onClose={onClose} />
         </DialogContent>
       )}
@@ -75,7 +75,7 @@ function Body({
     case 'permission':
       return (
         <RadioGroup
-          label="권한"
+          label={tr('권한', 'Permission')}
           hideLabel
           options={permissionOptions}
           value={room.permissionMode}
@@ -105,7 +105,7 @@ function Body({
           onDelete={async () => {
             await client.deleteRoom(room.id);
             onClose();
-            toast({ title: '삭제했어요', description: room.title });
+            toast({ title: tr('삭제했어요', 'Deleted'), description: room.title });
           }}
         />
       );
@@ -147,14 +147,14 @@ function RenameForm({
       }}
     >
       <TextField
-        label="채팅방 이름"
+        label={tr('채팅방 이름', 'Chat name')}
         value={text}
         maxLength={MAX_TITLE_LENGTH}
         onChange={(event) => setText(event.target.value)}
         {...(error !== undefined && { error })}
       />
       <Button type="submit" block loading={isPending} disabled={text.trim() === ''}>
-        저장
+        {tr('저장', 'Save')}
       </Button>
     </form>
   );
@@ -178,12 +178,14 @@ function ExportForm({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-label text-text-muted">
-        대화를 Markdown 파일로 저장해요. 대화에 적힌 개인 정보도 그대로 들어가니 다른 사람에게 보낼
-        때 확인해 주세요. 첨부 파일은 이름만 적혀요.
+        {tr(
+          '대화를 Markdown 파일로 저장해요. 대화에 적힌 개인 정보도 그대로 들어가니 다른 사람에게 보낼 때 확인해 주세요. 첨부 파일은 이름만 적혀요.',
+          'Saves the chat as a Markdown file. It includes any personal information in the chat, so check it before sharing. Only the names of attachments are included.',
+        )}
       </p>
       <ErrorText>{error}</ErrorText>
       <Button block loading={isPending} onClick={run}>
-        파일로 저장
+        {tr('파일로 저장', 'Save as file')}
       </Button>
     </div>
   );
@@ -203,18 +205,27 @@ function DeleteForm({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-body">
-        대화와 첨부 파일이 이 PC와 연결한 폰에서 지워지고 되돌릴 수 없어요.{' '}
+        {tr(
+          `대화와 첨부 파일이 이 PC와 연결한 폰에서 지워지고 되돌릴 수 없어요. `,
+          `The chat and its attachments are deleted from this PC and connected phones. This can’t be undone. `,
+        )}
         {folder === undefined
-          ? '이 채팅에서만 쓰던 파일도 함께 지워져요.'
-          : `작업 폴더 '${folder}'의 파일은 그대로 남아요.`}
+          ? tr(
+              '이 채팅에서만 쓰던 파일도 함께 지워져요.',
+              'Files used only in this chat are deleted too.',
+            )
+          : tr(
+              `작업 폴더 '${folder}'의 파일은 그대로 남아요.`,
+              `Files in the working folder “${folder}” stay.`,
+            )}
       </p>
       <ErrorText>{error}</ErrorText>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancel}>
-          취소
+          {tr('취소', 'Cancel')}
         </Button>
         <Button variant="danger" loading={isPending} onClick={run}>
-          삭제
+          {tr('삭제', 'Delete')}
         </Button>
       </div>
     </div>

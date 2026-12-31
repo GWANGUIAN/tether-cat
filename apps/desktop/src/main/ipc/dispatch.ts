@@ -1,4 +1,4 @@
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
 import type { IpcResult } from '../../shared/ipc-contract.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import type { IpcHandler } from './handlers.js';
@@ -20,7 +20,13 @@ export async function dispatch(
     log.writeError(`ipc.failed method=${method}`, error);
     return {
       ok: false,
-      error: createAppError('INTERNAL', '문제가 생겼습니다. 설정의 진단 로그를 확인해 주세요.'),
+      error: createAppError(
+        'INTERNAL',
+        tr(
+          '문제가 생겼습니다. 설정의 진단 로그를 확인해 주세요.',
+          'Something went wrong. Check the diagnostic log in Settings.',
+        ),
+      ),
     };
   }
 }

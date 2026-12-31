@@ -1,12 +1,13 @@
 import { CameraIcon, FileIcon, ImageIcon, NotePencilIcon } from '@phosphor-icons/react';
+import { tr } from '@tethercat/protocol';
 import { List, ListItem, Sheet, SheetContent } from '@tethercat/ui';
 import { useBack } from '../../lib/back-stack.js';
 import { type FileSource, pickFiles } from './pick-files.js';
 
 const sources = [
-  { id: 'camera', title: '사진 찍기', Icon: CameraIcon },
-  { id: 'photos', title: '사진 고르기', Icon: ImageIcon },
-  { id: 'files', title: '파일 고르기', Icon: FileIcon },
+  { id: 'camera', title: tr('사진 찍기', 'Take photo'), Icon: CameraIcon },
+  { id: 'photos', title: tr('사진 고르기', 'Choose photos'), Icon: ImageIcon },
+  { id: 'files', title: tr('파일 고르기', 'Choose files'), Icon: FileIcon },
 ] as const satisfies readonly { id: FileSource; title: string; Icon: unknown }[];
 
 export interface AttachSheetProps {
@@ -22,8 +23,8 @@ export function AttachSheet({ open, onClose, onPick, onPickTemplate }: AttachShe
   useBack(open, onClose);
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <SheetContent title="첨부하기" closeLabel="닫기">
-        <List aria-label="첨부할 곳">
+      <SheetContent title={tr('첨부하기', 'Attach')} closeLabel={tr('닫기', 'Close')}>
+        <List aria-label={tr('첨부할 곳', 'Attach from')}>
           {sources.map(({ id, title, Icon }) => (
             <ListItem
               key={id}
@@ -36,7 +37,7 @@ export function AttachSheet({ open, onClose, onPick, onPickTemplate }: AttachShe
             />
           ))}
           <ListItem
-            title="자주 쓰는 지시"
+            title={tr('자주 쓰는 지시', 'Saved requests')}
             leading={<NotePencilIcon aria-hidden className="size-6" />}
             onSelect={() => {
               onClose();

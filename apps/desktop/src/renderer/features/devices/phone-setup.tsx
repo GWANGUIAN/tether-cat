@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Button } from '@tethercat/ui';
 import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
@@ -14,24 +15,28 @@ export function PhoneSetup({ pairing }: Pick<AppState, 'pairing'>) {
   if (isInstalled) {
     return (
       <div className="flex flex-col gap-4">
-        <StepLabel number={2} name="연결하기" />
+        <StepLabel number={2} name={tr('연결하기', 'Connect')} />
         <PairingPanel pairing={pairing} />
         <Button variant="ghost" size="sm" onClick={() => setIsInstalled(false)}>
-          설치 방법 다시 보기
+          {tr('설치 방법 다시 보기', 'Show install steps again')}
         </Button>
       </div>
     );
   }
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <StepLabel number={1} name="폰에 설치하기" />
+      <StepLabel number={1} name={tr('폰에 설치하기', 'Install on your phone')} />
       <p className="text-label text-text-muted">
-        폰의 <strong className="font-semibold text-text">기본 카메라</strong>로 비추면 {appName}{' '}
-        설치 화면이 열립니다.
+        {tr('폰의 ', 'Scan this with your phone’s ')}
+        <strong className="font-semibold text-text">{tr('기본 카메라', 'built-in camera')}</strong>
+        {tr(
+          `로 비추면 ${appName} 설치 화면이 열립니다.`,
+          ` to open the ${appName} install screen.`,
+        )}
       </p>
       <InstallQr />
       <Button size="lg" block onClick={() => setIsInstalled(true)}>
-        설치했어요
+        {tr('설치했어요', 'Installed')}
       </Button>
     </div>
   );
@@ -40,7 +45,7 @@ export function PhoneSetup({ pairing }: Pick<AppState, 'pairing'>) {
 function StepLabel({ number, name }: { number: number; name: string }) {
   return (
     <p className="text-center text-label font-semibold">
-      2단계 중 {number}단계 · {name}
+      {tr(`2단계 중 ${number}단계 · ${name}`, `Step ${number} of 2 · ${name}`)}
     </p>
   );
 }
