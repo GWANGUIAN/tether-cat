@@ -5,7 +5,7 @@ import {
   UnauthorizedClientError,
 } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type { SecretName, SecretStore } from '@tethercat/core';
-import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { AppErrorException, createAppError, tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type Grant, grantSchema, withTokens } from './grant.js';
 import { createSecureFetch } from './secure-fetch.js';
@@ -103,7 +103,13 @@ export class GrantKeeper {
       }
       // 잠시 연결되지 않은 것일 수 있어 토큰을 지우지 않습니다. 원문에는 비밀 값이 있을 수 있습니다.
       throw new AppErrorException(
-        createAppError('RUN_FAILED', `${this.#options.name}에 연결하지 못했습니다.`),
+        createAppError(
+          'RUN_FAILED',
+          tr(
+            `${this.#options.name}에 연결하지 못했습니다.`,
+            `Couldn’t connect to ${this.#options.name}.`,
+          ),
+        ),
       );
     }
     // 갱신하는 동안 해제했으면 되살리지 않습니다.
@@ -119,7 +125,10 @@ export class GrantKeeper {
     return new AppErrorException(
       createAppError(
         'CONNECTOR_AUTH_REQUIRED',
-        `${this.#options.name}의 로그인이 풀렸습니다. 연동에서 다시 연결해 주세요.`,
+        tr(
+          `${this.#options.name}의 로그인이 풀렸습니다. 연동에서 다시 연결해 주세요.`,
+          `You’ve been signed out of ${this.#options.name}. Reconnect it in Connectors.`,
+        ),
       ),
     );
   }

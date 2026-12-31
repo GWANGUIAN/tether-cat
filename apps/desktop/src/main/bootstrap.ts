@@ -44,6 +44,7 @@ import { describeConnectors } from './connectors/describe-connectors.js';
 import type { DiagnosticLog } from './diagnostic-log.js';
 import { FileSaver } from './files/file-saver.js';
 import { createIpcHandlers } from './ipc/handlers.js';
+import { saveLanguage } from './language/language-file.js';
 import type { DataPaths } from './paths.js';
 import type { Platform } from './platform/index.js';
 import { RelayService, type RelayServiceOptions } from './relay/relay-service.js';
@@ -367,6 +368,7 @@ export function bootstrap({
     rooms,
     settings: store.settings,
     shell,
+    saveLanguage: (language) => saveLanguage(paths.language, language),
     closeOnlyHides: platform.closeOnlyHides,
   });
   const backup = new BackupService({

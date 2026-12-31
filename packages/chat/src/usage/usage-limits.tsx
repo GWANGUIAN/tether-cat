@@ -1,12 +1,12 @@
 import type { SyncClient } from '@tethercat/client';
-import type { UsageLimit } from '@tethercat/protocol';
+import { tr, type UsageLimit } from '@tethercat/protocol';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { formatResetTime } from './format-reset-time.js';
 import { UsageMeter } from './usage-meter.js';
 
 const labels: Record<UsageLimit['kind'], string> = {
-  five_hour: '5시간 한도',
-  seven_day: '주간 한도',
+  five_hour: tr('5시간 한도', '5-hour limit'),
+  seven_day: tr('주간 한도', 'Weekly limit'),
 };
 
 /** Claude 구독의 사용량입니다. 알 수 없으면 아무것도 보이지 않습니다. */
@@ -29,7 +29,7 @@ export function UsageLimits({ client }: { client: SyncClient }) {
   return (
     <section aria-labelledby="usage-title" className="flex flex-col gap-3">
       <h2 id="usage-title" className="text-label font-bold text-text-muted">
-        Claude 사용량
+        {tr('Claude 사용량', 'Claude usage')}
       </h2>
       <div className="squircle flex flex-col gap-4 rounded-card bg-surface p-4">
         {limits.map(({ kind, percent, resetsAt }) => (

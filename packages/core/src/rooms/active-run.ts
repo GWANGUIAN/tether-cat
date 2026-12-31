@@ -12,6 +12,7 @@ import {
   presentCard,
   type QuestionAnswers,
   type RunStatus,
+  tr,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
 import { decideApproval } from '../approvals/decide-approval.js';
@@ -104,7 +105,13 @@ type StopReason = 'user' | 'timeout' | 'shutdown';
 
 /** 앱이 꺼져 끝난 작업입니다. 저절로 다시 실행하지 않고 사용자가 이어 가게 합니다. */
 export const shutdownError = () =>
-  createAppError('RUN_FAILED', 'PC 앱이 꺼져 작업이 중단됐습니다. 메시지를 보내면 이어서 합니다.');
+  createAppError(
+    'RUN_FAILED',
+    tr(
+      'PC 앱이 꺼져 작업이 중단됐습니다. 메시지를 보내면 이어서 합니다.',
+      'The task stopped because the PC app was closed. Send a message to continue.',
+    ),
+  );
 
 /** 방 하나의 실행 하나입니다. 에이전트의 이벤트를 방의 기록으로 바꾸고, 시간과 중단을 관리합니다. */
 export class ActiveRun {
@@ -343,7 +350,10 @@ export class ActiveRun {
       case 'timeout':
         return {
           status: 'failed',
-          error: createAppError('RUN_TIMEOUT', '작업이 너무 오래 걸려 멈췄습니다.'),
+          error: createAppError(
+            'RUN_TIMEOUT',
+            tr('작업이 너무 오래 걸려 멈췄습니다.', 'The task took too long, so it was stopped.'),
+          ),
         };
       case undefined:
         return result;
@@ -439,7 +449,10 @@ export class ActiveRun {
     if (this.#isFinished) return;
     const stepId = randomUUID();
     const kind = site === undefined ? 'other' : 'browser';
-    const label = `내 정보에서 ${items.map((item) => myInfoLabels[item]).join(', ')} 사용함${site === undefined ? '' : ` (${site})`}`;
+    const label = tr(
+      `내 정보에서 ${items.map((item) => myInfoLabels[item]).join(', ')} 사용함${site === undefined ? '' : ` (${site})`}`,
+      `Used your info: ${items.map((item) => myInfoLabels[item]).join(', ')}${site === undefined ? '' : ` (${site})`}`,
+    );
     this.#guard(() => {
       this.#record({ type: 'step.started', stepId, kind, label });
       this.#record({ type: 'step.finished', stepId, status: 'done' });
@@ -480,7 +493,9 @@ export class ActiveRun {
       type: 'approval.requested',
       requestId,
       risk,
-      title: isRaised ? '내 정보가 들어 있어요. 계속할까요?' : title,
+      title: isRaised
+        ? tr('내 정보가 들어 있어요. 계속할까요?', 'This includes your info. Continue?')
+        : title,
       preview,
       ...(canAllowEdits && { canAllowEdits }),
       ...(site !== undefined && { canAllowSite: true }),
@@ -597,7 +612,13 @@ export class ActiveRun {
   #toAppError(error: unknown): AppError {
     if (error instanceof AppErrorException) return error.appError;
     this.#deps.onError(error);
-    return createAppError('INTERNAL', '작업 중에 문제가 생겼습니다. 진단 로그를 확인해 주세요.');
+    return createAppError(
+      'INTERNAL',
+      tr(
+        '작업 중에 문제가 생겼습니다. 진단 로그를 확인해 주세요.',
+        'Something went wrong during the task. Check the diagnostic log.',
+      ),
+    );
   }
 }
 
@@ -607,9 +628,9 @@ const describeLeak = (items: readonly MyInfoItem[], action?: string): Fact[] =>
     ? []
     : [
         {
-          label: '들어 있는 내 정보',
+          label: tr('들어 있는 내 정보', 'Your info included'),
           value: items.map((item) => myInfoLabels[item]).join(', '),
           emphasis: true,
         },
-        ...(action === undefined ? [] : [{ label: '하려는 일', value: action }]),
+        ...(action === undefined ? [] : [{ label: tr('하려는 일', 'Action'), value: action }]),
       ];

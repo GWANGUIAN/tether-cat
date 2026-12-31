@@ -1,5 +1,5 @@
 import { errorMessage } from '@tethercat/chat';
-import { MAX_PC_NAME_LENGTH } from '@tethercat/protocol';
+import { MAX_PC_NAME_LENGTH, tr } from '@tethercat/protocol';
 import { PcNameForm } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import type { Pc } from './pc.js';
@@ -37,13 +37,22 @@ export function RenamePcForm({ pc, submitLabel, onDone }: RenamePcFormProps) {
   return (
     <PcNameForm
       name={name}
-      label="PC 이름"
+      label={tr('PC 이름', 'PC name')}
       hint={
         isOld
-          ? 'PC 앱을 업데이트하면 이름을 바꿀 수 있어요.'
+          ? tr(
+              'PC 앱을 업데이트하면 이름을 바꿀 수 있어요.',
+              'Update the PC app to change its name.',
+            )
           : isOnline
-            ? '이 PC와 연결된 모든 폰에 보여요. 비우면 컴퓨터 이름으로 돌아가요.'
-            : 'PC와 연결되면 이름을 바꿀 수 있어요.'
+            ? tr(
+                '이 PC와 연결된 모든 폰에 보여요. 비우면 컴퓨터 이름으로 돌아가요.',
+                'All phones connected to this PC show this name. Leave it blank to use the computer’s name.',
+              )
+            : tr(
+                'PC와 연결되면 이름을 바꿀 수 있어요.',
+                'You can rename it once your PC is connected.',
+              )
       }
       placeholder={computerName}
       submitLabel={submitLabel}

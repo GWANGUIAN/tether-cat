@@ -1,5 +1,5 @@
 import type { LocalStore, SecretVault } from '@tethercat/client';
-import type { ConnectorLoginAnswer } from '@tethercat/protocol';
+import type { ConnectorLoginAnswer, Language } from '@tethercat/protocol';
 import type { ThemePreference } from '@tethercat/ui';
 import type { Dictation } from './dictation.js';
 import type { DeviceLock } from './device-lock.js';
@@ -84,6 +84,8 @@ export interface Platform {
   setBusy(busy: boolean): void;
   /** 상태 표시줄의 글자색을 테마에 맞춥니다. */
   applyTheme(theme: ThemePreference): void;
+  /** 운영체제가 이 앱에 보여 주는 문구도 앱의 언어로 맞춥니다. */
+  applyLanguage?(language: Language): void;
   /** 지금 상태를 먼저 알리고, 끊기거나 Wi-Fi와 모바일 데이터 사이를 오갈 때 다시 알립니다. */
   onNetworkChange(listener: (online: boolean) => void): Unsubscribe;
   /** 앱이 다시 앞으로 왔을 때입니다. */

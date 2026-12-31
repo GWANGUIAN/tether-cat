@@ -1,6 +1,6 @@
 import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { AppErrorException, type ConnectorLink } from '@tethercat/protocol';
+import { AppErrorException, type ConnectorLink, tr } from '@tethercat/protocol';
 import { Banner, Button, LoginCode } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { usePlatform } from '../../lib/platform-context.js';
@@ -90,23 +90,26 @@ export function PhoneApproval({ client, connectorId, signIn, onUsePc }: PhoneApp
       {problem && (
         <Banner tone="accent" role="alert" title={problem.title}>
           {problem.isMissing &&
-            '다른 계정에 연결했다면, 그 계정에 남은 연결은 claude.ai에서 지워 주세요.'}
+            tr(
+              '다른 계정에 연결했다면, 그 계정에 남은 연결은 claude.ai에서 지워 주세요.',
+              'If you connected a different account, remove the connection left on that account at claude.ai.',
+            )}
         </Banner>
       )}
       {link?.code !== undefined && (
         <LoginCode
-          label="로그인 코드"
+          label={tr('로그인 코드', 'Sign-in code')}
           code={link.code}
           copy={{
-            getLabel: (target) => `${target} 복사`,
-            copiedLabel: '복사했어요',
+            getLabel: (target) => tr(`${target} 복사`, `Copy ${target}`),
+            copiedLabel: tr('복사했어요', 'Copied'),
             onCopy: platform.copyText,
           }}
         />
       )}
       {isOpened && isClaude && (
         <Button block loading={isChecking} onClick={check}>
-          다시 확인
+          {tr('다시 확인', 'Check again')}
         </Button>
       )}
       {link === undefined && problem ? (
@@ -117,7 +120,7 @@ export function PhoneApproval({ client, connectorId, signIn, onUsePc }: PhoneApp
             setIsLoading(true);
           }}
         >
-          다시 준비하기
+          {tr('다시 준비하기', 'Start over')}
         </Button>
       ) : (
         <Button
@@ -131,11 +134,13 @@ export function PhoneApproval({ client, connectorId, signIn, onUsePc }: PhoneApp
             else logins.open(client, connectorId, link.url, link.state);
           }}
         >
-          {isOpened ? '승인 화면 다시 열기' : '승인 화면 열기'}
+          {isOpened
+            ? tr('승인 화면 다시 열기', 'Open approval page again')
+            : tr('승인 화면 열기', 'Open approval page')}
         </Button>
       )}
       <Button block variant="ghost" onClick={onUsePc}>
-        PC에서 연결
+        {tr('PC에서 연결', 'Connect on PC')}
       </Button>
     </>
   );

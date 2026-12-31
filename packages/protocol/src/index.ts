@@ -2,6 +2,7 @@ export * from './cards.js';
 export * from './errors.js';
 export * from './events.js';
 export * from './ids.js';
+export * from './language.js';
 export * from './messages.js';
 export * from './my-info.js';
 export * from './notifications.js';

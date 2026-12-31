@@ -1,4 +1,5 @@
 import type { ApprovalFrameProps } from '@tethercat/chat';
+import { tr } from '@tethercat/protocol';
 import { useToast } from '@tethercat/ui';
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef } from 'react';
 
@@ -49,13 +50,21 @@ export function ApprovalGuard({ isPending, children }: ApprovalFrameProps) {
     if (event.nativeEvent.isTrusted && isSettled) return;
     event.preventDefault();
     event.stopPropagation();
-    toast({ title: '내용을 확인한 뒤 한 번 더 눌러 주세요' });
+    toast({
+      title: tr('내용을 확인한 뒤 한 번 더 눌러 주세요', 'Check the details, then click once more'),
+    });
   };
   const checkKey = (event: KeyboardEvent) => {
     if (!allowButton(event.target)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (!event.repeat) toast({ title: 'Enter로는 허용하지 않아요. Space를 눌러 주세요' });
+      if (!event.repeat)
+        toast({
+          title: tr(
+            'Enter로는 허용하지 않아요. Space를 눌러 주세요',
+            'Enter doesn’t allow this. Press Space',
+          ),
+        });
     } else if (event.repeat) event.preventDefault();
   };
   return (

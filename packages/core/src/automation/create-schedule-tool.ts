@@ -9,8 +9,10 @@ import {
   MAX_PROMPT_LENGTH,
   MAX_SCHEDULE_NAME,
   type PermissionMode,
+  plural,
   type ScheduleInput,
   type ScheduleTiming,
+  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AgentTool, type AgentToolResult, defineAgentTool } from '../agent/agent-tool.js';
@@ -62,9 +64,9 @@ export interface CreateScheduleToolOptions {
 
 /** 폰의 권한 이름과 같게 씁니다. */
 const permissionNames: Record<PermissionMode, string> = {
-  read_only: '읽기 전용',
-  ask: '확인 후 실행',
-  auto_edit: '편집 자동 허용',
+  read_only: tr('읽기 전용', 'Read-only'),
+  ask: tr('확인 후 실행', 'Ask first'),
+  auto_edit: tr('편집 자동 허용', 'Auto-accept edits'),
 };
 
 /** 채팅에서 예약을 만듭니다. 위험도가 `schedule`이라 어떤 권한에서도 사용자가 승인해야 저장합니다. */
@@ -75,23 +77,35 @@ export function createScheduleTool(options: CreateScheduleToolOptions): AgentToo
   const describe = (schedule: ScheduleInput): Fact[] => {
     const { nextRunAt, runs } = schedules.forecast(schedule);
     return [
-      { label: '이름', value: visibleText(schedule.name) },
-      { label: '언제', value: describeTiming(schedule.timing), emphasis: true },
-      { label: '다음 실행', value: `${describeMoment(nextRunAt, timeZone)} (${timeZone})` },
+      { label: tr('이름', 'Name'), value: visibleText(schedule.name) },
+      { label: tr('언제', 'When'), value: describeTiming(schedule.timing), emphasis: true },
+      {
+        label: tr('다음 실행', 'Next run'),
+        value: `${describeMoment(nextRunAt, timeZone)} (${timeZone})`,
+      },
       ...(schedule.timing.kind === 'once'
         ? []
         : [
             {
-              label: '예상 실행',
-              value: `${String(FORECAST_DAYS)}일 동안 ${String(runs)}번. 그때마다 Claude 사용 한도를 씁니다.`,
+              label: tr('예상 실행', 'Expected runs'),
+              value: tr(
+                `${String(FORECAST_DAYS)}일 동안 ${String(runs)}번. 그때마다 Claude 사용 한도를 씁니다.`,
+                `${plural(runs, 'run')} in ${String(FORECAST_DAYS)} days. Each run counts toward your Claude usage limit.`,
+              ),
             },
           ]),
-      { label: '폴더', value: visibleText(folderName ?? '없음') },
-      { label: '연동', value: room.connectorIds.map(connectorName).join(', ') || '없음' },
-      { label: '권한', value: permissionNames[room.permissionMode] },
+      { label: tr('폴더', 'Folder'), value: visibleText(folderName ?? tr('없음', 'None')) },
       {
-        label: 'PC가 꺼져 있었으면',
-        value: schedule.missed === 'skip' ? '건너뛰고 알림' : '늦게라도 실행',
+        label: tr('연동', 'Connectors'),
+        value: room.connectorIds.map(connectorName).join(', ') || tr('없음', 'None'),
+      },
+      { label: tr('권한', 'Permission'), value: permissionNames[room.permissionMode] },
+      {
+        label: tr('PC가 꺼져 있었으면', 'If the PC was off'),
+        value:
+          schedule.missed === 'skip'
+            ? tr('건너뛰고 알림', 'Skip and notify')
+            : tr('늦게라도 실행', 'Run late'),
       },
     ];
   };
@@ -102,7 +116,7 @@ export function createScheduleTool(options: CreateScheduleToolOptions): AgentToo
     inputSchema,
     kind: 'other',
     staysLocal: true,
-    label: ({ name }) => `'${name}' 예약을 준비하는 중`,
+    label: ({ name }) => tr(`'${name}' 예약을 준비하는 중`, `Preparing the schedule “${name}”`),
     inspect: async (input) => {
       let schedule: ScheduleInput;
       try {
@@ -122,14 +136,14 @@ export function createScheduleTool(options: CreateScheduleToolOptions): AgentToo
         const result = toFailure(error);
         return {
           risk: 'none',
-          title: '예약하기',
+          title: tr('예약하기', 'Save schedule'),
           preview: () => ({ facts: [] }),
           execute: async () => result,
         };
       }
       return {
         risk: 'schedule',
-        title: '이 예약을 저장할까요?',
+        title: tr('이 예약을 저장할까요?', 'Save this schedule?'),
         preview: () => ({ facts: describe(schedule), body: visibleText(schedule.prompt) }),
         execute: async () => {
           try {

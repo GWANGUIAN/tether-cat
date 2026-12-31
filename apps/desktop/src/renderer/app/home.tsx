@@ -1,5 +1,6 @@
 import { type RowFocus, usePageVisible } from '@tethercat/chat';
 import type { RoomSession } from '@tethercat/client';
+import { tr } from '@tethercat/protocol';
 import { Spinner } from '@tethercat/ui';
 import {
   useCallback,
@@ -153,7 +154,7 @@ export function Home({ state, client, attachments }: HomeProps) {
   if (!room) {
     return (
       <div className="grid h-full place-items-center">
-        <Spinner size="lg" label="대화를 불러오는 중" />
+        <Spinner size="lg" label={tr('대화를 불러오는 중', 'Loading chats')} />
       </div>
     );
   }
@@ -165,7 +166,7 @@ export function Home({ state, client, attachments }: HomeProps) {
       {isSidebarShown && isNarrow && (
         <button
           type="button"
-          aria-label="채팅 목록 닫기"
+          aria-label={tr('채팅 목록 닫기', 'Close chat list')}
           className="motion-fade absolute inset-0 z-20 bg-scrim"
           onClick={() => changeSidebar({ isOverlayOpen: false })}
         />

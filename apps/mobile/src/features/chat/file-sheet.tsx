@@ -1,6 +1,6 @@
 import { DownloadSimpleIcon, ShareNetworkIcon } from '@phosphor-icons/react';
 import { FileContent, formatBytes, useChatActions, useDownload } from '@tethercat/chat';
-import type { FileRef } from '@tethercat/protocol';
+import { type FileRef, tr } from '@tethercat/protocol';
 import { Button, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
@@ -23,7 +23,7 @@ function OpenedFile({ file }: { file: FileRef }) {
     <SheetContent
       title={<span className="wrap-anywhere">{file.name}</span>}
       description={formatBytes(file.size)}
-      closeLabel="닫기"
+      closeLabel={tr('닫기', 'Close')}
       {...(download.status === 'ready' && {
         footer: <FileButtons file={file} data={download.data} />,
       })}
@@ -42,9 +42,13 @@ function FileButtons({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuff
     try {
       const { name, mime } = file;
       if (action === 'share') await platform.shareFile({ name, mime, data });
-      else if (await platform.saveFile?.({ name, mime, data })) toast({ title: '저장했습니다' });
+      else if (await platform.saveFile?.({ name, mime, data }))
+        toast({ title: tr('저장했습니다', 'Saved') });
     } catch {
-      const title = action === 'save' ? '저장하지 못했습니다.' : '공유하지 못했습니다.';
+      const title =
+        action === 'save'
+          ? tr('저장하지 못했습니다.', 'Couldn’t save.')
+          : tr('공유하지 못했습니다.', 'Couldn’t share.');
       toast({ title, tone: 'danger' });
     }
     setBusy(undefined);
@@ -57,7 +61,7 @@ function FileButtons({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuff
         loading={busy === 'share'}
         onClick={() => void run('share')}
       >
-        저장하거나 공유
+        {tr('저장하거나 공유', 'Save or share')}
       </Button>
     );
   }
@@ -70,7 +74,7 @@ function FileButtons({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuff
         loading={busy === 'share'}
         onClick={() => void run('share')}
       >
-        공유
+        {tr('공유', 'Share')}
       </Button>
       <Button
         icon={<DownloadSimpleIcon weight="bold" />}
@@ -78,7 +82,7 @@ function FileButtons({ file, data }: { file: FileRef; data: Uint8Array<ArrayBuff
         loading={busy === 'save'}
         onClick={() => void run('save')}
       >
-        저장
+        {tr('저장', 'Save')}
       </Button>
     </div>
   );

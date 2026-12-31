@@ -1,6 +1,7 @@
 import { ArchiveIcon, PlusIcon } from '@phosphor-icons/react';
 import { type RoomEntry, useRoomList } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
+import { tr } from '@tethercat/protocol';
 import { Button, EmptyState, List, ListItem, Mascot, Skeleton } from '@tethercat/ui';
 import { memo, useState } from 'react';
 import { RoomActionsSheet } from './room-actions-sheet.js';
@@ -27,13 +28,13 @@ export const RoomsPage = memo(function RoomsPage({
 
   return (
     <div className="flex min-h-full flex-col gap-4">
-      {active.length > 0 && sectionOf('진행 중', active)}
-      {recent.length > 0 && sectionOf(active.length > 0 ? '최근' : '', recent)}
+      {active.length > 0 && sectionOf(tr('진행 중', 'In progress'), active)}
+      {recent.length > 0 && sectionOf(active.length > 0 ? tr('최근', 'Recent') : '', recent)}
       {active.length + recent.length === 0 && (snapshot ? <NoRooms /> : <LoadingRooms />)}
       {archived.length > 0 && (
         <List>
           <ListItem
-            title="보관함"
+            title={tr('보관함', 'Archive')}
             meta={archived.length}
             leading={<ArchiveIcon aria-hidden className="size-6" />}
             chevron
@@ -48,7 +49,7 @@ export const RoomsPage = memo(function RoomsPage({
           className="pointer-events-auto shadow-float"
           onClick={onNewChat}
         >
-          새 채팅
+          {tr('새 채팅', 'New chat')}
         </Button>
       </div>
       <RoomActionsSheet
@@ -64,8 +65,11 @@ function NoRooms() {
   return (
     <EmptyState
       image={<Mascot pose="empty-chat" size={140} />}
-      title="아직 대화가 없어요"
-      description="새 채팅을 눌러 PC에 일을 시켜 보세요."
+      title={tr('아직 대화가 없어요', 'No chats yet')}
+      description={tr(
+        '새 채팅을 눌러 PC에 일을 시켜 보세요.',
+        'Tap New chat and give your PC something to do.',
+      )}
     />
   );
 }
@@ -74,7 +78,7 @@ function NoRooms() {
 function LoadingRooms() {
   return (
     <div className="flex flex-col gap-3">
-      <output className="sr-only">채팅방을 불러오는 중</output>
+      <output className="sr-only">{tr('채팅방을 불러오는 중', 'Loading chats')}</output>
       {[0, 1, 2].map((index) => (
         <Skeleton key={index} className="h-18 rounded-card" />
       ))}

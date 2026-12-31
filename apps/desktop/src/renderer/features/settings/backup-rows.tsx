@@ -1,3 +1,4 @@
+import { plural, tr } from '@tethercat/protocol';
 import {
   Button,
   Dialog,
@@ -16,13 +17,19 @@ export function BackupRows() {
   return (
     <List variant="card">
       <ListItem
-        title="백업 만들기"
-        description="대화, 파일, 예약, 자주 쓰는 지시, 설정을 암호로 잠근 파일 하나로 저장합니다. 로그인 정보, 기기 키, 내 정보는 넣지 않습니다."
+        title={tr('백업 만들기', 'Create backup')}
+        description={tr(
+          '대화, 파일, 예약, 자주 쓰는 지시, 설정을 암호로 잠근 파일 하나로 저장합니다. 로그인 정보, 기기 키, 내 정보는 넣지 않습니다.',
+          'Saves chats, files, schedules, saved requests and settings in one password-protected file. Sign-in details, the device key and My info aren’t included.',
+        )}
         trailing={<CreateDialog />}
       />
       <ListItem
-        title="백업에서 되돌리기"
-        description="지금 데이터는 지우지 않고 따로 옮겨 둡니다. 되돌린 뒤에는 폰을 다시 연결해야 합니다."
+        title={tr('백업에서 되돌리기', 'Restore from backup')}
+        description={tr(
+          '지금 데이터는 지우지 않고 따로 옮겨 둡니다. 되돌린 뒤에는 폰을 다시 연결해야 합니다.',
+          'Your current data is moved aside, not deleted. You’ll need to reconnect your phones afterward.',
+        )}
         trailing={<RestoreDialog />}
       />
     </List>
@@ -45,9 +52,12 @@ function CreateDialog() {
     change(false);
     toast(
       skipped === 0
-        ? { title: '백업을 저장했습니다.', tone: 'success' }
+        ? { title: tr('백업을 저장했습니다.', 'Backup saved.'), tone: 'success' }
         : {
-            title: `백업을 저장했습니다. 다른 프로그램이 쓰고 있는 파일 ${String(skipped)}개는 넣지 못했습니다.`,
+            title: tr(
+              `백업을 저장했습니다. 다른 프로그램이 쓰고 있는 파일 ${String(skipped)}개는 넣지 못했습니다.`,
+              `Backup saved. ${plural(skipped, 'file')} in use by other programs couldn’t be included.`,
+            ),
             tone: 'accent',
           },
     );
@@ -62,28 +72,38 @@ function CreateDialog() {
     <Dialog open={open} onOpenChange={(next) => create.pending || change(next)}>
       <DialogTrigger asChild>
         <Button variant="secondary" size="sm">
-          만들기
+          {tr('만들기', 'Create')}
         </Button>
       </DialogTrigger>
       <DialogContent
-        title="백업 만들기"
-        description="암호를 잊으면 백업을 열 수 없고, 되찾을 방법도 없습니다."
-        closeLabel="닫기"
+        title={tr('백업 만들기', 'Create backup')}
+        description={tr(
+          '암호를 잊으면 백업을 열 수 없고, 되찾을 방법도 없습니다.',
+          'If you forget the password, the backup can’t be opened and there’s no way to recover it.',
+        )}
+        closeLabel={tr('닫기', 'Close')}
       >
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <TextField
-            label="백업 암호"
+            label={tr('백업 암호', 'Backup password')}
             type="password"
             autoComplete="new-password"
-            hint={`${String(MIN_BACKUP_PASSWORD)}자 이상`}
+            hint={tr(
+              `${String(MIN_BACKUP_PASSWORD)}자 이상`,
+              `At least ${String(MIN_BACKUP_PASSWORD)} characters`,
+            )}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
           <TextField
-            label="백업 암호 다시 입력"
+            label={tr('백업 암호 다시 입력', 'Enter the backup password again')}
             type="password"
             autoComplete="new-password"
-            error={isDifferent ? '위에 입력한 암호와 다릅니다.' : undefined}
+            error={
+              isDifferent
+                ? tr('위에 입력한 암호와 다릅니다.', 'This doesn’t match the password above.')
+                : undefined
+            }
             value={repeated}
             onChange={(event) => setRepeated(event.target.value)}
           />
@@ -92,7 +112,7 @@ function CreateDialog() {
             loading={create.pending}
             disabled={!isLongEnough || repeated !== password}
           >
-            저장할 곳 고르기
+            {tr('저장할 곳 고르기', 'Choose where to save')}
           </Button>
         </form>
       </DialogContent>
@@ -115,13 +135,16 @@ function RestoreDialog() {
     <Dialog open={open} onOpenChange={(next) => restore.pending || change(next)}>
       <DialogTrigger asChild>
         <Button variant="secondary" size="sm">
-          되돌리기
+          {tr('되돌리기', 'Restore')}
         </Button>
       </DialogTrigger>
       <DialogContent
-        title="백업에서 되돌리기"
-        description="파일을 확인한 뒤 바꾸기 전에 한 번 더 묻습니다."
-        closeLabel="닫기"
+        title={tr('백업에서 되돌리기', 'Restore from backup')}
+        description={tr(
+          '파일을 확인한 뒤 바꾸기 전에 한 번 더 묻습니다.',
+          'After checking the file, we’ll ask once more before changing anything.',
+        )}
+        closeLabel={tr('닫기', 'Close')}
       >
         <form
           className="flex flex-col gap-4"
@@ -131,14 +154,14 @@ function RestoreDialog() {
           }}
         >
           <TextField
-            label="백업 암호"
+            label={tr('백업 암호', 'Backup password')}
             type="password"
             autoComplete="off"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
           <Button type="submit" loading={restore.pending} disabled={password === ''}>
-            백업 파일 고르기
+            {tr('백업 파일 고르기', 'Choose backup file')}
           </Button>
         </form>
       </DialogContent>

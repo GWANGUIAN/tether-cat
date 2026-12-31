@@ -1,4 +1,5 @@
 import { type PluginListenerHandle, registerPlugin } from '@capacitor/core';
+import { localeTag } from '@tethercat/protocol';
 import type { Dictation, DictationEnd } from '../dictation.js';
 import { stopLater } from './stop-later.js';
 
@@ -47,7 +48,7 @@ export const androidDictation: Dictation = {
       for (const stop of stopListening) stop();
       ended.resolve(reason);
     };
-    Speech.start({ id, language: 'ko-KR' }).catch(() => finish('failed'));
+    Speech.start({ id, language: localeTag() }).catch(() => finish('failed'));
     return {
       stop: () => void Speech.stop({ id }),
       cancel: () => {

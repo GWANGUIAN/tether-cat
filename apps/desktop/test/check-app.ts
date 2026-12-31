@@ -455,6 +455,30 @@ async function checkCloseChoice(app: ElectronApplication, page: Page): Promise<v
   step('창을 닫을 때 처음 한 번 묻고, 고른 대로 트레이에서 계속 동작합니다');
 }
 
+/** 처음 화면에서 영어를 고르면 저장하고, 다시 켰을 때 화면과 앱 이름이 영어입니다. */
+async function checkLanguage(): Promise<void> {
+  const folder = join(root, 'english');
+  let { app, page } = await launch(folder);
+  current = app;
+  await page.getByLabel('등록 키').waitFor();
+  await app.evaluate(({ app: electronApp }) => {
+    // 다시 켜는 것은 이 검사가 합니다.
+    electronApp.relaunch = () => {};
+  });
+  const closed = app.waitForEvent('close');
+  await page.getByLabel('언어 (Language)').click();
+  await page.getByRole('option', { name: 'English' }).click();
+  await closed;
+  ({ app, page } = await launch(folder));
+  current = app;
+  await page.getByRole('heading', { name: 'Hi! Let’s register this PC' }).waitFor();
+  assert.equal((await windowOf(app)).title, 'TetherCat');
+  await shot(page, '8-english');
+  await app.close();
+  current = undefined;
+  step('처음 화면에서 영어를 고르면 다시 켠 앱이 영어로 나옵니다');
+}
+
 const BACKUP_PASSWORD = 'check-app-backup';
 
 async function checkBackup(app: ElectronApplication, page: Page, file: string): Promise<void> {
@@ -741,6 +765,7 @@ try {
     await checkForcedQuit();
   }
   await checkRestore(backupFile, '안녕하세요');
+  await checkLanguage();
 
   const log = readFileSync(join(dataDir, 'logs', 'desktop.log'), 'utf8');
   assert.match(log, /app\.stopped/);

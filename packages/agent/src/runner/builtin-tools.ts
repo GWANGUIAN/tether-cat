@@ -1,5 +1,5 @@
 import { win32 } from 'node:path';
-import type { StepKind } from '@tethercat/protocol';
+import { type StepKind, tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import { inspectCommand } from './inspect-command.js';
 import type { CallContext, InspectedCall } from './inspected-call.js';
@@ -35,7 +35,7 @@ const noPreview = () => ({ facts: [] });
 const reading = (input: Record<string, unknown>, isInside: boolean): InspectedCall => ({
   risk: 'none',
   isOutsideFolder: !isInside,
-  title: '파일 보기',
+  title: tr('파일 보기', 'View files'),
   preview: noPreview,
   input,
 });
@@ -48,7 +48,7 @@ const planning: Omit<BuiltinTool, 'label'> = {
 const command: BuiltinTool = {
   kind: 'command',
   isReadOnly: false,
-  label: () => '명령을 실행하는 중',
+  label: () => tr('명령을 실행하는 중', 'Running a command'),
   inspect: inspectCommand,
 };
 
@@ -57,7 +57,10 @@ const builtinTools: Readonly<Record<string, BuiltinTool>> = {
   Read: {
     kind: 'file',
     isReadOnly: true,
-    label: fileLabel((name) => `${name} 파일을 읽는 중`, '파일을 읽는 중'),
+    label: fileLabel(
+      (name) => tr(`${name} 파일을 읽는 중`, `Reading ${name}`),
+      tr('파일을 읽는 중', 'Reading a file'),
+    ),
     inspect: async (raw, { files }) => {
       const input = pathInput.parse(raw);
       const path = await files.resolvePath(input.file_path);
@@ -70,7 +73,7 @@ const builtinTools: Readonly<Record<string, BuiltinTool>> = {
   Glob: {
     kind: 'file',
     isReadOnly: true,
-    label: () => '파일을 찾는 중',
+    label: () => tr('파일을 찾는 중', 'Looking for files'),
     inspect: async (raw, { files }) => {
       const input = globInput.parse(raw);
       const path = await files.resolvePath(input.path ?? '.');
@@ -81,7 +84,7 @@ const builtinTools: Readonly<Record<string, BuiltinTool>> = {
   Grep: {
     kind: 'file',
     isReadOnly: true,
-    label: () => '파일 내용을 검색하는 중',
+    label: () => tr('파일 내용을 검색하는 중', 'Searching file contents'),
     inspect: async (raw, { files }) => {
       const input = grepInput.parse(raw);
       const path = await files.resolvePath(input.path ?? '.');
@@ -91,22 +94,31 @@ const builtinTools: Readonly<Record<string, BuiltinTool>> = {
   Edit: {
     kind: 'file',
     isReadOnly: false,
-    label: fileLabel((name) => `${name} 파일을 고치는 중`, '파일을 고치는 중'),
+    label: fileLabel(
+      (name) => tr(`${name} 파일을 고치는 중`, `Editing ${name}`),
+      tr('파일을 고치는 중', 'Editing a file'),
+    ),
     inspect: inspectEdit,
   },
   Write: {
     kind: 'file',
     isReadOnly: false,
-    label: fileLabel((name) => `${name} 파일을 쓰는 중`, '파일을 쓰는 중'),
+    label: fileLabel(
+      (name) => tr(`${name} 파일을 쓰는 중`, `Writing ${name}`),
+      tr('파일을 쓰는 중', 'Writing a file'),
+    ),
     inspect: inspectWrite,
   },
   Bash: command,
   // Git Bash가 없는 PC에서는 SDK가 Bash 대신 이 도구를 켭니다.
   PowerShell: command,
-  [TASK_CREATE]: { ...planning, label: () => '할 일을 정리하는 중' },
-  [TASK_UPDATE]: { ...planning, label: () => '할 일을 정리하는 중' },
+  [TASK_CREATE]: { ...planning, label: () => tr('할 일을 정리하는 중', 'Updating the to-do list') },
+  [TASK_UPDATE]: { ...planning, label: () => tr('할 일을 정리하는 중', 'Updating the to-do list') },
   // 답은 `canUseTool`에서 받습니다(ask-user-question.ts).
-  [ASK_USER_QUESTION]: { ...planning, label: () => '질문을 준비하는 중' },
+  [ASK_USER_QUESTION]: {
+    ...planning,
+    label: () => tr('질문을 준비하는 중', 'Preparing a question'),
+  },
 };
 
 /** 읽기 전용 방에는 바꾸는 도구를 아예 알려 주지 않습니다. 권한은 호출할 때마다 다시 확인합니다. */

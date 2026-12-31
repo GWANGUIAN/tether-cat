@@ -2,6 +2,7 @@ import {
   type AppError,
   connectorTestResultSchema,
   fileRefSchema,
+  languageSchema,
   permissionModeSchema,
   uuidSchema,
 } from '@tethercat/protocol';
@@ -78,6 +79,8 @@ export const ipcContract = {
     }),
     output: none,
   },
+  /** 앱을 다시 시작합니다. 하던 작업이 있으면 main이 먼저 묻습니다. */
+  changeLanguage: { input: z.strictObject({ language: languageSchema }), output: none },
   /** 주소를 적어도 도메인만 저장합니다. */
   blockSite: { input: z.strictObject({ site: z.string().trim().min(1).max(300) }), output: none },
   unblockSite: { input: z.strictObject({ site: z.string().min(1).max(300) }), output: none },

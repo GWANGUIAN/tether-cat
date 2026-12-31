@@ -1,4 +1,4 @@
-import { AppErrorException, type Card, isCardKind } from '@tethercat/protocol';
+import { AppErrorException, type Card, isCardKind, tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AgentTool, type AgentToolResult, defineAgentTool } from '../agent/agent-tool.js';
 import { describeIssues } from '../agent/describe-issues.js';
@@ -43,7 +43,7 @@ export function createPresentTool({ show, addFile }: PresentToolOptions): AgentT
     risk: 'none',
     silent: true,
     staysLocal: true,
-    label: '결과를 정리하는 중',
+    label: tr('결과를 정리하는 중', 'Putting the results together'),
     execute: async ({ card: input }) => {
       if (failures >= MAX_FAILURES) return fail('이미 여러 번 틀렸습니다.');
       const { kind } = input;

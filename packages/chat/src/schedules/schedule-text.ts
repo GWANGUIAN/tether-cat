@@ -1,18 +1,21 @@
-import { describeMoment, type ScheduleRun, type ScheduleSummary } from '@tethercat/protocol';
+import { describeMoment, type ScheduleRun, type ScheduleSummary, tr } from '@tethercat/protocol';
 
 export const runStatusLabels: Record<ScheduleRun['status'], string> = {
-  running: '진행 중',
-  done: '완료',
-  failed: '실패',
-  interrupted: '중단',
-  skipped: '건너뜀',
+  running: tr('진행 중', 'In progress'),
+  done: tr('완료', 'Done'),
+  failed: tr('실패', 'Failed'),
+  interrupted: tr('중단', 'Stopped'),
+  skipped: tr('건너뜀', 'Skipped'),
 };
 
 /** 예: "다음 실행: 1월 5일 (화) 오전 8:00" */
 export function describeNext({ enabled, stopped, nextRunAt, timeZone }: ScheduleSummary): string {
-  if (stopped) return '연달아 실패해 멈췄어요';
-  if (!enabled) return '꺼져 있어요';
+  if (stopped) return tr('연달아 실패해 멈췄어요', 'Paused after repeated failures');
+  if (!enabled) return tr('꺼져 있어요', 'Off');
   return nextRunAt === undefined
-    ? '실행을 마쳤어요'
-    : `다음 실행: ${describeMoment(nextRunAt, timeZone)}`;
+    ? tr('실행을 마쳤어요', 'Finished')
+    : tr(
+        `다음 실행: ${describeMoment(nextRunAt, timeZone)}`,
+        `Next run: ${describeMoment(nextRunAt, timeZone)}`,
+      );
 }

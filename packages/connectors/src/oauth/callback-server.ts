@@ -1,5 +1,6 @@
 import { once } from 'node:events';
 import { createServer, type ServerResponse } from 'node:http';
+import { tr } from '@tethercat/protocol';
 import { type LoginCallback, type LoginCallbackOptions, waitForAnswer } from './login-callback.js';
 
 const PATH = '/callback';
@@ -25,10 +26,25 @@ export async function openCallbackServer(options: LoginCallbackOptions): Promise
           error: read('error'),
         })
       : 'ignored';
-    if (result === 'ignored') respond(response, 400, '잘못된 요청입니다.');
+    if (result === 'ignored') respond(response, 400, tr('잘못된 요청입니다.', 'Invalid request.'));
     else if (result === 'rejected') {
-      respond(response, 200, '연결하지 않았습니다. 이 창을 닫아도 됩니다.');
-    } else respond(response, 200, '로그인했습니다. 이 창을 닫고 테더캣으로 돌아가세요.');
+      respond(
+        response,
+        200,
+        tr(
+          '연결하지 않았습니다. 이 창을 닫아도 됩니다.',
+          'Not connected. You can close this window.',
+        ),
+      );
+    } else
+      respond(
+        response,
+        200,
+        tr(
+          '로그인했습니다. 이 창을 닫고 테더캣으로 돌아가세요.',
+          'You’re signed in. Close this window and go back to TetherCat.',
+        ),
+      );
   });
   const redirectUrl = () => {
     const address = server.address();
@@ -55,5 +71,10 @@ function respond(response: ServerResponse, status: number, text: string): void {
     'cache-control': 'no-store',
     connection: 'close',
   });
-  response.end(`<!doctype html><html lang="ko"><title>테더캣</title><p>${text}</p></html>`);
+  response.end(
+    tr(
+      `<!doctype html><html lang="ko"><title>테더캣</title><p>${text}</p></html>`,
+      `<!doctype html><html lang="en"><title>TetherCat</title><p>${text}</p></html>`,
+    ),
+  );
 }

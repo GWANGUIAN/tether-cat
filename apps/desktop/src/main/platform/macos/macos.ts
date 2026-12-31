@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { macPathRules } from '@tethercat/core';
+import { tr } from '@tethercat/protocol';
 import type { Platform } from '../platform.js';
 import { realPathOf } from '../real-paths.js';
 import { startBrowserLogin } from './browser-login.js';
@@ -65,12 +66,18 @@ export const macos: Platform = {
   ...(process.arch === 'arm64' && { releaseFile: 'macos' as const }),
   closeOnlyHides: true,
   messages: {
-    encryptionUnavailable:
+    encryptionUnavailable: tr(
       '키체인을 쓸 수 없어 기기 키를 저장하지 않았습니다. 키체인 접근을 묻는 창에서 허용하고 다시 시도해 주세요.',
-    folderDenied:
+      'The device key wasn’t saved because the keychain isn’t available. Allow keychain access when asked, then try again.',
+    ),
+    folderDenied: tr(
       'macOS가 이 폴더를 막고 있습니다. PC의 시스템 설정 > 개인정보 보호 및 보안 > 파일 및 폴더에서 테더캣을 허용한 뒤 다시 시도해 주세요.',
-    folderUnanswered:
+      'macOS is blocking this folder. On your PC, allow TetherCat in System Settings > Privacy & Security > Files & Folders, then try again.',
+    ),
+    folderUnanswered: tr(
       'PC 화면에 폴더 접근을 묻는 창이 떠 있을 수 있습니다. PC에서 허용한 뒤 다시 시도해 주세요.',
+      'Your PC may be showing a request for folder access. Allow it on your PC, then try again.',
+    ),
   },
 };
 

@@ -1,4 +1,5 @@
 import type { ClientState } from '@tethercat/client';
+import { tr } from '@tethercat/protocol';
 
 export interface ConnectionSummary {
   /** `failed`는 기다려도 저절로 연결되지 않는 상태입니다. */
@@ -14,8 +15,14 @@ export function summarizeConnection(
   phoneOnline: boolean,
 ): Omit<ConnectionSummary, 'isNoticeable'> {
   if (connection.error) return { status: 'failed', text: connection.error.message };
-  if (synced && pcOnline !== false) return { status: 'online', text: 'PC와 연결됨' };
-  if (!phoneOnline) return { status: 'offline', text: '인터넷에 연결되지 않았어요' };
-  if (pcOnline === false) return { status: 'offline', text: 'PC가 꺼져 있거나 인터넷이 끊겼어요' };
-  return { status: 'connecting', text: 'PC와 연결하는 중' };
+  if (synced && pcOnline !== false)
+    return { status: 'online', text: tr('PC와 연결됨', 'Connected to PC') };
+  if (!phoneOnline)
+    return { status: 'offline', text: tr('인터넷에 연결되지 않았어요', 'No internet connection') };
+  if (pcOnline === false)
+    return {
+      status: 'offline',
+      text: tr('PC가 꺼져 있거나 인터넷이 끊겼어요', 'Your PC is off or not online'),
+    };
+  return { status: 'connecting', text: tr('PC와 연결하는 중', 'Connecting to PC') };
 }

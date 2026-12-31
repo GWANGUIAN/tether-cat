@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { directHelp, directOrClaude, rulesFor } from './tool-rules.js';
 import type { CatalogEntry, ToolInput } from './types.js';
 
@@ -14,8 +15,11 @@ const sqlRisk = (input: ToolInput) =>
 export const supabase: CatalogEntry = {
   id: 'supabase',
   name: 'Supabase',
-  category: '개발',
-  description: '프로젝트의 데이터베이스와 로그를 보고 고칩니다.',
+  category: tr('개발', 'Development'),
+  description: tr(
+    '프로젝트의 데이터베이스와 로그를 보고 고칩니다.',
+    'Views and edits your project’s database and logs.',
+  ),
   methods: directOrClaude('https://mcp.supabase.com/mcp', {
     returnsToApp: true,
     scopes: [
@@ -30,12 +34,20 @@ export const supabase: CatalogEntry = {
     ],
   }),
   abilities: {
-    read: ['프로젝트, 표, 마이그레이션 보기', '로그와 보안 점검 보기', '문서 찾기'],
-    ask: ['SQL 실행 (조회 포함)', '마이그레이션 적용', 'Edge Function 배포'],
+    read: [
+      tr('프로젝트, 표, 마이그레이션 보기', 'View projects, tables and migrations'),
+      tr('로그와 보안 점검 보기', 'View logs and security checks'),
+      tr('문서 찾기', 'Search the docs'),
+    ],
+    ask: [
+      tr('SQL 실행 (조회 포함)', 'Run SQL (including lookups)'),
+      tr('마이그레이션 적용', 'Apply migrations'),
+      tr('Edge Function 배포', 'Deploy Edge Functions'),
+    ],
   },
   tools: {
     ...read(
-      '프로젝트를 보는 중',
+      tr('프로젝트를 보는 중', 'Looking at projects'),
       'list_projects',
       'get_project',
       'list_organizations',
@@ -45,23 +57,39 @@ export const supabase: CatalogEntry = {
       'get_cost',
     ),
     ...read(
-      '데이터베이스 구조를 보는 중',
+      tr('데이터베이스 구조를 보는 중', 'Looking at the database structure'),
       'list_tables',
       'list_extensions',
       'list_migrations',
       'generate_typescript_types',
     ),
-    ...read('로그와 점검 결과를 보는 중', 'query_logs', 'get_logs', 'get_issues', 'get_advisors'),
-    ...read('Edge Function을 보는 중', 'list_edge_functions', 'get_edge_function'),
-    ...read('저장소를 보는 중', 'list_storage_buckets', 'get_storage_config'),
-    ...read('노트북을 보는 중', 'list_notebooks', 'get_notebook'),
-    ...read('문서를 찾는 중', 'search_docs'),
+    ...read(
+      tr('로그와 점검 결과를 보는 중', 'Looking at logs and checks'),
+      'query_logs',
+      'get_logs',
+      'get_issues',
+      'get_advisors',
+    ),
+    ...read(
+      tr('Edge Function을 보는 중', 'Looking at Edge Functions'),
+      'list_edge_functions',
+      'get_edge_function',
+    ),
+    ...read(
+      tr('저장소를 보는 중', 'Looking at storage'),
+      'list_storage_buckets',
+      'get_storage_config',
+    ),
+    ...read(tr('노트북을 보는 중', 'Looking at notebooks'), 'list_notebooks', 'get_notebook'),
+    ...read(tr('문서를 찾는 중', 'Searching the docs'), 'search_docs'),
     // 조회처럼 보이는 SQL도 함수를 불러 내용을 바꿀 수 있어 늘 묻습니다.
-    ...special('SQL 실행하기', 'execute_sql', { risk: sqlRisk }),
-    ...special('마이그레이션 적용하기', 'apply_migration', { risk: sqlRisk }),
-    ...change('Edge Function 배포하기', 'deploy_edge_function'),
-    ...change('노트북 만들기', 'create_notebook'),
-    ...remove('노트북 지우기', 'delete_notebook'),
+    ...special(tr('SQL 실행하기', 'Run SQL'), 'execute_sql', { risk: sqlRisk }),
+    ...special(tr('마이그레이션 적용하기', 'Apply a migration'), 'apply_migration', {
+      risk: sqlRisk,
+    }),
+    ...change(tr('Edge Function 배포하기', 'Deploy an Edge Function'), 'deploy_edge_function'),
+    ...change(tr('노트북 만들기', 'Create a notebook'), 'create_notebook'),
+    ...remove(tr('노트북 지우기', 'Delete a notebook'), 'delete_notebook'),
   },
   off: [
     'create_project',
@@ -81,11 +109,19 @@ export const supabase: CatalogEntry = {
     'submit_feedback',
     'delete_feedback',
   ],
-  fields: { project_id: '프로젝트', query: 'SQL', name: '이름', files: '파일' },
+  fields: {
+    project_id: tr('프로젝트', 'Project'),
+    query: 'SQL',
+    name: tr('이름', 'Name'),
+    files: tr('파일', 'Files'),
+  },
   bodyFields: ['query', 'files'],
   help: [
     ...directHelp('Supabase'),
-    '실제 서비스의 데이터베이스보다 개발용 프로젝트에 쓰는 것을 권합니다.',
+    tr(
+      '실제 서비스의 데이터베이스보다 개발용 프로젝트에 쓰는 것을 권합니다.',
+      'We recommend using it with a development project rather than a live database.',
+    ),
   ],
   source: { url: 'https://supabase.com/docs/guides/ai-tools/mcp', checkedAt: '2026-12-29' },
   verifiedAt: '2026-12-29',

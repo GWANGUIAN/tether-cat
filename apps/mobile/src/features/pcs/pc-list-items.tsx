@@ -1,4 +1,5 @@
 import { DesktopTowerIcon, PlusIcon } from '@phosphor-icons/react';
+import { plural, tr } from '@tethercat/protocol';
 import { ListItem, PcListItem } from '@tethercat/ui';
 import { MAX_PCS, type Pc } from './pc.js';
 import { usePcName, usePcStatus } from './pc-status.js';
@@ -24,7 +25,11 @@ export function PcItem({
       name={name}
       state={state}
       statusText={text}
-      waitingText={!isManaging && waiting > 0 ? `확인할 일 ${waiting}` : undefined}
+      waitingText={
+        !isManaging && waiting > 0
+          ? tr(`확인할 일 ${waiting}`, `${waiting} waiting for you`)
+          : undefined
+      }
       selected={selected}
       chevron={isManaging}
       onSelect={onSelect}
@@ -37,12 +42,15 @@ export function AddPcItem() {
   const isFull = pcs.length >= MAX_PCS;
   return (
     <ListItem
-      title="다른 PC 연결"
+      title={tr('다른 PC 연결', 'Connect another PC')}
       disabled={isFull}
       leading={<PlusIcon aria-hidden weight="bold" className="size-6" />}
       onSelect={add}
       {...(isFull && {
-        description: `PC는 ${MAX_PCS}대까지 연결할 수 있어요. 안 쓰는 PC의 연결을 지워 주세요.`,
+        description: tr(
+          `PC는 ${MAX_PCS}대까지 연결할 수 있어요. 안 쓰는 PC의 연결을 지워 주세요.`,
+          `You can connect up to ${MAX_PCS} PCs. Remove one you don’t use.`,
+        ),
       })}
     />
   );
@@ -54,9 +62,9 @@ export function ManagePcsItem() {
   if (pcs.length === 1) return null;
   return (
     <ListItem
-      title="PC 관리"
-      description="이름을 바꾸거나 연결을 지워요"
-      meta={`${pcs.length}대`}
+      title={tr('PC 관리', 'Manage PCs')}
+      description={tr('이름을 바꾸거나 연결을 지워요', 'Rename or remove connections')}
+      meta={tr(`${pcs.length}대`, plural(pcs.length, 'PC'))}
       leading={<DesktopTowerIcon aria-hidden className="size-6" />}
       chevron
       onSelect={() => openPanel({ name: 'manage' })}

@@ -34,6 +34,8 @@ export const releaseSchema = z.object({
   releasedAt: z.int().nonnegative(),
   /** 사용자에게 보일 바뀐 점입니다. */
   notes: z.string().max(4000),
+  /** 같은 내용의 영어입니다. 1.3.0까지는 없습니다. */
+  notesEn: z.string().max(4000).optional(),
   files: releaseFilesSchema,
 });
 export type Release = z.infer<typeof releaseSchema>;

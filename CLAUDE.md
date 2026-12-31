@@ -13,7 +13,7 @@
 **종료**
 1. 완료 기준을 하나씩 직접 실행해 확인합니다. 확인하지 못한 것은 이유와 함께 적습니다.
 2. `roadmap.md`의 상태와 인수인계 메모를 갱신합니다. 설계가 달라졌으면 해당 계획 문서도 고칩니다.
-3. 앱 사용자에게 달라지는 점이 있으면 `CHANGELOG.md`의 `## 다음 버전`에 적습니다. **버전은 올리지 않습니다.**
+3. 앱 사용자에게 달라지는 점이 있으면 `CHANGELOG.md`와 `CHANGELOG.en.md`의 `## 다음 버전`에 적습니다. **버전은 올리지 않습니다.**
 4. 커밋하고 PR을 만듭니다. **병합은 사용자가 합니다.**
 
 **배포:** 브랜치, 버전, 태그, 배포는 [docs/release.md](docs/release.md)를 따릅니다.
@@ -49,7 +49,7 @@
 - 예상한 실패는 [contracts.md](docs/plan/contracts.md)의 오류 코드로 전달합니다. 오류를 조용히 삼키지 않습니다.
 - 구현이 하나뿐이고 테스트에서도 바꿀 일이 없으면 인터페이스를 만들지 않습니다.
 - 파일 하나에는 한 가지 책임만 둡니다. 되돌리기 어려운 기술 결정은 `docs/adr/`에 짧게 남깁니다.
-- 사용자에게 보이는 문구는 쉬운 한국어 존댓말로 씁니다.
+- 사용자에게 보이는 문구는 `tr('한국어', 'English')`로 두 언어를 함께 적습니다. 한국어는 쉬운 존댓말로 씁니다. 앱을 켤 때 언어를 정하는 순서는 [ADR 0029](docs/adr/0029-app-language.md)를 따릅니다.
 
 ## 반드시 지킬 것
 
@@ -66,7 +66,7 @@
 
 | 명령 | 내용 |
 |---|---|
-| `pnpm check` | 형식, lint, 의존 방향, 워크플로 규칙, 타입, 단위 테스트. PR 전에 반드시 통과 |
+| `pnpm check` | 형식, lint, 의존 방향, 워크플로 규칙, 빠진 영어 문구, 타입, 단위 테스트. PR 전에 반드시 통과 |
 | `pnpm dev:desktop`, `dev:mobile`, `dev:relay`, `dev:ui` | 개발 실행 |
 | `pnpm build` | 전체 빌드 |
 | `pnpm dist:desktop` | 실행한 운영체제의 PC 설치 파일(Windows는 EXE, 맥은 그 맥의 칩에 맞는 DMG)을 `apps/desktop/release/`에 만듦 |
@@ -79,7 +79,7 @@
 | `pnpm smoke:connectors [연동 이름]` | 로그인 없이 연동의 문서, 주소, 로그인 정보 점검. 연동 목록을 고치면 PR 전에 실행 |
 | `node scripts/protect-repo.mjs` | GitHub의 보호 설정이 켜져 있는지 확인. `--apply`를 주면 설정을 바꾸므로 사용자가 요청했을 때만 씀 |
 | `node scripts/mac-runner.mjs` | 이 맥을 배포의 맥 작업 하나만 처리하는 러너로 켬. 관리자 암호가 필요해 사용자가 직접 실행. 방법은 [release.md](docs/release.md) |
-| `node scripts/release-notes.mjs <버전>` | 배포할 버전과 `CHANGELOG.md`가 맞는지 확인. 배포 방법은 [release.md](docs/release.md) |
+| `node scripts/release-notes.mjs <버전>` | 배포할 버전과 `CHANGELOG.md`, `CHANGELOG.en.md`가 맞는지 확인. 배포 방법은 [release.md](docs/release.md) |
 | `pnpm e2e:claude` | 실제 Claude 테스트. Pro 한도를 쓰므로 꼭 필요할 때만 실행 |
 
 안드로이드 빌드의 `JAVA_HOME`은 `C:\Program Files\Android\Android Studio\jbr`, `ANDROID_HOME`은 `%LOCALAPPDATA%\Android\Sdk`입니다.

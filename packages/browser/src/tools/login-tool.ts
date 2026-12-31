@@ -1,5 +1,5 @@
 import { type AgentTool, defineAgentTool } from '@tethercat/core';
-import type { SecretField } from '@tethercat/protocol';
+import { type SecretField, tr } from '@tethercat/protocol';
 import type { ElementHandle } from 'playwright-core';
 import { z } from 'zod';
 import { attempt, browserError } from '../browser-error.js';
@@ -57,7 +57,7 @@ export const createLoginTool = (session: PageSession): AgentTool =>
     }),
     kind: 'browser',
     risk: 'none',
-    label: '로그인 값을 기다리는 중',
+    label: tr('로그인 값을 기다리는 중', 'Waiting for sign-in details'),
     execute: ({ reason, fields }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();

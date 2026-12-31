@@ -5,6 +5,7 @@ import {
   myInfoItemSchema,
   myInfoLabels,
   type MyInfoValues,
+  tr,
 } from '@tethercat/protocol';
 import type { ElementHandle, Page } from 'playwright-core';
 import { z } from 'zod';
@@ -60,7 +61,7 @@ export const createFillMyInfoTool = (session: PageSession, myInfo: MyInfoAccess)
     // 실제로 넣었을 때만 과정에 남깁니다.
     silent: true,
     staysLocal: true,
-    label: '내 정보를 입력하는 중',
+    label: tr('내 정보를 입력하는 중', 'Filling in your info'),
     inspect: ({ fields }, { signal }) =>
       session.run(signal, async () => {
         const items = MY_INFO_ITEMS.filter((item) => fields.some((field) => field.item === item));
@@ -78,14 +79,20 @@ export const createFillMyInfoTool = (session: PageSession, myInfo: MyInfoAccess)
         const title = await page.title();
         return {
           risk: (await myInfo.isAllowedSite(host)) ? 'none' : 'personal',
-          title: '이 사이트에 내 정보를 입력할까요?',
+          title: tr('이 사이트에 내 정보를 입력할까요?', 'Enter your info on this site?'),
           site: host,
           preview: () => ({
             facts: [
-              { label: '사이트', value: host, emphasis: true },
-              { label: '페이지', value: session.vault.redact(title.slice(0, 200)) },
-              { label: '입력할 항목', value: namesOf(items) },
-              { label: '알림', value: '보내지 않아도 사이트가 입력한 값을 읽을 수 있어요' },
+              { label: tr('사이트', 'Site'), value: host, emphasis: true },
+              { label: tr('페이지', 'Page'), value: session.vault.redact(title.slice(0, 200)) },
+              { label: tr('입력할 항목', 'Info to enter'), value: namesOf(items) },
+              {
+                label: tr('알림', 'Note'),
+                value: tr(
+                  '보내지 않아도 사이트가 입력한 값을 읽을 수 있어요',
+                  'The site can read what’s entered even before it’s submitted',
+                ),
+              },
             ],
           }),
           execute: () =>

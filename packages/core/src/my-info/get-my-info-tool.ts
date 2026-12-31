@@ -4,6 +4,7 @@ import {
   myInfoItemSchema,
   myInfoLabels,
   splitKoreanPhone,
+  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AgentTool, defineAgentTool } from '../agent/agent-tool.js';
@@ -30,7 +31,7 @@ export const createGetMyInfoTool = ({ read, used }: GetMyInfoToolOptions): Agent
     // 실제로 읽었을 때만 과정에 남깁니다.
     silent: true,
     staysLocal: true,
-    label: '내 정보를 확인하는 중',
+    label: tr('내 정보를 확인하는 중', 'Checking your info'),
     execute: async ({ item }) => {
       const value = await read(item);
       if (value === undefined) return { text: missingMyInfo([item]), isError: true };

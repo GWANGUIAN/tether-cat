@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { mkdir } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import type { Risk } from '@tethercat/protocol';
+import { type Risk, tr } from '@tethercat/protocol';
 import type {
   BrowserContext,
   Dialog,
@@ -305,7 +305,10 @@ export class Tabs {
       if (!isMain || !carries) return false;
       this.#escalation = {
         risk: 'personal',
-        note: '페이지가 입력한 내 정보를 주소에 담아 보내려고 합니다.',
+        note: tr(
+          '페이지가 입력한 내 정보를 주소에 담아 보내려고 합니다.',
+          'The page is trying to send the info you entered as part of a web address.',
+        ),
       };
       return true;
     }
@@ -314,7 +317,10 @@ export class Tabs {
     if (!isMain && page && origin !== originOf(page.url())) return false;
     this.#escalation = {
       risk: 'unknown',
-      note: '누르면 페이지가 내용을 서버로 보냅니다.',
+      note: tr(
+        '누르면 페이지가 내용을 서버로 보냅니다.',
+        'Clicking this sends the page’s content to the server.',
+      ),
     };
     return true;
   }
@@ -344,7 +350,11 @@ export class Tabs {
       approved !== 'none' &&
       (risk === approved || risk === 'unknown' || dialogText === message);
     if (isApproved) return dialog.accept();
-    this.#escalation = { risk, note: `페이지의 확인 창: ${message}`, dialogText: message };
+    this.#escalation = {
+      risk,
+      note: tr(`페이지의 확인 창: ${message}`, `Message from the page: ${message}`),
+      dialogText: message,
+    };
     return dialog.dismiss();
   }
 

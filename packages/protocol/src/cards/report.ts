@@ -1,8 +1,13 @@
 import { z } from 'zod';
 import { defineCard, lines } from './define-card.js';
 import { factLine, factSchema } from './fact.js';
+import { tr } from '../language.js';
 
-const statusLabels = { success: '완료', partial: '일부 완료', failed: '실패' } as const;
+const statusLabels = {
+  success: tr('완료', 'Done'),
+  partial: tr('일부 완료', 'Partly done'),
+  failed: tr('실패', 'Failed'),
+} as const;
 
 export const reportCard = defineCard(
   z.object({

@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { Banner, Button } from '@tethercat/ui';
 import { useState } from 'react';
 import type { PhoneUpdate } from './phone-update.js';
@@ -17,13 +18,13 @@ function AvailableBanner({ update, onOpen }: { update: PhoneUpdate; onOpen: () =
     <Banner
       tone="primary"
       className="mb-4"
-      title={`새 버전 ${state.version}이 있어요`}
+      title={tr(`새 버전 ${state.version}이 있어요`, `Version ${state.version} is available`)}
       action={
         <Button variant="secondary" size="sm" onClick={onOpen}>
-          보기
+          {tr('보기', 'View')}
         </Button>
       }
-      dismiss={{ label: '안내 닫기', onDismiss: () => setIsDismissed(true) }}
+      dismiss={{ label: tr('안내 닫기', 'Close notice'), onDismiss: () => setIsDismissed(true) }}
     />
   );
 }

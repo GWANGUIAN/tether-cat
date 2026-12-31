@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import type { LocalFile, Platform } from './platform.js';
 import { copyText } from './copy-text.js';
 import { idbStores } from './idb-stores.js';
@@ -7,7 +8,9 @@ const PAIRING_KEY = 'tethercat:dev-pairing';
 /** PC 브라우저에서 화면을 만들 때 씁니다. 기기 키를 암호화하지 않으므로 개발에만 씁니다. */
 export const browserPlatform: Platform = {
   scanQr: async () => {
-    const text = window.prompt('PC의 QR 내용을 붙여 넣으세요.');
+    const text = window.prompt(
+      tr('PC의 QR 내용을 붙여 넣으세요.', 'Paste the content of the QR on your PC.'),
+    );
     return text === null ? { status: 'cancelled' } : { status: 'scanned', text };
   },
   vault: {
@@ -17,7 +20,7 @@ export const browserPlatform: Platform = {
     delete: async () => sessionStorage.removeItem(PAIRING_KEY),
   },
   stores: idbStores,
-  deviceName: async () => '개발용 브라우저',
+  deviceName: async () => tr('개발용 브라우저', 'Development browser'),
   openLink: (url) => void window.open(url, '_blank', 'noopener'),
   copyText,
   saveFile: async (file) => {

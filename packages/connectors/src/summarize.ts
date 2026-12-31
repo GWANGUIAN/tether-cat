@@ -1,5 +1,5 @@
 import type { SavedConnector } from '@tethercat/core';
-import type { ApprovalDevice, ConnectorSummary } from '@tethercat/protocol';
+import { type ApprovalDevice, type ConnectorSummary, tr } from '@tethercat/protocol';
 import type { Entry, EntryMethod } from './entry.js';
 
 /** 사용자가 열어야 하는 승인 화면입니다. */
@@ -30,12 +30,24 @@ export interface ConnectorState {
 
 const methodText: Record<EntryMethod['kind'], { name: string; description: string }> = {
   'claude-ai': {
-    name: 'claude.ai 커넥터로 연결',
-    description: 'claude.ai에서 승인합니다. 이미 연결해 뒀으면 그대로 씁니다.',
+    name: tr('claude.ai 커넥터로 연결', 'Connect through claude.ai'),
+    description: tr(
+      'claude.ai에서 승인합니다. 이미 연결해 뒀으면 그대로 씁니다.',
+      'Approve it on claude.ai. If it’s already connected there, it’s used as is.',
+    ),
   },
-  'remote-mcp': { name: '직접 로그인해서 연결', description: '브라우저에서 로그인합니다.' },
-  builtin: { name: '직접 로그인해서 연결', description: 'PC의 브라우저에서 로그인합니다.' },
-  local: { name: '연결', description: 'PC에서 허용한 명령을 실행합니다.' },
+  'remote-mcp': {
+    name: tr('직접 로그인해서 연결', 'Sign in directly'),
+    description: tr('브라우저에서 로그인합니다.', 'Sign in using your browser.'),
+  },
+  builtin: {
+    name: tr('직접 로그인해서 연결', 'Sign in directly'),
+    description: tr('PC의 브라우저에서 로그인합니다.', 'Sign in using the browser on your PC.'),
+  },
+  local: {
+    name: tr('연결', 'Connect'),
+    description: tr('PC에서 허용한 명령을 실행합니다.', 'Runs the command you allowed on your PC.'),
+  },
 };
 
 /** 화면에 보일 정보입니다. 토큰, 주소, 실행 명령은 넣지 않습니다. */
@@ -44,8 +56,8 @@ export function summarize(
   { saved, isConnecting, approval, problem, isReady }: ConnectorState,
 ): ConnectorSummary {
   const permissions = [
-    { title: '바로 해요', items: [...abilities.read] },
-    { title: '승인을 받고 해요', items: [...abilities.ask] },
+    { title: tr('바로 해요', 'Does right away'), items: [...abilities.read] },
+    { title: tr('승인을 받고 해요', 'Asks for approval first'), items: [...abilities.ask] },
   ].filter(({ items }) => items.length > 0);
   return {
     id,

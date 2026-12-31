@@ -1,4 +1,4 @@
-import { createAppError } from '@tethercat/protocol';
+import { createAppError, tr } from '@tethercat/protocol';
 import {
   connectPath,
   decodeFrame,
@@ -245,7 +245,10 @@ class RelayConnection implements Transport {
         ? new TransportRejectedError(
             createAppError(
               'PAIRING_FAILED',
-              '연결이 해제된 기기입니다. PC에서 다시 연결해 주세요.',
+              tr(
+                '연결이 해제된 기기입니다. PC에서 다시 연결해 주세요.',
+                'This device was disconnected. Connect it again from your PC.',
+              ),
             ),
           )
         : new Error(`relay rejected: ${code}`),

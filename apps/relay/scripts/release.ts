@@ -2,7 +2,7 @@
 // 사용법: node scripts/release.ts <local|staging|production> <명령>
 //   begin <버전>                      올리기 시작했다고 적습니다. 이미 알린 버전은 거부합니다.
 //   upload <버전> <windows|macos|android> <파일>   파일을 올리고 크기와 해시를 출력합니다.
-//   announce <버전> <바뀐 점 파일>     올린 파일을 다시 받아 확인하고, 서명해 알립니다. 오래된 버전은 지웁니다.
+//   announce <버전> <바뀐 점 파일> <영어 파일>   올린 파일을 다시 받아 확인하고, 서명해 알립니다. 오래된 버전은 지웁니다.
 //     환경 변수: WINDOWS_SHA256, MACOS_SHA256, ANDROID_SHA256(빌드한 곳에서 잰 해시), UPDATE_SIGNING_KEY
 // `latest.json`을 마지막에 쓰므로 중간에 실패하면 앱은 새 버전을 모릅니다.
 import { spawnSync } from 'node:child_process';
@@ -66,7 +66,7 @@ const workDir = mkdtempSync(join(tmpdir(), 'tethercat-release-'));
 try {
   if (command === 'begin') begin();
   else if (command === 'upload') upload(releasePlatformSchema.parse(first), second);
-  else announce(first);
+  else announce(first, second);
 } finally {
   rmSync(workDir, { recursive: true, force: true });
 }
@@ -94,7 +94,7 @@ function upload(platform: ReleasePlatform, path: string): void {
   if (output) appendFileSync(output, `sha256=${sha256}\n`);
 }
 
-function announce(notesPath: string): void {
+function announce(notesPath: string, notesEnPath: string): void {
   const secretKey = process.env['UPDATE_SIGNING_KEY']?.trim();
   if (!secretKey || !/^[0-9a-f]{64}$/.test(secretKey)) {
     throw new Error('UPDATE_SIGNING_KEY가 없거나 형식이 틀렸습니다.');
@@ -104,6 +104,7 @@ function announce(notesPath: string): void {
     protocolVersion: PROTOCOL_VERSION,
     releasedAt: Date.now(),
     notes: readFileSync(notesPath, 'utf8').trim(),
+    notesEn: readFileSync(notesEnPath, 'utf8').trim(),
     files: {
       windows: describe('windows', process.env['WINDOWS_SHA256']),
       macos: describe('macos', process.env['MACOS_SHA256']),

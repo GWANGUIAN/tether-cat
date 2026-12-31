@@ -47,7 +47,7 @@ function pretendInstalled(): void {
     query === '(display-mode: standalone)' ? original('all') : original(query);
 }
 
-async function openPage({ installed = true, userAgent = '' } = {}): Promise<Page> {
+async function openPage({ installed = true, userAgent = '', path = '/' } = {}): Promise<Page> {
   context = await browser.newContext({
     ...devices['iPhone 15'],
     locale: 'ko-KR',
@@ -65,7 +65,7 @@ async function openPage({ installed = true, userAgent = '' } = {}): Promise<Page
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   keepConsoleOnFailure(page);
-  await page.goto(webAppUrl);
+  await page.goto(new URL(path, webAppUrl).href);
   return page;
 }
 
@@ -315,7 +315,9 @@ it('내 정보를 등록하고 고치고 지우며, PC를 다시 켜도 남고 �
   });
   // 저장소를 실제로 읽었는지 함께 봅니다.
   expect(saved.length).toBeGreaterThan(100);
-  expect(saved).not.toMatch(/홍길동|12345678|1234-5678|1990/);
+  // 무작위 ID와 시각에는 같은 숫자가 우연히 들어갈 수 있습니다.
+  const contents = saved.replaceAll(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\b\d{13}\b/g, '');
+  expect(contents).not.toMatch(/홍길동|12345678|1234-5678|1990/);
 
   await button('내 정보 모두 지우기').click();
   await button('지우기').click();
@@ -469,9 +471,10 @@ it('다른 출처의 스크립트를 실행하지 않습니다', async () => {
       new Promise<string>((done) => {
         const script = document.createElement('script');
         script.src = 'https://example.com/x.js';
-        document.addEventListener('securitypolicyviolation', (event) =>
-          done(event.effectiveDirective),
-        );
+        // zod는 켤 때 `eval`을 쓸 수 있는지 한 번 시험해 다른 위반도 생깁니다.
+        document.addEventListener('securitypolicyviolation', (event) => {
+          if (event.blockedURI.startsWith('https://example.com')) done(event.effectiveDirective);
+        });
         script.addEventListener('load', () => done('loaded'));
         document.head.append(script);
       }),
@@ -500,4 +503,30 @@ it('안드로이드에서 열면 PC의 QR로 받으라고 안내합니다', asyn
   await page.getByText(/나온 QR을 폰의 기본/).waitFor();
   expect(await page.getByRole('button').count()).toBe(0);
   await shot(page, '7-android-download');
+});
+
+it('설치 안내에서 고른 영어가 홈 화면의 앱으로 이어지고, 설정에서 한국어로 되돌립니다', async () => {
+  const page = await openPage({ installed: false });
+  const manifest = () => page.locator('link[rel="manifest"]').getAttribute('href');
+  expect(await manifest()).toBe('/manifest.webmanifest');
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('heading', { name: 'Add TetherCat to your Home Screen' }).waitFor();
+  const chosen = await manifest();
+  const installed = await (await page.request.get(new URL(chosen ?? '', webAppUrl).href)).text();
+  const startUrl = /"start_url":"([^"]+)"/.exec(installed)?.[1];
+  expect(startUrl).toBe('/?lang=en');
+  await context?.close();
+
+  // 홈 화면의 앱은 Safari와 저장소가 달라 시작 주소만 이어받습니다.
+  const app = await openPage({ path: startUrl ?? '' });
+  await app.getByRole('heading', { name: 'Connect to your PC' }).waitFor();
+  await app.goto(webAppUrl);
+  await app.getByRole('heading', { name: 'Connect to your PC' }).waitFor();
+  expect(await app.evaluate(() => document.documentElement.lang)).toBe('en');
+  // 파일을 나눠 빌드해도 불러올 때 정해지는 문구까지 모두 영어여야 합니다.
+  const visible = (await app.locator('body').innerText()).replace('한국어', '');
+  expect(visible).not.toMatch(/[가-힣]/);
+  await shot(app, '9-english');
+  await app.getByRole('button', { name: '한국어' }).click();
+  await app.getByText('PC와 연결해 주세요').waitFor();
 });

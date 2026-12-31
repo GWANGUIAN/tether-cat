@@ -18,7 +18,7 @@ const chooseName = `
   \${if} $appDisplayName == 1042
     StrCpy $appDisplayName "${appNames.ko}"
   \${else}
-    StrCpy $appDisplayName "${appNames.other}"
+    StrCpy $appDisplayName "${appNames.en}"
   \${endIf}
 `;
 

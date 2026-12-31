@@ -24,6 +24,7 @@ import {
   createAppError,
   type Ephemeral,
   type Snapshot,
+  tr,
 } from '@tethercat/protocol';
 import type { AppState } from '../../shared/app-state.js';
 import type { WriteLog } from '../diagnostic-log.js';
@@ -95,7 +96,11 @@ export class RelayService {
   /** 폰에 앱을 설치하는 일회용 주소입니다. 저장하거나 기록하지 않습니다. */
   async createInstallLink(): Promise<{ url: string; expiresAt: number }> {
     const { updates } = this;
-    if (!updates) throw failure('INVALID_INPUT', '먼저 중계 서버에 등록해 주세요.');
+    if (!updates)
+      throw failure(
+        'INVALID_INPUT',
+        tr('먼저 중계 서버에 등록해 주세요.', 'Register with the relay server first.'),
+      );
     return updates.createInstallLink();
   }
 
@@ -119,9 +124,19 @@ export class RelayService {
   async register(input: { url: string; key: string }): Promise<void> {
     const url = normalizeRelayUrl(input.url);
     if (url === undefined) {
-      throw failure('INVALID_INPUT', '중계 서버 주소가 올바르지 않습니다. wss://로 시작합니다.');
+      throw failure(
+        'INVALID_INPUT',
+        tr(
+          '중계 서버 주소가 올바르지 않습니다. wss://로 시작합니다.',
+          'The relay server address isn’t valid. It starts with wss://.',
+        ),
+      );
     }
-    if (this.#registering) throw failure('INVALID_INPUT', '이미 등록하고 있습니다.');
+    if (this.#registering)
+      throw failure(
+        'INVALID_INPUT',
+        tr('이미 등록하고 있습니다.', 'Registration is already in progress.'),
+      );
     this.#registering = true;
     try {
       const identity = await this.#ensureIdentity();

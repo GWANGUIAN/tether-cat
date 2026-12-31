@@ -17,6 +17,7 @@ import {
   createAppError,
   type FileRef,
   MAX_FILE_BYTES,
+  tr,
 } from '@tethercat/protocol';
 import { mimeOf } from './mime-types.js';
 
@@ -43,7 +44,13 @@ export class FileBlobStore implements BlobStore {
     const files = new FileAccess(folder, this.#rules);
     // 권한이 없거나 링크가 꼬여 확인할 수 없는 경로도 거부합니다.
     if (!(await files.allowsPath(path).catch(() => false))) {
-      throw failure('PATH_NOT_ALLOWED', '작업 폴더 밖의 파일은 보낼 수 없습니다.');
+      throw failure(
+        'PATH_NOT_ALLOWED',
+        tr(
+          '작업 폴더 밖의 파일은 보낼 수 없습니다.',
+          'Files outside the working folder can’t be sent.',
+        ),
+      );
     }
     // macOS는 한글 이름을 자모로 나눠 저장하기도 합니다.
     const name = this.#rules.path.basename(path).normalize('NFC');
@@ -79,7 +86,13 @@ export class FileBlobStore implements BlobStore {
         const { size } = await file.stat();
         if (offset !== size) return size;
         if (offset + data.length > totalSize) {
-          throw failure('INVALID_INPUT', '파일의 크기가 처음과 다릅니다. 다시 첨부해 주세요.');
+          throw failure(
+            'INVALID_INPUT',
+            tr(
+              '파일의 크기가 처음과 다릅니다. 다시 첨부해 주세요.',
+              'The file size has changed. Please attach it again.',
+            ),
+          );
         }
         await file.appendFile(data);
         return size + data.length;
@@ -161,7 +174,8 @@ export class FileBlobStore implements BlobStore {
 
 const hashOf = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 
-const notFound = () => failure('NOT_FOUND', 'PC에서 파일을 찾지 못했습니다.');
+const notFound = () =>
+  failure('NOT_FOUND', tr('PC에서 파일을 찾지 못했습니다.', 'Couldn’t find the file on your PC.'));
 
 /** 없는 폴더는 비어 있는 것으로 봅니다. */
 async function listFolder(folder: string): Promise<string[]> {
@@ -177,7 +191,11 @@ async function realPathOf(path: string, name: string): Promise<string> {
   try {
     return await realpath(path);
   } catch (error) {
-    if (isMissing(error)) throw failure('NOT_FOUND', `'${name}' 파일을 찾지 못했습니다.`);
+    if (isMissing(error))
+      throw failure(
+        'NOT_FOUND',
+        tr(`'${name}' 파일을 찾지 못했습니다.`, `Couldn’t find the file “${name}”.`),
+      );
     throw error;
   }
 }
@@ -185,12 +203,26 @@ async function realPathOf(path: string, name: string): Promise<string> {
 async function readWhole(path: string, name: string): Promise<Uint8Array> {
   // 폴더는 열 수 없으므로 먼저 확인하지 않고 연 뒤에 봅니다.
   const file = await open(path).catch(() => undefined);
-  if (!file) throw failure('NOT_FOUND', `'${name}'은 열 수 있는 파일이 아닙니다.`);
+  if (!file)
+    throw failure(
+      'NOT_FOUND',
+      tr(`'${name}'은 열 수 있는 파일이 아닙니다.`, `“${name}” can’t be opened as a file.`),
+    );
   try {
     const stats = await file.stat();
-    if (!stats.isFile()) throw failure('NOT_FOUND', `'${name}'은 열 수 있는 파일이 아닙니다.`);
+    if (!stats.isFile())
+      throw failure(
+        'NOT_FOUND',
+        tr(`'${name}'은 열 수 있는 파일이 아닙니다.`, `“${name}” can’t be opened as a file.`),
+      );
     if (stats.size > MAX_FILE_BYTES) {
-      throw failure('INVALID_INPUT', `'${name}' 파일이 20MB보다 커서 보낼 수 없습니다.`);
+      throw failure(
+        'INVALID_INPUT',
+        tr(
+          `'${name}' 파일이 20MB보다 커서 보낼 수 없습니다.`,
+          `“${name}” is larger than 20 MB and can’t be sent.`,
+        ),
+      );
     }
     return await file.readFile();
   } finally {

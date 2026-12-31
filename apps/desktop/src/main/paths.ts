@@ -8,6 +8,8 @@ export interface DataPaths {
   secrets: string;
   /** 창의 크기와 위치 */
   windowState: string;
+  /** 화면과 알림의 언어. DB를 열기 전에 읽어야 해서 따로 둡니다. */
+  language: string;
   logs: string;
   /** Claude 실행 파일의 전용 `CLAUDE_CONFIG_DIR` */
   claude: string;
@@ -43,6 +45,7 @@ export function resolveDataPaths(isPackaged: boolean): DataPaths {
     backups: join(root, 'backups'),
     secrets: join(root, 'secrets'),
     windowState: join(root, 'window.json'),
+    language: join(root, 'language.json'),
     logs: join(root, 'logs'),
     claude: join(root, 'claude'),
     rooms: join(root, 'rooms'),

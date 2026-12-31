@@ -1,9 +1,10 @@
 import { type AgentTool, defineAgentTool } from '@tethercat/core';
+import { tr } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { PageSession } from '../session/page-session.js';
 
-const DONE = '다 했어요';
-const SKIP = '건너뛸게요';
+const DONE = tr('다 했어요', 'Done');
+const SKIP = tr('건너뛸게요', 'Skip');
 
 export const createAskUserTool = (session: PageSession): AgentTool =>
   defineAgentTool({
@@ -16,7 +17,7 @@ export const createAskUserTool = (session: PageSession): AgentTool =>
     }),
     kind: 'browser',
     risk: 'none',
-    label: 'PC에서 직접 확인하기를 기다리는 중',
+    label: tr('PC에서 직접 확인하기를 기다리는 중', 'Waiting for you to check on your PC'),
     execute: ({ task }, { signal }) =>
       session.run(signal, async () => {
         const page = await session.page();
@@ -28,7 +29,10 @@ export const createAskUserTool = (session: PageSession): AgentTool =>
             questions: [
               {
                 id: 'done',
-                text: `PC의 Chrome 창에서 직접 해 주세요.\n${session.vault.redact(task)}`,
+                text: tr(
+                  `PC의 Chrome 창에서 직접 해 주세요.\n${session.vault.redact(task)}`,
+                  `Please do this in the Chrome window on your PC.\n${session.vault.redact(task)}`,
+                ),
                 options: [{ label: DONE }, { label: SKIP }],
                 multiSelect: false,
                 allowText: false,

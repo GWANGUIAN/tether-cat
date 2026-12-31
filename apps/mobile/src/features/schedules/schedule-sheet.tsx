@@ -1,6 +1,6 @@
 import { ScheduleDetails, ScheduleHistory } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import type { ScheduleSummary, Snapshot } from '@tethercat/protocol';
+import { type ScheduleSummary, type Snapshot, tr } from '@tethercat/protocol';
 import { Sheet, SheetContent } from '@tethercat/ui';
 import { useState } from 'react';
 import { useBack } from '../../lib/back-stack.js';
@@ -40,7 +40,10 @@ export function ScheduleSheet({
   return (
     <Sheet open={schedule !== undefined} onOpenChange={(open) => !open && close()}>
       {schedule && (
-        <SheetContent title={isHistory ? '실행 기록' : schedule.name} closeLabel="닫기">
+        <SheetContent
+          title={isHistory ? tr('실행 기록', 'Run history') : schedule.name}
+          closeLabel={tr('닫기', 'Close')}
+        >
           {isHistory ? (
             // 보고 있는 동안 실행이 시작되거나 끝나면 다시 읽습니다.
             <ScheduleHistory

@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import { useToast } from '@tethercat/ui';
 import { useCallback } from 'react';
 import type { IpcResult } from '../../shared/ipc-contract.js';
@@ -13,10 +14,10 @@ export function useSave() {
         const { savedId } = await unwrap(saving);
         if (savedId === undefined) return false;
         toast({
-          title: '저장했습니다',
+          title: tr('저장했습니다', 'Saved'),
           tone: 'success',
           action: {
-            label: '폴더에서 보기',
+            label: tr('폴더에서 보기', 'Show in folder'),
             onSelect: () => void unwrap(desktop.revealSaved({ savedId })).catch(fail),
           },
         });

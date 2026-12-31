@@ -1,3 +1,4 @@
+import { tr } from '@tethercat/protocol';
 import type { TileStatus } from '@tethercat/ui';
 import type { AppState } from '../../../shared/app-state.js';
 
@@ -12,24 +13,32 @@ export function claudeSummary({ account }: AppState['claude']): {
     case 'checking':
       return {
         status: 'disconnected',
-        label: '확인하는 중',
-        detail: '로그인 상태를 확인하고 있어요',
+        label: tr('확인하는 중', 'Checking'),
+        detail: tr('로그인 상태를 확인하고 있어요', 'Checking your sign-in status'),
       };
     case 'signed_out':
-      return { status: 'attention', label: '로그인 필요', detail: '작업하려면 로그인해 주세요' };
+      return {
+        status: 'attention',
+        label: tr('로그인 필요', 'Sign-in needed'),
+        detail: tr('작업하려면 로그인해 주세요', 'Sign in to start working'),
+      };
     case 'unavailable':
       return {
         status: 'attention',
-        label: '실행할 수 없음',
-        detail: 'Claude 실행 파일을 실행하지 못했어요. 앱을 다시 설치해 주세요',
+        label: tr('실행할 수 없음', 'Can’t run'),
+        detail: tr(
+          'Claude 실행 파일을 실행하지 못했어요. 앱을 다시 설치해 주세요',
+          'Couldn’t run the Claude executable. Please reinstall the app',
+        ),
       };
     case 'signed_in': {
       const plan =
         account.plan === undefined ? undefined : (planNames[account.plan] ?? account.plan);
       return {
         status: 'connected',
-        label: '로그인됨',
-        detail: [account.email, plan].filter(Boolean).join(' · ') || 'Claude 계정',
+        label: tr('로그인됨', 'Signed in'),
+        detail:
+          [account.email, plan].filter(Boolean).join(' · ') || tr('Claude 계정', 'Claude account'),
       };
     }
   }

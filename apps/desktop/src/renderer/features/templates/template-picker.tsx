@@ -1,6 +1,6 @@
 import { BlanksForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { type Template, templateBlanks } from '@tethercat/protocol';
+import { type Template, templateBlanks, tr } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent, EmptyState, List, ListItem } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { openSettings } from '../../lib/navigation.js';
@@ -30,13 +30,20 @@ export function TemplatePicker({ client, isOpen, onClose, onUse }: TemplatePicke
   };
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
-      <DialogContent title={picked?.name ?? '자주 쓰는 지시'} closeLabel="닫기" {...guard}>
+      <DialogContent
+        title={picked?.name ?? tr('자주 쓰는 지시', 'Saved requests')}
+        closeLabel={tr('닫기', 'Close')}
+        {...guard}
+      >
         {picked ? (
           <BlanksForm key={picked.id} template={picked} onFill={(text) => use(picked, text)} />
         ) : templates.length === 0 ? (
           <EmptyState
-            title="저장한 지시가 없어요"
-            description="자주 부탁하는 일을 저장해 두고 골라 쓸 수 있어요."
+            title={tr('저장한 지시가 없어요', 'No saved requests')}
+            description={tr(
+              '자주 부탁하는 일을 저장해 두고 골라 쓸 수 있어요.',
+              'Save the things you ask for often and pick them from here.',
+            )}
             action={
               <Button
                 onClick={() => {
@@ -44,12 +51,12 @@ export function TemplatePicker({ client, isOpen, onClose, onUse }: TemplatePicke
                   openSettings('templates');
                 }}
               >
-                지시 만들기
+                {tr('지시 만들기', 'Create request')}
               </Button>
             }
           />
         ) : (
-          <List aria-label="지시 고르기">
+          <List aria-label={tr('지시 고르기', 'Choose a request')}>
             {templates.map((template) => (
               <ListItem
                 key={template.id}

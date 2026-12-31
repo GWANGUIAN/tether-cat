@@ -55,6 +55,7 @@ async function startApp() {
       backups: join(dataDir, 'backups'),
       secrets: join(dataDir, 'secrets'),
       windowState: join(dataDir, 'window.json'),
+      language: join(dataDir, 'language.json'),
       logs: join(dataDir, 'logs'),
       claude: claudeDir,
       blobs: join(dataDir, 'blobs'),

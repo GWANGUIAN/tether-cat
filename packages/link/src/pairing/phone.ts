@@ -3,6 +3,7 @@ import {
   createAppError,
   isCompatibleVersion,
   PROTOCOL_VERSION,
+  tr,
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { bytesToHex, createId, randomBytes } from '../bytes.js';
@@ -159,15 +160,45 @@ async function receiveUnlessRejected<T>(
 function pairingError(reason: PairingRejection): AppErrorException {
   switch (reason) {
     case 'expired':
-      return failure('REQUEST_EXPIRED', '유효 시간이 지났습니다. PC에서 새로 만들어 주세요.');
+      return failure(
+        'REQUEST_EXPIRED',
+        tr(
+          '유효 시간이 지났습니다. PC에서 새로 만들어 주세요.',
+          'This has expired. Create a new one on your PC.',
+        ),
+      );
     case 'used':
-      return failure('REQUEST_EXPIRED', '이미 사용했습니다. PC에서 새로 만들어 주세요.');
+      return failure(
+        'REQUEST_EXPIRED',
+        tr(
+          '이미 사용했습니다. PC에서 새로 만들어 주세요.',
+          'This was already used. Create a new one on your PC.',
+        ),
+      );
     case 'wrong_code':
-      return failure('PAIRING_FAILED', '코드가 맞지 않습니다. PC 화면의 코드를 확인해 주세요.');
+      return failure(
+        'PAIRING_FAILED',
+        tr(
+          '코드가 맞지 않습니다. PC 화면의 코드를 확인해 주세요.',
+          'The code doesn’t match. Check the code on your PC.',
+        ),
+      );
     case 'declined':
-      return failure('PAIRING_FAILED', '확인 숫자가 같지 않아 연결하지 않았습니다.');
+      return failure(
+        'PAIRING_FAILED',
+        tr(
+          '확인 숫자가 같지 않아 연결하지 않았습니다.',
+          'The numbers didn’t match, so the phone wasn’t connected.',
+        ),
+      );
     case 'version_mismatch':
-      return failure('VERSION_MISMATCH', 'PC와 폰의 앱 버전이 맞지 않습니다. 업데이트해 주세요.');
+      return failure(
+        'VERSION_MISMATCH',
+        tr(
+          'PC와 폰의 앱 버전이 맞지 않습니다. 업데이트해 주세요.',
+          'The apps on your PC and phone don’t match. Please update them.',
+        ),
+      );
   }
 }
 
@@ -180,7 +211,19 @@ function toAppError(cause: unknown): AppErrorException {
   // 연결 창이 닫힌 뒤입니다. 해제된 기기라는 원래 문구는 처음 연결하는 사람에게 맞지 않습니다.
   if (cause instanceof TransportRejectedError) return pairingError('expired');
   if (cause instanceof LinkSecurityError) {
-    return failure('PAIRING_FAILED', 'PC를 안전하게 확인하지 못했습니다. 새로 만들어 주세요.');
+    return failure(
+      'PAIRING_FAILED',
+      tr(
+        'PC를 안전하게 확인하지 못했습니다. 새로 만들어 주세요.',
+        'Couldn’t verify your PC securely. Please create a new code.',
+      ),
+    );
   }
-  return failure('PC_OFFLINE', 'PC가 응답하지 않습니다. PC 앱이 켜져 있는지 확인해 주세요.');
+  return failure(
+    'PC_OFFLINE',
+    tr(
+      'PC가 응답하지 않습니다. PC 앱이 켜져 있는지 확인해 주세요.',
+      'Your PC isn’t responding. Check that the PC app is running.',
+    ),
+  );
 }

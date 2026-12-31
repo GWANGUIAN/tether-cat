@@ -1,6 +1,6 @@
 import { errorMessage } from '../errors.js';
 import { createId } from '@tethercat/client';
-import { type Snapshot, type Template, templateBlanks } from '@tethercat/protocol';
+import { type Snapshot, type Template, templateBlanks, tr } from '@tethercat/protocol';
 import { Banner, Button, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import { ConnectorSwitches } from '../options/connector-switches.js';
@@ -58,19 +58,25 @@ export function TemplateForm({
   return (
     <form className="flex flex-col gap-5 pb-2" onSubmit={(event) => void save(event)}>
       <TextField
-        label="이름"
-        placeholder="날씨 확인"
+        label={tr('이름', 'Name')}
+        placeholder={tr('날씨 확인', 'Check the weather')}
         value={name}
         maxLength={MAX_NAME}
         onChange={(event) => setName(event.target.value)}
       />
       <TextArea
-        label="내용"
-        placeholder="{도시}의 이번 주 날씨를 알려 줘"
+        label={tr('내용', 'Request')}
+        placeholder={tr('{도시}의 이번 주 날씨를 알려 줘', 'Tell me this week’s weather in {city}')}
         hint={
           blanks.length === 0
-            ? '쓸 때마다 바꿀 부분은 {도시}처럼 중괄호로 감싸 주세요.'
-            : `쓸 때마다 채울 빈칸: ${blanks.join(', ')}`
+            ? tr(
+                '쓸 때마다 바꿀 부분은 {도시}처럼 중괄호로 감싸 주세요.',
+                'Put braces around the parts that change each time, like {city}.',
+              )
+            : tr(
+                `쓸 때마다 채울 빈칸: ${blanks.join(', ')}`,
+                `Blanks to fill in each time: ${blanks.join(', ')}`,
+              )
         }
         value={text}
         maxLength={MAX_TEXT}
@@ -79,13 +85,18 @@ export function TemplateForm({
       <FolderSelect
         workspaces={workspaces}
         value={workspaceId}
-        noneLabel="정하지 않음"
-        hint="새 채팅에서 쓰면 이 폴더로 시작해요."
+        noneLabel={tr('정하지 않음', 'Not set')}
+        hint={tr(
+          '새 채팅에서 쓰면 이 폴더로 시작해요.',
+          'New chats with this request start in this folder.',
+        )}
         onChange={setWorkspaceId}
       />
       {connectors.length > 0 && (
         <fieldset className="min-w-0">
-          <legend className="px-1 text-label font-semibold">함께 켤 연동</legend>
+          <legend className="px-1 text-label font-semibold">
+            {tr('함께 켤 연동', 'Connectors to turn on')}
+          </legend>
           <ConnectorSwitches
             connectors={connectors}
             selected={connectorIds}
@@ -100,11 +111,11 @@ export function TemplateForm({
         loading={isSaving}
         disabled={!isOnline || name.trim() === '' || text.trim() === ''}
       >
-        저장
+        {tr('저장', 'Save')}
       </Button>
       {onDelete && (
         <Button variant="secondary" block disabled={!isOnline} onClick={onDelete}>
-          삭제
+          {tr('삭제', 'Delete')}
         </Button>
       )}
     </form>

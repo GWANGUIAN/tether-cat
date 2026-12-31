@@ -7,7 +7,7 @@
   },
   "rules": {
     "no-empty": "error",
-    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css", "**/start-language.js"] }],
     "react/react-in-jsx-scope": "off",
     "typescript/consistent-return": "off",
     "typescript/no-explicit-any": "error",
