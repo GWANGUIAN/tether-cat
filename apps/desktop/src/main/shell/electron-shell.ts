@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { tr } from '@tethercat/i18n';
 import {
   app,
   dialog,
@@ -13,8 +12,9 @@ import {
 import type { DesktopShell } from './desktop-shell.js';
 import type { DesktopLook } from '../platform/desktop-look.js';
 import type { MainWindow } from './main-window.js';
+import { t } from '../../messages/index.js';
 
-const backupFilters = [{ name: tr('테더캣 백업', 'TetherCat backup'), extensions: ['tcbackup'] }];
+const backupFilters = [{ name: t('shell.tether-cat-backup'), extensions: ['tcbackup'] }];
 
 export function createElectronShell(
   appName: string,
@@ -40,10 +40,10 @@ export function createElectronShell(
   return {
     pickFolder: async () => {
       const options = {
-        title: tr(`${appName}에 추가할 폴더 선택`, `Choose a folder to add to ${appName}`),
+        title: t('shell.choose-folder-to-add', { appName }),
         // 맥의 선택 창은 제목 대신 이 글을 보입니다.
-        message: tr(`${appName}에 추가할 폴더 선택`, `Choose a folder to add to ${appName}`),
-        buttonLabel: tr('이 폴더 추가', 'Add this folder'),
+        message: t('shell.choose-folder-to-add', { appName }),
+        buttonLabel: t('shell.add-this-folder'),
         properties: ['openDirectory' as const],
       };
       const window = mainWindow.current;
@@ -54,7 +54,7 @@ export function createElectronShell(
     },
     pickBackupTarget: async (defaultPath) => {
       const options = {
-        title: tr('백업을 저장할 곳', 'Where to save the backup'),
+        title: t('shell.where-to-save-backup'),
         defaultPath,
         filters: backupFilters,
       };
@@ -66,7 +66,7 @@ export function createElectronShell(
     },
     pickSaveTarget: async (defaultName) => {
       const options = {
-        title: tr('저장할 곳', 'Where to save'),
+        title: t('shell.where-to-save'),
         defaultPath: join(app.getPath('downloads'), defaultName),
       };
       const window = mainWindow.current;
@@ -77,7 +77,7 @@ export function createElectronShell(
     },
     pickBackup: async () => {
       const options = {
-        title: tr('되돌릴 백업 선택', 'Choose a backup to restore'),
+        title: t('shell.choose-backup-to-restore'),
         filters: backupFilters,
         properties: ['openFile' as const],
       };
@@ -108,23 +108,16 @@ export function createElectronShell(
       if (app.isPackaged) look.setLaunchAtLogin(enabled);
     },
     confirm: async ({ title, detail, actionLabel }) => {
-      const buttons = [actionLabel, tr('취소', 'Cancel')];
+      const buttons = [actionLabel, t('shell.cancel')];
       const options = { message: title, detail, buttons, defaultId: 1, cancelId: 1 };
       return (await ask({ type: 'warning', ...options })) === 0;
     },
     chooseCloseAction: async () => {
       const response = await ask({
         type: 'question',
-        message: tr('창을 닫으면 어떻게 할까요?', 'What should happen when you close the window?'),
-        detail: tr(
-          '트레이에 두면 폰에서 계속 이 PC를 쓸 수 있습니다. 완전히 종료하면 다시 켤 때까지 폰에서 쓸 수 없습니다.\n고른 대로 기억하며, 설정에서 바꿀 수 있습니다.',
-          'If you keep it in the tray, you can keep using this PC from your phone. If you quit, your phone can’t use it until you open the app again.\nYour choice is remembered, and you can change it in Settings.',
-        ),
-        buttons: [
-          tr('트레이에서 계속 실행', 'Keep running in the tray'),
-          tr('완전히 종료', 'Quit'),
-          tr('취소', 'Cancel'),
-        ],
+        message: t('shell.what-should-happen'),
+        detail: t('shell.if-you-keep'),
+        buttons: [t('shell.keep-running-in-tray'), t('shell.quit-completely'), t('shell.cancel')],
         defaultId: 0,
         cancelId: 2,
       });
@@ -155,11 +148,8 @@ export function createElectronShell(
     },
     notifyHidden: () =>
       new Notification({
-        title: tr(`${appName}은 계속 실행 중이에요`, `${appName} is still running`),
-        body: tr(
-          '창이 없어도 폰과 연결을 유지해요. 끝내려면 트레이 아이콘을 오른쪽 클릭하고 종료를 누르세요.',
-          'It stays connected to your phone without a window. To quit, right-click the tray icon and choose Quit.',
-        ),
+        title: t('shell.app-name-is-still-running', { appName }),
+        body: t('shell.it-stays-connected'),
       }).show(),
     quit: () => app.quit(),
     restart: () => {

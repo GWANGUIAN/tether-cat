@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/i18n';
 import { EmptyState, Mascot, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import type { AppState } from '../../shared/app-state.js';
@@ -7,6 +6,7 @@ import { errorMessage, useAppState } from '../lib/desktop.js';
 import { type ChatSession, openChatSession } from './chat-session.js';
 import { Home } from './home.js';
 import { TitleBar } from './title-bar.js';
+import { t } from '../../messages/index.js';
 
 export function App() {
   const { state, error } = useAppState();
@@ -52,7 +52,7 @@ function LoadFailed({ children }: { children: string }) {
     <div className="grid h-full place-items-center">
       <EmptyState
         image={<Mascot pose="error" size={140} />}
-        title={tr('화면을 불러오지 못했습니다', 'Couldn’t load the screen')}
+        title={t('app.couldnt-load-screen')}
         description={children}
       />
     </div>
@@ -62,7 +62,7 @@ function LoadFailed({ children }: { children: string }) {
 function Loading() {
   return (
     <div className="grid h-full place-items-center">
-      <Spinner size="lg" label={tr('불러오는 중', 'Loading')} />
+      <Spinner size="lg" label={t('app.loading')} />
     </div>
   );
 }

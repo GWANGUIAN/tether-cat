@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/i18n';
 import type { LocalFile, Platform } from '../platform.js';
 import { copyText } from '../copy-text.js';
 import { idbStores } from '../idb-stores.js';
@@ -8,6 +7,7 @@ import { passkeyLock } from './passkey-lock.js';
 import { scanQr } from './scan-qr.js';
 import { setBusy } from './updates.js';
 import { webNotifications } from './web-notifications.js';
+import { t } from '../../messages/index.js';
 
 /** 아이폰의 홈 화면에서 연 웹 앱입니다. */
 export const webPlatform: Platform = {
@@ -16,7 +16,7 @@ export const webPlatform: Platform = {
   stores: idbStores,
   // 아이폰은 기기의 이름을 웹에 알려 주지 않습니다.
   deviceName: async () =>
-    /iPhone/.test(navigator.userAgent) ? tr('아이폰', 'iPhone') : tr('아이패드', 'iPad'),
+    /iPhone/.test(navigator.userAgent) ? t('platform.i-phone') : t('platform.i-pad'),
   openLink: (url) => void window.open(url, '_blank', 'noopener'),
   copyText,
   // 아이폰의 공유 창에 "파일에 저장"과 "이미지 저장"이 함께 있어 `saveFile`을 두지 않습니다.
@@ -49,8 +49,7 @@ export const webPlatform: Platform = {
 
 async function shareFile({ name, mime, data }: LocalFile): Promise<void> {
   const files = [new File([data], name, { type: mime })];
-  if (!navigator.canShare?.({ files }))
-    throw new Error(tr('이 파일은 공유할 수 없습니다.', 'This file can’t be shared.'));
+  if (!navigator.canShare?.({ files })) throw new Error(t('platform.this-file-cant-be-shared'));
   try {
     await navigator.share({ files });
   } catch (error) {

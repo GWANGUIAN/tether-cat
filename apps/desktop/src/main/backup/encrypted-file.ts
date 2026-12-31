@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto';
 import { type FileHandle, open } from 'node:fs/promises';
-import { tr } from '@tethercat/i18n';
 import { backupError, unreadableBackup } from './backup-error.js';
+import { t } from '../../messages/index.js';
 
 /*
  * 백업 파일의 형식입니다: 표시 8바이트, 소금 16바이트, 이어서 암호화한 조각들.
@@ -83,12 +83,7 @@ export async function* readEncrypted(path: string, password: string): AsyncGener
     const { size } = await file.stat();
     const header = await readExactly(file, 0, Math.min(size, HEADER_BYTES));
     if (!header.subarray(0, MAGIC.length).equals(MAGIC)) {
-      throw backupError(
-        tr(
-          '백업 파일이 아닙니다. 확장자가 .tcbackup인 파일을 골라 주세요.',
-          'This isn’t a backup file. Choose a file ending in .tcbackup.',
-        ),
-      );
+      throw backupError(t('backup.this-isnt-backup-file-choose'));
     }
     if (size < HEADER_BYTES + TAG_BYTES) throw unreadableBackup();
     const key = await deriveKey(password, header.subarray(MAGIC.length));

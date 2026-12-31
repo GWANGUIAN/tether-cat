@@ -19,7 +19,6 @@ import {
   UpdateClient,
   type UpdateClientOptions,
 } from '@tethercat/link';
-import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
@@ -33,6 +32,7 @@ import { DeviceService } from './device-service.js';
 import { PairingService } from './pairing-service.js';
 import type { RelayConnection } from './relay-connection.js';
 import { normalizeRelayUrl } from './relay-url.js';
+import { t } from '../../messages/index.js';
 
 /** 규격이 받는 가장 큰 개수입니다. */
 const MAX_BADGE = 99;
@@ -96,11 +96,7 @@ export class RelayService {
   /** 폰에 앱을 설치하는 일회용 주소입니다. 저장하거나 기록하지 않습니다. */
   async createInstallLink(): Promise<{ url: string; expiresAt: number }> {
     const { updates } = this;
-    if (!updates)
-      throw failure(
-        'INVALID_INPUT',
-        tr('먼저 중계 서버에 등록해 주세요.', 'Register with the relay server first.'),
-      );
+    if (!updates) throw failure('INVALID_INPUT', t('relay.register-with-relay-server-first'));
     return updates.createInstallLink();
   }
 
@@ -124,19 +120,10 @@ export class RelayService {
   async register(input: { url: string; key: string }): Promise<void> {
     const url = normalizeRelayUrl(input.url);
     if (url === undefined) {
-      throw failure(
-        'INVALID_INPUT',
-        tr(
-          '중계 서버 주소가 올바르지 않습니다. wss://로 시작합니다.',
-          'The relay server address isn’t valid. It starts with wss://.',
-        ),
-      );
+      throw failure('INVALID_INPUT', t('relay.relay-server-address-isnt-valid'));
     }
     if (this.#registering)
-      throw failure(
-        'INVALID_INPUT',
-        tr('이미 등록하고 있습니다.', 'Registration is already in progress.'),
-      );
+      throw failure('INVALID_INPUT', t('relay.registration-is-already-in-progress'));
     this.#registering = true;
     try {
       const identity = await this.#ensureIdentity();

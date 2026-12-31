@@ -1,8 +1,8 @@
-import { tr } from '@tethercat/i18n';
 import { useToast } from '@tethercat/ui';
 import { useCallback } from 'react';
 import type { IpcResult } from '../../shared/ipc-contract.js';
 import { desktop, errorMessage, unwrap } from './desktop.js';
+import { t } from '../../messages/index.js';
 
 /** 저장이 끝나면 알리고, 저장한 폴더를 열 수 있게 합니다. 저장했으면 `true`입니다. */
 export function useSave() {
@@ -14,10 +14,10 @@ export function useSave() {
         const { savedId } = await unwrap(saving);
         if (savedId === undefined) return false;
         toast({
-          title: tr('저장했습니다', 'Saved'),
+          title: t('save-file.saved'),
           tone: 'success',
           action: {
-            label: tr('폴더에서 보기', 'Show in folder'),
+            label: t('save-file.show-in-folder'),
             onSelect: () => void unwrap(desktop.revealSaved({ savedId })).catch(fail),
           },
         });

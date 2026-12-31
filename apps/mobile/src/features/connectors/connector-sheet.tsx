@@ -1,6 +1,5 @@
 import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import type { ApprovalDevice, ConnectorSummary, ConnectorTestResult } from '@tethercat/protocol';
 import { Button, ConnectorDetail, Sheet, SheetContent, useToast } from '@tethercat/ui';
 import { useState } from 'react';
@@ -9,6 +8,7 @@ import { connectChoices, waitingText } from './connect-choices.js';
 import { PhoneApproval } from './phone-approval.js';
 import { usePhoneLogins } from './phone-logins-context.js';
 import { tileState, unverifiedNote } from './tile-state.js';
+import { t } from '../../messages/index.js';
 
 export interface ConnectorSheetProps {
   client: SyncClient;
@@ -23,7 +23,7 @@ export function ConnectorSheet({ client, connector, onClose }: ConnectorSheetPro
   return (
     <Sheet open={connector !== undefined} onOpenChange={(open) => !open && onClose()}>
       {connector && (
-        <SheetContent title={connector.name} closeLabel={tr('닫기', 'Close')}>
+        <SheetContent title={connector.name} closeLabel={t('connectors.close')}>
           <Detail key={connector.id} client={client} connector={connector} />
         </SheetContent>
       )}
@@ -71,7 +71,7 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
       problem={problem}
       result={result}
       waiting={connecting ? waitingText(connector) : undefined}
-      sections={[...permissions, { title: tr('연결 방법', 'How to connect'), items: help }]}
+      sections={[...permissions, { title: t('connectors.how-to-connect'), items: help }]}
     >
       {connecting ? (
         <>
@@ -84,7 +84,7 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
             />
           )}
           <Button block variant="secondary" loading={pending === 'disconnect'} onClick={disconnect}>
-            {tr('연결 취소', 'Cancel')}
+            {t('connectors.cancel')}
           </Button>
         </>
       ) : status === 'connected' ? (
@@ -95,10 +95,10 @@ function Detail({ client, connector }: { client: SyncClient; connector: Connecto
             loading={pending === 'test'}
             onClick={() => void run('test', () => client.testConnector(id))}
           >
-            {tr('연결 시험', 'Test connection')}
+            {t('connectors.test-connection')}
           </Button>
           <Button block variant="ghost" loading={pending === 'disconnect'} onClick={disconnect}>
-            {tr('연결 해제', 'Disconnect')}
+            {t('connectors.disconnect')}
           </Button>
         </>
       ) : (

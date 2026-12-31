@@ -1,7 +1,6 @@
 import { DotsThreeIcon } from '@phosphor-icons/react';
 import { formatRoomTime, type RoomEntry } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { plural, tr } from '@tethercat/i18n';
 import type { RoomSummary } from '@tethercat/protocol';
 import {
   DropdownMenu,
@@ -13,6 +12,7 @@ import {
 import { useState } from 'react';
 import { PointMenu } from '../../lib/point-menu.js';
 import { type RoomDialogView, RoomMenuItems } from './room-menu.js';
+import { t } from '../../../messages/index.js';
 
 export interface RoomRowsProps {
   client: SyncClient;
@@ -45,7 +45,7 @@ export function RoomRows({
             activity={activity}
             unread={{
               count: unread,
-              label: tr(`읽지 않은 메시지 ${String(unread)}개`, plural(unread, 'unread message')),
+              label: t('rooms.unread-messages', { unread }),
             }}
             selected={id === selectedId}
             onSelect={() => onOpen(id)}
@@ -59,7 +59,7 @@ export function RoomRows({
                   <DropdownMenuTrigger asChild>
                     <IconButton
                       size="sm"
-                      label={tr(`${title} 메뉴`, `${title} menu`)}
+                      label={t('rooms.title-menu', { title })}
                       icon={<DotsThreeIcon />}
                     />
                   </DropdownMenuTrigger>
@@ -78,7 +78,7 @@ export function RoomRows({
       </ul>
       {menu && (
         <PointMenu
-          label={tr(`${menu.room.title} 메뉴`, `${menu.room.title} menu`)}
+          label={t('rooms.title-menu', { title: menu.room.title })}
           position={menu.position}
           onClose={() => setMenu(undefined)}
         >

@@ -1,5 +1,5 @@
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { t } from '../messages/index.js';
 
 export interface HttpResult {
   status: number;
@@ -38,13 +38,7 @@ async function call(
   } catch {
     // 원래 오류에는 요청 주소가 들어 있을 수 있어 넘기지 않습니다.
     throw new AppErrorException(
-      createAppError(
-        'PC_OFFLINE',
-        tr(
-          '중계 서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.',
-          'Couldn’t reach the relay server. Check your internet connection.',
-        ),
-      ),
+      createAppError('PC_OFFLINE', t('relay.couldnt-reach-relay-server-check')),
     );
   }
   return { status, body: parseJson(text) };

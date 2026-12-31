@@ -1,8 +1,8 @@
 import type { RoomSession } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import { Button, Spinner } from '@tethercat/ui';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../errors.js';
+import { t } from '../messages/index.js';
 
 export interface OlderMessagesProps {
   session: RoomSession;
@@ -34,12 +34,12 @@ export function OlderMessages({ session, scroller }: OlderMessagesProps) {
   return (
     <div ref={element} className="grid min-h-14 place-items-center gap-2 px-4 py-2 text-center">
       {error === undefined ? (
-        <Spinner label={tr('이전 대화를 불러오는 중', 'Loading earlier messages')} />
+        <Spinner label={t('conversation.loading-earlier-messages')} />
       ) : (
         <>
           <p className="text-caption text-text-muted">{error}</p>
           <Button size="sm" variant="secondary" onClick={() => setError(undefined)}>
-            {tr('이전 대화 다시 불러오기', 'Try loading earlier messages again')}
+            {t('conversation.try-loading-earlier-messages-again')}
           </Button>
         </>
       )}

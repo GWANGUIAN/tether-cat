@@ -19,7 +19,6 @@ import {
   type TileStatus,
   type Tone,
 } from '@tethercat/ui';
-import { tr } from '@tethercat/i18n';
 import { MAX_PC_NAME_LENGTH } from '@tethercat/protocol';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
@@ -27,6 +26,7 @@ import { desktop, unwrap, useAction } from '../../lib/desktop.js';
 import { ClaudeLogin, claudeSummary } from '../claude/index.js';
 import { RelayForm, relaySummary } from '../relay/index.js';
 import { UpdateBanner } from '../updates/index.js';
+import { t } from '../../../messages/index.js';
 
 const toneByStatus: Record<TileStatus, Tone> = {
   connected: 'success',
@@ -48,17 +48,15 @@ export function StatusPage({ state }: { state: AppState }) {
         <Mascot pose={isReady ? 'hello' : 'waiting'} size={96} />
         <div className="min-w-0">
           <p className="text-title font-bold">
-            {isReady
-              ? tr('준비됐어요', 'Ready to go')
-              : tr('확인할 것이 있어요', 'Something needs your attention')}
+            {isReady ? t('status.ready-to-go') : t('status.something-needs-your-attention')}
           </p>
           <PcName app={state.app} />
         </div>
       </section>
-      <List variant="card" aria-label={tr('연결 상태', 'Connection status')}>
+      <List variant="card" aria-label={t('status.connection-status')}>
         <StatusRow
           icon={<CloudIcon weight="fill" />}
-          title={tr('중계 서버', 'Relay server')}
+          title={t('status.relay-server')}
           summary={relay}
           action={<RelayAction relay={state.relay} />}
         />
@@ -71,24 +69,18 @@ export function StatusPage({ state }: { state: AppState }) {
         />
         <StatusRow
           icon={<BrowserIcon weight="fill" />}
-          title={tr('브라우저', 'Browser')}
+          title={t('status.browser')}
           summary={
             state.browser.installed
               ? {
                   status: 'connected',
-                  label: tr('사용 가능', 'Available'),
-                  detail: tr(
-                    '작업할 때 평소 쓰는 창과 별도로 전용 Chrome을 엽니다.',
-                    'Tasks open their own Chrome, separate from the windows you normally use.',
-                  ),
+                  label: t('status.available'),
+                  detail: t('status.tasks-open-their-own-chrome'),
                 }
               : {
                   status: 'attention',
-                  label: tr('Chrome 없음', 'Chrome not found'),
-                  detail: tr(
-                    'Chrome을 설치하면 웹사이트 작업도 할 수 있습니다.',
-                    'Install Chrome to let it work on websites too.',
-                  ),
+                  label: t('status.chrome-not-found'),
+                  detail: t('status.install-chrome-to-let'),
                 }
           }
           action={null}
@@ -112,20 +104,17 @@ function PcName({ app }: { app: AppState['app'] }) {
         <DialogTrigger asChild>
           <IconButton
             size="sm"
-            label={tr('PC 이름 바꾸기', 'Rename PC')}
+            label={t('status.rename-pc')}
             icon={<PencilSimpleIcon weight="bold" />}
           />
         </DialogTrigger>
-        <DialogContent title={tr('PC 이름 바꾸기', 'Rename PC')} closeLabel={tr('닫기', 'Close')}>
+        <DialogContent title={t('status.rename-pc')} closeLabel={t('status.close')}>
           <PcNameForm
             name={app.pcName}
-            label={tr('PC 이름', 'PC name')}
-            hint={tr(
-              '연결된 모든 폰에 이 이름으로 보여요. 비우면 컴퓨터 이름으로 돌아가요.',
-              'All connected phones show this name. Leave it blank to use the computer’s name.',
-            )}
+            label={t('status.pc-name')}
+            hint={t('status.all-connected-phones-show')}
             placeholder={app.computerName}
-            submitLabel={tr('저장', 'Save')}
+            submitLabel={t('status.save')}
             maxLength={MAX_PC_NAME_LENGTH}
             pending={rename.pending}
             onSubmit={rename.run}
@@ -142,40 +131,15 @@ function RestoreNotice() {
   return (
     <Banner
       tone="accent"
-      title={tr('백업으로 되돌렸습니다', 'Backup restored')}
-      dismiss={{ label: tr('안내 닫기', 'Close notice'), onDismiss: dismiss.run }}
+      title={t('status.backup-restored')}
+      dismiss={{ label: t('status.close-notice'), onDismiss: dismiss.run }}
     >
       <ul className="flex list-disc flex-col gap-1 pl-4">
-        <li>
-          {tr(
-            '폰 메뉴에서 폰을 다시 연결해 주세요.',
-            'Reconnect your phones from the Phones menu.',
-          )}
-        </li>
-        <li>
-          {tr(
-            '내 정보는 백업에 없습니다. 내 정보 메뉴에서 다시 등록해 주세요.',
-            'My info isn’t part of the backup. Add it again in the My info menu.',
-          )}
-        </li>
-        <li>
-          {tr(
-            '연동은 이 PC에 연결해 둔 것만 쓸 수 있습니다.',
-            'Only connectors already connected on this PC are available.',
-          )}
-        </li>
-        <li>
-          {tr(
-            '예약은 모두 꺼 두었습니다. 예약 메뉴에서 확인하고 켜 주세요.',
-            'All schedules are turned off. Check them in the Schedules menu and turn them on.',
-          )}
-        </li>
-        <li>
-          {tr(
-            'Claude는 되돌린 대화의 앞 내용을 기억하지 못합니다.',
-            'Claude doesn’t remember the earlier parts of restored chats.',
-          )}
-        </li>
+        <li>{t('status.reconnect-your-phones-from-phones')}</li>
+        <li>{t('status.my-info-isnt-part')}</li>
+        <li>{t('status.only-connectors-already-connected')}</li>
+        <li>{t('status.all-schedules-are-turned-off')}</li>
+        <li>{t('status.claude-doesnt-remember-earlier-parts')}</li>
       </ul>
     </Banner>
   );
@@ -217,9 +181,7 @@ function RelayAction({ relay }: { relay: AppState['relay'] }) {
   if (relay.status === 'disconnected' || relay.status === 'secrets_unavailable') {
     return (
       <Button variant="secondary" size="sm" loading={reconnect.pending} onClick={reconnect.run}>
-        {relay.status === 'disconnected'
-          ? tr('지금 다시 연결', 'Reconnect now')
-          : tr('다시 시도', 'Try again')}
+        {relay.status === 'disconnected' ? t('status.reconnect-now') : t('status.try-again')}
       </Button>
     );
   }
@@ -228,16 +190,13 @@ function RelayAction({ relay }: { relay: AppState['relay'] }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="secondary" size="sm">
-          {tr('등록', 'Register')}
+          {t('status.register')}
         </Button>
       </DialogTrigger>
-      <DialogContent
-        title={tr('중계 서버에 등록', 'Register with the relay server')}
-        closeLabel={tr('닫기', 'Close')}
-      >
+      <DialogContent title={t('status.register-with-relay-server')} closeLabel={t('status.close')}>
         <RelayForm
           url={relay.url}
-          submitLabel={tr('등록', 'Register')}
+          submitLabel={t('status.register')}
           onRegistered={() => setOpen(false)}
         />
       </DialogContent>
@@ -251,17 +210,14 @@ function LogoutButton() {
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button variant="secondary" size="sm" loading={logout.pending}>
-          {tr('로그아웃', 'Sign out')}
+          {t('status.sign-out')}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent
-        title={tr('Claude에서 로그아웃할까요?', 'Sign out of Claude?')}
-        description={tr(
-          '다시 로그인할 때까지 작업을 시킬 수 없습니다. 이 PC의 다른 Claude 앱에는 영향이 없습니다.',
-          'You can’t give it tasks until you sign in again. Other Claude apps on this PC aren’t affected.',
-        )}
-        cancelLabel={tr('취소', 'Cancel')}
-        actionLabel={tr('로그아웃', 'Sign out')}
+        title={t('status.sign-out-of-claude')}
+        description={t('status.you-cant-give-it-tasks')}
+        cancelLabel={t('status.cancel')}
+        actionLabel={t('status.sign-out')}
         onAction={logout.run}
       />
     </AlertDialog>

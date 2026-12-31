@@ -1,9 +1,9 @@
 import type { Dirent } from 'node:fs';
 import { type FileHandle, mkdir, open, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import { backupError, unreadableBackup } from './backup-error.js';
+import { t } from '../../messages/index.js';
 
 /*
  * 여러 파일을 하나로 잇습니다. 파일마다 머리말의 길이(4바이트), 머리말(JSON), 내용이 옵니다.
@@ -59,12 +59,7 @@ async function* packFile(file: FileHandle, path: string): AsyncGenerator<Uint8Ar
       const buffer = Buffer.alloc(Math.min(READ_BYTES, size - offset));
       const { bytesRead } = await file.read(buffer, 0, buffer.length, offset);
       if (bytesRead === 0) {
-        throw backupError(
-          tr(
-            '백업하는 동안 파일이 바뀌었습니다. 작업이 끝난 뒤 다시 해 주세요.',
-            'A file changed during the backup. Try again after the task finishes.',
-          ),
-        );
+        throw backupError(t('backup.file-changed-during-backup-try'));
       }
       yield buffer.subarray(0, bytesRead);
       offset += bytesRead;

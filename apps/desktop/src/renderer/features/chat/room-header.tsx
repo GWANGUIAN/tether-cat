@@ -1,9 +1,9 @@
 import { DotsThreeIcon, FolderIcon, SidebarSimpleIcon } from '@phosphor-icons/react';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import type { RoomSummary } from '@tethercat/protocol';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton } from '@tethercat/ui';
 import { type RoomDialogView, RoomMenuItems } from '../rooms/index.js';
+import { t } from '../../../messages/index.js';
 
 export interface RoomHeaderProps {
   client: SyncClient;
@@ -46,11 +46,7 @@ export function RoomHeader({
       {details && (
         <IconButton
           size="sm"
-          label={
-            details.isOpen
-              ? tr('작업 상세 접기', 'Hide task details')
-              : tr('작업 상세 열기', 'Show task details')
-          }
+          label={details.isOpen ? t('chat.hide-task-details') : t('chat.show-task-details')}
           aria-expanded={details.isOpen}
           icon={<SidebarSimpleIcon className="-scale-x-100" />}
           onClick={details.onToggle}
@@ -61,7 +57,7 @@ export function RoomHeader({
           <DropdownMenuTrigger asChild>
             <IconButton
               size="sm"
-              label={tr('채팅 메뉴', 'Chat menu')}
+              label={t('chat.chat-menu')}
               icon={<DotsThreeIcon weight="bold" />}
             />
           </DropdownMenuTrigger>

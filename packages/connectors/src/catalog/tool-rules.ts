@@ -1,5 +1,5 @@
-import { tr } from '@tethercat/i18n';
 import type { ConnectionMethod, OAuthSetup, ToolInput, ToolRule } from './types.js';
+import { t } from '../messages/index.js';
 
 type Rules = Record<string, ToolRule>;
 
@@ -17,7 +17,7 @@ export function rulesFor(service: string) {
     /** 보기만 하는 도구입니다. 승인 없이 실행하므로 공식 문서에서 확인한 것만 넣습니다. */
     read: (what: string, ...names: string[]): Rules =>
       forEach(names, {
-        label: tr(`${service}에서 ${what}`, `${what} in ${service}`),
+        label: t('tool-rules.what-in-service', { what, service }),
         risk: 'none',
       }),
     change: ask('change'),
@@ -49,24 +49,12 @@ export const directOrClaude = (
 ];
 
 export const claudeHelp = (name: string): string[] => [
-  tr(
-    `claude.ai로 연결하면 claude.ai에 ${name} 연결 화면이 열립니다. 연결을 누르고 승인합니다.`,
-    `If you connect through claude.ai, the ${name} connection page opens on claude.ai. Click Connect and approve it.`,
-  ),
-  tr(
-    '이미 연결해 뒀다면 바로 연결됩니다.',
-    'If it’s already connected there, it connects right away.',
-  ),
-  tr(
-    '여기에서 해제해도 claude.ai의 연결은 그대로 남습니다.',
-    'Disconnecting here doesn’t remove the connection on claude.ai.',
-  ),
+  t('tool-rules.if-you-connect-through-claude', { name }),
+  t('tool-rules.if-its-already-connected-there'),
+  t('tool-rules.disconnecting-here-doesnt-remove-connection'),
 ];
 
 export const directHelp = (name: string): string[] => [
-  tr(
-    `직접 로그인하면 브라우저에 ${name} 로그인 화면이 열립니다.`,
-    `If you sign in directly, the ${name} sign-in page opens in your browser.`,
-  ),
+  t('tool-rules.if-you-sign-in-directly', { name }),
   ...claudeHelp(name),
 ];

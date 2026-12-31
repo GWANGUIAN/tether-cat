@@ -1,10 +1,10 @@
 import { BlanksForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import { type Template, templateBlanks } from '@tethercat/protocol';
 import { EmptyState, List, ListItem, Sheet, SheetContent } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
+import { t } from '../../messages/index.js';
 
 export interface TemplatePickerProps {
   client: SyncClient;
@@ -33,21 +33,18 @@ export function TemplatePicker({ client, isOpen, onClose, onUse }: TemplatePicke
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && close()}>
       <SheetContent
-        title={picked?.name ?? tr('자주 쓰는 지시', 'Saved requests')}
-        closeLabel={tr('닫기', 'Close')}
+        title={picked?.name ?? t('templates.saved-requests')}
+        closeLabel={t('templates.close')}
       >
         {picked ? (
           <BlanksForm key={picked.id} template={picked} onFill={(text) => use(picked, text)} />
         ) : templates.length === 0 ? (
           <EmptyState
-            title={tr('저장한 지시가 없어요', 'No saved requests')}
-            description={tr(
-              '설정의 자주 쓰는 지시에서 만들 수 있어요.',
-              'Create them in Settings under Saved requests.',
-            )}
+            title={t('templates.no-saved-requests')}
+            description={t('templates.create-them-in-settings-under')}
           />
         ) : (
-          <List aria-label={tr('지시 고르기', 'Choose a request')}>
+          <List aria-label={t('templates.choose-request')}>
             {templates.map((template) => (
               <ListItem
                 key={template.id}

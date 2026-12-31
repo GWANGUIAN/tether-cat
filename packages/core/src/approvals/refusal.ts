@@ -1,5 +1,5 @@
-import { tr } from '@tethercat/i18n';
 import type { Authorization } from '../ports/agent-runner.js';
+import { t } from '../messages/index.js';
 
 type Refused = Exclude<Authorization, { outcome: 'allowed' }>;
 
@@ -23,12 +23,9 @@ export function refusalForAgent(refused: Refused): string {
 
 /** 진행 과정에 남길 짧은 이유입니다. */
 export const refusalForUser: Record<Refused['outcome'], string> = {
-  denied: tr('거절했어요', 'You denied this'),
-  expired: tr('답이 없어 실행하지 않았어요', 'Not run because there was no answer'),
-  cancelled: tr('작업이 멈춰 실행하지 않았어요', 'Not run because the task stopped'),
-  outside_folder: tr(
-    '작업 폴더 밖이라 막았어요',
-    'Blocked because it’s outside the working folder',
-  ),
-  read_only: tr('읽기 전용이라 막았어요', 'Blocked because this chat is read-only'),
+  denied: t('approvals.you-denied-this'),
+  expired: t('approvals.not-run-because-there'),
+  cancelled: t('approvals.not-run-because-task-stopped'),
+  outside_folder: t('approvals.blocked-because-its-outside-working'),
+  read_only: t('approvals.blocked-because-this-chat'),
 };

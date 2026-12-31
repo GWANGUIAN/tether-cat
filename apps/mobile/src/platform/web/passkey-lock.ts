@@ -1,6 +1,6 @@
-import { tr } from '@tethercat/i18n';
 import { appName } from '../../lib/app-name.js';
 import type { DeviceLock } from '../device-lock.js';
+import { t } from '../../messages/index.js';
 
 const CREDENTIAL = 'lock-credential';
 /** 인증 결과에서 Face ID나 암호로 본인을 확인했다는 표시입니다. */
@@ -24,8 +24,8 @@ export const passkeyLock: DeviceLock = {
           rp: { name: appName, id: window.location.hostname },
           user: {
             id: random(16),
-            name: tr(`${appName} 앱 잠금`, `${appName} app lock`),
-            displayName: tr(`${appName} 앱 잠금`, `${appName} app lock`),
+            name: t('platform.app-name-app-lock', { appName }),
+            displayName: t('platform.app-name-app-lock', { appName }),
           },
           pubKeyCredParams: [
             { type: 'public-key', alg: -7 },

@@ -1,9 +1,9 @@
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, type Card, isCardKind } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AgentTool, type AgentToolResult, defineAgentTool } from '../agent/agent-tool.js';
 import { describeIssues } from '../agent/describe-issues.js';
 import { type CardContext, cardGuides, readCard } from './card-guides.js';
+import { t } from '../messages/index.js';
 
 /** 이만큼 이어서 틀리면 카드를 포기하고 글로 답하게 합니다. */
 const MAX_FAILURES = 2;
@@ -44,7 +44,7 @@ export function createPresentTool({ show, addFile }: PresentToolOptions): AgentT
     risk: 'none',
     silent: true,
     staysLocal: true,
-    label: tr('결과를 정리하는 중', 'Putting the results together'),
+    label: t('cards.putting-results-together'),
     execute: async ({ card: input }) => {
       if (failures >= MAX_FAILURES) return fail('이미 여러 번 틀렸습니다.');
       const { kind } = input;

@@ -1,9 +1,9 @@
-import { tr } from '@tethercat/i18n';
 import { AlertDialog, AlertDialogContent, Button, useToast } from '@tethercat/ui';
 import { useState } from 'react';
 import { useChatActions } from '../chat-actions.js';
 import type { ChangedFiles } from './changes-item.js';
 import { FileDiff } from './file-diff.js';
+import { t } from '../messages/index.js';
 
 export interface ChangesPanelProps {
   item: ChangedFiles | undefined;
@@ -40,7 +40,7 @@ export function ChangesPanel({ item, hasCommand, canUndo }: ChangesPanelProps) {
       if (result.status === 'conflict') setAsking({ paths, conflicts: result.paths });
       else if (result.failed.length > 0) {
         toast({
-          title: tr('되돌리지 못한 파일이 있어요', 'Some files couldn’t be undone'),
+          title: t('changes.some-files-couldnt-be-undone'),
           description: result.failed.join(', '),
           tone: 'danger',
         });
@@ -56,10 +56,7 @@ export function ChangesPanel({ item, hasCommand, canUndo }: ChangesPanelProps) {
     <div className="flex flex-col gap-4">
       {hasCommand && (
         <p className="text-caption text-text-muted">
-          {tr(
-            '명령이 바꾼 파일은 여기에 나오지 않고 되돌릴 수도 없어요.',
-            'Files changed by commands aren’t listed here and can’t be undone.',
-          )}
+          {t('changes.files-changed-by-commands-arent')}
         </p>
       )}
       {files.map((file) => {
@@ -70,7 +67,7 @@ export function ChangesPanel({ item, hasCommand, canUndo }: ChangesPanelProps) {
             <div className="w-full">
               <FileDiff
                 diff={file}
-                note={isUndone ? tr('이 파일은 되돌렸어요.', 'This file was undone.') : undefined}
+                note={isUndone ? t('changes.this-file-was-undone') : undefined}
               />
             </div>
             {!isUndone &&
@@ -78,18 +75,15 @@ export function ChangesPanel({ item, hasCommand, canUndo }: ChangesPanelProps) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={tr(`${path} 되돌리기`, `Undo ${path}`)}
+                  aria-label={t('changes.undo-path', { path })}
                   disabled={!canUndo || isUndoing}
                   onClick={() => setAsking({ paths: [path] })}
                 >
-                  {tr('되돌리기', 'Undo')}
+                  {t('changes.undo')}
                 </Button>
               ) : (
                 <p className="px-1 text-caption text-text-muted">
-                  {tr(
-                    '원래 내용을 보관하지 않아 되돌릴 수 없어요.',
-                    'The original wasn’t kept, so this can’t be undone.',
-                  )}
+                  {t('changes.original-wasnt-kept')}
                 </p>
               ))}
           </div>
@@ -103,7 +97,7 @@ export function ChangesPanel({ item, hasCommand, canUndo }: ChangesPanelProps) {
           disabled={!canUndo}
           onClick={() => setAsking({ paths: undoable })}
         >
-          {tr('모두 되돌리기', 'Undo all')}
+          {t('changes.undo-all')}
         </Button>
       )}
       <AlertDialog
@@ -114,24 +108,18 @@ export function ChangesPanel({ item, hasCommand, canUndo }: ChangesPanelProps) {
           <AlertDialogContent
             title={
               asking.conflicts
-                ? tr('작업 뒤에 바뀐 파일이 있어요', 'Some files changed after the task')
-                : tr('작업하기 전으로 되돌릴까요?', 'Go back to before the task?')
+                ? t('changes.some-files-changed-after-task')
+                : t('changes.go-back-to-before-task')
             }
             description={
               asking.conflicts
-                ? tr(
-                    `${asking.conflicts.join(', ')} 파일은 작업 뒤에 또 바뀌었어요. 되돌리면 그 내용이 사라져요.`,
-                    `These files changed again after the task: ${asking.conflicts.join(', ')}. Undoing will discard those changes.`,
-                  )
-                : tr(
-                    '이 작업이 바꾼 내용이 사라지고, 새로 만든 파일은 지워져요.',
-                    'The changes from this task will be lost, and files it created will be deleted.',
-                  )
+                ? t('changes.these-files-changed-again-after', {
+                    files: asking.conflicts.join(', '),
+                  })
+                : t('changes.changes-from-this-task')
             }
-            cancelLabel={tr('취소', 'Cancel')}
-            actionLabel={
-              asking.conflicts ? tr('그래도 되돌리기', 'Undo anyway') : tr('되돌리기', 'Undo')
-            }
+            cancelLabel={t('changes.cancel')}
+            actionLabel={asking.conflicts ? t('changes.undo-anyway') : t('changes.undo')}
             tone="danger"
             onAction={() => void undo(asking)}
           />

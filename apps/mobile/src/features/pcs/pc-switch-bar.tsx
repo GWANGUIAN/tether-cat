@@ -1,9 +1,9 @@
-import { tr } from '@tethercat/i18n';
 import { PcSwitcher } from '@tethercat/ui';
 import type { Ref } from 'react';
 import { ConnectionBanner, type ConnectionSummary } from '../connection/index.js';
 import { usePcName, usePcStatus, useWaitingCount } from './pc-status.js';
 import { usePcs } from './pcs-context.js';
+import { t } from '../../messages/index.js';
 
 export interface PcSwitchBarProps {
   connection: ConnectionSummary;
@@ -29,13 +29,13 @@ export function PcSwitchBar({ connection, ref }: PcSwitchBarProps) {
     <PcSwitcher
       ref={ref}
       name={name}
-      actionLabel={tr('PC 바꾸기', 'Switch PC')}
+      actionLabel={t('pcs.switch-pc')}
       state={status.state}
       statusText={status.text}
       noticeable={connection.isNoticeable}
       others={{
         count: waiting,
-        label: tr(`다른 PC에 확인할 일 ${waiting}개`, `${waiting} waiting for you on other PCs`),
+        label: t('pcs.waiting', { waiting }),
       }}
       onOpen={() => openPanel({ name: 'choose' })}
     />

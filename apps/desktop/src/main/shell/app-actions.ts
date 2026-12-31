@@ -1,6 +1,7 @@
 import type { RoomService, SettingsStore } from '@tethercat/core';
-import { currentLanguage, type Language, plural, tr } from '@tethercat/i18n';
+import { currentLanguage, type Language } from '@tethercat/i18n';
 import type { DesktopShell } from './desktop-shell.js';
+import { t } from '../../messages/index.js';
 
 export interface AppActionsOptions {
   rooms: Pick<RoomService, 'work' | 'interruptAll'>;
@@ -36,10 +37,7 @@ export function createAppActions({
     const { running, queued, paused } = rooms.work();
     const count = running + (paused ? 0 : queued);
     if (count === 0) return true;
-    const detail = tr(
-      `진행 중인 작업 ${count}개가 중단됩니다. 이미 끝낸 부분은 그대로 남습니다.`,
-      `${plural(count, 'running task')} will be stopped. Parts that are already finished stay as they are.`,
-    );
+    const detail = t('shell.count-running-tasks', { count });
     return (await ask(() => shell.confirm({ title, detail, actionLabel }))) === true;
   };
 
@@ -51,25 +49,14 @@ export function createAppActions({
   };
 
   const quit = async (): Promise<void> => {
-    if (
-      await mayInterrupt(
-        tr('작업을 중단하고 종료할까요?', 'Stop tasks and quit?'),
-        tr('중단하고 종료', 'Stop and quit'),
-      )
-    )
-      shell.quit();
+    if (await mayInterrupt(t('shell.stop-tasks-and-quit'), t('shell.stop-and-quit'))) shell.quit();
   };
 
   return {
     hideToTray,
     quit,
     restart: async (): Promise<void> => {
-      if (
-        await mayInterrupt(
-          tr('작업을 중단하고 다시 시작할까요?', 'Stop tasks and restart?'),
-          tr('중단하고 다시 시작', 'Stop and restart'),
-        )
-      ) {
+      if (await mayInterrupt(t('shell.stop-tasks-and-restart'), t('shell.stop-and-restart'))) {
         shell.restart();
       }
     },
@@ -77,22 +64,14 @@ export function createAppActions({
     changeLanguage: async (language: Language): Promise<void> => {
       if (language === currentLanguage()) return;
       if (
-        await mayInterrupt(
-          tr('작업을 중단하고 언어를 바꿀까요?', 'Stop tasks and change the language?'),
-          tr('중단하고 바꾸기', 'Stop and change'),
-        )
+        await mayInterrupt(t('shell.stop-tasks-and-change-language'), t('shell.stop-and-change'))
       ) {
         saveLanguage(language);
         shell.restart();
       }
     },
     interruptAll: async (): Promise<void> => {
-      if (
-        await mayInterrupt(
-          tr('진행 중인 작업을 모두 중단할까요?', 'Stop all running tasks?'),
-          tr('모두 중단', 'Stop all'),
-        )
-      ) {
+      if (await mayInterrupt(t('shell.stop-all-running-tasks-question'), t('shell.stop-all'))) {
         await rooms.interruptAll();
       }
     },

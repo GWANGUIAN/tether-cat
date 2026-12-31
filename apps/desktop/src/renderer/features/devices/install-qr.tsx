@@ -1,9 +1,9 @@
-import { tr } from '@tethercat/i18n';
 import { Banner, Button, Spinner } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { desktop, errorMessage, unwrap } from '../../lib/desktop.js';
 import { QrImage } from './qr-image.js';
 import { useCountdown } from './use-countdown.js';
+import { t } from '../../../messages/index.js';
 
 /** 폰에 앱을 설치하는 일회용 QR입니다. 새로 만들면 이전 QR은 쓸 수 없습니다. */
 export function InstallQr() {
@@ -33,7 +33,7 @@ function Attempt({ onRetry }: { onRetry: () => void }) {
   if (!link) {
     return (
       <div className="grid min-h-64 place-items-center">
-        <Spinner size="lg" label={tr('준비하는 중', 'Preparing')} />
+        <Spinner size="lg" label={t('devices.preparing')} />
       </div>
     );
   }
@@ -51,27 +51,19 @@ function Link({
 }) {
   const secondsLeft = useCountdown(expiresAt);
   if (secondsLeft === 0) {
-    return (
-      <Failure
-        message={tr(
-          '유효 시간이 지났습니다. 새로 만들어 주세요.',
-          'This has expired. Please create a new one.',
-        )}
-        onRetry={onRetry}
-      />
-    );
+    return <Failure message={t('devices.this-has-expired-please-create')} onRetry={onRetry} />;
   }
   return (
     <>
-      <QrImage value={url} label={tr('앱 설치 QR', 'App install QR')} />
+      <QrImage value={url} label={t('devices.app-install-qr')} />
       <p className="text-caption text-text-muted tabular-nums">
-        {tr(
-          `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} 동안 한 번만 쓸 수 있습니다. 다른 사람에게 보여 주지 마세요.`,
-          `Works once, for the next ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}. Don’t show it to anyone else.`,
-        )}
+        {t('devices.works-once-for-next-minutes', {
+          minutes: Math.floor(secondsLeft / 60),
+          seconds: String(secondsLeft % 60).padStart(2, '0'),
+        })}
       </p>
       <Button variant="secondary" size="sm" onClick={onRetry}>
-        {tr('새로 만들기', 'Create new')}
+        {t('devices.create-new')}
       </Button>
     </>
   );
@@ -82,7 +74,7 @@ function Failure({ message, onRetry }: { message: string; onRetry: () => void })
     <div className="flex w-full flex-col gap-4">
       <Banner role="alert" tone="danger" title={message} />
       <Button variant="secondary" onClick={onRetry}>
-        {tr('새로 만들기', 'Create new')}
+        {t('devices.create-new')}
       </Button>
     </div>
   );

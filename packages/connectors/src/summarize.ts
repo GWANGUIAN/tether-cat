@@ -1,7 +1,7 @@
 import type { SavedConnector } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import type { ApprovalDevice, ConnectorSummary } from '@tethercat/protocol';
 import type { Entry, EntryMethod } from './entry.js';
+import { t } from './messages/index.js';
 
 /** 사용자가 열어야 하는 승인 화면입니다. */
 export interface Approval {
@@ -31,23 +31,20 @@ export interface ConnectorState {
 
 const methodText: Record<EntryMethod['kind'], { name: string; description: string }> = {
   'claude-ai': {
-    name: tr('claude.ai 커넥터로 연결', 'Connect through claude.ai'),
-    description: tr(
-      'claude.ai에서 승인합니다. 이미 연결해 뒀으면 그대로 씁니다.',
-      'Approve it on claude.ai. If it’s already connected there, it’s used as is.',
-    ),
+    name: t('summarize.connect-through-claude-ai'),
+    description: t('summarize.approve-it-on-claude-ai'),
   },
   'remote-mcp': {
-    name: tr('직접 로그인해서 연결', 'Sign in directly'),
-    description: tr('브라우저에서 로그인합니다.', 'Sign in using your browser.'),
+    name: t('summarize.sign-in-directly'),
+    description: t('summarize.sign-in-using-your-browser'),
   },
   builtin: {
-    name: tr('직접 로그인해서 연결', 'Sign in directly'),
-    description: tr('PC의 브라우저에서 로그인합니다.', 'Sign in using the browser on your PC.'),
+    name: t('summarize.sign-in-directly'),
+    description: t('summarize.sign-in-using-browser'),
   },
   local: {
-    name: tr('연결', 'Connect'),
-    description: tr('PC에서 허용한 명령을 실행합니다.', 'Runs the command you allowed on your PC.'),
+    name: t('summarize.connect'),
+    description: t('summarize.runs-command-you-allowed'),
   },
 };
 
@@ -57,8 +54,8 @@ export function summarize(
   { saved, isConnecting, approval, problem, isReady }: ConnectorState,
 ): ConnectorSummary {
   const permissions = [
-    { title: tr('바로 해요', 'Does right away'), items: [...abilities.read] },
-    { title: tr('승인을 받고 해요', 'Asks for approval first'), items: [...abilities.ask] },
+    { title: t('summarize.does-right-away'), items: [...abilities.read] },
+    { title: t('summarize.asks-for-approval-first'), items: [...abilities.ask] },
   ].filter(({ items }) => items.length > 0);
   return {
     id,

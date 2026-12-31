@@ -1,11 +1,11 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentEvent, AgentTool, HostedConnector } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import { findAppTool } from './app-tools.js';
 import { ASK_USER_QUESTION, findBuiltinTool } from './builtin-tools.js';
 import { findHostedTool } from './hosted-connectors.js';
 import { PlanTracker } from './plan-tracker.js';
+import { t } from '../messages/index.js';
 
 const toolResults = z.array(z.unknown()).transform((blocks) =>
   blocks.flatMap((block) => {
@@ -90,7 +90,7 @@ export class EventMapper {
           stepId: block.id,
           ...(parentId !== null && { parentId }),
           kind: tool?.kind ?? 'other',
-          label: tool?.label(block.input) ?? tr('작업하는 중', 'Working'),
+          label: tool?.label(block.input) ?? t('runner.working'),
         },
       ];
     });

@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, createAppError, type ErrorCode } from '@tethercat/protocol';
 import {
   PAIRING_LOOKUP_PATH,
@@ -11,6 +10,7 @@ import {
 import { bytesToHex } from '../bytes.js';
 import type { DeviceIdentity } from '../identity.js';
 import { get, post } from './http.js';
+import { t } from '../messages/index.js';
 
 /** PC를 중계 서버에 처음 등록합니다. 같은 키로 다시 불러도 됩니다. 등록 키는 저장하지 않습니다. */
 export async function registerPc(
@@ -25,16 +25,9 @@ export async function registerPc(
     { Authorization: `Bearer ${registrationKey}` },
   );
   if (status === 204) return;
-  if (status === 401)
-    throw failure(
-      'INVALID_INPUT',
-      tr('등록 키가 맞지 않습니다.', 'The registration key is incorrect.'),
-    );
+  if (status === 401) throw failure('INVALID_INPUT', t('relay.registration-key-is-incorrect'));
   if (status === 429) throw busy();
-  throw failure(
-    'INTERNAL',
-    tr('중계 서버에 PC를 등록하지 못했습니다.', 'Couldn’t register your PC with the relay server.'),
-  );
+  throw failure('INTERNAL', t('relay.couldnt-register-your-pc'));
 }
 
 /** 8자리 코드로 PC를 찾습니다. */
@@ -42,17 +35,10 @@ export async function findPcByCode(relayUrl: string, code: string): Promise<stri
   const { status, body } = await post(relayUrl, PAIRING_LOOKUP_PATH, { code });
   if (status === 429) throw busy();
   if (status === 400 || status === 404) {
-    throw failure(
-      'PAIRING_FAILED',
-      tr('코드가 맞지 않거나 유효 시간이 지났습니다.', 'The code is wrong or has expired.'),
-    );
+    throw failure('PAIRING_FAILED', t('relay.code-is-wrong'));
   }
   const parsed = pairingLookupResponseSchema.safeParse(body);
-  if (!parsed.success)
-    throw failure(
-      'INTERNAL',
-      tr('중계 서버의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from the relay server.'),
-    );
+  if (!parsed.success) throw failure('INTERNAL', t('relay.couldnt-read-reply-from-relay'));
   return parsed.data.pcDeviceId;
 }
 
@@ -61,22 +47,11 @@ export async function readPushSupport(relayUrl: string): Promise<PushSupport> {
   const { status, body } = await get(relayUrl, PUSH_SUPPORT_PATH);
   if (status === 404) return { fcm: false };
   const parsed = pushSupportSchema.safeParse(body);
-  if (!parsed.success)
-    throw failure(
-      'INTERNAL',
-      tr('중계 서버의 답을 이해하지 못했습니다.', 'Couldn’t read the reply from the relay server.'),
-    );
+  if (!parsed.success) throw failure('INTERNAL', t('relay.couldnt-read-reply-from-relay'));
   return parsed.data;
 }
 
-const busy = () =>
-  failure(
-    'PAIRING_FAILED',
-    tr(
-      '시도가 너무 많습니다. 5분 뒤에 다시 해 주세요.',
-      'Too many attempts. Try again in 5 minutes.',
-    ),
-  );
+const busy = () => failure('PAIRING_FAILED', t('relay.too-many-attempts-try-again'));
 
 function failure(code: ErrorCode, message: string): AppErrorException {
   return new AppErrorException(createAppError(code, message));

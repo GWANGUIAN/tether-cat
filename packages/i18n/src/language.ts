@@ -23,10 +23,3 @@ export const currentLanguage = (): Language => current;
 
 /** 날짜와 숫자를 적을 때 쓰는 지역입니다. */
 export const localeTag = (): string => (current === 'ko' ? 'ko-KR' : 'en-US');
-
-/** 사용자에게 보이는 문구를 두 언어로 나란히 적습니다. */
-export const tr = (ko: string, en: string): string => (current === 'ko' ? ko : en);
-
-/** 영어의 단수와 복수를 맞춥니다. 예: `1 file`, `2 files` */
-export const plural = (count: number, one: string, many = `${one}s`): string =>
-  `${String(count)} ${count === 1 ? one : many}`;

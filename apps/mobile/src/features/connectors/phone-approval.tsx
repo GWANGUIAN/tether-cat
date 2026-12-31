@@ -1,12 +1,12 @@
 import { errorMessage } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, type ConnectorLink } from '@tethercat/protocol';
 import { Banner, Button, LoginCode } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { usePlatform } from '../../lib/platform-context.js';
 import { useConnection } from '../connection/index.js';
 import { usePhoneLogins } from './phone-logins-context.js';
+import { t } from '../../messages/index.js';
 
 export interface PhoneApprovalProps {
   client: SyncClient;
@@ -90,27 +90,23 @@ export function PhoneApproval({ client, connectorId, signIn, onUsePc }: PhoneApp
     <>
       {problem && (
         <Banner tone="accent" role="alert" title={problem.title}>
-          {problem.isMissing &&
-            tr(
-              '다른 계정에 연결했다면, 그 계정에 남은 연결은 claude.ai에서 지워 주세요.',
-              'If you connected a different account, remove the connection left on that account at claude.ai.',
-            )}
+          {problem.isMissing && t('connectors.if-you-connected-different-account')}
         </Banner>
       )}
       {link?.code !== undefined && (
         <LoginCode
-          label={tr('로그인 코드', 'Sign-in code')}
+          label={t('connectors.sign-in-code')}
           code={link.code}
           copy={{
-            getLabel: (target) => tr(`${target} 복사`, `Copy ${target}`),
-            copiedLabel: tr('복사했어요', 'Copied'),
+            getLabel: (target) => t('connectors.copy-target', { target }),
+            copiedLabel: t('connectors.copied'),
             onCopy: platform.copyText,
           }}
         />
       )}
       {isOpened && isClaude && (
         <Button block loading={isChecking} onClick={check}>
-          {tr('다시 확인', 'Check again')}
+          {t('connectors.check-again')}
         </Button>
       )}
       {link === undefined && problem ? (
@@ -121,7 +117,7 @@ export function PhoneApproval({ client, connectorId, signIn, onUsePc }: PhoneApp
             setIsLoading(true);
           }}
         >
-          {tr('다시 준비하기', 'Start over')}
+          {t('connectors.start-over')}
         </Button>
       ) : (
         <Button
@@ -135,13 +131,11 @@ export function PhoneApproval({ client, connectorId, signIn, onUsePc }: PhoneApp
             else logins.open(client, connectorId, link.url, link.state);
           }}
         >
-          {isOpened
-            ? tr('승인 화면 다시 열기', 'Open approval page again')
-            : tr('승인 화면 열기', 'Open approval page')}
+          {isOpened ? t('connectors.open-approval-page-again') : t('connectors.open-approval-page')}
         </Button>
       )}
       <Button block variant="ghost" onClick={onUsePc}>
-        {tr('PC에서 연결', 'Connect on PC')}
+        {t('connectors.connect-on-pc')}
       </Button>
     </>
   );

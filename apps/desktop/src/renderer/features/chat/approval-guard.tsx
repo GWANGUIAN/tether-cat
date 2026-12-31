@@ -1,7 +1,7 @@
 import type { ApprovalFrameProps } from '@tethercat/chat';
-import { tr } from '@tethercat/i18n';
 import { useToast } from '@tethercat/ui';
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef } from 'react';
+import { t } from '../../../messages/index.js';
 
 /** 카드가 보인 뒤 내용을 읽기에 너무 짧은 시간입니다. 다른 것을 누르려던 손도 이 안에 멈춥니다. */
 const SETTLE_MS = 1000;
@@ -51,7 +51,7 @@ export function ApprovalGuard({ isPending, children }: ApprovalFrameProps) {
     event.preventDefault();
     event.stopPropagation();
     toast({
-      title: tr('내용을 확인한 뒤 한 번 더 눌러 주세요', 'Check the details, then click once more'),
+      title: t('chat.check-details-then-click-once'),
     });
   };
   const checkKey = (event: KeyboardEvent) => {
@@ -60,10 +60,7 @@ export function ApprovalGuard({ isPending, children }: ApprovalFrameProps) {
       event.preventDefault();
       if (!event.repeat)
         toast({
-          title: tr(
-            'Enter로는 허용하지 않아요. Space를 눌러 주세요',
-            'Enter doesn’t allow this. Press Space',
-          ),
+          title: t('chat.enter-doesnt-allow-this-press'),
         });
     } else if (event.repeat) event.preventDefault();
   };

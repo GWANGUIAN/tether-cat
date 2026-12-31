@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
@@ -6,6 +5,7 @@ import {
   type Template,
 } from '@tethercat/protocol';
 import type { TemplateStore } from '../ports/store.js';
+import { t } from '../messages/index.js';
 
 /** 자주 쓰는 지시를 보관합니다. */
 export class TemplateService {
@@ -23,13 +23,7 @@ export class TemplateService {
     const others = this.#templates.list().filter(({ id }) => id !== template.id);
     if (others.length >= MAX_TEMPLATES) {
       throw new AppErrorException(
-        createAppError(
-          'INVALID_INPUT',
-          tr(
-            `자주 쓰는 지시는 ${String(MAX_TEMPLATES)}개까지 저장할 수 있습니다.`,
-            `You can save up to ${String(MAX_TEMPLATES)} requests.`,
-          ),
-        ),
+        createAppError('INVALID_INPUT', t('automation.you-can-save-up', { max: MAX_TEMPLATES })),
       );
     }
     this.#templates.save(template);

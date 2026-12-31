@@ -1,7 +1,7 @@
 import type { SettingsStore } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import type { RoomEvent } from '@tethercat/protocol';
 import type { DesktopShell } from './desktop-shell.js';
+import { t } from '../../messages/index.js';
 
 export interface DesktopNotifierOptions {
   shell: Pick<DesktopShell, 'isWindowFocused' | 'notify'>;
@@ -53,18 +53,18 @@ function describe(event: RoomEvent): { title: string; body: string } | undefined
     event.type === 'secret.requested'
   ) {
     return {
-      title: tr('확인이 필요해요', 'Needs your approval'),
-      body: tr('눌러서 내용을 보고 답해 주세요.', 'Click to see the details and answer.'),
+      title: t('shell.needs-your-approval'),
+      body: t('shell.click-to-see-details'),
     };
   }
   if (event.type !== 'run.finished' || event.status === 'interrupted') return undefined;
   return event.status === 'done'
     ? {
-        title: tr('작업을 마쳤어요', 'Task finished'),
-        body: tr('눌러서 결과를 확인해 주세요.', 'Click to see the result.'),
+        title: t('shell.task-finished'),
+        body: t('shell.click-to-see-result'),
       }
     : {
-        title: tr('작업하지 못했어요', 'Task failed'),
-        body: tr('눌러서 이유를 확인해 주세요.', 'Click to see why.'),
+        title: t('shell.task-failed'),
+        body: t('shell.click-to-see-why'),
       };
 }

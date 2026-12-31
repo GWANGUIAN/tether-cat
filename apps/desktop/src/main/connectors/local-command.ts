@@ -1,6 +1,6 @@
 import { visibleText } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
+import { t } from '../../messages/index.js';
 
 export interface LocalCommand {
   command: string;
@@ -15,13 +15,7 @@ export function splitCommand(text: string): LocalCommand {
   const [command, ...args] = parts;
   if (!command || (text.split('"').length - 1) % 2 !== 0) {
     throw new AppErrorException(
-      createAppError(
-        'INVALID_INPUT',
-        tr(
-          '명령을 확인해 주세요. 따옴표는 짝을 맞춰야 합니다.',
-          'Check the command. Quotation marks must be in pairs.',
-        ),
-      ),
+      createAppError('INVALID_INPUT', t('connectors.check-command-quotation-marks-must')),
     );
   }
   return { command, args };

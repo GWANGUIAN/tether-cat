@@ -1,10 +1,10 @@
-import { tr } from '@tethercat/i18n';
 import { Button } from '@tethercat/ui';
 import jsQR from 'jsqr';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useBack } from '../../lib/back-stack.js';
 import type { QrScan } from '../platform.js';
+import { t } from '../../messages/index.js';
 
 /** 카메라가 준비된 뒤에 화면을 덮습니다. 끝나거나 닫으면 카메라를 끕니다. */
 export async function scanQr(): Promise<QrScan> {
@@ -75,7 +75,7 @@ function QrScanner({ stream, onEnd }: { stream: MediaStream; onEnd: (scan: QrSca
     <dialog
       open
       aria-modal="true"
-      aria-label={tr('QR 스캔', 'Scan QR')}
+      aria-label={t('platform.scan-qr')}
       className="fixed inset-0 z-50 m-0 flex size-full max-h-none max-w-none border-0 flex-col items-center justify-between bg-black px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] text-white"
     >
       <video
@@ -86,14 +86,14 @@ function QrScanner({ stream, onEnd }: { stream: MediaStream; onEnd: (scan: QrSca
         className="absolute inset-0 size-full object-cover"
       />
       <p className="relative rounded-control bg-black/60 px-5 py-2.5 text-label font-semibold">
-        {tr('PC 화면의 QR을 비춰 주세요', 'Point at the QR on your PC')}
+        {t('platform.point-at-qr')}
       </p>
       <div
         aria-hidden
         className="squircle relative aspect-square w-full max-w-72 rounded-sheet border-4 border-white"
       />
       <Button size="lg" variant="secondary" className="relative" autoFocus onClick={cancel}>
-        {tr('닫기', 'Close')}
+        {t('platform.close')}
       </Button>
     </dialog>
   );

@@ -1,7 +1,7 @@
 import type { OutboxMessage } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import type { RoomStatus, RoomSummary, Snapshot } from '@tethercat/protocol';
 import { toPlainText } from '../plain-text.js';
+import { t } from '../messages/index.js';
 
 export interface RoomEntry {
   id: string;
@@ -41,7 +41,7 @@ export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSour
     const preview = isLocalNewer
       ? localPreview(local)
       : lastMessage &&
-        `${lastMessage.from === 'user' ? tr('나: ', 'Me: ') : ''}${toPlainText(lastMessage.text)}`;
+        `${lastMessage.from === 'user' ? t('rooms.me') : ''}${toPlainText(lastMessage.text)}`;
     const folder = workspaceId === undefined ? undefined : folders.get(workspaceId);
     const activity = activityOf(status, synced);
     return {
@@ -63,7 +63,7 @@ export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSour
       const folder = folders.get(message.newRoom?.workspaceId ?? '');
       return {
         id: message.roomId,
-        title: tr('새 채팅', 'New chat'),
+        title: t('rooms.new-chat'),
         preview: localPreview(message),
         updatedAt: message.createdAt,
         unread: 0,
@@ -85,21 +85,19 @@ export function buildRoomList({ snapshot, synced, unread, outbox }: RoomListSour
 
 function localPreview({ status, attachments = [], ...message }: OutboxMessage): string {
   const text = message.text || attachments.map(({ name }) => name).join(', ');
-  if (status === 'failed') return tr(`보내지 못함: ${text}`, `Not sent: ${text}`);
+  if (status === 'failed') return t('rooms.not-sent-text', { text });
   return status === 'queued' || status === 'expired'
-    ? tr(`보내기 전: ${text}`, `Waiting to send: ${text}`)
-    : tr(`나: ${text}`, `Me: ${text}`);
+    ? t('rooms.waiting-to-send-text', { text })
+    : t('rooms.me-text', { text });
 }
 
 function activityOf(status: RoomStatus, synced: boolean): RoomEntry['activity'] {
   if (status !== 'waiting' && status !== 'running' && status !== 'queued') return undefined;
   // 저장된 "작업 중"은 이미 끝났을 수 있습니다.
-  if (!synced) return { state: 'checking', label: tr('확인하는 중', 'Checking') };
-  if (status === 'waiting')
-    return { state: 'waiting', label: tr('확인을 기다려요', 'Needs your answer') };
+  if (!synced) return { state: 'checking', label: t('rooms.checking') };
+  if (status === 'waiting') return { state: 'waiting', label: t('rooms.needs-your-answer') };
   return {
     state: 'working',
-    label:
-      status === 'running' ? tr('작업 중', 'Working') : tr('순서를 기다려요', 'Waiting in line'),
+    label: status === 'running' ? t('rooms.working') : t('rooms.waiting-in-line'),
   };
 }

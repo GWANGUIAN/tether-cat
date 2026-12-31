@@ -1,6 +1,6 @@
-import { tr } from '@tethercat/i18n';
 import type { AppState, PageId } from '../../../shared/app-state.js';
 import { type ConnectionSummary, connectionSummary } from '../../../shared/connection-summary.js';
+import { t } from '../../../messages/index.js';
 
 /** 목록 아래에 보이는 연결 상태와, 누르면 여는 설정 화면입니다. */
 export function phoneStatus(state: AppState): {
@@ -13,11 +13,11 @@ export function phoneStatus(state: AppState): {
   if (state.devices.length === 0) {
     return {
       level: 'idle',
-      text: tr('연결한 폰이 없어요', 'No phones connected'),
+      text: t('rooms.no-phones-connected'),
       page: 'devices',
     };
   }
   return state.devices.some(({ online }) => online)
-    ? { level: 'ready', text: tr('폰과 연결됨', 'Phone connected'), page: 'devices' }
-    : { level: 'idle', text: tr('폰이 접속하지 않았어요', 'No phones online'), page: 'devices' };
+    ? { level: 'ready', text: t('rooms.phone-connected'), page: 'devices' }
+    : { level: 'idle', text: t('rooms.no-phones-online'), page: 'devices' };
 }

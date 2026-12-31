@@ -10,7 +10,6 @@ import {
 } from '@phosphor-icons/react';
 import { UsageLimits } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import { cn, Dialog, WindowDialogContent } from '@tethercat/ui';
 import type { ReactNode } from 'react';
 import type { AppState, PageId } from '../../shared/app-state.js';
@@ -24,16 +23,17 @@ import { TemplatesPage } from '../features/templates/index.js';
 import { WorkspacesPage } from '../features/workspaces/index.js';
 import { closeSettings, openSettings } from '../lib/navigation.js';
 import { useUnsavedGuard } from '../lib/use-unsaved-guard.js';
+import { t } from '../../messages/index.js';
 
 const pages = [
-  { id: 'status', label: tr('상태', 'Status'), Icon: PulseIcon },
-  { id: 'devices', label: tr('폰', 'Phones'), Icon: DeviceMobileIcon },
-  { id: 'workspaces', label: tr('폴더', 'Folders'), Icon: FolderIcon },
-  { id: 'connectors', label: tr('연동', 'Connectors'), Icon: PlugsIcon },
-  { id: 'schedules', label: tr('예약', 'Schedules'), Icon: ClockIcon },
-  { id: 'templates', label: tr('자주 쓰는 지시', 'Saved requests'), Icon: NotePencilIcon },
-  { id: 'my-info', label: tr('내 정보', 'My info'), Icon: IdentificationCardIcon },
-  { id: 'settings', label: tr('설정', 'Settings'), Icon: GearSixIcon },
+  { id: 'status', label: t('app.status'), Icon: PulseIcon },
+  { id: 'devices', label: t('app.phones'), Icon: DeviceMobileIcon },
+  { id: 'workspaces', label: t('app.folders'), Icon: FolderIcon },
+  { id: 'connectors', label: t('app.connectors'), Icon: PlugsIcon },
+  { id: 'schedules', label: t('app.schedules'), Icon: ClockIcon },
+  { id: 'templates', label: t('app.saved-requests'), Icon: NotePencilIcon },
+  { id: 'my-info', label: t('app.my-info'), Icon: IdentificationCardIcon },
+  { id: 'settings', label: t('app.settings'), Icon: GearSixIcon },
 ] as const satisfies readonly { id: PageId; label: string; Icon: unknown }[];
 
 export interface SettingsWindowProps {
@@ -55,9 +55,9 @@ export function SettingsWindow({ state, client, page, onOpenRoom }: SettingsWind
     <Dialog open={page !== undefined} onOpenChange={(open) => !open && closeSettings()}>
       {page !== undefined && (
         <WindowDialogContent
-          label={tr('설정', 'Settings')}
+          label={t('app.settings')}
           title={pages.find(({ id }) => id === page)?.label}
-          closeLabel={tr('설정 닫기', 'Close settings')}
+          closeLabel={t('app.close-settings')}
           nav={<Menu current={page} />}
           {...guard}
         >
@@ -76,7 +76,7 @@ export function SettingsWindow({ state, client, page, onOpenRoom }: SettingsWind
 function Menu({ current }: { current: PageId }) {
   return (
     <nav
-      aria-label={tr('설정 메뉴', 'Settings menu')}
+      aria-label={t('app.settings-menu')}
       className="flex w-46 shrink-0 flex-col gap-0.5 overflow-y-auto bg-surface p-3"
     >
       {pages.map(({ id, label, Icon }) => {

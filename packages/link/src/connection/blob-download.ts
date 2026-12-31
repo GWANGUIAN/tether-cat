@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, type BlobChunk, createAppError } from '@tethercat/protocol';
 import { bytesToHex } from '../bytes.js';
+import { t } from '../messages/index.js';
 
 export interface BlobDownloadOptions {
   blobId: string;
@@ -33,7 +33,7 @@ export async function downloadBlob(
     const chunk = await source.readBlobChunk(blobId, offset);
     if (chunk.totalSize > maxBytes) {
       throw new AppErrorException(
-        createAppError('INVALID_INPUT', tr('파일이 너무 큽니다.', 'The file is too large.')),
+        createAppError('INVALID_INPUT', t('connection.file-is-too-large')),
       );
     }
     if (!bytes) {
@@ -60,12 +60,6 @@ export async function downloadBlob(
 
 function damagedFile(): AppErrorException {
   return new AppErrorException(
-    createAppError(
-      'INTERNAL',
-      tr(
-        '파일이 전송 중에 바뀌었습니다. 다시 받아 주세요.',
-        'The file changed during the transfer. Please download it again.',
-      ),
-    ),
+    createAppError('INTERNAL', t('connection.file-changed-during-transfer-please')),
   );
 }

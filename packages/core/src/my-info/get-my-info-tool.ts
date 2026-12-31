@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/i18n';
 import {
   formatMyInfo,
   type MyInfoItem,
@@ -8,6 +7,7 @@ import {
 } from '@tethercat/protocol';
 import { z } from 'zod';
 import { type AgentTool, defineAgentTool } from '../agent/agent-tool.js';
+import { t } from '../messages/index.js';
 
 /** 등록하지 않았거나 껐을 때 에이전트에게 알리는 글입니다. */
 export const missingMyInfo = (items: readonly MyInfoItem[]): string =>
@@ -31,7 +31,7 @@ export const createGetMyInfoTool = ({ read, used }: GetMyInfoToolOptions): Agent
     // 실제로 읽었을 때만 과정에 남깁니다.
     silent: true,
     staysLocal: true,
-    label: tr('내 정보를 확인하는 중', 'Checking your info'),
+    label: t('my-info.checking-your-info'),
     execute: async ({ item }) => {
       const value = await read(item);
       if (value === undefined) return { text: missingMyInfo([item]), isError: true };

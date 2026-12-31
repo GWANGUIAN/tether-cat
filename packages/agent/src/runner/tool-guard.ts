@@ -17,12 +17,12 @@ import {
   refusalForUser,
   visibleText,
 } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import { z } from 'zod';
 import { findAppTool } from './app-tools.js';
 import { findHostedTool, type RunningTool } from './hosted-connectors.js';
 import { ASK_USER_QUESTION, findBuiltinTool } from './builtin-tools.js';
 import type { InspectedCall } from './inspected-call.js';
+import { t } from '../messages/index.js';
 
 /** 승인을 기다리는 시간보다 깁니다. 이 시간이 지나면 SDK가 실행하지 않고 끝냅니다. */
 const HOOK_TIMEOUT_S = 60 * 60;
@@ -118,32 +118,20 @@ export class ToolGuard {
       const signal = AbortSignal.any([this.#options.runSignal, hookSignal]);
       const call = await this.#inspect(name, structuredClone(rawInput), cwd);
       if (!call) {
-        onRefused(
-          callId,
-          tr('지원하지 않는 방식이라 막았어요', 'Blocked because this method isn’t supported'),
-        );
+        onRefused(callId, t('runner.blocked-because-this-method'));
         return deny(
           '이 도구를 이런 입력으로는 쓸 수 없습니다. 백그라운드 실행은 지원하지 않습니다.',
         );
       }
       const { input, editedFile, isStillValid, refusal, ...action } = call;
       if (refusal !== undefined) {
-        onRefused(
-          callId,
-          tr('확인할 수 없는 방식이라 막았어요', 'Blocked because it couldn’t be checked'),
-        );
+        onRefused(callId, t('runner.blocked-because-it-couldnt'));
         return deny(refusal);
       }
       const authorization = await request.authorize({ ...action, signal });
       if (authorization.outcome !== 'allowed') return this.#refuse(callId, authorization);
       if (isStillValid && !(await isStillValid())) {
-        onRefused(
-          callId,
-          tr(
-            '확인하는 동안 파일이 바뀌어 실행하지 않았어요',
-            'Not run because the file changed during the check',
-          ),
-        );
+        onRefused(callId, t('runner.not-run-because-file-changed'));
         return deny('확인하는 동안 파일이 바뀌어 실행하지 않았습니다. 다시 읽고 시도하세요.');
       }
       if (editedFile !== undefined) await request.changes.willEdit(editedFile);
@@ -157,7 +145,7 @@ export class ToolGuard {
       return name === ASK_USER_QUESTION ? {} : allow(input);
     } catch (error) {
       onError(error);
-      onRefused(callId, tr('확인하지 못해 막았어요', 'Blocked because the check failed'));
+      onRefused(callId, t('runner.blocked-because-check-failed'));
       return deny('안전한지 확인하지 못해 실행하지 않았습니다.');
     }
   }
@@ -198,7 +186,7 @@ export class ToolGuard {
     if (text === '') return undefined;
     const isLong = text.length > MAX_REASON_LENGTH;
     return {
-      label: tr('Claude의 설명', 'Claude’s note'),
+      label: t('runner.claudes-note'),
       value: visibleText(isLong ? `${text.slice(0, MAX_REASON_LENGTH)}…` : text),
     };
   }
@@ -239,10 +227,10 @@ export class ToolGuard {
 /** 앱이 모르는 도구입니다. 무엇을 하는지 알 수 없으므로 입력 전체를 보여 주고 매번 묻습니다. */
 const inspectUnknown = (name: string, input: unknown): InspectedCall => ({
   risk: 'unknown',
-  title: tr('앱이 모르는 도구를 쓸까요?', 'Use a tool the app doesn’t recognize?'),
+  title: t('runner.use-tool-app-doesnt-recognize'),
   preview: () => {
     const { facts, ...rest } = rawPreview(input);
-    return { ...rest, facts: [{ label: tr('도구', 'Tool'), value: visibleText(name) }, ...facts] };
+    return { ...rest, facts: [{ label: t('runner.tool'), value: visibleText(name) }, ...facts] };
   },
   // 웹 검색처럼 밖으로 보내는 입력에 내 정보가 있으면 승인 카드에 알립니다.
   outgoing: JSON.stringify(input),

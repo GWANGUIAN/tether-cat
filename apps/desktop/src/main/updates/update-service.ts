@@ -1,8 +1,8 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { currentLanguage } from '@tethercat/i18n';
 import type { RoomService } from '@tethercat/core';
 import { isNewerVersion, type UpdateClient } from '@tethercat/link';
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { Release } from '@tethercat/protocol/relay';
 import type { AppState } from '../../shared/app-state.js';
@@ -10,6 +10,7 @@ import type { Platform } from '../platform/index.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import type { DesktopShell } from '../shell/desktop-shell.js';
 import { downloadFile, matchesFile } from './download-file.js';
+import { t } from '../../messages/index.js';
 
 /** 켜고 바로 확인하면 중계 서버에 연결하는 일과 겹칩니다. */
 const FIRST_CHECK_MS = 60_000;
@@ -69,13 +70,7 @@ export class UpdateService {
     this.#set({ status: 'checking' });
     try {
       const client = findClient();
-      if (!client)
-        throw failure(
-          tr(
-            '중계 서버에 등록하면 업데이트를 확인할 수 있습니다.',
-            'Register with the relay server to check for updates.',
-          ),
-        );
+      if (!client) throw failure(t('updates.register-with-relay-server'));
       const release = await client.readRelease();
       log.write('update.checked', { version: release?.version });
       // 이 컴퓨터에 맞는 파일이 없는 버전은 알리지 않습니다.
@@ -90,7 +85,7 @@ export class UpdateService {
           : { status: 'current' },
       );
     } catch (error) {
-      this.#fail(error, tr('업데이트를 확인하지 못했습니다.', 'Couldn’t check for updates.'));
+      this.#fail(error, t('updates.couldnt-check-for-updates'));
     }
   }
 
@@ -117,13 +112,7 @@ export class UpdateService {
       log.write('update.downloaded', { version });
       this.#set({ status: 'ready', version, notes: notesOf(release) });
     } catch (error) {
-      this.#fail(
-        error,
-        tr(
-          '새 버전을 받지 못했습니다. 인터넷 연결을 확인해 주세요.',
-          'Couldn’t download the new version. Check your internet connection.',
-        ),
-      );
+      this.#fail(error, t('updates.couldnt-download-new-version-check'));
     }
   }
 
@@ -137,12 +126,7 @@ export class UpdateService {
     const installer = join(dir, file.name);
     // 받은 뒤에 다른 프로그램이 바꿨을 수 있어 실행하기 직전에 다시 확인합니다.
     if (!(await matchesFile(installer, file))) {
-      const error = failure(
-        tr(
-          '받은 파일이 바뀌어 설치하지 않았습니다. 다시 받아 주세요.',
-          'The downloaded file changed, so it wasn’t installed. Please download it again.',
-        ),
-      );
+      const error = failure(t('updates.downloaded-file-changed'));
       this.#fail(error, error.appError.message);
       return;
     }
@@ -156,9 +140,7 @@ export class UpdateService {
   #assertIdle(): void {
     const { running, queued, paused } = this.#options.rooms.work();
     if (running + (paused ? 0 : queued) === 0) return;
-    throw failure(
-      tr('진행 중인 작업이 끝난 뒤에 설치해 주세요.', 'Install it after the running tasks finish.'),
-    );
+    throw failure(t('updates.install-it-after-running-tasks'));
   }
 
   #schedule(delay: number): void {
@@ -193,4 +175,5 @@ export class UpdateService {
 const failure = (message: string) =>
   new AppErrorException(createAppError('INVALID_INPUT', message));
 
-const notesOf = ({ notes, notesEn }: Release): string => tr(notes, notesEn ?? notes);
+const notesOf = ({ notes, notesEn }: Release): string =>
+  currentLanguage() === 'ko' ? notes : (notesEn ?? notes);

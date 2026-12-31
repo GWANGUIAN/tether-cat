@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/i18n';
 import { createAppError } from '@tethercat/protocol';
 import {
   connectPath,
@@ -23,6 +22,7 @@ import {
   type TransportHandlers,
   TransportRejectedError,
 } from '../transport.js';
+import { t } from '../messages/index.js';
 
 /** 접속과 인증, 요청의 답을 기다리는 시간 */
 const RESPONSE_TIMEOUT_MS = 10_000;
@@ -244,13 +244,7 @@ class RelayConnection implements Transport {
     this.#end({
       error: rejected
         ? new TransportRejectedError(
-            createAppError(
-              'PAIRING_FAILED',
-              tr(
-                '연결이 해제된 기기입니다. PC에서 다시 연결해 주세요.',
-                'This device was disconnected. Connect it again from your PC.',
-              ),
-            ),
+            createAppError('PAIRING_FAILED', t('relay.this-device-was-disconnected-connect')),
           )
         : new Error(`relay rejected: ${code}`),
     });

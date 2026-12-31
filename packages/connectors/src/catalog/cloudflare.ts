@@ -1,6 +1,6 @@
-import { tr } from '@tethercat/i18n';
 import { rulesFor } from './tool-rules.js';
 import type { CatalogEntry, ToolInput } from './types.js';
+import { t } from '../messages/index.js';
 
 const { read, special } = rulesFor('Cloudflare');
 
@@ -13,11 +13,8 @@ const RESTRICTED = /billing|subscriptions|registrar|\/tokens|api_tokens|\/member
 export const cloudflare: CatalogEntry = {
   id: 'cloudflare',
   name: 'Cloudflare',
-  category: tr('개발', 'Development'),
-  description: tr(
-    'Workers, DNS, D1, R2, KV를 보고 바꿉니다.',
-    'Views and changes Workers, DNS, D1, R2 and KV.',
-  ),
+  category: t('cloudflare.development'),
+  description: t('cloudflare.views-and-changes-workers-dns'),
   // claude.ai 커넥터는 권한을 앱이 정할 수 없어 넣지 않았습니다.
   methods: [
     {
@@ -50,22 +47,14 @@ export const cloudflare: CatalogEntry = {
     },
   ],
   abilities: {
-    read: [
-      tr('문서와 API 찾기', 'Search the docs and API'),
-      tr('연결한 계정 보기', 'View connected accounts'),
-    ],
-    ask: [
-      tr(
-        'Cloudflare의 정보를 보거나 바꾸는 모든 작업',
-        'Anything that views or changes data in Cloudflare',
-      ),
-    ],
+    read: [t('cloudflare.search-docs-and-api'), t('cloudflare.view-connected-accounts')],
+    ask: [t('cloudflare.anything-that-views-or-changes')],
   },
   tools: {
-    ...read(tr('문서를 찾는 중', 'Searching the docs'), 'docs', 'search'),
-    ...read(tr('계정을 보는 중', 'Looking at accounts'), 'whoami'),
+    ...read(t('cloudflare.searching-docs'), 'docs', 'search'),
+    ...read(t('cloudflare.looking-at-accounts'), 'whoami'),
     // 보기만 하는 코드인지 확실히 가릴 수 없어 늘 묻습니다.
-    ...special(tr('코드로 API 부르기', 'Call the API with code'), 'execute', {
+    ...special(t('cloudflare.call-api-with-code'), 'execute', {
       risk: (input: ToolInput) => (/delete/i.test(JSON.stringify(input)) ? 'delete' : 'change'),
       refuse: (input) =>
         RESTRICTED.test(JSON.stringify(input))
@@ -74,17 +63,11 @@ export const cloudflare: CatalogEntry = {
     }),
   },
   off: 'unlisted',
-  fields: { code: tr('실행할 코드', 'Code to run'), account_id: tr('계정', 'Account') },
+  fields: { code: t('cloudflare.code-to-run'), account_id: t('cloudflare.account') },
   bodyFields: ['code'],
   help: [
-    tr(
-      '연결을 누르면 브라우저에 Cloudflare 로그인 화면이 열립니다.',
-      'Click Connect to open the Cloudflare sign-in page in your browser.',
-    ),
-    tr(
-      '계정이 여러 개면 로그인 화면에서 쓸 계정만 고릅니다.',
-      'If you have several accounts, choose only the ones to use on the sign-in page.',
-    ),
+    t('cloudflare.click-connect-to-open-cloudflare'),
+    t('cloudflare.if-you-have-several-accounts'),
   ],
   source: { url: 'https://github.com/cloudflare/mcp', checkedAt: '2026-12-29' },
 };

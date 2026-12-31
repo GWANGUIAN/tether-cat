@@ -1,10 +1,10 @@
 import { FolderPlusIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/i18n';
 import { AppErrorException } from '@tethercat/protocol';
 import { Banner, Button } from '@tethercat/ui';
 import { useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, errorMessage, unwrap } from '../../lib/desktop.js';
+import { t } from '../../../messages/index.js';
 
 /** 운영체제의 폴더 선택 창을 엽니다. 왜 추가할 수 없는지는 사라지지 않는 안내로 보여 줍니다. */
 export function AddWorkspaceButton({ app }: Pick<AppState, 'app'>) {
@@ -33,7 +33,7 @@ export function AddWorkspaceButton({ app }: Pick<AppState, 'app'>) {
         loading={pending}
         onClick={() => void add()}
       >
-        {tr('폴더 추가', 'Add folder')}
+        {t('workspaces.add-folder')}
       </Button>
       {error !== undefined && (
         <Banner
@@ -49,7 +49,7 @@ export function AddWorkspaceButton({ app }: Pick<AppState, 'app'>) {
                 size="sm"
                 onClick={() => void desktop.openFolderPermissions()}
               >
-                {tr('설정 열기', 'Open settings')}
+                {t('workspaces.open-settings')}
               </Button>
             )
           }

@@ -1,5 +1,5 @@
-import { tr } from '@tethercat/i18n';
 import { type DragEvent, type ReactNode, useState } from 'react';
+import { t } from '../../../messages/index.js';
 
 const hasFiles = ({ dataTransfer }: DragEvent) => dataTransfer.types.includes('Files');
 
@@ -40,7 +40,7 @@ export function FileDrop({ onDrop, children }: FileDropProps) {
       {isOver && (
         <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-card border-2 border-dashed border-primary bg-primary-soft/90">
           <p className="text-title font-bold text-primary-strong">
-            {tr('여기에 놓아 첨부', 'Drop here to attach')}
+            {t('chat.drop-here-to-attach')}
           </p>
         </div>
       )}

@@ -1,7 +1,6 @@
 import { ArrowLeftIcon, PlusIcon } from '@phosphor-icons/react';
 import { errorMessage, TemplateForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import type { Template } from '@tethercat/protocol';
 import {
   AlertDialog,
@@ -19,6 +18,7 @@ import {
 import { useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { useSynced } from '../../lib/online.js';
+import { t } from '../../messages/index.js';
 
 export interface TemplatesPageProps {
   client: SyncClient;
@@ -51,44 +51,33 @@ export function TemplatesPage({ client, onClose }: TemplatesPageProps) {
     <div className="fixed inset-0 z-10 flex flex-col bg-bg pt-[env(safe-area-inset-top)]">
       <div className="flex items-center gap-1 px-2 py-2">
         <IconButton
-          label={tr('자주 쓰는 지시 닫기', 'Close saved requests')}
+          label={t('templates.close-saved-requests')}
           icon={<ArrowLeftIcon weight="bold" />}
           onClick={onClose}
         />
-        <h1 className="flex-1 text-title font-bold">{tr('자주 쓰는 지시', 'Saved requests')}</h1>
+        <h1 className="flex-1 text-title font-bold">{t('templates.saved-requests')}</h1>
         <IconButton
-          label={tr('지시 만들기', 'Create request')}
+          label={t('templates.create-request')}
           icon={<PlusIcon weight="bold" />}
           onClick={() => setEditing('new')}
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
         {!isOnline && (
-          <Banner
-            tone="accent"
-            title={tr(
-              'PC와 연결되지 않아 바꿀 수 없어요',
-              'Can’t change this while your PC isn’t connected',
-            )}
-          >
-            {tr('저장된 내용을 보여 주고 있어요.', 'Showing what was saved.')}
+          <Banner tone="accent" title={t('templates.cant-change-this-while')}>
+            {t('templates.showing-what-was-saved')}
           </Banner>
         )}
         {templates.length === 0 ? (
           <EmptyState
-            title={tr('저장한 지시가 없어요', 'No saved requests')}
-            description={tr(
-              '자주 부탁하는 일을 저장해 두면 채팅의 클립 버튼에서 골라 쓸 수 있어요.',
-              'Save the things you ask for often, then pick them with the paperclip button in a chat.',
-            )}
+            title={t('templates.no-saved-requests')}
+            description={t('templates.save-things-you-ask')}
             action={
-              <Button onClick={() => setEditing('new')}>
-                {tr('지시 만들기', 'Create request')}
-              </Button>
+              <Button onClick={() => setEditing('new')}>{t('templates.create-request')}</Button>
             }
           />
         ) : (
-          <List variant="card" aria-label={tr('자주 쓰는 지시 목록', 'Saved requests')}>
+          <List variant="card" aria-label={t('templates.saved-requests-list')}>
             {templates.map((item) => (
               <ListItem
                 key={item.id}
@@ -104,8 +93,8 @@ export function TemplatesPage({ client, onClose }: TemplatesPageProps) {
       <Sheet open={editing !== undefined} onOpenChange={(open) => !open && setEditing(undefined)}>
         {editing !== undefined && (
           <SheetContent
-            title={template ? tr('지시 수정', 'Edit request') : tr('새 지시', 'New request')}
-            closeLabel={tr('닫기', 'Close')}
+            title={template ? t('templates.edit-request') : t('templates.new-request')}
+            closeLabel={t('templates.close')}
           >
             <TemplateForm
               key={template?.id ?? 'new'}
@@ -124,13 +113,10 @@ export function TemplatesPage({ client, onClose }: TemplatesPageProps) {
               onOpenChange={(open) => !open && setDeleting(undefined)}
             >
               <AlertDialogContent
-                title={tr('이 지시를 삭제할까요?', 'Delete this request?')}
-                description={tr(
-                  '이미 보낸 메시지와 대화는 그대로 남아요.',
-                  'Messages and chats you’ve already sent stay.',
-                )}
-                cancelLabel={tr('취소', 'Cancel')}
-                actionLabel={tr('삭제', 'Delete')}
+                title={t('templates.delete-this-request')}
+                description={t('templates.messages-and-chats-youve-already')}
+                cancelLabel={t('templates.cancel')}
+                actionLabel={t('templates.delete')}
                 tone="danger"
                 onAction={() => deleting && void remove(deleting)}
               />

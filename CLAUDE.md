@@ -24,7 +24,8 @@
 
 | 위치 | 역할 | 의존할 수 있는 내부 패키지 |
 |---|---|---|
-| `packages/protocol` | zod 스키마, 타입, 버전 | 없음 |
+| `packages/i18n` | 언어 설정, 문구를 찾는 함수. 문구는 쓰는 곳의 `src/messages/`에 둠 | 없음 |
+| `packages/protocol` | zod 스키마, 타입, 버전 | `i18n` |
 | `packages/link` | 페어링, 암호화, 재연결 | `protocol` |
 | `packages/core` | 채팅방·실행·승인 규칙, 포트 | `protocol` |
 | `packages/client` | 폰의 동기화, 캐시, 미전송함 (화면 없음) | `protocol`, `link` |
@@ -36,6 +37,7 @@
 | `apps/desktop`, `apps/mobile`, `apps/relay`, `apps/storybook` | 조립과 플랫폼 코드 | 필요한 패키지. 앱끼리는 금지 |
 | `e2e` | 폰–중계 서버–PC 통합 테스트 | 모든 패키지. 앱은 import하지 않고 실행만 함 |
 
+- `ui`와 `relay`를 뺀 나머지는 `i18n`도 쓸 수 있습니다.
 - `core`는 Electron, Agent SDK, Playwright, SQLite를 import하지 않습니다. `agent`, `browser`, `connectors`가 포트를 구현하고, SQLite와 Electron 전용 구현은 `apps/desktop/src/main/adapters/`에 둡니다.
 - 운영체제마다 다른 코드는 `apps/desktop/src/main/platform/`에, 문구는 `apps/desktop/src/shared/platform-words.ts`에만 둡니다. 다른 곳에서 `process.platform`으로 나누지 않습니다([ADR 0022](docs/adr/0022-macos.md)).
 - 새 패키지를 만들기 전에 [ADR 0002](docs/adr/0002-package-split.md)의 분리 기준을 확인합니다.
@@ -49,7 +51,7 @@
 - 예상한 실패는 [contracts.md](docs/plan/contracts.md)의 오류 코드로 전달합니다. 오류를 조용히 삼키지 않습니다.
 - 구현이 하나뿐이고 테스트에서도 바꿀 일이 없으면 인터페이스를 만들지 않습니다.
 - 파일 하나에는 한 가지 책임만 둡니다. 되돌리기 어려운 기술 결정은 `docs/adr/`에 짧게 남깁니다.
-- 사용자에게 보이는 문구는 `tr('한국어', 'English')`로 두 언어를 함께 적습니다. 한국어는 쉬운 존댓말로 씁니다. 앱을 켤 때 언어를 정하는 순서는 [ADR 0029](docs/adr/0029-app-language.md)를 따릅니다.
+- 사용자에게 보이는 문구는 그 패키지나 앱의 `src/messages/ko.json`과 `en.json`에 `기능.내용` 키로 함께 적고, 코드에서는 `t('pairing.scan-qr', { 값 })`로 씁니다. 한국어는 쉬운 존댓말로 씁니다. 빠진 번역과 쓰지 않는 문구는 `pnpm check`가 찾습니다. 앱을 켤 때 언어를 정하는 순서는 [ADR 0029](docs/adr/0029-app-language.md)를 따릅니다.
 
 ## 반드시 지킬 것
 

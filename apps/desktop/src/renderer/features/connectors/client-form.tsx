@@ -1,8 +1,8 @@
-import { tr } from '@tethercat/i18n';
 import { Button, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
 import { desktop, unwrap, useAction } from '../../lib/desktop.js';
+import { t } from '../../../messages/index.js';
 
 export interface ClientFormProps {
   client: AppState['connectors']['clients'][number];
@@ -31,21 +31,21 @@ export function ClientForm({ client, onSaved }: ClientFormProps) {
         ))}
       </ol>
       <TextField
-        label={tr('클라이언트 ID', 'Client ID')}
+        label={t('connectors.client-id')}
         autoComplete="off"
         value={id}
         onChange={(event) => setId(event.target.value)}
       />
       <TextField
         type="password"
-        label={tr('클라이언트 보안 비밀번호', 'Client secret')}
-        hint={tr('없으면 비워 둡니다.', 'Leave blank if there isn’t one.')}
+        label={t('connectors.client-secret')}
+        hint={t('connectors.leave-blank-if-there')}
         autoComplete="off"
         value={secret}
         onChange={(event) => setSecret(event.target.value)}
       />
       <Button type="submit" loading={save.pending} disabled={id.trim() === ''}>
-        {tr('저장', 'Save')}
+        {t('connectors.save')}
       </Button>
     </form>
   );

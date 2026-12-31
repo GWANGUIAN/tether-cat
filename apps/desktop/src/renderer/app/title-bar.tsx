@@ -1,5 +1,4 @@
 import { SidebarSimpleIcon, TrayArrowDownIcon } from '@phosphor-icons/react';
-import { tr } from '@tethercat/i18n';
 import { cn, IconButton, Mascot, Tooltip } from '@tethercat/ui';
 import { useSyncExternalStore } from 'react';
 import type { AppState } from '../../shared/app-state.js';
@@ -7,6 +6,7 @@ import { toggleSidebar } from '../features/rooms/index.js';
 import { appName } from '../lib/app-name.js';
 import { desktop, unwrap, useAction } from '../lib/desktop.js';
 import { shortcutText } from '../lib/shortcut.js';
+import { t } from '../../messages/index.js';
 
 /**
  * 끌어서 옮기기, 두 번 눌러 최대화, 오른쪽 클릭 메뉴는 `app-region: drag`가, 최소화, 최대화, 닫기는
@@ -29,15 +29,14 @@ export function TitleBar({ state }: { state: AppState | undefined }) {
       >
         {state?.onboarding === 'done' && (
           <Tooltip
-            content={tr(
-              `채팅 목록 ${shortcutText(state.app.platform, 'B')}`,
-              `Chat list ${shortcutText(state.app.platform, 'B')}`,
-            )}
+            content={t('app.chat-list-shortcut', {
+              shortcut: shortcutText(state.app.platform, 'B'),
+            })}
             side="bottom"
           >
             <IconButton
               size="sm"
-              label={tr('채팅 목록 접거나 펴기', 'Show or hide chat list')}
+              label={t('app.show-or-hide-chat-list')}
               icon={<SidebarSimpleIcon />}
               className="[app-region:no-drag]"
               onClick={toggleSidebar}
@@ -48,11 +47,11 @@ export function TitleBar({ state }: { state: AppState | undefined }) {
         <span className="text-caption font-bold">{appName}</span>
         {/* 맥에서는 창을 닫으면 메뉴 막대로 내려가므로 버튼이 따로 없습니다. */}
         {state?.app.platform === 'windows' && (
-          <Tooltip content={tr('트레이로 내리기', 'Minimize to tray')} side="bottom">
+          <Tooltip content={t('app.minimize-to-tray')} side="bottom">
             {/* 옆에 Windows가 그리는 버튼과 크기를 맞춥니다. 대화상자가 떠 있어도 누를 수 있습니다. */}
             <button
               type="button"
-              aria-label={tr('트레이로 내리기', 'Minimize to tray')}
+              aria-label={t('app.minimize-to-tray')}
               onClick={hide.run}
               className={cn(
                 'focus-ring pointer-events-auto ml-auto grid h-full w-11.5 shrink-0 place-items-center',

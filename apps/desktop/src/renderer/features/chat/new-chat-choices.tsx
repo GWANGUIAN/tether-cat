@@ -6,7 +6,6 @@ import {
   ShieldCheckIcon,
 } from '@phosphor-icons/react';
 import { ConnectorSwitches, models, type NewChatChoice, permissionOptions } from '@tethercat/chat';
-import { tr } from '@tethercat/i18n';
 import type { Snapshot } from '@tethercat/protocol';
 import {
   Button,
@@ -23,6 +22,7 @@ import {
 } from '@tethercat/ui';
 import type { ReactNode } from 'react';
 import { openSettings } from '../../lib/navigation.js';
+import { t } from '../../../messages/index.js';
 
 export interface NewChatChoicesProps {
   workspaces: Snapshot['workspaces'];
@@ -42,16 +42,13 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
   return (
     <div className="flex flex-wrap justify-center gap-1">
       <ChoiceMenu
-        title={tr('작업할 폴더', 'Working folder')}
+        title={t('chat.working-folder')}
         icon={<FolderIcon weight="fill" />}
-        text={folder?.name ?? tr('폴더 없이', 'No folder')}
+        text={folder?.name ?? t('chat.no-folder')}
         options={[
           {
-            label: tr('폴더 없이', 'No folder'),
-            description: tr(
-              '대화만 하거나 임시 폴더에서 작업해요',
-              'Just chat, or work in a temporary folder',
-            ),
+            label: t('chat.no-folder'),
+            description: t('chat.just-chat-or-work'),
             isSelected: !folder,
             onSelect: withoutFolder,
           },
@@ -64,15 +61,15 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
       >
         <DropdownMenuSeparator />
         <DropdownMenuItem icon={<FolderIcon />} onSelect={() => openSettings('workspaces')}>
-          {tr('폴더 추가하거나 바꾸기', 'Add or change folders')}
+          {t('chat.add-or-change-folders')}
         </DropdownMenuItem>
       </ChoiceMenu>
       <ChoiceMenu
-        title={tr('권한', 'Permission')}
+        title={t('chat.permission')}
         icon={<ShieldCheckIcon weight="fill" />}
         text={
           permissionOptions.find(({ value }) => value === choice.permissionMode)?.label ??
-          tr('권한', 'Permission')
+          t('chat.permission')
         }
         options={permissionOptions.map(({ value, label, description }) => ({
           label,
@@ -82,9 +79,9 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
         }))}
       />
       <ChoiceMenu
-        title={tr('모델', 'Model')}
+        title={t('chat.model')}
         icon={<ClaudeIcon />}
-        text={model?.value === undefined ? tr('기본 모델', 'Default model') : model.label}
+        text={model?.value === undefined ? t('chat.default-model') : model.label}
         options={models.map(({ value, label, description }) => ({
           label,
           description,
@@ -98,19 +95,19 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
       <Dialog>
         <DialogTrigger asChild>
           <ChoiceButton
-            title={tr('연동', 'Connectors')}
+            title={t('chat.connectors')}
             icon={<PlugsIcon weight="fill" />}
             text={describeConnectors(connectors, choice.connectorIds)}
           />
         </DialogTrigger>
-        <DialogContent title={tr('연동', 'Connectors')} closeLabel={tr('닫기', 'Close')}>
+        <DialogContent title={t('chat.connectors')} closeLabel={t('chat.close')}>
           <ConnectorSwitches
             connectors={connectors}
             selected={choice.connectorIds}
             onChange={(connectorIds) => onChange({ ...choice, connectorIds })}
           />
           <Button variant="secondary" size="sm" onClick={() => openSettings('connectors')}>
-            {tr('연동 연결하기', 'Connect a service')}
+            {t('chat.connect-service')}
           </Button>
         </DialogContent>
       </Dialog>
@@ -123,13 +120,10 @@ function describeConnectors(
   selected: readonly string[],
 ): string {
   const [first, ...others] = connectors.filter(({ id }) => selected.includes(id));
-  if (!first) return tr('연동 없이', 'No connectors');
+  if (!first) return t('chat.no-connectors');
   return others.length === 0
     ? first.name
-    : tr(
-        `${first.name} 외 ${String(others.length)}개`,
-        `${first.name} + ${String(others.length)} more`,
-      );
+    : t('chat.name-count-more', { name: first.name, count: others.length });
 }
 
 interface Option {
@@ -166,7 +160,7 @@ function ChoiceMenu({
               meta: (
                 <>
                   <CheckIcon weight="bold" aria-hidden className="size-4 text-primary-strong" />
-                  <span className="sr-only">{tr('선택함', 'Selected')}</span>
+                  <span className="sr-only">{t('chat.selected')}</span>
                 </>
               ),
             })}

@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
@@ -15,6 +14,7 @@ import { isInsideFolder } from '../workspaces/folder-policy.js';
 import type { PathRules } from '../workspaces/path-rules.js';
 import { diffFile } from './diff-file.js';
 import { looksSecret } from './file-rules.js';
+import { t } from '../messages/index.js';
 
 /** 이보다 큰 파일은 원래 내용을 보관하지 않습니다. */
 export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
@@ -78,13 +78,7 @@ export class ChangeStore {
         const realPath = await files.resolvePath(path).catch(() => undefined);
         // 그사이 링크로 바뀌어 다른 파일을 가리키게 됐을 수도 있습니다.
         if (realPath === undefined || files.relative(realPath) !== path) {
-          throw failure(
-            'PATH_NOT_ALLOWED',
-            tr(
-              `'${path}'의 위치가 바뀌어 되돌릴 수 없습니다.`,
-              `“${path}” has moved, so it can’t be undone.`,
-            ),
-          );
+          throw failure('PATH_NOT_ALLOWED', t('changes.path-has-moved', { path }));
         }
         return { entry, realPath, current: hashOf(await readIfExists(realPath)) };
       }),
@@ -256,14 +250,7 @@ async function writeManifest(directory: string, manifest: Manifest): Promise<voi
   await rename(temporary, manifestPath(directory));
 }
 
-const notUndoable = () =>
-  failure(
-    'NOT_FOUND',
-    tr(
-      '원래 내용을 보관하지 않아 되돌릴 수 없습니다.',
-      'The original wasn’t kept, so it can’t be undone.',
-    ),
-  );
+const notUndoable = () => failure('NOT_FOUND', t('changes.original-wasnt-kept'));
 
 function failure(...args: Parameters<typeof createAppError>): AppErrorException {
   return new AppErrorException(createAppError(...args));

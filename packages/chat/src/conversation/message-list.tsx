@@ -1,5 +1,4 @@
 import type { RoomSession, SyncClient } from '@tethercat/client';
-import { plural, tr } from '@tethercat/i18n';
 import type { RoomStatus } from '@tethercat/protocol';
 import { Button, EmptyState, Mascot, ScrollToBottom, Skeleton } from '@tethercat/ui';
 import {
@@ -25,6 +24,7 @@ import { RowView } from './row-view.js';
 import { buildRows, findPendingRequest, isAnswer, type Row } from './rows.js';
 import { useChatScroll } from './use-chat-scroll.js';
 import { type RowFocus, useRowFocus } from './use-row-focus.js';
+import { t } from '../messages/index.js';
 
 /** 방을 열 때 먼저 그리는 줄의 수입니다. 화면을 채우고 남으며, 나머지는 바로 뒤에 그립니다. */
 const FIRST_ROWS = 14;
@@ -60,13 +60,13 @@ export const MessageList = memo(function MessageList(props: MessageListProps) {
       {view.status === 'loading' ? (
         <EmptyState
           image={<Mascot pose="sleeping" size={140} />}
-          title={tr('아직 받지 않은 대화예요', 'This chat hasn’t been downloaded yet')}
+          title={t('conversation.this-chat-hasnt-been-downloaded')}
           description={texts.loadLater}
         />
       ) : (
         <EmptyState
           image={<Mascot pose="hello" size={140} />}
-          title={tr('무엇을 도와드릴까요?', 'What can I do for you?')}
+          title={t('conversation.what-can-i-do')}
           description={texts.newChat}
         />
       )}
@@ -179,7 +179,7 @@ function Conversation({
         className="group/chat flex h-full flex-col-reverse overflow-y-auto overscroll-contain pb-3 select-none compact:pb-6 compact:select-text data-self-anchored:[overflow-anchor:none]"
         onContextMenu={openMenu}
       >
-        <section aria-label={tr('대화', 'Chat')}>
+        <section aria-label={t('conversation.chat')}>
           {showsAll && hasOlder && (
             // 다시 연결되면 실패했던 불러오기를 새로 시작합니다.
             <OlderMessages
@@ -209,18 +209,15 @@ function Conversation({
           className="absolute bottom-4.5 left-4 compact:left-5"
           onClick={showRequest}
         >
-          {tr('답을 기다리는 요청 보기', 'Go to the request waiting for you')}
+          {t('conversation.go-to-request-waiting')}
         </Button>
       )}
       {(isAway || newCount > 0) && (
         <ScrollToBottom
           label={
             newCount > 0
-              ? tr(
-                  `맨 아래로, 새 메시지 ${newCount}개`,
-                  `Jump to the bottom, ${plural(newCount, 'new message')}`,
-                )
-              : tr('맨 아래로', 'Jump to the bottom')
+              ? t('conversation.jump-to-bottom-new-count', { newCount })
+              : t('conversation.jump-to-bottom')
           }
           count={newCount}
           className="absolute right-4 bottom-3 compact:right-5"
@@ -247,7 +244,7 @@ const firstSeq = (rows: readonly Row[]) => rows.find(({ seq }) => seq !== undefi
 function LoadingMessages() {
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-hidden px-4 pb-3 compact:mx-auto compact:w-full compact:max-w-190 compact:px-5">
-      <output className="sr-only">{tr('대화를 불러오는 중', 'Loading the chat')}</output>
+      <output className="sr-only">{t('conversation.loading-chat')}</output>
       {['w-3/5 self-end h-11', 'h-32', 'w-2/5 self-end h-11', 'h-20'].map((shape) => (
         <Skeleton key={shape} className={`rounded-card ${shape}`} />
       ))}

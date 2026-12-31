@@ -1,7 +1,6 @@
 import { PlusIcon } from '@phosphor-icons/react';
 import { errorMessage, TemplateForm } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import type { Template } from '@tethercat/protocol';
 import {
   AlertDialog,
@@ -16,6 +15,7 @@ import {
 } from '@tethercat/ui';
 import { useState, useSyncExternalStore } from 'react';
 import { useUnsavedGuard } from '../../lib/use-unsaved-guard.js';
+import { t } from '../../../messages/index.js';
 
 /** 입력창에서 골라 쓰는 지시를 만들고 고칩니다. */
 export function TemplatesPage({ client }: { client: SyncClient }) {
@@ -37,16 +37,11 @@ export function TemplatesPage({ client }: { client: SyncClient }) {
 
   return (
     <>
-      <p className="text-label text-text-muted">
-        {tr(
-          '자주 부탁하는 일을 저장해 두면 채팅의 첨부 버튼에서 골라 쓸 수 있습니다. 폰에서도 같은 목록을 씁니다.',
-          'Save the things you ask for often, then pick them with the attach button in a chat. Your phone uses the same list.',
-        )}
-      </p>
+      <p className="text-label text-text-muted">{t('templates.save-things-you-ask-for-often')}</p>
       {templates.length === 0 ? (
-        <EmptyState title={tr('저장한 지시가 없어요', 'No saved requests')} />
+        <EmptyState title={t('templates.no-saved-requests')} />
       ) : (
-        <List variant="card" aria-label={tr('자주 쓰는 지시 목록', 'Saved requests')}>
+        <List variant="card" aria-label={t('templates.saved-requests-list')}>
           {templates.map((item) => (
             <ListItem
               key={item.id}
@@ -67,13 +62,13 @@ export function TemplatesPage({ client }: { client: SyncClient }) {
         icon={<PlusIcon weight="bold" />}
         onClick={() => setEditing('new')}
       >
-        {tr('지시 만들기', 'Create request')}
+        {t('templates.create-request')}
       </Button>
       <Dialog open={editing !== undefined} onOpenChange={(open) => !open && setEditing(undefined)}>
         {editing !== undefined && (
           <DialogContent
-            title={template ? tr('지시 수정', 'Edit request') : tr('새 지시', 'New request')}
-            closeLabel={tr('닫기', 'Close')}
+            title={template ? t('templates.edit-request') : t('templates.new-request')}
+            closeLabel={t('templates.close')}
             {...guard}
           >
             <TemplateForm
@@ -90,13 +85,10 @@ export function TemplatesPage({ client }: { client: SyncClient }) {
             />
             <AlertDialog open={isDeleting} onOpenChange={setIsDeleting}>
               <AlertDialogContent
-                title={tr('이 지시를 삭제할까요?', 'Delete this request?')}
-                description={tr(
-                  '이미 보낸 메시지와 대화는 그대로 남아요.',
-                  'Messages and chats you’ve already sent stay.',
-                )}
-                cancelLabel={tr('취소', 'Cancel')}
-                actionLabel={tr('삭제', 'Delete')}
+                title={t('templates.delete-this-request')}
+                description={t('templates.messages-and-chats-youve-already')}
+                cancelLabel={t('templates.cancel')}
+                actionLabel={t('templates.delete')}
                 tone="danger"
                 onAction={() => template && void remove(template)}
               />

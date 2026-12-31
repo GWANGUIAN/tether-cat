@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { plural, tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   describeMoment,
@@ -19,6 +18,7 @@ import { visibleText } from '../approvals/visible-text.js';
 import type { Clock } from '../ports/clock.js';
 import type { Room } from '../ports/store.js';
 import type { ScheduleService } from './schedule-service.js';
+import { t } from '../messages/index.js';
 
 const dayNames = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
@@ -63,9 +63,9 @@ export interface CreateScheduleToolOptions {
 
 /** 폰의 권한 이름과 같게 씁니다. */
 const permissionNames: Record<PermissionMode, string> = {
-  read_only: tr('읽기 전용', 'Read-only'),
-  ask: tr('확인 후 실행', 'Ask first'),
-  auto_edit: tr('편집 자동 허용', 'Auto-accept edits'),
+  read_only: t('automation.read-only'),
+  ask: t('automation.ask-first'),
+  auto_edit: t('automation.auto-accept-edits'),
 };
 
 /** 채팅에서 예약을 만듭니다. 위험도가 `schedule`이라 어떤 권한에서도 사용자가 승인해야 저장합니다. */
@@ -76,35 +76,30 @@ export function createScheduleTool(options: CreateScheduleToolOptions): AgentToo
   const describe = (schedule: ScheduleInput): Fact[] => {
     const { nextRunAt, runs } = schedules.forecast(schedule);
     return [
-      { label: tr('이름', 'Name'), value: visibleText(schedule.name) },
-      { label: tr('언제', 'When'), value: describeTiming(schedule.timing), emphasis: true },
+      { label: t('automation.name'), value: visibleText(schedule.name) },
+      { label: t('automation.when'), value: describeTiming(schedule.timing), emphasis: true },
       {
-        label: tr('다음 실행', 'Next run'),
+        label: t('automation.next-run'),
         value: `${describeMoment(nextRunAt, timeZone)} (${timeZone})`,
       },
       ...(schedule.timing.kind === 'once'
         ? []
         : [
             {
-              label: tr('예상 실행', 'Expected runs'),
-              value: tr(
-                `${String(FORECAST_DAYS)}일 동안 ${String(runs)}번. 그때마다 Claude 사용 한도를 씁니다.`,
-                `${plural(runs, 'run')} in ${String(FORECAST_DAYS)} days. Each run counts toward your Claude usage limit.`,
-              ),
+              label: t('automation.expected-runs'),
+              value: t('automation.runs-in-days', { runs, days: FORECAST_DAYS }),
             },
           ]),
-      { label: tr('폴더', 'Folder'), value: visibleText(folderName ?? tr('없음', 'None')) },
+      { label: t('automation.folder'), value: visibleText(folderName ?? t('automation.none')) },
       {
-        label: tr('연동', 'Connectors'),
-        value: room.connectorIds.map(connectorName).join(', ') || tr('없음', 'None'),
+        label: t('automation.connectors'),
+        value: room.connectorIds.map(connectorName).join(', ') || t('automation.none'),
       },
-      { label: tr('권한', 'Permission'), value: permissionNames[room.permissionMode] },
+      { label: t('automation.permission'), value: permissionNames[room.permissionMode] },
       {
-        label: tr('PC가 꺼져 있었으면', 'If the PC was off'),
+        label: t('automation.if-pc-was-off'),
         value:
-          schedule.missed === 'skip'
-            ? tr('건너뛰고 알림', 'Skip and notify')
-            : tr('늦게라도 실행', 'Run late'),
+          schedule.missed === 'skip' ? t('automation.skip-and-notify') : t('automation.run-late'),
       },
     ];
   };
@@ -115,7 +110,7 @@ export function createScheduleTool(options: CreateScheduleToolOptions): AgentToo
     inputSchema,
     kind: 'other',
     staysLocal: true,
-    label: ({ name }) => tr(`'${name}' 예약을 준비하는 중`, `Preparing the schedule “${name}”`),
+    label: ({ name }) => t('automation.preparing-schedule-name', { name }),
     inspect: async (input) => {
       let schedule: ScheduleInput;
       try {
@@ -135,14 +130,14 @@ export function createScheduleTool(options: CreateScheduleToolOptions): AgentToo
         const result = toFailure(error);
         return {
           risk: 'none',
-          title: tr('예약하기', 'Save schedule'),
+          title: t('automation.save-schedule'),
           preview: () => ({ facts: [] }),
           execute: async () => result,
         };
       }
       return {
         risk: 'schedule',
-        title: tr('이 예약을 저장할까요?', 'Save this schedule?'),
+        title: t('automation.save-this-schedule'),
         preview: () => ({ facts: describe(schedule), body: visibleText(schedule.prompt) }),
         execute: async () => {
           try {

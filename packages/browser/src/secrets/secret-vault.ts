@@ -1,13 +1,13 @@
 import { findMyInfo, myInfoPatterns, redactMyInfo } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import {
   MY_INFO_ITEMS,
   type MyInfoItem,
   type MyInfoValues,
   splitKoreanPhone,
 } from '@tethercat/protocol';
+import { t } from '../messages/index.js';
 
-const MASK = tr('[비공개]', '[hidden]');
+const MASK = t('secrets.hidden');
 
 /**
  * 폰에서 받은 로그인 값과 등록한 내 정보를 메모리에만 두고, 밖으로 나가는 글과 그림에서 지웁니다.

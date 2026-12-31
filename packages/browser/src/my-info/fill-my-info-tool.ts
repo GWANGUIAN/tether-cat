@@ -1,5 +1,4 @@
 import { type AgentTool, defineAgentTool, missingMyInfo, type MyInfoAccess } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import {
   MY_INFO_ITEMS,
   type MyInfoItem,
@@ -19,6 +18,7 @@ import { refSchema } from '../tools/ref.js';
 import { type FieldPlan, planFill } from './plan-fill.js';
 import { readHints } from './read-hints.js';
 import { writeField } from './write-field.js';
+import { t } from '../messages/index.js';
 
 interface Slot {
   element: ElementHandle;
@@ -61,7 +61,7 @@ export const createFillMyInfoTool = (session: PageSession, myInfo: MyInfoAccess)
     // 실제로 넣었을 때만 과정에 남깁니다.
     silent: true,
     staysLocal: true,
-    label: tr('내 정보를 입력하는 중', 'Filling in your info'),
+    label: t('my-info.filling-in-your-info'),
     inspect: ({ fields }, { signal }) =>
       session.run(signal, async () => {
         const items = MY_INFO_ITEMS.filter((item) => fields.some((field) => field.item === item));
@@ -79,19 +79,16 @@ export const createFillMyInfoTool = (session: PageSession, myInfo: MyInfoAccess)
         const title = await page.title();
         return {
           risk: (await myInfo.isAllowedSite(host)) ? 'none' : 'personal',
-          title: tr('이 사이트에 내 정보를 입력할까요?', 'Enter your info on this site?'),
+          title: t('my-info.enter-your-info'),
           site: host,
           preview: () => ({
             facts: [
-              { label: tr('사이트', 'Site'), value: host, emphasis: true },
-              { label: tr('페이지', 'Page'), value: session.vault.redact(title.slice(0, 200)) },
-              { label: tr('입력할 항목', 'Info to enter'), value: namesOf(items) },
+              { label: t('my-info.site'), value: host, emphasis: true },
+              { label: t('my-info.page'), value: session.vault.redact(title.slice(0, 200)) },
+              { label: t('my-info.info-to-enter'), value: namesOf(items) },
               {
-                label: tr('알림', 'Note'),
-                value: tr(
-                  '보내지 않아도 사이트가 입력한 값을 읽을 수 있어요',
-                  'The site can read what’s entered even before it’s submitted',
-                ),
+                label: t('my-info.note'),
+                value: t('my-info.site-can-read-whats-entered'),
               },
             ],
           }),

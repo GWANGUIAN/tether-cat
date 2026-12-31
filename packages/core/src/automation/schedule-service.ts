@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { plural, tr } from '@tethercat/i18n';
 import {
   type AppError,
   AppErrorException,
@@ -24,6 +23,7 @@ import type {
   WorkspaceStore,
 } from '../ports/store.js';
 import type { RoomService } from '../rooms/room-service.js';
+import { t } from '../messages/index.js';
 
 /** 앱을 켜거나 절전에서 깨어나는 데 걸리는 시간입니다. 이만큼은 늦어도 제때 실행한 것으로 봅니다. */
 export const ON_TIME_MS = 5 * 60_000;
@@ -75,7 +75,7 @@ export class ScheduleService {
       if (run.roomId !== undefined && this.#options.rooms.isBusy(run.roomId)) continue;
       this.#schedules.updateRun(run.id, {
         status: 'interrupted',
-        message: tr('PC 앱이 꺼져 중단됐습니다.', 'Stopped because the PC app was closed.'),
+        message: t('automation.stopped-because-pc-app'),
       });
     }
     this.#isRunning = true;
@@ -129,21 +129,12 @@ export class ScheduleService {
     if (nextRunAt === undefined) {
       throw failure(
         'INVALID_INPUT',
-        tr(
-          `이미 지난 시각입니다. 지금은 ${describeMoment(now, timeZone)}입니다.`,
-          `That time has already passed. It’s now ${describeMoment(now, timeZone)}.`,
-        ),
+        t('automation.that-time-has-already-passed', { time: describeMoment(now, timeZone) }),
       );
     }
     const others = this.#schedules.list().filter(({ id }) => id !== input.id);
     if (others.length >= MAX_SCHEDULES) {
-      throw failure(
-        'INVALID_INPUT',
-        tr(
-          `예약은 ${String(MAX_SCHEDULES)}개까지 만들 수 있습니다.`,
-          `You can create up to ${String(MAX_SCHEDULES)} schedules.`,
-        ),
-      );
+      throw failure('INVALID_INPUT', t('automation.you-can-create-up', { max: MAX_SCHEDULES }));
     }
     this.#checkFrequency([...others.filter(({ enabled }) => enabled), input], now);
     return { nextRunAt, runs: countRuns(timing, timeZone, now) };
@@ -188,13 +179,7 @@ export class ScheduleService {
   async runNow(scheduleId: string): Promise<void> {
     const schedule = this.#require(scheduleId);
     if (this.#isBusy(schedule)) {
-      throw failure(
-        'INVALID_INPUT',
-        tr(
-          '이전 실행이 끝난 뒤에 다시 실행할 수 있습니다.',
-          'You can run it again after the previous run finishes.',
-        ),
-      );
+      throw failure('INVALID_INPUT', t('automation.you-can-run-it-again'));
     }
     const run = newRun(schedule, this.#options.clock.now(), true);
     if (this.#schedules.claim(run, schedule.nextRunAt)) await this.#execute(schedule, run);
@@ -225,10 +210,7 @@ export class ScheduleService {
     if (isBusy) {
       this.#schedules.updateRun(run.id, {
         status: 'skipped',
-        message: tr(
-          '이전 실행이 끝나지 않아 건너뛰었습니다.',
-          'Skipped because the previous run hadn’t finished.',
-        ),
+        message: t('automation.skipped-because-previous-run-hadnt'),
       });
       this.#options.onChange();
       return;
@@ -243,14 +225,8 @@ export class ScheduleService {
     const when = describeMoment(last, schedule.timeZone);
     const message =
       due.length === 1
-        ? tr(
-            `PC가 꺼져 있어 ${when} 실행을 건너뛰었습니다.`,
-            `Skipped the ${when} run because the PC was off.`,
-          )
-        : tr(
-            `PC가 꺼져 있어 ${when}까지 ${String(due.length)}번을 건너뛰었습니다.`,
-            `Skipped ${plural(due.length, 'run')} up to ${when} because the PC was off.`,
-          );
+        ? t('automation.skipped-when-run-because-pc', { when })
+        : t('automation.skipped-count-runs-up', { count: due.length, when });
     const run = { ...newRun(schedule, last, false), status: 'skipped', message } as const;
     if (this.#schedules.claim(run, next)) {
       this.#notify(schedule, createAppError('SCHEDULE_SKIPPED', message));
@@ -278,10 +254,7 @@ export class ScheduleService {
       const appError =
         error instanceof AppErrorException
           ? error.appError
-          : createAppError(
-              'INTERNAL',
-              tr('예약한 작업을 시작하지 못했습니다.', 'Couldn’t start the scheduled task.'),
-            );
+          : createAppError('INTERNAL', t('automation.couldnt-start-scheduled-task'));
       if (!(error instanceof AppErrorException)) this.#options.onError(error);
       // 먼저 닫아야 아래에서 남기는 기록을 이 실행의 결과로 다시 세지 않습니다.
       this.#schedules.updateRun(run.id, { status: 'failed' });
@@ -312,10 +285,7 @@ export class ScheduleService {
     this.#schedules.save({ ...schedule, failures, enabled: false, stopped: true });
     const error = createAppError(
       'SCHEDULE_STOPPED',
-      tr(
-        `${String(MAX_FAILURES)}번 연달아 실패해 '${schedule.name}' 예약을 멈췄습니다.`,
-        `Paused the schedule “${schedule.name}” after ${String(MAX_FAILURES)} failures in a row.`,
-      ),
+      t('automation.paused-schedule-name-after-max', { name: schedule.name, max: MAX_FAILURES }),
     );
     // 실패한 작업이 완전히 끝난 뒤에 남깁니다.
     this.#options.clock.schedule(0, () => {
@@ -376,10 +346,7 @@ export class ScheduleService {
     if (isTooOften) {
       throw failure(
         'INVALID_INPUT',
-        tr(
-          `Claude 사용 한도를 아끼기 위해 모든 예약을 더해 하루 ${String(MAX_RUNS_PER_DAY)}번까지만 실행할 수 있습니다.`,
-          `To save your Claude usage limit, all schedules together can run up to ${String(MAX_RUNS_PER_DAY)} times a day.`,
-        ),
+        t('automation.to-save-your-claude-usage', { max: MAX_RUNS_PER_DAY }),
       );
     }
   }
@@ -401,8 +368,7 @@ export class ScheduleService {
 
   #require(scheduleId: string): Schedule {
     const schedule = this.#schedules.get(scheduleId);
-    if (!schedule)
-      throw failure('NOT_FOUND', tr('예약을 찾지 못했습니다.', 'Couldn’t find the schedule.'));
+    if (!schedule) throw failure('NOT_FOUND', t('automation.couldnt-find-schedule'));
     return schedule;
   }
 }
@@ -421,13 +387,7 @@ const toRun = (stored: StoredScheduleRun): ScheduleRun => {
 };
 
 const missingFolder = () =>
-  failure(
-    'NOT_FOUND',
-    tr(
-      '예약한 폴더를 찾지 못했습니다. PC에서 폴더를 확인해 주세요.',
-      'Couldn’t find the scheduled folder. Check the folder on your PC.',
-    ),
-  );
+  failure('NOT_FOUND', t('automation.couldnt-find-scheduled-folder-check'));
 
 function failure(...args: Parameters<typeof createAppError>): AppErrorException {
   return new AppErrorException(createAppError(...args));

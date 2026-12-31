@@ -1,9 +1,9 @@
-import { tr } from '@tethercat/i18n';
 import { AppErrorException } from '@tethercat/protocol';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useToast } from '@tethercat/ui';
 import type { AppState } from '../../shared/app-state.js';
 import type { DesktopApi, IpcResult } from '../../shared/ipc-contract.js';
+import { t } from '../../messages/index.js';
 
 declare global {
   interface Window {
@@ -24,7 +24,7 @@ export async function unwrap<T>(result: Promise<IpcResult<T>>): Promise<T> {
 export function errorMessage(error: unknown): string {
   return error instanceof AppErrorException
     ? error.appError.message
-    : tr('문제가 생겼습니다.', 'Something went wrong.');
+    : t('desktop.something-went-wrong');
 }
 
 let current: AppState | undefined;

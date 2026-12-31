@@ -1,8 +1,8 @@
-import { tr } from '@tethercat/i18n';
 import type { ElementHandle, JSHandle } from 'playwright-core';
 import type { Target, TargetForm } from '../policy/target.js';
 import { browserError } from '../browser-error.js';
 import { MARKS } from './sensitive-fields.js';
+import { t } from '../messages/index.js';
 
 export interface FoundTarget {
   target: Target;
@@ -22,7 +22,7 @@ export async function describeTarget(
     await element.evaluateHandle(inspect, {
       purpose,
       marks: MARKS,
-      masked: tr('[가림]', '[masked]'),
+      masked: t('page.masked'),
     });
   const { description } = await result.evaluate(({ description: value }) => ({
     description: value,

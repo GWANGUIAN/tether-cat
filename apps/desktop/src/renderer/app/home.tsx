@@ -1,6 +1,5 @@
 import { type RowFocus, usePageVisible } from '@tethercat/chat';
 import type { RoomSession } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import { Spinner } from '@tethercat/ui';
 import {
   useCallback,
@@ -27,6 +26,7 @@ import { shortcutKey } from '../lib/shortcut.js';
 import { useMediaQuery } from '../lib/use-media-query.js';
 import type { ChatSession } from './chat-session.js';
 import { SettingsWindow } from './settings-window.js';
+import { t } from '../../messages/index.js';
 
 /** 저장된 대화는 보통 이보다 훨씬 빨리 읽습니다. 늦으면 먼저 화면을 바꿉니다. */
 const OPEN_WAIT_MS = 150;
@@ -154,7 +154,7 @@ export function Home({ state, client, attachments }: HomeProps) {
   if (!room) {
     return (
       <div className="grid h-full place-items-center">
-        <Spinner size="lg" label={tr('대화를 불러오는 중', 'Loading chats')} />
+        <Spinner size="lg" label={t('app.loading-chats')} />
       </div>
     );
   }
@@ -166,7 +166,7 @@ export function Home({ state, client, attachments }: HomeProps) {
       {isSidebarShown && isNarrow && (
         <button
           type="button"
-          aria-label={tr('채팅 목록 닫기', 'Close chat list')}
+          aria-label={t('app.close-chat-list')}
           className="motion-fade absolute inset-0 z-20 bg-scrim"
           onClick={() => changeSidebar({ isOverlayOpen: false })}
         />

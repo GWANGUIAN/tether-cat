@@ -1,9 +1,9 @@
 import { type PairingAttempt, RelayRequestError } from '@tethercat/link';
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, createAppError } from '@tethercat/protocol';
 import type { AppState } from '../../shared/app-state.js';
 import type { WriteLog } from '../diagnostic-log.js';
 import type { RelayConnection } from './relay-connection.js';
+import { t } from '../../messages/index.js';
 
 export type PairingState = AppState['pairing'];
 
@@ -133,12 +133,4 @@ function createOffer({ url, link }: RelayConnection, kind: 'qr' | 'code'): Pairi
 }
 
 const offline = () =>
-  new AppErrorException(
-    createAppError(
-      'PC_OFFLINE',
-      tr(
-        '중계 서버에 연결되지 않았습니다. 상태 화면에서 연결을 확인한 뒤 다시 해 주세요.',
-        'Not connected to the relay server. Check the connection on the Status screen, then try again.',
-      ),
-    ),
-  );
+  new AppErrorException(createAppError('PC_OFFLINE', t('relay.not-connected-to-relay-server')));

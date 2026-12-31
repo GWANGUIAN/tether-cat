@@ -1,10 +1,10 @@
 import { readFile, stat } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { diffFile, needsCare } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import type { Fact } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { CallContext, InspectedCall } from './inspected-call.js';
+import { t } from '../messages/index.js';
 
 const editInput = z.strictObject({
   file_path: z.string(),
@@ -35,7 +35,7 @@ async function inspect(
     return {
       risk: 'edit',
       isOutsideFolder: true,
-      title: tr('작업 폴더 밖의 파일', 'File outside the working folder'),
+      title: t('runner.file-outside-working-folder'),
       preview: () => ({ facts: [] }),
       input,
     };
@@ -45,29 +45,21 @@ async function inspect(
   const facts: Fact[] = [];
   if (before.isLinked) {
     facts.push({
-      label: tr('주의', 'Warning'),
-      value: tr(
-        '다른 위치의 파일과 이어져 있어 함께 바뀔 수 있어요',
-        'It’s linked to a file elsewhere, which may change too',
-      ),
+      label: t('runner.warning'),
+      value: t('runner.its-linked-to-file-elsewhere'),
     });
   }
   return {
     risk: 'edit',
     needsCare: before.isLinked || needsCare(path),
-    title: before.data
-      ? tr('이 파일을 고칠까요?', 'Edit this file?')
-      : tr('새 파일을 만들까요?', 'Create a new file?'),
+    title: before.data ? t('runner.edit-this-file') : t('runner.create-new-file'),
     preview: () => {
       const text = new TextDecoder().decode(before.data).replaceAll('\r\n', '\n');
       const after = apply(text);
       if (after === undefined) {
         facts.push({
-          label: tr('주의', 'Warning'),
-          value: tr(
-            '파일에서 바꿀 곳을 찾지 못했어요',
-            'Couldn’t find the part to change in the file',
-          ),
+          label: t('runner.warning'),
+          value: t('runner.couldnt-find-part-to-change'),
         });
       }
       const encoded = new TextEncoder().encode(after ?? text);

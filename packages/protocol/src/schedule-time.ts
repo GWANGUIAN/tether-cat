@@ -1,5 +1,5 @@
 import type { ScheduleTiming } from './schedules.js';
-import { tr } from '@tethercat/i18n';
+import { t } from './messages/index.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** 1년에 한 번뿐인 날짜는 없으므로 한 달 남짓이면 다음 실행을 찾습니다. */
@@ -54,46 +54,49 @@ export const countRuns = (timing: ScheduleTiming, timeZone: string, from: number
   occurrencesBetween(timing, timeZone, from, from + FORECAST_DAYS * DAY_MS).length;
 
 const weekdayNames = [
-  tr('일', 'Sun'),
-  tr('월', 'Mon'),
-  tr('화', 'Tue'),
-  tr('수', 'Wed'),
-  tr('목', 'Thu'),
-  tr('금', 'Fri'),
-  tr('토', 'Sat'),
+  t('schedule-time.sun'),
+  t('schedule-time.mon'),
+  t('schedule-time.tue'),
+  t('schedule-time.wed'),
+  t('schedule-time.thu'),
+  t('schedule-time.fri'),
+  t('schedule-time.sat'),
 ] as const;
 
-/** 예: `Jan 5` */
-const englishDate = (date: Date) =>
-  date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+/** 한국어는 월과 일을 따로 쓰고, 영어는 `Jan 5`처럼 만든 `monthAndDay`를 씁니다. */
+const datePartsOf = (date: Date) => ({
+  year: date.getUTCFullYear(),
+  month: date.getUTCMonth() + 1,
+  day: date.getUTCDate(),
+  weekday: weekdayNames[date.getUTCDay()] ?? '',
+  monthAndDay: date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }),
+});
 
 /** 예: "매주 월·수 오전 8:00" */
 export function describeTiming(timing: ScheduleTiming): string {
   const time = describeMinute(timing.time);
   switch (timing.kind) {
     case 'once': {
-      const date = new Date(Date.parse(timing.date));
-      return tr(
-        `${String(date.getUTCFullYear())}년 ${String(date.getUTCMonth() + 1)}월 ${String(date.getUTCDate())}일 ${time} 한 번`,
-        `Once on ${englishDate(date)}, ${String(date.getUTCFullYear())} at ${time}`,
-      );
+      const { year, month, day, monthAndDay } = datePartsOf(new Date(Date.parse(timing.date)));
+      return t('schedule-time.once', { monthAndDay, year, time, month, day });
     }
     case 'daily':
-      return tr(`매일 ${time}`, `Daily at ${time}`);
+      return t('schedule-time.daily-at-time', { time });
     case 'weekdays':
-      return tr(`평일 ${time}`, `Weekdays at ${time}`);
+      return t('schedule-time.weekdays-at-time', { time });
     case 'weekly': {
       const days = [...new Set(timing.days)].toSorted((a, b) => mondayFirst(a) - mondayFirst(b));
-      return tr(
-        `매주 ${days.map((day) => weekdayNames[day]).join('·')} ${time}`,
-        `Every ${days.map((day) => weekdayNames[day]).join(', ')} at ${time}`,
-      );
+      const names = days.map((day) => weekdayNames[day]).join(t('schedule-time.day-separator'));
+      return t('schedule-time.every-names-at-time', { names, time });
     }
     case 'monthly':
-      return tr(
-        `매월 ${String(timing.day)}일 ${time}${timing.day > 28 ? ' (없는 달은 마지막 날)' : ''}`,
-        `Monthly on day ${String(timing.day)} at ${time}${timing.day > 28 ? ' (last day in shorter months)' : ''}`,
-      );
+      return timing.day > 28
+        ? t('schedule-time.monthly-on-late-day', { day: timing.day, time })
+        : t('schedule-time.monthly-on-day-at-time', { day: timing.day, time });
   }
 }
 
@@ -101,17 +104,20 @@ export function describeTiming(timing: ScheduleTiming): string {
 export function describeMinute(minute: number): string {
   const hour = Math.floor(minute / 60);
   const time = `${String(hour % 12 || 12)}:${String(minute % 60).padStart(2, '0')}`;
-  return hour < 12 ? tr(`오전 ${time}`, `${time} AM`) : tr(`오후 ${time}`, `${time} PM`);
+  return hour < 12 ? t('schedule-time.time-am', { time }) : t('schedule-time.time-pm', { time });
 }
 
 /** 예: "1월 5일 (화) 오전 8:00" */
 export function describeMoment(at: number, timeZone: string): string {
   const { date, minute } = toLocal(at, timeZone);
-  const day = new Date(date);
-  return tr(
-    `${String(day.getUTCMonth() + 1)}월 ${String(day.getUTCDate())}일 (${weekdayNames[day.getUTCDay()] ?? ''}) ${describeMinute(minute)}`,
-    `${weekdayNames[day.getUTCDay()] ?? ''}, ${englishDate(day)}, ${describeMinute(minute)}`,
-  );
+  const { month, day, monthAndDay, weekday } = datePartsOf(new Date(date));
+  return t('schedule-time.moment', {
+    weekday,
+    monthAndDay,
+    time: describeMinute(minute),
+    month,
+    day,
+  });
 }
 
 /** 그 시간대의 날짜(`2027-01-05`)와 자정부터 센 분입니다. */

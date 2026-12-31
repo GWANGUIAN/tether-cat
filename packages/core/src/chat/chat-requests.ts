@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
@@ -21,6 +20,7 @@ import type { ApprovalAnswer } from '../rooms/active-run.js';
 import type { Notifier } from '../notifications/notifier.js';
 import { toSearchHit } from '../rooms/message-search.js';
 import type { RoomService } from '../rooms/room-service.js';
+import { t } from '../messages/index.js';
 
 export interface ChatRequestsOptions {
   pcName: Pick<PcNameService, 'get' | 'computerName' | 'rename'>;
@@ -87,13 +87,7 @@ export function createChatRequests({
             workspaceId !== undefined &&
             !store.workspaces.list().some(({ id }) => id === workspaceId)
           ) {
-            throw failure(
-              'NOT_FOUND',
-              tr(
-                '폴더를 찾지 못했습니다. PC에서 폴더를 확인해 주세요.',
-                'Couldn’t find the folder. Check the folder on your PC.',
-              ),
-            );
+            throw failure('NOT_FOUND', t('chat.couldnt-find-folder-check-folder'));
           }
           rooms.create({
             id: roomId,
@@ -195,11 +189,7 @@ export function createChatRequests({
           return null;
         case 'notification.update': {
           const device = store.devices.get(deviceId);
-          if (!device)
-            throw failure(
-              'NOT_FOUND',
-              tr('등록되지 않은 기기입니다.', 'This device isn’t registered.'),
-            );
+          if (!device) throw failure('NOT_FOUND', t('chat.this-device-isnt-registered'));
           const { notifications: _, ...rest } = device;
           store.devices.save({
             ...rest,
@@ -209,11 +199,7 @@ export function createChatRequests({
         }
         case 'notification.open': {
           const roomId = store.rooms.findByRef(request.ref);
-          if (roomId === undefined)
-            throw failure(
-              'NOT_FOUND',
-              tr('알림의 작업을 찾지 못했습니다.', 'Couldn’t find the task for this notification.'),
-            );
+          if (roomId === undefined) throw failure('NOT_FOUND', t('chat.couldnt-find-task'));
           return { roomId } satisfies NotificationTarget;
         }
         case 'file.write': {
@@ -323,8 +309,7 @@ function toSummary(room: Room): RoomSummary {
 }
 
 function requireRoom(store: ChatRequestsOptions['store'], roomId: string): void {
-  if (!store.rooms.get(roomId))
-    throw failure('NOT_FOUND', tr('채팅방을 찾지 못했습니다.', 'Couldn’t find the chat.'));
+  if (!store.rooms.get(roomId)) throw failure('NOT_FOUND', t('chat.couldnt-find-chat'));
 }
 
 function requireConnectors(connectors: ConnectorPort | undefined): ConnectorPort {
@@ -332,14 +317,7 @@ function requireConnectors(connectors: ConnectorPort | undefined): ConnectorPort
   return connectors;
 }
 
-const unsupported = () =>
-  failure(
-    'INTERNAL',
-    tr(
-      '이 PC 앱에서는 아직 쓸 수 없는 기능입니다.',
-      'This version of the PC app doesn’t support this yet.',
-    ),
-  );
+const unsupported = () => failure('INTERNAL', t('chat.this-version-of-pc-app'));
 
 function failure(...args: Parameters<typeof createAppError>): AppErrorException {
   return new AppErrorException(createAppError(...args));

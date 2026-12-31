@@ -1,22 +1,19 @@
-import { tr } from '@tethercat/i18n';
 import { Banner, Button, Switch, TextField } from '@tethercat/ui';
 import { appName } from '../../lib/app-name.js';
 import { usePlatform } from '../../lib/platform-context.js';
 import { type Pc, usePcName, usePcs } from '../pcs/index.js';
 import { useNotifications } from './notifications-context.js';
 import type { NotificationProblem } from './pc-registration.js';
+import { t } from '../../messages/index.js';
 
 const kinds = [
   {
     id: 'attention',
-    label: tr('확인 필요', 'Needs your approval'),
-    description: tr(
-      '승인, 질문, 로그인을 기다릴 때',
-      'When waiting for an approval, answer or sign-in',
-    ),
+    label: t('notifications.needs-your-approval'),
+    description: t('notifications.when-waiting-for-approval-answer'),
   },
-  { id: 'done', label: tr('작업 완료', 'Task finished'), description: undefined },
-  { id: 'failed', label: tr('작업 실패', 'Task failed'), description: undefined },
+  { id: 'done', label: t('notifications.task-finished'), description: undefined },
+  { id: 'failed', label: t('notifications.task-failed'), description: undefined },
 ] as const;
 
 /** 설정 화면의 알림 부분입니다. */
@@ -30,46 +27,37 @@ export function NotificationSettings() {
   const isOn = preferences.isEnabled && permission === 'granted';
 
   return (
-    <section aria-label={tr('알림', 'Notifications')} className="flex flex-col gap-3">
-      <h2 className="text-label font-bold text-text-muted">{tr('알림', 'Notifications')}</h2>
+    <section aria-label={t('notifications.notifications')} className="flex flex-col gap-3">
+      <h2 className="text-label font-bold text-text-muted">{t('notifications.notifications')}</h2>
       {permission === 'unavailable' && (
         <p className="text-label text-text-muted">
-          {tr('이 앱에서는 알림을 받을 수 없습니다.', 'This app can’t receive notifications.')}
+          {t('notifications.this-app-cant-receive-notifications')}
         </p>
       )}
       {permission === 'denied' && (
         <Banner
           tone="accent"
-          title={tr('폰에서 알림이 꺼져 있습니다', 'Notifications are off on your phone')}
+          title={t('notifications.notifications-are-off')}
           action={
             openSettings && (
               <Button size="sm" variant="secondary" onClick={openSettings}>
-                {tr('설정 열기', 'Open settings')}
+                {t('notifications.open-settings')}
               </Button>
             )
           }
         >
           {openSettings
-            ? tr(
-                '폰의 설정에서 알림을 허용해 주세요.',
-                'Allow notifications in your phone’s settings.',
-              )
-            : tr(
-                `아이폰의 설정 → 알림 → ${appName}에서 ‘알림 허용’을 켜 주세요.`,
-                `On your iPhone, open Settings → Notifications → ${appName} and turn on Allow Notifications.`,
-              )}
+            ? t('notifications.allow-notifications-in-your-phones')
+            : t('notifications.on-your-i-phone-open', { appName })}
         </Banner>
       )}
       {!isOn && (permission === 'prompt' || permission === 'granted') && (
         <>
           <p className="text-label text-text-muted">
-            {tr(
-              '앱을 닫아도 PC가 확인을 기다리거나 작업을 끝내면 알려 드립니다. 대화 내용은 알림에 나오지 않습니다.',
-              'Even when the app is closed, you’ll know when your PC needs your approval or finishes a task. Notifications don’t show chat content.',
-            )}
+            {t('notifications.even-when-app-is-closed-youll')}
           </p>
           <Button variant="secondary" onClick={() => void center.enable()}>
-            {tr('알림 켜기', 'Turn on notifications')}
+            {t('notifications.turn-on-notifications')}
           </Button>
         </>
       )}
@@ -84,7 +72,7 @@ export function NotificationSettings() {
             );
           })}
           <Switch
-            label={tr('알림 받기', 'Receive notifications')}
+            label={t('notifications.receive-notifications')}
             checked
             onCheckedChange={(isEnabled) => center.change({ isEnabled })}
           />
@@ -98,11 +86,8 @@ export function NotificationSettings() {
             />
           ))}
           <Switch
-            label={tr('방해 금지 시간', 'Quiet hours')}
-            description={tr(
-              '이 시간에는 확인이 필요해도 알리지 않습니다',
-              'No notifications during this time, even for approvals',
-            )}
+            label={t('notifications.quiet-hours')}
+            description={t('notifications.no-notifications-during-this-time')}
             checked={quietHours.isEnabled}
             onCheckedChange={(isEnabled) =>
               center.change({ quietHours: { ...quietHours, isEnabled } })
@@ -114,7 +99,7 @@ export function NotificationSettings() {
                 <TextField
                   key={edge}
                   type="time"
-                  label={edge === 'start' ? tr('시작', 'From') : tr('끝', 'To')}
+                  label={edge === 'start' ? t('notifications.from') : t('notifications.to')}
                   value={toTime(quietHours[edge])}
                   onChange={({ target }) => {
                     const minutes = toMinutes(target.value);
@@ -133,18 +118,9 @@ export function NotificationSettings() {
 }
 
 const reasons: Record<NotificationProblem, string> = {
-  relay: tr(
-    '중계 서버에 알림을 보내는 설정이 없습니다. 서버를 설정한 뒤 앱을 다시 켜 주세요.',
-    'The relay server isn’t set up to send notifications. Set up the server, then reopen the app.',
-  ),
-  failed: tr(
-    '인터넷 연결을 확인하고 앱을 다시 켜 주세요.',
-    'Check your internet connection and reopen the app.',
-  ),
-  conflict: tr(
-    '먼저 연결한 PC와 다른 중계 서버를 씁니다. 아이폰은 중계 서버 한 곳의 알림만 받을 수 있습니다.',
-    'It uses a different relay server from the PC you connected first. An iPhone can only receive notifications from one relay server.',
-  ),
+  relay: t('notifications.relay-server-isnt-set-up'),
+  failed: t('notifications.check-your-internet-connection'),
+  conflict: t('notifications.it-uses-different-relay-server'),
 };
 
 function ProblemBanner({
@@ -162,8 +138,8 @@ function ProblemBanner({
       tone="accent"
       title={
         isOnly
-          ? tr('아직 알림을 받을 수 없습니다', 'Notifications aren’t available yet')
-          : tr(`‘${name}’의 알림을 받을 수 없습니다`, `Can’t receive notifications from “${name}”`)
+          ? t('notifications.notifications-arent-available-yet')
+          : t('notifications.cant-receive-notifications-from-name', { name })
       }
     >
       {reasons[problem]}

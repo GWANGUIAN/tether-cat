@@ -1,36 +1,30 @@
-import { tr } from '@tethercat/i18n';
 import { directHelp, directOrClaude, rulesFor } from './tool-rules.js';
 import type { CatalogEntry } from './types.js';
+import { t } from '../messages/index.js';
 
 const { read, change, send, remove } = rulesFor('Sentry');
 
 export const sentry: CatalogEntry = {
   id: 'sentry',
   name: 'Sentry',
-  category: tr('개발', 'Development'),
-  description: tr(
-    '오류와 성능 기록을 찾아 살펴봅니다.',
-    'Looks through error and performance records.',
-  ),
+  category: t('sentry.development'),
+  description: t('sentry.looks-through-error-and-performance'),
   methods: directOrClaude('https://mcp.sentry.dev/mcp', {
     returnsToApp: true,
     directory: 'sentry',
     scopes: ['org:read', 'event:write', 'alerts:write', 'dashboard:read', 'dashboard:write'],
   }),
   abilities: {
-    read: [
-      tr('오류, 로그, 추적 찾기와 읽기', 'Find and read errors, logs and traces'),
-      tr('알림 규칙과 대시보드 보기', 'View alert rules and dashboards'),
-    ],
+    read: [t('sentry.find-and-read-errors-logs'), t('sentry.view-alert-rules-and-dashboards')],
     ask: [
-      tr('이슈 상태와 담당자 바꾸기', 'Change issue status and assignee'),
-      tr('메모 남기기', 'Add notes'),
-      tr('알림과 대시보드 바꾸기, 지우기', 'Change and delete alerts and dashboards'),
+      t('sentry.change-issue-status-and-assignee'),
+      t('sentry.add-notes'),
+      t('sentry.change-and-delete-alerts'),
     ],
   },
   tools: {
     ...read(
-      tr('이슈를 보는 중', 'Looking at issues'),
+      t('sentry.looking-at-issues'),
       'find_issues',
       'search_issues',
       'search_issue_events',
@@ -46,7 +40,7 @@ export const sentry: CatalogEntry = {
       'get_sentry_resource',
     ),
     ...read(
-      tr('기록을 찾는 중', 'Searching records'),
+      t('sentry.searching-records'),
       'search_events',
       'search_errors',
       'search_logs',
@@ -62,7 +56,7 @@ export const sentry: CatalogEntry = {
       'render_sentry_chart',
     ),
     ...read(
-      tr('프로젝트를 보는 중', 'Looking at projects'),
+      t('sentry.looking-at-projects'),
       'whoami',
       'find_organizations',
       'find_teams',
@@ -72,7 +66,7 @@ export const sentry: CatalogEntry = {
       'get_release_details',
     ),
     ...read(
-      tr('알림 규칙과 대시보드를 보는 중', 'Looking at alert rules and dashboards'),
+      t('sentry.looking-at-alert-rules'),
       'find_alert_rules',
       'get_alert_rule',
       'get_alert_options',
@@ -85,28 +79,16 @@ export const sentry: CatalogEntry = {
       'find_uptime_monitors',
       'get_uptime_monitor_details',
     ),
-    ...read(tr('문서를 찾는 중', 'Searching the docs'), 'search_docs', 'get_doc'),
-    ...change(tr('이슈 상태 바꾸기', 'Change an issue’s status'), 'update_issue'),
-    ...change(
-      tr('이슈에 외부 이슈 연결하거나 끊기', 'Link or unlink an external issue'),
-      'link_issue',
-      'unlink_issue',
-    ),
-    ...send(tr('이슈에 메모 남기기', 'Add a note to an issue'), 'add_issue_note'),
-    ...change(
-      tr('알림 규칙 만들기나 고치기', 'Create or edit an alert rule'),
-      'create_alert_rule',
-      'update_alert_rule',
-    ),
-    ...change(
-      tr('대시보드 만들기나 고치기', 'Create or edit a dashboard'),
-      'create_dashboard',
-      'update_dashboard',
-    ),
-    ...remove(tr('알림 규칙 지우기', 'Delete an alert rule'), 'delete_alert_rule'),
-    ...remove(tr('대시보드 지우기', 'Delete a dashboard'), 'delete_dashboard'),
+    ...read(t('sentry.searching-docs'), 'search_docs', 'get_doc'),
+    ...change(t('sentry.change-issues-status'), 'update_issue'),
+    ...change(t('sentry.link-or-unlink-external-issue'), 'link_issue', 'unlink_issue'),
+    ...send(t('sentry.add-note-to-issue'), 'add_issue_note'),
+    ...change(t('sentry.create-or-edit-alert-rule'), 'create_alert_rule', 'update_alert_rule'),
+    ...change(t('sentry.create-or-edit-dashboard'), 'create_dashboard', 'update_dashboard'),
+    ...remove(t('sentry.delete-alert-rule'), 'delete_alert_rule'),
+    ...remove(t('sentry.delete-dashboard'), 'delete_dashboard'),
     ...remove(
-      tr('모니터 지우기', 'Delete a monitor'),
+      t('sentry.delete-monitor'),
       'delete_metric_monitor',
       'delete_uptime_monitor',
       'delete_monitor_environment',
@@ -125,10 +107,10 @@ export const sentry: CatalogEntry = {
     'execute_tool',
   ],
   fields: {
-    organizationSlug: tr('조직', 'Organization'),
-    projectSlug: tr('프로젝트', 'Project'),
-    issueId: tr('이슈', 'Issue'),
-    text: tr('메모', 'Note'),
+    organizationSlug: t('sentry.organization'),
+    projectSlug: t('sentry.project'),
+    issueId: t('sentry.issue'),
+    text: t('sentry.note'),
   },
   bodyFields: ['text'],
   help: directHelp('Sentry'),

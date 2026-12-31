@@ -1,10 +1,10 @@
 import { isActiveStatus } from '@tethercat/chat';
 import type { ClientState } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import type { PcState } from '@tethercat/ui';
 import { useSyncExternalStore } from 'react';
 import { summarizeConnection, useOnline } from '../connection/index.js';
 import type { Pc } from './pc.js';
+import { t } from '../../messages/index.js';
 
 export interface PcStatus {
   state: PcState;
@@ -21,7 +21,7 @@ export function summarizePc(client: ClientState, phoneOnline: boolean): PcStatus
     const isOld = client.connection.error?.code === 'VERSION_MISMATCH';
     return {
       state: 'attention',
-      text: isOld ? tr('업데이트 필요', 'Update needed') : tr('연결할 수 없음', 'Can’t connect'),
+      text: isOld ? t('pcs.update-needed') : t('pcs.cant-connect'),
       waiting,
     };
   }
@@ -29,15 +29,12 @@ export function summarizePc(client: ClientState, phoneOnline: boolean): PcStatus
     const active = client.snapshot?.rooms.filter((room) => isActiveStatus(room.status)).length ?? 0;
     return {
       state: 'online',
-      text: active > 0 ? tr(`작업 중 ${active}`, `${active} running`) : tr('연결됨', 'Connected'),
+      text: active > 0 ? t('pcs.active-running', { active }) : t('pcs.connected'),
       waiting,
     };
   }
-  if (status === 'connecting')
-    return { state: 'connecting', text: tr('연결하는 중', 'Connecting'), waiting };
-  const text = phoneOnline
-    ? tr('꺼져 있거나 인터넷이 끊김', 'Off or not online')
-    : tr('인터넷에 연결되지 않음', 'No internet connection');
+  if (status === 'connecting') return { state: 'connecting', text: t('pcs.connecting'), waiting };
+  const text = phoneOnline ? t('pcs.off-or-not-online') : t('pcs.no-internet-connection');
   return { state: 'offline', text, waiting };
 }
 

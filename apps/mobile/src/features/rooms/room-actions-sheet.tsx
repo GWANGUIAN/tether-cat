@@ -13,7 +13,6 @@ import {
 } from '@phosphor-icons/react';
 import { ConnectorSwitches, ContextUsage, errorMessage, permissionOptions } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import type { RoomSummary } from '@tethercat/protocol';
 import {
   Button,
@@ -29,6 +28,7 @@ import { type SubmitEvent, useState, useSyncExternalStore } from 'react';
 import { useBack } from '../../lib/back-stack.js';
 import { useNotifications } from '../notifications/index.js';
 import { ExportForm } from './export-form.js';
+import { t } from '../../messages/index.js';
 
 const MAX_TITLE_LENGTH = 60;
 
@@ -73,10 +73,10 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
     }
     onArchived?.();
     toast({
-      title: tr('보관했어요', 'Archived'),
+      title: t('rooms.archived'),
       description: title,
       action: {
-        label: tr('되돌리기', 'Undo'),
+        label: t('rooms.undo'),
         onSelect: () => void client.updateRoom(id, { archived: false }).catch(report),
       },
     });
@@ -85,10 +85,10 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
   return (
     <Sheet open={room !== undefined} onOpenChange={(open) => !open && close()}>
       {room && (
-        <SheetContent title={titles[view] ?? room.title} closeLabel={tr('닫기', 'Close')}>
+        <SheetContent title={titles[view] ?? room.title} closeLabel={t('rooms.close')}>
           {view === 'permission' && (
             <RadioGroup
-              label={tr('권한', 'Permission')}
+              label={t('rooms.permission')}
               hideLabel
               options={permissionOptions}
               value={room.permissionMode}
@@ -124,7 +124,7 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
               onDelete={async () => {
                 await client.deleteRoom(room.id);
                 close();
-                toast({ title: tr('삭제했어요', 'Deleted'), description: room.title });
+                toast({ title: t('rooms.deleted'), description: room.title });
               }}
             />
           )}
@@ -132,14 +132,14 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
             <ContextUsage percent={room.contextPercent} />
           )}
           {view === 'menu' && (
-            <List aria-label={tr('채팅방으로 할 일', 'Chat actions')}>
+            <List aria-label={t('rooms.chat-actions')}>
               <ListItem
-                title={tr('이름 바꾸기', 'Rename')}
+                title={t('rooms.rename')}
                 leading={<PencilSimpleIcon aria-hidden className="size-6" />}
                 onSelect={() => setView('rename')}
               />
               <ListItem
-                title={room.pinned ? tr('고정 풀기', 'Unpin') : tr('맨 위에 고정', 'Pin to top')}
+                title={room.pinned ? t('rooms.unpin') : t('rooms.pin-to-top')}
                 leading={
                   room.pinned ? (
                     <PushPinSlashIcon aria-hidden className="size-6" />
@@ -150,7 +150,7 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
                 onSelect={() => change({ pinned: !room.pinned })}
               />
               <ListItem
-                title={tr('권한', 'Permission')}
+                title={t('rooms.permission')}
                 description={
                   permissionOptions.find(({ value }) => value === room.permissionMode)?.label
                 }
@@ -160,9 +160,7 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
               {canMute && (
                 <ListItem
                   title={
-                    isMuted
-                      ? tr('이 채팅의 알림 켜기', 'Turn on notifications for this chat')
-                      : tr('이 채팅의 알림 끄기', 'Turn off notifications for this chat')
+                    isMuted ? t('rooms.turn-on-notifications') : t('rooms.turn-off-notifications')
                   }
                   leading={
                     isMuted ? (
@@ -179,42 +177,39 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
               )}
               {connectors.length > 0 && (
                 <ListItem
-                  title={tr('연동', 'Connectors')}
+                  title={t('rooms.connectors')}
                   description={
                     connectors
                       .filter(({ id }) => room.connectorIds.includes(id))
                       .map(({ name }) => name)
-                      .join(', ') || tr('켠 연동이 없어요', 'No connectors on')
+                      .join(', ') || t('rooms.no-connectors-on')
                   }
                   leading={<PlugsIcon aria-hidden className="size-6" />}
                   onSelect={() => setView('connectors')}
                 />
               )}
               <ListItem
-                title={tr('대화 내보내기', 'Export chat')}
-                description={tr('Markdown 파일로 저장해요', 'Saves as a Markdown file')}
+                title={t('rooms.export-chat')}
+                description={t('rooms.saves-as-markdown-file')}
                 leading={<ExportIcon aria-hidden className="size-6" />}
                 onSelect={() => setView('export')}
               />
               {room.archived ? (
                 <ListItem
-                  title={tr('보관함에서 꺼내기', 'Unarchive')}
+                  title={t('rooms.unarchive')}
                   leading={<TrayArrowUpIcon aria-hidden className="size-6" />}
                   onSelect={() => change({ archived: false })}
                 />
               ) : (
                 <ListItem
-                  title={tr('보관', 'Archive')}
-                  description={tr(
-                    '목록에서 숨기고 대화는 PC에 남겨 둬요',
-                    'Hides it from the list and keeps the chat on your PC',
-                  )}
+                  title={t('rooms.archive')}
+                  description={t('rooms.hides-it-from-list')}
                   leading={<ArchiveIcon aria-hidden className="size-6" />}
                   onSelect={() => void archive(room)}
                 />
               )}
               <ListItem
-                title={<span className="text-danger-strong">{tr('삭제', 'Delete')}</span>}
+                title={<span className="text-danger-strong">{t('rooms.delete')}</span>}
                 leading={<TrashIcon aria-hidden className="size-6 text-danger-strong" />}
                 onSelect={() => setView('delete')}
               />
@@ -227,11 +222,11 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
 }
 
 const titles: Partial<Record<View, string>> = {
-  rename: tr('이름 바꾸기', 'Rename'),
-  permission: tr('권한', 'Permission'),
-  connectors: tr('연동', 'Connectors'),
-  export: tr('대화 내보내기', 'Export chat'),
-  delete: tr('이 채팅을 삭제할까요?', 'Delete this chat?'),
+  rename: t('rooms.rename'),
+  permission: t('rooms.permission'),
+  connectors: t('rooms.connectors'),
+  export: t('rooms.export-chat'),
+  delete: t('rooms.delete-this-chat'),
 };
 
 function DeleteForm({
@@ -259,19 +254,10 @@ function DeleteForm({
   return (
     <div className="flex flex-col gap-4 pb-2">
       <p className="text-body">
-        {tr(
-          `대화와 첨부 파일이 PC와 이 폰에서 지워지고 되돌릴 수 없어요. `,
-          `The chat and its attachments are deleted from your PC and this phone. This can’t be undone. `,
-        )}
+        {t('rooms.chat-and-its-attachments')}
         {folder === undefined
-          ? tr(
-              '이 채팅에서만 쓰던 파일도 함께 지워져요.',
-              'Files used only in this chat are deleted too.',
-            )
-          : tr(
-              `작업 폴더 '${folder}'의 파일은 그대로 남아요.`,
-              `Files in the working folder “${folder}” stay.`,
-            )}
+          ? t('rooms.files-used-only')
+          : t('rooms.files-in-working-folder', { folder })}
       </p>
       {error !== undefined && (
         <p role="alert" className="text-label text-danger-strong">
@@ -280,10 +266,10 @@ function DeleteForm({
       )}
       <div className="flex gap-2 *:flex-1">
         <Button variant="secondary" onClick={onCancel}>
-          {tr('취소', 'Cancel')}
+          {t('rooms.cancel')}
         </Button>
         <Button variant="danger" loading={isDeleting} onClick={() => void remove()}>
-          {tr('삭제', 'Delete')}
+          {t('rooms.delete')}
         </Button>
       </div>
     </div>
@@ -316,7 +302,7 @@ function RenameForm({
   return (
     <form className="flex flex-col gap-4 pb-2" onSubmit={(event) => void save(event)}>
       <TextField
-        label={tr('채팅방 이름', 'Chat name')}
+        label={t('rooms.chat-name')}
         value={text}
         maxLength={MAX_TITLE_LENGTH}
         enterKeyHint="done"
@@ -324,7 +310,7 @@ function RenameForm({
         {...(error !== undefined && { error })}
       />
       <Button type="submit" block loading={isSaving} disabled={text.trim() === ''}>
-        {tr('저장', 'Save')}
+        {t('rooms.save')}
       </Button>
     </form>
   );

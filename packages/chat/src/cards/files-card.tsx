@@ -1,15 +1,15 @@
-import { tr } from '@tethercat/i18n';
 import { FilesCard } from '@tethercat/ui';
 import { useChatActions } from '../chat-actions.js';
 import { formatBytes } from '../files/format-bytes.js';
 import { showMoreLabels } from '../labels.js';
 import type { CardProps } from './card-props.js';
+import { t } from '../messages/index.js';
 
 export function FilesCardView({ card }: CardProps<'files'>) {
   const { openFile } = useChatActions();
   return (
     <FilesCard
-      label={tr('파일', 'Files')}
+      label={t('cards.files')}
       labels={showMoreLabels}
       files={card.files.map(({ blobId, name, mime, size }) => ({
         id: blobId,

@@ -1,4 +1,3 @@
-import { tr } from '@tethercat/i18n';
 import {
   AppErrorException,
   createAppError,
@@ -8,6 +7,7 @@ import {
 import type { z } from 'zod';
 import { createId } from '../bytes.js';
 import { BLOB_CHUNK_BYTES } from './client-session.js';
+import { t } from '../messages/index.js';
 
 export interface BlobUploadOptions {
   blobId: string;
@@ -47,9 +47,7 @@ export async function uploadBlob(
     );
     // 처음부터 다시 받는 것처럼 뒤로 갈 수는 있지만, 제자리면 끝나지 않습니다.
     if (received === offset || received > bytes.length) {
-      throw new AppErrorException(
-        createAppError('INTERNAL', tr('파일을 보내지 못했습니다.', 'Couldn’t send the file.')),
-      );
+      throw new AppErrorException(createAppError('INTERNAL', t('connection.couldnt-send-file')));
     }
     offset = received;
     onProgress?.(offset);

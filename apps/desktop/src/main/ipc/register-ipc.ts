@@ -1,10 +1,10 @@
 import { BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import { tr } from '@tethercat/i18n';
 import { createAppError } from '@tethercat/protocol';
 import { channelOf, CHAT_CHANNEL } from '../../shared/ipc-channels.js';
 import type { DiagnosticLog } from '../diagnostic-log.js';
 import { dispatch } from './dispatch.js';
 import type { IpcHandler } from './handlers.js';
+import { t } from '../../messages/index.js';
 
 /** 앱 화면의 가장 바깥 프레임이 보낸 요청만 받습니다. 다른 페이지나 안쪽 프레임은 거부합니다. */
 export function registerIpc(
@@ -31,10 +31,7 @@ export function registerIpc(
       log.write('ipc.untrusted_sender', { method });
       return {
         ok: false,
-        error: createAppError(
-          'PERMISSION_DENIED',
-          tr('허용되지 않은 요청입니다.', 'This request isn’t allowed.'),
-        ),
+        error: createAppError('PERMISSION_DENIED', t('ipc.this-request-isnt-allowed')),
       };
     });
   }

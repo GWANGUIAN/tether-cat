@@ -8,7 +8,6 @@ import {
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import { type ConnectionStatus, Network } from '@capacitor/network';
-import { tr } from '@tethercat/i18n';
 import type { Platform, QrScan } from '../platform.js';
 import { copyText } from '../copy-text.js';
 import { idbStores } from '../idb-stores.js';
@@ -21,6 +20,7 @@ import { listenForLogins } from './login-return.js';
 import { listenForShares } from './shared-content.js';
 import { stopLater } from './stop-later.js';
 import { System } from './system-plugin.js';
+import { t } from '../../messages/index.js';
 
 const PAIRING_KEY = 'pairing';
 
@@ -29,7 +29,7 @@ export const androidPlatform: Platform = {
     try {
       const { ScanResult: text } = await CapacitorBarcodeScanner.scanBarcode({
         hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
-        scanInstructions: tr('PC 화면의 QR을 비춰 주세요', 'Point at the QR on your PC'),
+        scanInstructions: t('platform.point-at-qr'),
         android: { scanningLibrary: CapacitorBarcodeScannerAndroidScanningLibrary.ZXING },
       });
       return { status: 'scanned', text };

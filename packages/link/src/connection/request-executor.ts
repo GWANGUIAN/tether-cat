@@ -1,8 +1,8 @@
-import { tr } from '@tethercat/i18n';
 import { AppErrorException, createAppError, type PhoneRequest } from '@tethercat/protocol';
 import { createId } from '../bytes.js';
 import type { LinkLog } from '../log.js';
 import type { RequestLedger, RequestOutcome } from './request-ledger.js';
+import { t } from '../messages/index.js';
 
 /**
  * 여러 번 실행해도 결과가 같아 기록하지 않습니다. `my_info.read`의 결과에는 값이, `connector.link`의
@@ -62,13 +62,7 @@ export class RequestExecutor {
       }
       if (entry.state === 'unfinished') {
         this.#running.delete(key);
-        return failure(
-          'RUN_FAILED',
-          tr(
-            'PC 앱이 꺼져 처리 결과를 확인하지 못했습니다.',
-            'The PC app was closed, so the result is unknown.',
-          ),
-        );
+        return failure('RUN_FAILED', t('connection.pc-app-was-closed'));
       }
     } catch (error) {
       // 기록하지 못하면 두 번 실행될 수 있으므로 실행하지 않습니다.
@@ -124,13 +118,7 @@ export class RequestExecutor {
       diagnosticId,
       reason: error instanceof Error ? error.name : typeof error,
     });
-    return failure(
-      'INTERNAL',
-      tr(
-        `PC에서 문제가 생겼습니다. 진단 ID: ${diagnosticId}`,
-        `Something went wrong on your PC. Diagnostic ID: ${diagnosticId}`,
-      ),
-    );
+    return failure('INTERNAL', t('connection.something-went-wrong', { diagnosticId }));
   }
 }
 

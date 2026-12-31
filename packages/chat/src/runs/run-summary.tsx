@@ -1,5 +1,4 @@
 import { CaretRightIcon } from '@phosphor-icons/react';
-import { plural, tr } from '@tethercat/i18n';
 import type { PlanItem, RunState } from '@tethercat/protocol';
 import { Banner, Button, PlanList, RunCard } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
@@ -8,9 +7,10 @@ import { countSteps } from '../conversation/rows.js';
 import { nextStep } from '../errors.js';
 import { planStatusLabels } from '../labels.js';
 import { formatDuration } from './format-duration.js';
+import { t } from '../messages/index.js';
 
 /** 하던 대화에 이어서 다시 하게 하는 말입니다. 전달되지 않은 지시도 함께 전해집니다. */
-const RETRY_TEXT = tr('다시 시도해 주세요.', 'Please try again.');
+const RETRY_TEXT = t('runs.please-try-again');
 /** 할 일이 많으면 지금 하는 일 근처만 보여 줍니다. 전체는 작업 상세에 있습니다. */
 const VISIBLE_PLAN = 5;
 
@@ -31,12 +31,12 @@ export function RunSummary({ run, canRetry, isWaiting, isOnline }: RunSummaryPro
   return (
     <div className="flex flex-col items-start gap-1">
       {run.trigger === 'schedule' && (
-        <p className="px-1 text-caption text-text-muted">{tr('예약한 작업', 'Scheduled task')}</p>
+        <p className="px-1 text-caption text-text-muted">{t('runs.scheduled-task')}</p>
       )}
       {run.status === 'failed' && <FailedRun run={run} canRetry={canRetry} />}
       {run.status === 'interrupted' && (
         <p className="w-full py-1 text-center text-caption text-text-muted">
-          {run.error?.message ?? tr('작업을 중단했어요', 'Task stopped')}
+          {run.error?.message ?? t('runs.task-stopped')}
         </p>
       )}
       {countSteps(run) > 0 && <ProcessButton run={run} />}
@@ -53,8 +53,8 @@ function ProcessButton({ run }: { run: RunState }) {
       className="pressable focus-ring flex min-h-11 items-center gap-1 rounded-md px-1 text-caption font-medium text-text-muted tabular-nums"
     >
       {[
-        tr('과정 보기', 'View steps'),
-        tr(`${countSteps(run)}단계`, plural(countSteps(run), 'step')),
+        t('runs.view-steps'),
+        t('runs.count-steps', { count: countSteps(run) }),
         formatDuration(run.durationMs ?? 0),
       ].join(' · ')}
       <CaretRightIcon weight="bold" aria-hidden className="size-3" />
@@ -73,27 +73,27 @@ function ProgressCard({
   const plan = visiblePlan(run.plan);
   const [state, stateLabel] = !isOnline
     ? // 연결되지 않았으면 이미 끝났을 수 있어 "작업 중"이라고 하지 않습니다.
-      (['interrupted', tr('확인하는 중', 'Checking')] as const)
+      (['interrupted', t('runs.checking')] as const)
     : isWaiting
-      ? (['waiting', tr('답을 기다리는 중', 'Waiting for your answer')] as const)
-      : (['running', tr('작업 중', 'Working')] as const);
+      ? (['waiting', t('runs.waiting-for-your-answer')] as const)
+      : (['running', t('runs.working')] as const);
   return (
     <div className="flex w-full flex-col gap-2">
       <RunCard
         state={state}
         stateLabel={stateLabel}
-        title={current?.label ?? tr('할 일을 정리했어요', 'Updated the to-do list')}
+        title={current?.label ?? t('runs.updated-to-do-list')}
         elapsed={
           isOnline
             ? formatDuration(Math.max(0, now - run.startedAt))
-            : tr('연결되면 알 수 있어요', 'Available once connected')
+            : t('runs.available-once-connected')
         }
-        steps={tr(`${countSteps(run)}단계`, plural(countSteps(run), 'step'))}
+        steps={t('runs.count-steps', { count: countSteps(run) })}
         onOpen={() => openRun(run.id)}
       />
       {plan.length > 0 && (
         <PlanList
-          label={tr('할 일', 'To-do')}
+          label={t('runs.to-do')}
           items={plan}
           statusLabels={planStatusLabels}
           className="px-3"
@@ -120,19 +120,18 @@ function FailedRun({ run, canRetry }: Pick<RunSummaryProps, 'run' | 'canRetry'>)
     <Banner
       tone="danger"
       className="w-full"
-      title={error?.message ?? tr('작업하지 못했습니다.', 'The task failed.')}
+      title={error?.message ?? t('runs.task-failed')}
       action={
         canRetry &&
         error?.retryable === true && (
           <Button size="sm" variant="secondary" onClick={() => sendText(RETRY_TEXT)}>
-            {tr('다시 시도', 'Try again')}
+            {t('runs.try-again')}
           </Button>
         )
       }
     >
       {error && nextStep(error, { appName, texts })}
-      {error?.code === 'INTERNAL' &&
-        tr(` (진단 번호 ${run.id.slice(0, 8)})`, ` (diagnostic number ${run.id.slice(0, 8)})`)}
+      {error?.code === 'INTERNAL' && t('runs.diagnostic-number-id', { id: run.id.slice(0, 8) })}
     </Banner>
   );
 }

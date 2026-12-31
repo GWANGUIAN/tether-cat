@@ -15,7 +15,6 @@ import type {
   AgentRunResult,
   PathRules,
 } from '@tethercat/core';
-import { tr } from '@tethercat/i18n';
 import { createAppError } from '@tethercat/protocol';
 import type { ClaudeRuntime } from '../run-claude.js';
 import { createSystemPrompt } from '../prompt/system-prompt.js';
@@ -31,6 +30,7 @@ import { toPrompt } from './to-prompt.js';
 import { toRunError } from './run-error.js';
 import { generateTitle, readSessionTitle } from './title.js';
 import { ToolGuard } from './tool-guard.js';
+import { t } from '../messages/index.js';
 
 /** 중단 요청을 받은 뒤 마지막 결과를 기다리는 시간입니다. */
 const INTERRUPTED_RESULT_MS = 2_000;
@@ -160,13 +160,7 @@ class ClaudeRun implements AgentRun {
       return {
         status: 'failed',
         error: unsafe
-          ? createAppError(
-              'INTERNAL',
-              tr(
-                '권한을 확인하지 못한 도구가 있어 작업을 멈췄습니다.',
-                'The task was stopped because the permission for a tool couldn’t be checked.',
-              ),
-            )
+          ? createAppError('INTERNAL', t('runner.task-was-stopped-because-permission'))
           : toRunError(this.#errorKind, this.#rateLimit),
       };
     } finally {
@@ -313,13 +307,7 @@ class ClaudeRun implements AgentRun {
         return {
           status: 'failed',
           sessionLost: true,
-          error: createAppError(
-            'RUN_FAILED',
-            tr(
-              '이전 대화의 기록을 찾지 못했습니다. 다시 보내면 새 대화로 시작합니다.',
-              'Couldn’t find the earlier conversation. Send it again to start a new one.',
-            ),
-          ),
+          error: createAppError('RUN_FAILED', t('runner.couldnt-find-earlier-conversation-send')),
         };
       }
       return { status: 'failed', error: toRunError(this.#errorKind, this.#rateLimit) };

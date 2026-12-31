@@ -1,10 +1,10 @@
-import { tr } from '@tethercat/i18n';
 import type { FileRef } from '@tethercat/protocol';
 import { Banner, Button, Progress } from '@tethercat/ui';
 import { errorMessage } from '../errors.js';
 import { FilePreview } from './file-preview.js';
 import { formatBytes } from './format-bytes.js';
 import type { Download } from './use-download.js';
+import { t } from '../messages/index.js';
 
 export interface FileContentProps {
   file: FileRef;
@@ -21,14 +21,14 @@ export function FileContent({ file, download, onCancel, onRestart }: FileContent
       {download.status === 'loading' && (
         <div className="flex flex-col gap-4 py-6">
           <Progress
-            label={tr('파일 받는 중', 'Downloading the file')}
+            label={t('files.downloading-file')}
             value={(download.received / Math.max(1, file.size)) * 100}
           />
           <p className="text-center text-label text-text-muted tabular-nums">
             {formatBytes(download.received)} / {formatBytes(file.size)}
           </p>
           <Button variant="secondary" block onClick={onCancel}>
-            {tr('받기 취소', 'Cancel download')}
+            {t('files.cancel-download')}
           </Button>
         </div>
       )}
@@ -38,11 +38,11 @@ export function FileContent({ file, download, onCancel, onRestart }: FileContent
           title={
             download.status === 'failed'
               ? errorMessage(download.error)
-              : tr('파일 받기를 취소했어요', 'Download canceled')
+              : t('files.download-canceled')
           }
           action={
             <Button size="sm" variant="secondary" onClick={onRestart}>
-              {tr('다시 받기', 'Download again')}
+              {t('files.download-again')}
             </Button>
           }
         />

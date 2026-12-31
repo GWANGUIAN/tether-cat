@@ -1,11 +1,11 @@
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { FileContent, formatBytes, useChatActions, useDownload } from '@tethercat/chat';
-import { tr } from '@tethercat/i18n';
 import type { FileRef } from '@tethercat/protocol';
 import { Button, Dialog, DialogContent } from '@tethercat/ui';
 import { useState } from 'react';
 import { desktop } from '../../lib/desktop.js';
 import { useSave } from '../../lib/save-file.js';
+import { t } from '../../../messages/index.js';
 
 /** 파일을 미리 보고 저장합니다. 앱이 파일을 열거나 실행하지 않습니다. */
 export function FileDialog({ file, onClose }: { file: FileRef | undefined; onClose: () => void }) {
@@ -30,7 +30,7 @@ function OpenedFile({ file }: { file: FileRef }) {
     <DialogContent
       title={<span className="wrap-anywhere">{file.name}</span>}
       description={formatBytes(file.size)}
-      closeLabel={tr('닫기', 'Close')}
+      closeLabel={t('chat.close')}
       className="max-w-2xl"
       footer={
         <Button
@@ -38,7 +38,7 @@ function OpenedFile({ file }: { file: FileRef }) {
           loading={isSaving}
           onClick={() => void start()}
         >
-          {tr('다른 이름으로 저장', 'Save as')}
+          {t('chat.save-as')}
         </Button>
       }
     >

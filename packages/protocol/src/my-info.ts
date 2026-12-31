@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { timestampSchema } from './ids.js';
-import { tr } from '@tethercat/i18n';
+import { t } from './messages/index.js';
 
 /** 사용자가 등록해 두고 에이전트가 필요할 때 쓰는 자신의 정보입니다. */
 export const myInfoItemSchema = z.enum(['name', 'phone', 'birthDate']);
@@ -8,9 +8,9 @@ export type MyInfoItem = z.infer<typeof myInfoItemSchema>;
 export const MY_INFO_ITEMS = myInfoItemSchema.options;
 
 export const myInfoLabels: Record<MyInfoItem, string> = {
-  name: tr('이름', 'Name'),
-  phone: tr('전화번호', 'Phone number'),
-  birthDate: tr('생년월일', 'Date of birth'),
+  name: t('my-info.name'),
+  phone: t('my-info.phone-number'),
+  birthDate: t('my-info.date-of-birth'),
 };
 
 export const MAX_NAME_LENGTH = 50;
@@ -80,11 +80,8 @@ export function splitKoreanPhone(phone: string): [string, string, string] | unde
 export function formatMyInfo(item: MyInfoItem, value: string): string {
   if (item === 'phone') return splitKoreanPhone(value)?.join('-') ?? value;
   if (item === 'birthDate') {
-    const [year, month, day] = value.split('-').map(Number);
-    return tr(
-      `${year}년 ${month}월 ${day}일`,
-      `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-    );
+    const [year = 0, month = 0, day = 0] = value.split('-').map(Number);
+    return t('my-info.birth-date', { value, year, month, day });
   }
   return value;
 }
@@ -95,17 +92,12 @@ export function maskMyInfo(item: MyInfoItem, value: string): string {
     const parts = splitKoreanPhone(value);
     return parts ? `${parts[0]}-••••-${parts[2]}` : `${value.slice(0, 3)}••••${value.slice(-3)}`;
   }
-  return item === 'birthDate'
-    ? tr(`${value.slice(0, 4)}년 ••월 ••일`, `${value.slice(0, 4)}-••-••`)
-    : value;
+  return item === 'birthDate' ? t('my-info.masked-birth-date', { year: value.slice(0, 4) }) : value;
 }
 
 const valueSchema = (item: MyInfoItem) =>
   z.string().refine((value) => readMyInfo(item, value, Date.now()) === value, {
-    error: tr(
-      `${myInfoLabels[item]}의 형식이 올바르지 않습니다.`,
-      `${myInfoLabels[item]} isn’t in the right format.`,
-    ),
+    error: t('my-info.item-isnt-in-right-format', { item: myInfoLabels[item] }),
   });
 
 /** `readMyInfo`로 바꾼 값만 받습니다. */

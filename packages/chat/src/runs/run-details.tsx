@@ -1,4 +1,3 @@
-import { plural, tr } from '@tethercat/i18n';
 import type { RunState, TimelineItem } from '@tethercat/protocol';
 import {
   Markdown,
@@ -19,21 +18,22 @@ import { markdownLabels, planStatusLabels, stepKindLabels, stepStatusLabels } fr
 import { BrowserView } from './browser-view.js';
 import { formatDuration } from './format-duration.js';
 import { groupSteps, type ProcessItem } from './group-steps.js';
+import { t } from '../messages/index.js';
 
 const statusTexts: Record<RunState['status'], string> = {
-  running: tr('작업 중', 'Working'),
-  done: tr('완료', 'Done'),
-  failed: tr('실패', 'Failed'),
-  interrupted: tr('중단함', 'Stopped'),
+  running: t('runs.working'),
+  done: t('runs.done'),
+  failed: t('runs.failed'),
+  interrupted: t('runs.stopped'),
 };
 
 /** 작업의 상태, 단계 수, 걸린 시간입니다. */
 export function describeRun(run: RunState, isOnline: boolean): string {
   const status =
-    run.status === 'running' && !isOnline ? tr('확인하는 중', 'Checking') : statusTexts[run.status];
+    run.status === 'running' && !isOnline ? t('runs.checking') : statusTexts[run.status];
   return [
     status,
-    tr(`${countSteps(run)}단계`, plural(countSteps(run), 'step')),
+    t('runs.count-steps', { count: countSteps(run) }),
     ...(run.durationMs === undefined ? [] : [formatDuration(run.durationMs)]),
   ].join(' · ');
 }
@@ -60,27 +60,24 @@ export function RunDetails({ run, items, tab, isOnline, canUndo }: RunDetailsPro
   return (
     <Tabs defaultValue={tab}>
       <TabsList className="w-full">
-        <TabsTrigger value="process">{tr('과정', 'Steps')}</TabsTrigger>
-        {usesBrowser && <TabsTrigger value="screen">{tr('화면', 'Screen')}</TabsTrigger>}
-        <TabsTrigger value="result">{tr('결과', 'Result')}</TabsTrigger>
+        <TabsTrigger value="process">{t('runs.steps')}</TabsTrigger>
+        {usesBrowser && <TabsTrigger value="screen">{t('runs.screen')}</TabsTrigger>}
+        <TabsTrigger value="result">{t('runs.result')}</TabsTrigger>
         {(changes ?? hasCommand) && (
-          <TabsTrigger value="changes">{tr('바뀐 파일', 'Changed files')}</TabsTrigger>
+          <TabsTrigger value="changes">{t('runs.changed-files')}</TabsTrigger>
         )}
       </TabsList>
       <TabsContent value="process" className="flex flex-col gap-4">
         {run.plan.length > 0 && (
-          <PlanList label={tr('할 일', 'To-do')} items={run.plan} statusLabels={planStatusLabels} />
+          <PlanList label={t('runs.to-do')} items={run.plan} statusLabels={planStatusLabels} />
         )}
         {hidden > 0 && (
           <p className="text-caption text-text-muted">
-            {tr(
-              `앞의 ${hidden}단계는 이전 대화를 불러오면 볼 수 있어요.`,
-              `Load earlier messages to see the first ${plural(hidden, 'step')}.`,
-            )}
+            {t('runs.load-earlier-messages-to-see', { hidden })}
           </p>
         )}
         <RunTimeline
-          label={tr('작업 과정', 'Task steps')}
+          label={t('runs.task-steps')}
           statusLabels={stepStatusLabels}
           items={process.map((item) => toRow(item, openLink))}
         />
@@ -93,9 +90,7 @@ export function RunDetails({ run, items, tab, isOnline, canUndo }: RunDetailsPro
       <TabsContent value="result" className="flex flex-col gap-4">
         {results.length === 0 && (
           <p className="py-6 text-center text-label text-text-muted">
-            {run.status === 'running'
-              ? tr('아직 결과가 없어요.', 'No result yet.')
-              : tr('남긴 결과가 없어요.', 'There’s no result.')}
+            {run.status === 'running' ? t('runs.no-result-yet') : t('runs.theres-no-result')}
           </p>
         )}
         {results.map((item) =>
@@ -161,8 +156,8 @@ function toRow(item: ProcessItem, openLink: (url: string) => void): TimelineRow 
     return {
       type: 'group',
       id: item.id,
-      label: item.kind === undefined ? tr('여러 작업', 'Several tasks') : stepKindLabels[item.kind],
-      meta: tr(`${item.stepCount}단계`, plural(item.stepCount, 'step')),
+      label: item.kind === undefined ? t('runs.several-tasks') : stepKindLabels[item.kind],
+      meta: t('runs.step-count-steps', { stepCount: item.stepCount }),
       status: 'done',
       children,
     };
@@ -177,7 +172,7 @@ function toRow(item: ProcessItem, openLink: (url: string) => void): TimelineRow 
     // 끝내지 못한 단계도 눈에 띄어야 합니다.
     status: isCut ? 'failed' : status,
     ...((detail !== undefined || isCut) && {
-      detail: detail ?? tr('도중에 멈췄어요', 'Stopped partway'),
+      detail: detail ?? t('runs.stopped-partway'),
     }),
     children,
   };

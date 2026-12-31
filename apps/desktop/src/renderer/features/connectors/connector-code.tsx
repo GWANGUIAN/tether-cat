@@ -1,7 +1,7 @@
-import { tr } from '@tethercat/i18n';
 import { LoginCode, useToast } from '@tethercat/ui';
 import { useEffect, useState } from 'react';
 import { desktop, unwrap } from '../../lib/desktop.js';
+import { t } from '../../../messages/index.js';
 
 /** 서비스에 넣을 코드입니다. 앱의 상태에는 없으므로 보일 때 따로 읽습니다. */
 export function ConnectorCode({ id }: { id: string }) {
@@ -24,17 +24,17 @@ export function ConnectorCode({ id }: { id: string }) {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      toast({ title: tr('복사하지 못했습니다.', 'Couldn’t copy.'), tone: 'danger' });
+      toast({ title: t('connectors.couldnt-copy'), tone: 'danger' });
       return false;
     }
   };
   return (
     <LoginCode
-      label={tr('로그인 코드', 'Sign-in code')}
+      label={t('connectors.sign-in-code')}
       code={code}
       copy={{
-        getLabel: (target) => tr(`${target} 복사`, `Copy ${target}`),
-        copiedLabel: tr('복사했어요', 'Copied'),
+        getLabel: (target) => t('connectors.copy-target', { target }),
+        copiedLabel: t('connectors.copied'),
         onCopy: copyText,
       }}
     />

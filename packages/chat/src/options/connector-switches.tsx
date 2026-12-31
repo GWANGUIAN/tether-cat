@@ -1,6 +1,6 @@
-import { tr } from '@tethercat/i18n';
 import type { ConnectorSummary } from '@tethercat/protocol';
 import { ConnectorIcon, Switch } from '@tethercat/ui';
+import { t } from '../messages/index.js';
 
 export interface ConnectorSwitchesProps {
   connectors: readonly ConnectorSummary[];
@@ -17,10 +17,7 @@ export function ConnectorSwitches({ connectors, selected, onChange }: ConnectorS
   if (usable.length === 0) {
     return (
       <p className="pb-4 text-label text-text-muted">
-        {tr(
-          '연결한 서비스가 없어요. 연동 화면에서 먼저 연결해 주세요.',
-          'No services are connected. Connect one in Connectors first.',
-        )}
+        {t('options.no-services-are-connected-connect')}
       </p>
     );
   }
@@ -36,10 +33,7 @@ export function ConnectorSwitches({ connectors, selected, onChange }: ConnectorS
             </span>
           }
           {...(status !== 'connected' && {
-            description: tr(
-              '연동 화면에서 다시 연결해야 쓸 수 있어요',
-              'Reconnect it in Connectors to use it',
-            ),
+            description: t('options.reconnect-it-in-connectors'),
           })}
           checked={selected.includes(id)}
           onCheckedChange={(checked) =>

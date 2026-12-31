@@ -7,7 +7,6 @@ import {
 } from '@phosphor-icons/react';
 import { type RoomEntry, useRoomList } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
-import { tr } from '@tethercat/i18n';
 import { cn, IconButton, Tooltip } from '@tethercat/ui';
 import { type ReactNode, useState } from 'react';
 import type { AppState } from '../../../shared/app-state.js';
@@ -18,6 +17,7 @@ import { phoneStatus } from './phone-status.js';
 import type { RoomDialogView } from './room-menu.js';
 import { RoomRows } from './room-rows.js';
 import { SidebarResizer } from './sidebar-resizer.js';
+import { t } from '../../../messages/index.js';
 
 const dotClass: Record<ReturnType<typeof phoneStatus>['level'], string> = {
   ready: 'bg-success',
@@ -61,15 +61,15 @@ export function Sidebar({
     .filter((entry) => entry.pinned)
     .toSorted((a, b) => b.updatedAt - a.updatedAt);
   const sections: { name: string; entries: readonly RoomEntry[] }[] = [
-    { name: tr('고정', 'Pinned'), entries: pinned },
-    { name: tr('진행 중', 'In progress'), entries: active.filter((entry) => !entry.pinned) },
-    { name: tr('최근', 'Recent'), entries: recent.filter((entry) => !entry.pinned) },
+    { name: t('rooms.pinned'), entries: pinned },
+    { name: t('rooms.in-progress'), entries: active.filter((entry) => !entry.pinned) },
+    { name: t('rooms.recent'), entries: recent.filter((entry) => !entry.pinned) },
   ];
   const shown = sections.filter(({ entries }) => entries.length > 0);
 
   return (
     <nav
-      aria-label={tr('채팅', 'Chats')}
+      aria-label={t('rooms.chats')}
       style={{ width }}
       className={cn(
         'flex shrink-0 flex-col bg-surface',
@@ -83,23 +83,20 @@ export function Sidebar({
           selected={selectedId === undefined}
           onClick={onNewChat}
         >
-          {tr('새 채팅', 'New chat')}
+          {t('rooms.new-chat')}
         </SideButton>
         <SideButton
           icon={<MagnifyingGlassIcon />}
           shortcut={shortcutText(platform, 'K')}
           onClick={onSearch}
         >
-          {tr('검색', 'Search')}
+          {t('rooms.search')}
         </SideButton>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {shown.length === 0 && (
           <p className="px-2.5 pt-3 text-caption text-text-muted">
-            {tr(
-              '아직 대화가 없어요. 새 채팅에서 할 일을 적어 보세요.',
-              'No chats yet. Start a new chat and say what you need.',
-            )}
+            {t('rooms.no-chats-yet-start-new')}
           </p>
         )}
         {shown.map(({ name, entries }) => (
@@ -122,7 +119,7 @@ export function Sidebar({
               shortcut={String(archived.length)}
               onClick={() => setIsArchiveOpen(true)}
             >
-              {tr('보관함', 'Archive')}
+              {t('rooms.archive-folder')}
             </SideButton>
           </div>
         )}
@@ -134,7 +131,7 @@ export function Sidebar({
             shortcut={update.version}
             onClick={() => openSettings('settings')}
           >
-            {tr('새 버전', 'New version')}
+            {t('rooms.new-version')}
           </SideButton>
         )}
         <div className="flex items-center gap-1">
@@ -150,15 +147,12 @@ export function Sidebar({
             <output className="min-w-0">{status.text}</output>
           </button>
           <Tooltip
-            content={tr(
-              `설정 ${shortcutText(platform, ',')}`,
-              `Settings ${shortcutText(platform, ',')}`,
-            )}
+            content={t('rooms.settings-shortcut', { shortcut: shortcutText(platform, ',') })}
             side="top"
           >
             <IconButton
               size="sm"
-              label={tr('설정', 'Settings')}
+              label={t('rooms.settings')}
               icon={<GearSixIcon />}
               onClick={() => openSettings('status')}
             />

@@ -475,6 +475,9 @@ async function checkLanguage(): Promise<void> {
   current = app;
   await page.getByRole('heading', { name: 'Hi! Let’s register this PC' }).waitFor();
   assert.equal((await windowOf(app)).title, 'TetherCat');
+  // 불러올 때 정해지는 문구까지 모두 영어여야 합니다. 언어를 고르는 곳에는 두 언어를 적습니다.
+  const visible = (await page.locator('body').innerText()).replace('Language (언어)', '');
+  assert.doesNotMatch(visible, /[가-힣]/);
   await shot(page, '8-english');
   await app.close();
   current = undefined;

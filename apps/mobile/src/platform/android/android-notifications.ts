@@ -1,10 +1,10 @@
 import { type PermissionStatus, PushNotifications } from '@capacitor/push-notifications';
-import { tr } from '@tethercat/i18n';
 import { uuidSchema } from '@tethercat/protocol';
 import { z } from 'zod';
 import type { NotificationPermission, PhoneNotifications } from '../notifications.js';
 import { stopLater } from './stop-later.js';
 import { System } from './system-plugin.js';
+import { t } from '../../messages/index.js';
 
 /** Firebase 설정 없이 빌드한 앱에서 푸시를 등록하면 앱이 꺼집니다. `scripts/gradle.mjs`가 정합니다. */
 const isConfigured = import.meta.env['VITE_PUSH'] === 'on';
@@ -13,9 +13,9 @@ const LAST_OPENED = 'last-notification';
 
 /** 종류마다 소리와 표시를 폰의 설정에서 따로 바꿀 수 있습니다. 중계 서버가 이 이름으로 보냅니다. */
 const channels = [
-  { id: 'attention', name: tr('확인 필요', 'Needs your approval'), importance: 4 },
-  { id: 'done', name: tr('작업 완료', 'Task finished'), importance: 3 },
-  { id: 'failed', name: tr('작업 실패', 'Task failed'), importance: 3 },
+  { id: 'attention', name: t('platform.needs-your-approval'), importance: 4 },
+  { id: 'done', name: t('platform.task-finished'), importance: 3 },
+  { id: 'failed', name: t('platform.task-failed'), importance: 3 },
 ] as const;
 
 const openedSchema = z.object({
