@@ -137,7 +137,8 @@ const isNowhere = ({ text }: Word) =>
 function pathsIn({ text }: Word, shell: Shell): string[] {
   if (/^https?:\/\//.test(text)) return [];
   const value = text.startsWith('-') ? valueOf(text) : text;
-  const listed = shell === 'powershell' ? value.split(',') : [value];
+  // PowerShell은 맥에서도 `\`를 경로 구분자로 읽습니다.
+  const listed = shell === 'powershell' ? value.replaceAll('\\', '/').split(',') : [value];
   return listed.flatMap((item) => {
     const drive = /^[A-Za-z]:(?=[\\/])/.exec(item)?.[0] ?? '';
     // PowerShell의 `Env:`나 `HKLM:`은 파일이 아닌 곳을 가리킵니다. 작업 폴더 밖으로 봅니다.

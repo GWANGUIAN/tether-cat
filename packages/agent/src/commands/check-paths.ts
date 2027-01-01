@@ -19,6 +19,8 @@ export async function checkPaths(
   if (!(await isInside(files, cwd))) return 'outside';
   for (const { path, kind, isGlob } of paths) {
     const written = toNativePath(path, cwd);
+    // 맥에서는 `C:/x`가 폴더 안의 이름처럼 보입니다.
+    if (hasDrive(written) && !hasDrive(cwd)) return 'outside';
     const isAbsolute = /^([\\/~]|[A-Za-z]:)/.test(written);
     const entered: string[] = [];
     for (const folder of isAbsolute ? [''] : folders) {
@@ -45,6 +47,8 @@ export async function checkPaths(
   return undefined;
 }
 
+const hasDrive = (path: string) => /^[A-Za-z]:/.test(path);
+
 const isInside = (files: FileAccess, path: string) => files.allowsPath(path).catch(() => false);
 
 const exists = (path: string) =>
@@ -55,6 +59,6 @@ const exists = (path: string) =>
 
 /** Windows의 Git Bash는 `C:\`를 `/c/`로 적습니다. */
 function toNativePath(path: string, cwd: string): string {
-  const drive = /^[A-Za-z]:/.test(cwd) ? /^\/([A-Za-z])(\/.*)?$/s.exec(path) : undefined;
+  const drive = hasDrive(cwd) ? /^\/([A-Za-z])(\/.*)?$/s.exec(path) : undefined;
   return drive ? `${drive[1]}:${drive[2] ?? '/'}` : path;
 }
