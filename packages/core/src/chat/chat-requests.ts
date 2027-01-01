@@ -261,6 +261,7 @@ export function createChatRequests({
         claude: isClaudeReady() ? 'ready' : 'login_required',
         browser: isBrowserReady() ? 'ready' : 'unavailable',
         ...(rooms.work().paused && { paused: true }),
+        autoMode: true,
       },
     }),
     currentAnswers: () => rooms.currentAnswers(),
@@ -277,12 +278,14 @@ function toApprovalAnswer({
   note = '',
   allowEdits = false,
   allowSite = false,
+  allowSimilar = false,
 }: Extract<PhoneRequest, { type: 'approval.respond' }>): ApprovalAnswer {
   if (decision === 'allow') {
     return {
       outcome: 'allowed',
       ...(allowEdits && { allowedEdits: true }),
       ...(allowSite && { allowedSite: true }),
+      ...(allowSimilar && { allowedSimilar: true }),
     };
   }
   return { outcome: 'denied', ...(note.trim() !== '' && { note: note.trim() }) };

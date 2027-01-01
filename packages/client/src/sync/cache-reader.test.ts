@@ -19,6 +19,6 @@ it('이벤트의 형식이 바뀌면 캐시 버전도 살펴봅니다', () => {
   const schema = z.toJSONSchema(roomEventSchema, { io: 'input', unrepresentable: 'any' });
   expect({ version: CACHE_VERSION, events: checksum(JSON.stringify(schema)) }).toEqual({
     version: '1/7.0',
-    events: 2653154658,
+    events: 2289130604,
   });
 });

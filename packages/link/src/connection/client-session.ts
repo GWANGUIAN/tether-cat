@@ -3,6 +3,7 @@ import {
   type PcMessage,
   type PhoneRequest,
   phoneRequestSchema,
+  type ProtocolVersion,
   type RoomEvent,
   type Snapshot,
 } from '@tethercat/protocol';
@@ -13,6 +14,7 @@ import { decodeMessage, encodeMessage } from '../message-codec.js';
 import { EphemeralBatch } from './ephemeral-batch.js';
 import type { PcLinkHandler } from './pc-link-handler.js';
 import { failure, type RequestExecutor } from './request-executor.js';
+import { snapshotForPeer } from './snapshot-for-peer.js';
 import { t } from '../messages/index.js';
 
 const EVENTS_PER_READ = 200;
@@ -21,6 +23,8 @@ export const BLOB_CHUNK_BYTES = 192 * 1024;
 
 interface ClientSessionOptions {
   deviceId: string;
+  /** 받는 쪽의 규격 버전입니다. */
+  version: ProtocolVersion;
   /** 인코딩한 메시지를 화면에 보냅니다. */
   send: (bytes: Uint8Array) => void;
   clock: Clock;
@@ -64,7 +68,7 @@ export class ClientSession {
   }
 
   sendSnapshot(snapshot: Snapshot): void {
-    if (this.#sent) this.send({ type: 'snapshot', snapshot });
+    if (this.#sent) this.send({ type: 'snapshot', snapshot: this.#readable(snapshot) });
     else this.#latestSnapshot = snapshot;
   }
 
@@ -125,7 +129,7 @@ export class ClientSession {
       ]),
     );
     this.#sent = sent;
-    this.send({ type: 'snapshot', syncId: id, snapshot });
+    this.send({ type: 'snapshot', syncId: id, snapshot: this.#readable(snapshot) });
     if (this.#latestSnapshot) this.sendSnapshot(this.#latestSnapshot);
     this.#latestSnapshot = undefined;
     // 이 뒤의 조각은 `addEphemeral`로 이어집니다.
@@ -180,6 +184,10 @@ export class ClientSession {
     } else {
       this.#respond(id, outcome);
     }
+  }
+
+  #readable(snapshot: Snapshot): Snapshot {
+    return snapshotForPeer(snapshot, this.#options.version);
   }
 
   #respond(id: string, outcome: Extract<PcMessage, { type: 'response' }>['outcome']): void {

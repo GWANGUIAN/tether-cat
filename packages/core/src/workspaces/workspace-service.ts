@@ -75,7 +75,7 @@ export class WorkspaceService {
       // macOS는 한글 이름을 자모로 나눠 저장하기도 합니다.
       name: basename(realPath).normalize('NFC'),
       path: realPath,
-      permissionMode: 'ask',
+      permissionMode: 'auto',
       createdAt: Date.now(),
     };
     this.#store.save(workspace);

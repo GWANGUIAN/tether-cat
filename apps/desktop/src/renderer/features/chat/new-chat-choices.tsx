@@ -5,7 +5,13 @@ import {
   PlugsIcon,
   ShieldCheckIcon,
 } from '@phosphor-icons/react';
-import { ConnectorSwitches, models, type NewChatChoice, permissionOptions } from '@tethercat/chat';
+import {
+  ConnectorSwitches,
+  models,
+  type NewChatChoice,
+  permissionLabel,
+  permissionOptionsFor,
+} from '@tethercat/chat';
 import type { Snapshot } from '@tethercat/protocol';
 import {
   Button,
@@ -27,12 +33,19 @@ import { t } from '../../../messages/index.js';
 export interface NewChatChoicesProps {
   workspaces: Snapshot['workspaces'];
   connectors: Snapshot['connectors'];
+  pc: Snapshot['pc'] | undefined;
   choice: NewChatChoice;
   onChange: (choice: NewChatChoice) => void;
 }
 
 /** 첫 메시지를 보내기 전에 폴더, 권한, 모델, 연동을 고릅니다. */
-export function NewChatChoices({ workspaces, connectors, choice, onChange }: NewChatChoicesProps) {
+export function NewChatChoices({
+  workspaces,
+  connectors,
+  pc,
+  choice,
+  onChange,
+}: NewChatChoicesProps) {
   const folder = workspaces.find(({ id }) => id === choice.workspaceId);
   const model = models.find(({ value }) => value === choice.model);
   const withoutFolder = () => {
@@ -67,11 +80,8 @@ export function NewChatChoices({ workspaces, connectors, choice, onChange }: New
       <ChoiceMenu
         title={t('chat.permission')}
         icon={<ShieldCheckIcon weight="fill" />}
-        text={
-          permissionOptions.find(({ value }) => value === choice.permissionMode)?.label ??
-          t('chat.permission')
-        }
-        options={permissionOptions.map(({ value, label, description }) => ({
+        text={permissionLabel(choice.permissionMode)}
+        options={permissionOptionsFor(pc).map(({ value, label, description }) => ({
           label,
           description,
           isSelected: value === choice.permissionMode,

@@ -40,6 +40,8 @@ export interface ConnectorSession {
 export interface HostedConnector {
   /** 실행기에 등록할 이름입니다. 영문 소문자, 숫자, 밑줄만 씁니다. */
   key: string;
+  /** 승인 화면에 보일 이름입니다. */
+  name: string;
   server: { id: string; url: string };
   inspect(tool: string, input: unknown): HostedCall;
   /** 실행하며 알게 된 연결 상태입니다. */

@@ -36,6 +36,7 @@ const risks: [ApprovalRisk, string, string, string][] = [
   ['publish', '게시', '블로그 글을 공개할까요?', '공개하기'],
   ['edit', '파일 수정', '여행기.md를 고칠까요?', '고치기'],
   ['command', '명령 실행', '명령을 실행할까요?', '실행하기'],
+  ['interact', '버튼 누르기', '“저장” 버튼을 누를까요?', '누르기'],
   ['personal', '내 정보 사용', '이 사이트에 내 정보를 입력할까요?', '허용하기'],
   ['schedule', '예약', '이 내용으로 예약할까요?', '예약하기'],
   ['unknown', '확인이 필요한 작업', '계속해도 될까요?', '계속하기'],
@@ -72,7 +73,20 @@ export const ApprovalRisks: Story = {
           {...(risk === 'edit' && {
             actions: [{ label: '이번 작업 동안 이 폴더의 편집 허용', onSelect: onAllowEdits }],
           })}
+          {...(risk === 'publish' && {
+            actions: [
+              {
+                label: '이번 작업 동안 blog.example.com에서 게시는 묻지 않기',
+                allows: true,
+                onSelect: onAllow,
+              },
+            ],
+          })}
           {...(risk === 'command' && {
+            facts: [
+              { label: '확인이 필요한 이유', value: '파일이나 기록을 지워요' },
+              { label: '위치', value: 'D:\\문서' },
+            ],
             body: 'Remove-Item -Path .\\임시 -Recurse -Confirm:$false',
           })}
         />

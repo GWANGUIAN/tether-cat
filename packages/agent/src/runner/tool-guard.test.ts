@@ -49,7 +49,7 @@ interface Setup {
 }
 
 const isWindows = process.platform === 'win32';
-const allowed = { outcome: 'allowed' } as const;
+const allowed = { outcome: 'allowed', by: 'user' } as const;
 const denied = { outcome: 'denied' } as const;
 
 function createFolder() {
@@ -70,7 +70,7 @@ function createAuthorize(mode: PermissionMode, answer: Answer) {
   const authorize = async ({ title, preview, signal, ...action }: ToolRequest) => {
     const decision = decideApproval(action, { mode, editsAllowed: false });
     if (decision.decision === 'deny') return { outcome: decision.reason };
-    if (decision.decision === 'allow') return allowed;
+    if (decision.decision === 'allow') return { outcome: 'allowed', by: decision.by } as const;
     const { risk, outgoing } = action;
     const request = { risk, title, preview: await preview(), ...(outgoing && { outgoing }) };
     asked.push(request);
@@ -201,6 +201,26 @@ describe.concurrent('실제 실행 파일의 도구 호출', { timeout: 90_000 }
       { path: 'a.txt', change: 'modified', canUndo: true },
       { path: 'sub/new.txt', change: 'added', canUndo: true },
     ]);
+  });
+
+  it('알아서 진행이면 평범한 명령은 묻지 않고, 지우는 명령은 이유와 함께 묻습니다', async () => {
+    const place = createFolder();
+    const { finished, asked, events } = await start(
+      [[bash('echo hi > made.txt')], [bash('ls; rm a.txt')], ['끝났어요']],
+      { mode: 'auto' },
+      place,
+    );
+    expect(await finished).toEqual({ status: 'done' });
+    expect(readFileSync(join(place.folder, 'made.txt'), 'utf8')).toBe('hi\n');
+    expect(existsSync(join(place.folder, 'a.txt'))).toBe(true);
+    expect(asked.map(({ preview }) => preview.body)).toEqual(['ls; rm a.txt']);
+    expect(asked[0]?.preview.facts[0]).toEqual({
+      label: '확인이 필요한 이유',
+      value: '파일이나 기록을 지워요',
+    });
+    // 묻지 않은 명령도 과정에서 볼 수 있습니다.
+    const labels = events.flatMap((event) => (event.type === 'step.started' ? [event.label] : []));
+    expect(labels).toContain('명령 실행: echo hi > made.txt');
   });
 
   it('폴더 밖은 편집 자동 허용이어도 묻지 않고 거부합니다', async () => {
@@ -516,6 +536,7 @@ describe('관문', () => {
 describe('연동', () => {
   const hosted: HostedConnector = {
     key: 'mail',
+    name: '메일',
     server: { id: 's', url: 'https://mail.example.com' },
     inspect: (tool) => ({
       risk: tool === 'find' ? 'none' : tool === 'send' ? 'send' : 'unknown',

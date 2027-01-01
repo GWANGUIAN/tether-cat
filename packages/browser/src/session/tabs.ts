@@ -314,7 +314,7 @@ export class Tabs {
     // 광고처럼 다른 사이트의 프레임이 스스로 보내는 것은 이 동작과 관계가 없습니다.
     if (!isMain && page && origin !== originOf(page.url())) return false;
     this.#escalation = {
-      risk: 'unknown',
+      risk: 'send',
       note: t('session.clicking-this-sends-pages-content'),
     };
     return true;

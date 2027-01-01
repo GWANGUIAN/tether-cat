@@ -138,6 +138,7 @@ export function SchedulesPage({ client, onOpenRoom, onClose }: SchedulesPageProp
               now={editing.openedAt}
               workspaces={snapshot?.workspaces ?? []}
               connectors={snapshot?.connectors ?? []}
+              pc={snapshot?.pc}
               isOnline={isOnline}
               deviceName={t('schedules.this-phone')}
               onSave={async (schedule) => {

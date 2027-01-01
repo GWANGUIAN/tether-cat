@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { refOf } from '../testing/driver.js';
-import { allow, settled, useBrowser } from '../testing/use-browser.js';
+import { allow, allowByRule, settled, useBrowser } from '../testing/use-browser.js';
 
 const browser = useBrowser();
 const { call, click, open } = browser;
@@ -48,7 +48,8 @@ describe('승인', () => {
       'publish',
       'send',
       'payment',
-      'unknown',
+      // 이름이 없어도 폼을 보내는 버튼입니다.
+      'send',
     ]);
   });
 
@@ -76,6 +77,29 @@ describe('승인', () => {
     expect(browser.get().site.actions).toEqual(['confirmed']);
   });
 
+  it('평범한 버튼은 묻지 않고 눌러도, 숨은 전송과 확인 창은 막고 승인받는다', async () => {
+    const { answers, site, state } = browser.get();
+    answers.approve = async (asked) =>
+      asked.risk === 'interact' ? allowByRule() : { outcome: 'denied' };
+    await open('/ordinary');
+    expect(await click('button "저장"')).toContain('저장함');
+    expect(await click('button "적용"')).toContain('사용자의 승인이 필요해 막았습니다');
+    await click('button "적용"');
+    expect(await click('button "확인"')).toContain('정말 결제할까요?');
+    await click('button "확인"');
+    await settled();
+    expect(site.actions).toEqual([]);
+    expect(state.approvals.map(({ risk }) => risk)).toEqual([
+      'interact',
+      'interact',
+      'send',
+      'interact',
+      'payment',
+    ]);
+    const { host } = new URL(site.url);
+    expect(state.approvals[2]?.grantTarget).toEqual({ id: `site ${host} ${host}`, label: host });
+  });
+
   it('승인을 기다리는 동안 내용이 바뀌면 실행하지 않는다', async () => {
     await open('/switching');
     browser.get().answers.approve = async () => {
@@ -84,7 +108,7 @@ describe('승인', () => {
         ref: refOf(browser.get().state.seen.at(-1) ?? '', 'textbox "금액"'),
         text: '900000',
       });
-      return { outcome: 'allowed' };
+      return { outcome: 'allowed', by: 'user' };
     };
     expect(await click('button "보내기"')).toContain('바뀌어 누르지 않았습니다');
     expect(browser.get().site.actions).toEqual([]);

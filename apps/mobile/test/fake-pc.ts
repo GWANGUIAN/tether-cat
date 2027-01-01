@@ -82,6 +82,8 @@ export class FakePc {
   scheduleRuns: ScheduleRun[] = [];
   /** 새 작업을 받지 않습니다. */
   paused = false;
+  /** `false`면 권한 `auto`를 모르는 이전 버전의 PC입니다. */
+  autoMode = true;
   /** 받은 메시지를 바로 대화에 넣습니다. */
   autoReceive = true;
   failNext: AppErrorException | undefined;
@@ -314,6 +316,7 @@ export class FakePc {
         claude: 'ready',
         browser: 'ready',
         paused: this.paused,
+        ...(this.autoMode && { autoMode: true }),
       },
     };
   }

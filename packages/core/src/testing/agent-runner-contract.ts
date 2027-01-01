@@ -42,7 +42,8 @@ export function describeAgentRunner(
       trigger: 'user',
       onEvent: (event) => events.push(event),
       permissionMode: 'ask',
-      authorize: async ({ risk }) => ({ outcome: risk === 'none' ? 'allowed' : 'cancelled' }),
+      authorize: async ({ risk }) =>
+        risk === 'none' ? { outcome: 'allowed', by: 'rule' } : { outcome: 'cancelled' },
       // 파일을 바꾸지 않으면 폴더도 만들지 않습니다.
       changes: new ChangeStore(join(tmpdir(), 'tethercat-changes'), hostPathRules).open(
         randomUUID(),
@@ -189,7 +190,8 @@ export function describeAgentRunner(
           authorize: async ({ risk, title }) => {
             asked.push(`${risk} ${title}`);
             const found = [...decisions].find(([text]) => title.includes(text));
-            return { outcome: found?.[1] ?? 'cancelled' };
+            const outcome = found?.[1] ?? 'cancelled';
+            return outcome === 'allowed' ? { outcome, by: 'user' } : { outcome };
           },
         },
       );

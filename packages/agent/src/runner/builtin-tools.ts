@@ -1,6 +1,8 @@
 import { win32 } from 'node:path';
+import { visibleText } from '@tethercat/core';
 import type { StepKind } from '@tethercat/protocol';
 import { z } from 'zod';
+import type { Shell } from '../commands/classify-command.js';
 import { inspectCommand } from './inspect-command.js';
 import type { CallContext, InspectedCall } from './inspected-call.js';
 import { inspectEdit, inspectWrite } from './inspect-edit.js';
@@ -46,12 +48,27 @@ const planning: Omit<BuiltinTool, 'label'> = {
   isReadOnly: true,
   inspect: async (input) => reading(z.looseObject({}).parse(input), true),
 };
-const command: BuiltinTool = {
+/** 과정에 보일 명령의 길이입니다. */
+const MAX_COMMAND_LENGTH = 120;
+const commandOf = z.looseObject({ command: z.string() });
+
+/** 묻지 않고 실행한 명령도 무엇이었는지 나중에 볼 수 있게 합니다. */
+function commandLabel(input: unknown): string {
+  const parsed = commandOf.safeParse(input);
+  if (!parsed.success) return t('runner.running-command');
+  const line = visibleText(parsed.data.command.trim().replaceAll(/\s+/g, ' '));
+  const isLong = line.length > MAX_COMMAND_LENGTH;
+  return t('runner.running-this-command', {
+    command: isLong ? `${line.slice(0, MAX_COMMAND_LENGTH)}…` : line,
+  });
+}
+
+const commandTool = (shell: Shell): BuiltinTool => ({
   kind: 'command',
   isReadOnly: false,
-  label: () => t('runner.running-command'),
-  inspect: inspectCommand,
-};
+  label: commandLabel,
+  inspect: (input, context) => inspectCommand(shell, input, context),
+});
 
 /** 켜 둔 SDK 도구입니다. 여기 없는 도구는 모두 `unknown`으로 승인을 받습니다. */
 const builtinTools: Readonly<Record<string, BuiltinTool>> = {
@@ -101,9 +118,9 @@ const builtinTools: Readonly<Record<string, BuiltinTool>> = {
     label: fileLabel((name) => t('runner.writing-name', { name }), t('runner.writing-file')),
     inspect: inspectWrite,
   },
-  Bash: command,
+  Bash: commandTool('bash'),
   // Git Bash가 없는 PC에서는 SDK가 Bash 대신 이 도구를 켭니다.
-  PowerShell: command,
+  PowerShell: commandTool('powershell'),
   [TASK_CREATE]: { ...planning, label: () => t('runner.updating-to-do-list') },
   [TASK_UPDATE]: { ...planning, label: () => t('runner.updating-to-do-list') },
   // 답은 `canUseTool`에서 받습니다(ask-user-question.ts).

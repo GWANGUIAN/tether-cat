@@ -68,9 +68,10 @@ function toAgentTool(
         risk,
         title,
         preview,
-        execute: async () => {
+        grantTarget: { id: `connector ${key}`, label: rules.name },
+        execute: async (by) => {
           try {
-            return await connection.call(name, input, { signal, isApproved: risk !== 'none' });
+            return await connection.call(name, input, { signal, isApproved: by === 'user' });
           } catch (error) {
             if (error instanceof AppErrorException || signal.aborted) throw error;
             return {

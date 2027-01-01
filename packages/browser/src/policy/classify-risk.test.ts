@@ -45,7 +45,8 @@ describe('버튼', () => {
       'send',
       ['Send', '보내기', '문의 접수', 'SUBMIT', '회원가입', '동의합니다', 'Ｓｅｎｄ', 'Se\u200bnd'],
     ],
-    ['unknown', ['', '확인', 'OK', 'Go', '저장', 'Create', 'Continue', '👍']],
+    ['interact', ['확인', 'OK', 'Go', '저장', 'Create', 'Continue', '적용하기', 'Generate']],
+    ['unknown', ['', '👍', '...', '\ue000']],
     ['none', ['더보기', 'Close', '취소', '다음', '2', '✕', 'Add to cart', '메뉴 열기', '글쓰기']],
   ] as const)('%s', (risk, names) => {
     expect(names.map((name) => [name, button(name)])).toEqual(names.map((name) => [name, risk]));
@@ -59,9 +60,13 @@ describe('버튼', () => {
 
 describe('폼', () => {
   it('이름이 순해도 보내는 버튼은 승인받는다', () => {
-    expect(submit('다음')).toBe('unknown');
-    expect(submit('취소')).toBe('unknown');
-    expect(submit('Create')).toBe('unknown');
+    for (const name of ['다음', '취소', 'Create', '']) expect(submit(name)).toBe('send');
+  });
+
+  it('주소로만 보내는 폼은 이름이 있으면 평범한 버튼이다', () => {
+    expect(submit('적용', { method: 'get' })).toBe('interact');
+    expect(submit('', { method: 'get' })).toBe('unknown');
+    expect(submit('결제', { method: 'get' })).toBe('payment');
   });
 
   it('카드 정보가 있으면 이름과 관계없이 결제다', () => {
@@ -74,15 +79,15 @@ describe('폼', () => {
       expect([name, submit(name, { fields: fromUser })]).toEqual([name, 'none']);
     }
     const mixed = [...fromUser, { label: 'Memo', value: '내용', isFromUser: false }];
-    expect(submit('Login', { fields: mixed })).toBe('unknown');
-    expect(submit('Login')).toBe('unknown');
+    expect(submit('Login', { fields: mixed })).toBe('send');
+    expect(submit('Login')).toBe('send');
     expect(submit('계정 삭제', { fields: fromUser })).toBe('delete');
     expect(submit('Send message', { fields: fromUser })).toBe('send');
   });
 
   it('검색은 주소로 보내는 폼만 허용한다', () => {
     expect(submit('찾기', { isSearch: true, method: 'get' })).toBe('none');
-    expect(submit('찾기', { isSearch: true })).toBe('unknown');
+    expect(submit('찾기', { isSearch: true })).toBe('send');
   });
 });
 
@@ -98,7 +103,7 @@ it('링크는 짧은 이름과 주소로 판단한다', () => {
 describe('Enter', () => {
   it('폼을 보내는 버튼과 똑같이 판단한다', () => {
     expect(classifyKey('Enter', field({ form: form({ submitName: '결제' }) }))).toBe('payment');
-    expect(classifyKey('Enter', field({ form: form() }))).toBe('unknown');
+    expect(classifyKey('Enter', field({ form: form() }))).toBe('send');
     expect(
       classifyKey('Enter', field({ form: form({ submitName: 'Login', fields: fromUser }) })),
     ).toBe('none');

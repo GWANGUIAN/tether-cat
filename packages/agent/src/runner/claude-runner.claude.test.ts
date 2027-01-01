@@ -60,10 +60,10 @@ describe.concurrent('Agent SDK의 파일 읽기와 제목', { timeout: 60_000 },
       trigger: 'user',
       onEvent: (event) => events.push(event),
       permissionMode: 'ask',
-      authorize: ({ risk, isOutsideFolder }) =>
-        Promise.resolve({
-          outcome: isOutsideFolder ? 'outside_folder' : risk === 'none' ? 'allowed' : 'denied',
-        }),
+      authorize: async ({ risk, isOutsideFolder }) => {
+        if (isOutsideFolder) return { outcome: 'outside_folder' };
+        return risk === 'none' ? { outcome: 'allowed', by: 'rule' } : { outcome: 'denied' };
+      },
       changes: openChanges(folder),
       askQuestions: async () => ({ outcome: 'cancelled' }),
     });
@@ -107,7 +107,7 @@ async function work(text: string, answer: Authorization, files: Record<string, s
     authorize: async ({ title, preview, ...action }) => {
       const decision = decideApproval(action, { mode: 'ask', editsAllowed: false });
       if (decision.decision === 'deny') return { outcome: decision.reason };
-      if (decision.decision === 'allow') return { outcome: 'allowed' };
+      if (decision.decision === 'allow') return { outcome: 'allowed', by: decision.by };
       asked.push({ risk: action.risk, before: snapshot() });
       console.log(title, JSON.stringify(await preview()));
       return answer;
@@ -123,7 +123,7 @@ describe.concurrent('Agent SDK의 편집과 명령 승인', { timeout: 90_000 },
 
   it('승인하면 편집과 명령을 실행하고, 물어볼 때는 아직 그대로입니다', async () => {
     const files = { 'a.txt': '사과\n' };
-    const { asked, snapshot } = await work(task, { outcome: 'allowed' }, files);
+    const { asked, snapshot } = await work(task, { outcome: 'allowed', by: 'user' }, files);
     expect(asked.map(({ risk }) => risk)).toEqual(['edit', 'command']);
     expect(asked[0]?.before).toEqual(files);
     expect(asked[1]?.before).toEqual({ 'a.txt': '포도\n' });

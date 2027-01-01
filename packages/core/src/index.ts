@@ -17,14 +17,17 @@ export { TemplateService } from './automation/template-service.js';
 export {
   type ApprovalContext,
   type ApprovalDecision,
+  type ApprovalScope,
   decideApproval,
   type ToolAction,
+  type AllowedBy,
+  type GrantTarget,
 } from './approvals/decide-approval.js';
 export { refusalForAgent, refusalForUser } from './approvals/refusal.js';
 export { visibleText } from './approvals/visible-text.js';
 export { ChangeStore, type RunChanges } from './changes/change-store.js';
 export { diffFile, type FileVersions } from './changes/diff-file.js';
-export { needsCare } from './changes/file-rules.js';
+export { looksSecret, needsCare } from './changes/file-rules.js';
 export { checkPeerVersion, type PeerVersionResult } from './check-peer-version.js';
 export {
   Notifier,

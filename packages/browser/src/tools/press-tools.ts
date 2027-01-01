@@ -1,4 +1,9 @@
-import { type AgentTool, defineAgentTool, type InspectedToolCall } from '@tethercat/core';
+import {
+  type AgentTool,
+  defineAgentTool,
+  type GrantTarget,
+  type InspectedToolCall,
+} from '@tethercat/core';
 import type { Risk } from '@tethercat/protocol';
 import type { ElementHandle, Page } from 'playwright-core';
 import { z } from 'zod';
@@ -9,7 +14,7 @@ import { isCaptchaUrl } from '../policy/captcha.js';
 import { classifyClick, classifyKey } from '../policy/classify-risk.js';
 import type { Target } from '../policy/target.js';
 import type { PageSession } from '../session/page-session.js';
-import { previewTarget, shortName } from './facts.js';
+import { hostOf, myInfoOn, previewTarget, shortName } from './facts.js';
 import { refSchema } from './ref.js';
 import { t } from '../messages/index.js';
 
@@ -46,18 +51,24 @@ async function inspectPress({
   const key = `${url}\n${print}`;
   const stopped = session.escalations.get(key);
   // 지난번에 막힌 이유가 더 구체적입니다. 결제 확인 창을 띄운 버튼은 결제로 승인받습니다.
-  const risk =
-    stopped && (classified === 'none' || classified === 'unknown') ? stopped.risk : classified;
+  const isVague = classified === 'none' || classified === 'interact' || classified === 'unknown';
+  const expected = stopped && isVague ? stopped.risk : classified;
+  const hasMyInfo = (await myInfoOn(page, found?.target)).length > 0;
+  // 평범한 버튼이라고 묻지 않으면, 화면에 넣은 내 정보가 승인 없이 나갈 수 있습니다.
+  const risk = expected === 'interact' && hasMyInfo ? 'personal' : expected;
+  // 내 정보를 보내는 일은 묶어 허용하지 않습니다.
+  const grantTarget = hasMyInfo ? undefined : await grantTargetOf(page, found);
   return {
     risk,
     title,
+    ...(grantTarget && { grantTarget }),
     preview: await previewTarget({
       page,
       target: found?.target,
       note: stopped?.note,
       vault: session.vault,
     }),
-    execute: () =>
+    execute: (by) =>
       session.run(signal, async () => {
         const current = await session.page();
         const again = current === page ? await findAgain() : undefined;
@@ -70,7 +81,8 @@ async function inspectPress({
         const text = await session.act(
           page,
           {
-            approved: risk,
+            // 사용자가 보지 않은 동작이 폼을 보내거나 확인 창을 띄우면 막고, 다음에 승인받습니다.
+            approved: by === 'user' ? risk : 'none',
             canSubmit: canSubmit(found?.target),
             ...(stopped?.dialogText !== undefined && { dialogText: stopped.dialogText }),
           },
@@ -79,6 +91,23 @@ async function inspectPress({
         );
         return { text };
       }),
+  };
+}
+
+/** 요소가 실제로 있는 사이트입니다. 끼워 넣은 화면이나 다른 곳으로 보내는 폼은 따로 허용받습니다. */
+async function grantTargetOf(
+  page: Page,
+  found: FoundTarget | undefined,
+): Promise<GrantTarget | undefined> {
+  const frame = await found?.element.ownerFrame();
+  const url = frame?.url() ?? page.url();
+  if (!/^https?:/.test(url)) return undefined;
+  const host = hostOf(url);
+  const action = found?.target.form?.action;
+  const receiver = action === undefined ? host : hostOf(action);
+  return {
+    id: `site ${host} ${receiver}`,
+    label: receiver === host ? host : `${host} → ${receiver}`,
   };
 }
 
@@ -151,7 +180,7 @@ export const createPressTools = (session: PageSession): AgentTool[] => [
   defineAgentTool({
     name: 'browser_click',
     description:
-      '화면의 요소를 누릅니다. 보내기, 결제, 삭제, 게시로 보이거나 무엇을 하는지 분명하지 않은 버튼은 앱이 사용자에게 승인을 받습니다. 미리 묻지 말고 바로 부르세요. 누른 뒤의 화면을 돌려줍니다.',
+      '화면의 요소를 누릅니다. 보내기, 결제, 삭제, 게시로 보이는 버튼처럼 확인이 필요하면 앱이 사용자에게 승인을 받습니다. 미리 묻지 말고 바로 부르세요. 누른 뒤의 화면을 돌려줍니다.',
     inputSchema: z.object({ ref: refSchema }),
     kind: 'browser',
     label: t('tools.clicking-button-on-page'),

@@ -11,7 +11,13 @@ import {
   TrashIcon,
   TrayArrowUpIcon,
 } from '@phosphor-icons/react';
-import { ConnectorSwitches, ContextUsage, errorMessage, permissionOptions } from '@tethercat/chat';
+import {
+  ConnectorSwitches,
+  ContextUsage,
+  errorMessage,
+  permissionLabel,
+  permissionOptionsFor,
+} from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
 import {
@@ -58,6 +64,7 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
   };
   useBack(room !== undefined, close);
 
+  const permissionOptions = permissionOptionsFor(snapshot?.pc);
   /** 고르면 바로 닫고, 바꾸지 못했으면 알립니다. */
   const change = (changes: Parameters<SyncClient['updateRoom']>[1]) => {
     close();
@@ -151,9 +158,7 @@ export function RoomActionsSheet({ client, room, onClose, onArchived }: RoomActi
               />
               <ListItem
                 title={t('rooms.permission')}
-                description={
-                  permissionOptions.find(({ value }) => value === room.permissionMode)?.label
-                }
+                description={permissionLabel(room.permissionMode)}
                 leading={<ShieldCheckIcon aria-hidden className="size-6" />}
                 onSelect={() => setView('permission')}
               />

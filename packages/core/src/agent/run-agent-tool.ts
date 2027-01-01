@@ -20,12 +20,13 @@ export async function runAgentTool(
   const input: unknown = structuredClone(rawInput);
   try {
     const call = await tool.inspect(input, { signal });
-    const { risk, title, site } = call;
+    const { risk, title, site, grantTarget } = call;
     const authorization = await authorize({
       risk,
       title,
       preview: () => call.preview(),
       ...(site !== undefined && { site }),
+      ...(grantTarget && { grantTarget }),
       ...(!tool.staysLocal && { outgoing: JSON.stringify(input) }),
       signal,
     });
@@ -33,7 +34,7 @@ export async function runAgentTool(
       return { text: refusalForAgent(authorization), isError: true };
     }
     if (signal.aborted) return { text: refusalForAgent({ outcome: 'cancelled' }), isError: true };
-    return await call.execute();
+    return await call.execute(authorization.by);
   } catch (error) {
     if (error instanceof AppErrorException) return { text: error.appError.message, isError: true };
     throw error;

@@ -71,6 +71,7 @@ export type TimelineItem = ItemBase &
         note?: string;
         allowedEdits?: boolean;
         allowedSite?: boolean;
+        allowedSimilar?: boolean;
       }
     | {
         kind: 'files';
@@ -198,6 +199,7 @@ function applyContent(state: RoomState, event: ReceivedRoomEvent): RoomState {
                 ...(event.note !== undefined && { note: event.note }),
                 ...(event.allowedEdits !== undefined && { allowedEdits: event.allowedEdits }),
                 ...(event.allowedSite !== undefined && { allowedSite: event.allowedSite }),
+                ...(event.allowedSimilar !== undefined && { allowedSimilar: event.allowedSimilar }),
               }
             : item,
         ),

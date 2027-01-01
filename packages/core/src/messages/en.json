@@ -6,6 +6,7 @@
   "approvals.not-run-because-there": "Not run because there was no answer",
   "approvals.you-denied-this": "You denied this",
   "automation.ask-first": "Ask first",
+  "automation.auto": "Auto",
   "automation.auto-accept-edits": "Auto-accept edits",
   "automation.connectors": "Connectors",
   "automation.couldnt-find-schedule": "Couldn’t find the schedule.",

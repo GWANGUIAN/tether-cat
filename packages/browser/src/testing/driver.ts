@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   type Authorization,
   type BrowserSession,
+  type GrantTarget,
   MyInfoService,
   runAgentTool,
   type SecretOutcome,
@@ -22,6 +23,7 @@ interface AskedApproval {
   preview: ApprovalPreview;
   /** 내 정보를 넣는 요청이면 그 사이트입니다. */
   site?: string;
+  grantTarget?: GrantTarget;
 }
 
 interface Answers {
@@ -101,15 +103,18 @@ export async function startDriver(site: TestSite) {
       const { text } = await runAgentTool(tool, input, {
         signal,
         // 실제 규칙은 `core`의 `ActiveRun`에 있습니다. 여기서는 같은 순간에 묻는지만 봅니다.
-        authorize: async ({ risk: classified, title, preview, outgoing = '', site: fillSite }) => {
+        authorize: async (request) => {
+          const { risk: classified, title, preview, outgoing = '', site: fillSite } = request;
+          const { grantTarget } = request;
           const isLeaking = (await myInfo.findIn(outgoing)).length > 0;
           const risk = classified === 'none' && isLeaking ? 'personal' : classified;
-          if (risk === 'none') return { outcome: 'allowed' };
+          if (risk === 'none') return { outcome: 'allowed', by: 'rule' };
           const asked = {
             risk,
             title,
             preview: await preview(),
             ...(fillSite !== undefined && { site: fillSite }),
+            ...(grantTarget && { grantTarget }),
           };
           state.approvals.push(asked);
           return answers.approve(asked);

@@ -101,8 +101,11 @@ export interface SyncClientOptions {
 }
 
 export type ApprovalAnswer =
-  /** `allowEdits`면 이번 작업의 나머지 편집도, `allowSite`면 이 사이트의 다음 입력도 허용합니다. */
-  | { decision: 'allow'; allowEdits?: boolean; allowSite?: boolean }
+  /**
+   * `allowEdits`면 이번 작업의 나머지 편집도, `allowSimilar`면 이번 작업 동안 같은 곳의 같은 일도,
+   * `allowSite`면 이 사이트의 다음 입력도 허용합니다.
+   */
+  | { decision: 'allow'; allowEdits?: boolean; allowSite?: boolean; allowSimilar?: boolean }
   | { decision: 'deny'; note?: string };
 
 /** 저장된 내용을 먼저 보여 주고, PC와 연결되면 달라진 부분만 반영합니다. 화면을 모릅니다. */

@@ -6,6 +6,7 @@
   "approvals.not-run-because-there": "답이 없어 실행하지 않았어요",
   "approvals.you-denied-this": "거절했어요",
   "automation.ask-first": "확인 후 실행",
+  "automation.auto": "알아서 진행",
   "automation.auto-accept-edits": "편집 자동 허용",
   "automation.connectors": "연동",
   "automation.couldnt-find-schedule": "예약을 찾지 못했습니다.",

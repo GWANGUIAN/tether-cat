@@ -30,19 +30,18 @@ function readChoice(key: string): SavedChoice {
  * 않도록 매번 폴더의 설정에서 시작합니다.
  */
 export function useNewChatChoice(
-  workspaces: Snapshot['workspaces'],
-  connectors: Snapshot['connectors'],
+  snapshot: Snapshot | undefined,
   key: string = NEW_CHAT_KEY,
 ): [NewChatChoice, (choice: NewChatChoice) => void] {
   const [saved, setSaved] = useState(() => readChoice(key));
   const [mode, setMode] = useState<PermissionMode>();
   const { workspaceId, model, connectorIds = [] } = saved;
   // PC에서 해제한 폴더는 고르지 않은 것으로 봅니다.
-  const folder = workspaces.find(({ id }) => id === workspaceId);
+  const folder = snapshot?.workspaces.find(({ id }) => id === workspaceId);
   const choice: NewChatChoice = {
-    permissionMode: mode ?? folder?.permissionMode ?? 'ask',
+    permissionMode: mode ?? folder?.permissionMode ?? (snapshot?.pc.autoMode ? 'auto' : 'ask'),
     // 해제한 연동은 고르지 않은 것으로 봅니다.
-    connectorIds: connectors
+    connectorIds: (snapshot?.connectors ?? [])
       .filter(({ id, status }) => status !== 'disconnected' && connectorIds.includes(id))
       .map(({ id }) => id),
     ...(folder && { workspaceId: folder.id }),

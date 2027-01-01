@@ -1,4 +1,5 @@
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
+import { permissionLabel, permissionOptionsFor } from '@tethercat/chat';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -23,23 +24,8 @@ import { t } from '../../../messages/index.js';
 
 type Workspace = AppState['workspaces'][number];
 
-const permissionOptions = [
-  {
-    value: 'read_only',
-    label: t('workspaces.read-only'),
-    description: t('workspaces.only-reads-files'),
-  },
-  {
-    value: 'ask',
-    label: t('workspaces.ask-first'),
-    description: t('workspaces.asks-before-changing-files'),
-  },
-  {
-    value: 'auto_edit',
-    label: t('workspaces.auto-accept-edits'),
-    description: t('workspaces.edits-files-in-this-folder'),
-  },
-] satisfies { value: Workspace['permissionMode']; label: string; description: string }[];
+/** 이 창과 PC 앱은 언제나 같은 버전입니다. */
+const permissionOptions = permissionOptionsFor({ autoMode: true });
 
 export function WorkspaceList({ workspaces }: { workspaces: Workspace[] }) {
   return (
@@ -55,7 +41,6 @@ function WorkspaceRow({ workspace }: { workspace: Workspace }) {
   const [open, setOpen] = useState<'edit' | 'remove'>();
   const remove = useAction(() => unwrap(desktop.removeWorkspace({ id: workspace.id })));
   const close = () => setOpen(undefined);
-  const permission = permissionOptions.find(({ value }) => value === workspace.permissionMode);
 
   return (
     <>
@@ -63,7 +48,9 @@ function WorkspaceRow({ workspace }: { workspace: Workspace }) {
         name={workspace.name}
         path={workspace.path}
         status={workspace.missing ? 'attention' : 'connected'}
-        statusLabel={workspace.missing ? t('workspaces.not-found') : (permission?.label ?? '')}
+        statusLabel={
+          workspace.missing ? t('workspaces.not-found') : permissionLabel(workspace.permissionMode)
+        }
         action={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

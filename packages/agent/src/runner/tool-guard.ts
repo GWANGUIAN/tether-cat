@@ -139,7 +139,7 @@ export class ToolGuard {
       this.#allowed.set(callId, {
         input,
         ...(editedFile !== undefined && { editedFile }),
-        running: { name, isApproved: action.risk !== 'none' },
+        running: { name, isApproved: authorization.by === 'user' },
       });
       // 질문은 `canUseTool`에서 답을 받아야 하므로 여기서 끝내지 않습니다.
       return name === ASK_USER_QUESTION ? {} : allow(input);

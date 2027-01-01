@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { uuidSchema } from './ids.js';
 
-export const permissionModeSchema = z.enum(['read_only', 'ask', 'auto_edit']);
+/** `auto`는 `snapshot.pc.autoMode`가 있는 PC에만 보냅니다. 이전 버전은 모르는 값을 받지 못합니다. */
+export const permissionModeSchema = z.enum(['read_only', 'ask', 'auto_edit', 'auto']);
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
 export const connectorIdSchema = z.string().min(1).max(100);

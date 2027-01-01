@@ -28,6 +28,8 @@ export type StepKind = z.infer<typeof stepKindSchema>;
 export const riskSchema = z.enum([
   'edit',
   'command',
+  /** 웹페이지의 평범한 버튼을 누릅니다. 7.3 이하의 폰은 `unknown`으로 봅니다. */
+  'interact',
   'send',
   'payment',
   'delete',
@@ -133,6 +135,10 @@ const approvalRequestedSchema = eventBaseSchema.extend({
   canAllowEdits: z.boolean().optional(),
   /** 이 사이트에는 다음부터 묻지 않고 내 정보를 입력하게 할 수 있습니다. */
   canAllowSite: z.boolean().optional(),
+  /** 이번 작업 동안 같은 곳(`label`)의 같은 일을 묻지 않게 할 수 있습니다. */
+  grant: z.object({ label: z.string().min(1) }).optional(),
+  /** 이 채팅의 권한이 `auto`면 묻지 않았을 일입니다. */
+  canSwitchToAuto: z.boolean().optional(),
   expiresAt: timestampSchema,
 });
 
@@ -226,6 +232,8 @@ const plainEventSchemas = [
     allowedEdits: z.boolean().optional(),
     /** 이 사이트에는 다음부터 묻지 않고 내 정보를 입력하게 했습니다. */
     allowedSite: z.boolean().optional(),
+    /** 이번 작업 동안 같은 곳의 같은 일도 허용했습니다. */
+    allowedSimilar: z.boolean().optional(),
   }),
   /** 작업 하나가 편집 도구로 바꾼 파일입니다. 명령이 바꾼 파일은 들어 있지 않습니다. */
   eventBaseSchema.extend({

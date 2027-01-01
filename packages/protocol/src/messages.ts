@@ -106,6 +106,8 @@ export const phoneRequestSchema = z.discriminatedUnion('type', [
     allowEdits: z.boolean().optional(),
     /** 이 사이트에는 다음부터 묻지 않고 내 정보를 입력합니다. `canAllowSite`인 요청에만 쓸 수 있습니다. */
     allowSite: z.boolean().optional(),
+    /** 이번 작업 동안 같은 곳의 같은 일을 묻지 않습니다. `grant`가 있는 요청에만 쓸 수 있습니다. */
+    allowSimilar: z.boolean().optional(),
   }),
   request('files.undo').extend({
     roomId: uuidSchema,
@@ -343,6 +345,8 @@ export const snapshotSchema = z.object({
     browser: z.enum(['ready', 'unavailable']),
     /** 새 작업을 시작하지 않고 메시지만 보관하고 있습니다. 3.0에는 없습니다. */
     paused: z.boolean().optional(),
+    /** 권한 `auto`를 아는 PC입니다. 7.3까지는 없으며, 없으면 `auto`를 보여 주거나 보내지 않습니다. */
+    autoMode: z.boolean().optional(),
   }),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;

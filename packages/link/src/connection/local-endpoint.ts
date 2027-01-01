@@ -1,4 +1,4 @@
-import type { Ephemeral, Snapshot } from '@tethercat/protocol';
+import { type Ephemeral, PROTOCOL_VERSION, type Snapshot } from '@tethercat/protocol';
 import { type Clock, systemClock } from '../clock.js';
 import type { LinkLog } from '../log.js';
 import { LinkSecurityError } from '../security-error.js';
@@ -68,6 +68,14 @@ export class LocalEndpoint {
 
   #createSession(): ClientSession {
     const { deviceId, handler, send, log, clock = systemClock } = this.#options;
-    return new ClientSession({ deviceId, handler, send, log, clock, executor: this.#executor });
+    return new ClientSession({
+      deviceId,
+      version: PROTOCOL_VERSION,
+      handler,
+      send,
+      log,
+      clock,
+      executor: this.#executor,
+    });
   }
 }
