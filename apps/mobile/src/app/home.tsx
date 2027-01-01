@@ -32,6 +32,7 @@ import { useBack } from '../lib/back-stack.js';
 import { usePlatform } from '../lib/platform-context.js';
 import type { Arrival } from './arrival.js';
 import type { Session } from './session.js';
+import { useTabScroll } from './use-tab-scroll.js';
 import { t } from '../messages/index.js';
 
 const tabs = [
@@ -84,7 +85,7 @@ export function Home({
   session: phone,
   arrival,
   tab,
-  onTabChange: setTab,
+  onTabChange,
   openedRoom,
   onRoomChange,
   switcher,
@@ -111,7 +112,8 @@ export function Home({
     platform.setBusy(isBusy);
     return () => platform.setBusy(false);
   }, [platform, isBusy]);
-  useBack(tab !== 'rooms', () => setTab('rooms'));
+  const { scroller, selectTab } = useTabScroll(tab, onTabChange);
+  useBack(tab !== 'rooms', () => selectTab('rooms'));
 
   const isVisible = usePageVisible();
   const roomId = room?.session.roomId;
@@ -250,6 +252,7 @@ export function Home({
       >
         <PcSwitchBar connection={connection} ref={switcher} />
         <main
+          ref={scroller}
           className={cn('min-h-0 flex-1 overflow-y-auto px-4 pb-6', isSwitched && 'motion-appear')}
         >
           <div className="flex items-start justify-between gap-2 pb-4">
@@ -262,7 +265,7 @@ export function Home({
               />
             )}
           </div>
-          {tab === 'rooms' && <UpdateBanner onOpen={() => setTab('settings')} />}
+          {tab === 'rooms' && <UpdateBanner onOpen={() => selectTab('settings')} />}
           {tab === 'rooms' && (
             <RoomsPage
               client={client}
@@ -282,7 +285,7 @@ export function Home({
             />
           )}
         </main>
-        <TabBar current={tab} onSelect={setTab} />
+        <TabBar current={tab} onSelect={selectTab} />
         {overlay === 'search' && (
           <SearchPage
             client={client}

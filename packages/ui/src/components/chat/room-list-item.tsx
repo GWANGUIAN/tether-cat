@@ -1,11 +1,11 @@
-import { ChatCircleIcon, FolderIcon, PushPinIcon } from '@phosphor-icons/react';
+import { FolderIcon, PushPinIcon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
-import { Avatar } from '../avatar.js';
 import { Badge } from '../badge.js';
 import { ListItem } from '../list.js';
 import { MascotStatus } from './mascot-status.js';
 
 export interface RoomListItemProps {
+  /** 한 줄로 줄여 보입니다. */
   title: string;
   /** 마지막 글입니다. 두 줄까지 보입니다. */
   preview?: string | undefined;
@@ -46,7 +46,8 @@ export function RoomListItem({
   const hasUnread = unread !== undefined && unread.count > 0;
   return (
     <ListItem
-      title={title}
+      title={hasUnread ? <span className="font-bold">{title}</span> : title}
+      truncateTitle
       selected={selected}
       onSelect={onSelect}
       {...(onLongPress && {
@@ -56,13 +57,11 @@ export function RoomListItem({
           onLongPress();
         },
       })}
-      leading={
-        activity ? (
+      {...(activity && {
+        leading: (
           <MascotStatus state={activity.state === 'checking' ? 'offline' : activity.state} />
-        ) : (
-          <Avatar alt="" fallback={firstLetter(title) ?? <ChatCircleIcon weight="fill" />} />
-        )
-      }
+        ),
+      })}
       meta={
         <span className="inline-flex items-center gap-1">
           {pinnedLabel !== undefined && (
@@ -116,9 +115,3 @@ export function RoomListItem({
 }
 
 const activityTone = { working: 'primary', waiting: 'accent', checking: 'neutral' } as const;
-
-/** 이모지나 조합된 글자를 반으로 자르지 않습니다. */
-function firstLetter(text: string): string | undefined {
-  const [first] = new Intl.Segmenter('ko').segment(text.trim());
-  return first?.segment;
-}

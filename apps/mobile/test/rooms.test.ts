@@ -8,6 +8,7 @@ import { openSyncedApp } from './render-app.js';
 const button = (name: string | RegExp) => page.getByRole('button', { name });
 const room = (list: string, name: string) =>
   page.getByRole('list', { name: list }).getByRole('button', { name });
+const row = (list: string) => page.getByRole('list', { name: list }).getByRole('listitem');
 const openMenu = (list: string, name: string) => room(list, name).click({ button: 'right' });
 
 const titles = () =>
@@ -29,6 +30,27 @@ it('고정한 채팅을 맨 위에 놓고 다시 풉니다', async () => {
   await openMenu('채팅방', '회의록');
   await button('고정 풀기').click();
   await expect.poll(titles).toEqual(['여행', '회의록']);
+});
+
+it('진행 중인 채팅에만 고양이가 보이고, 제목이 길어도 한 줄에 시각과 함께 보입니다', async () => {
+  const pc = new FakePc();
+  const long = '4분기 회의록을 모아서 팀별로 할 일을 정리하고 메일 초안 쓰기';
+  pc.addRoom({ title: long, count: 2 });
+  pc.startRun(pc.addRoom({ title: '여행', count: 2 }));
+  await openSyncedApp(pc);
+  await expect.element(row('진행 중 채팅방')).toBeVisible();
+  expect(row('진행 중 채팅방').element().querySelector('img')).not.toBeNull();
+
+  const idle = row('최근 채팅방').element();
+  expect(idle.querySelector('img')).toBeNull();
+  expect(idle.textContent.startsWith(long)).toBe(true);
+  const title = room('최근 채팅방', long).element().getBoundingClientRect();
+  const time = page
+    .elementLocator(idle)
+    .getByText(/^오[전후] |^어제$/)
+    .element();
+  expect(time.getBoundingClientRect().left).toBeGreaterThanOrEqual(title.right);
+  expect(time.getBoundingClientRect().top).toBeLessThan(title.bottom);
 });
 
 it('보관함에서 채팅을 열고 꺼냅니다', async () => {

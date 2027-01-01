@@ -10,6 +10,9 @@
 - You can allow sending, posting or connector changes in the same place once for the whole task.
 - Commands that could be risky now show why they need your approval. Commands that ran without asking appear in the task’s progress.
 - For important files or accounts, switch the chat’s permission to “Ask first”.
+- The chat list on your phone no longer shows a picture with the first letter of each title, and long titles stay on one line. Chats with unread messages have bold titles.
+- In the chat list and search, chats from yesterday show “Yesterday”, and chats from earlier years include the year.
+- On your phone, each tab keeps your place when you switch tabs. Tap the current tab again to go back to the top.
 
 ## 1.3.1
 

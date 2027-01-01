@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ChatCircleIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
 import {
   errorMessage,
   formatRoomTime,
@@ -77,7 +77,6 @@ export function SearchPage({ client, isOnline, pcName, onOpen, onClose }: Search
               <ListItem
                 key={id}
                 title={<Highlighted text={title} query={query} />}
-                leading={<ChatCircleIcon aria-hidden className="size-6" />}
                 {...(archived && { meta: t('search.archive') })}
                 onSelect={() => onOpen(id)}
               />
