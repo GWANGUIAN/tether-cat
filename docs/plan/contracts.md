@@ -7,7 +7,7 @@
 - ID는 UUID, 시간은 Unix 밀리초, 금액처럼 표시만 하는 값은 문자열을 씁니다.
 - 연결할 때 **핸드셰이크 안에서** `protocolVersion`을 교환합니다. 주 버전이 다르면 다른 메시지를 읽기 전에 멈추고 업데이트 안내를 띄웁니다.
 - 모르는 필드는 무시하고, 모르는 이벤트와 카드는 `fallbackText`로 표시합니다. 받을 때는 `received*` 스키마를, 만들 때는 엄격한 스키마를 씁니다.
-- 새 이벤트나 카드 종류를 더할 때는 부 버전을, 요청이나 `snapshot`의 선택 값(enum)을 더할 때는 주 버전을 올립니다. 뒤의 경우 이전 버전이 메시지 전체를 읽지 못합니다. 상대가 새 요청을 아는지 `snapshot`의 새 필드로 확인하고 보내면 부 버전만 올려도 됩니다(`pc.rename`, 7.2. `connector.finish`, 7.3).
+- 새 이벤트나 카드 종류를 더할 때는 부 버전을, 요청이나 `snapshot`의 선택 값(enum)을 더할 때는 주 버전을 올립니다. 뒤의 경우 이전 버전이 메시지 전체를 읽지 못합니다. 상대가 새 요청을 아는지 `snapshot`의 새 필드로 확인하고 보내면 부 버전만 올려도 됩니다(`pc.rename`, 7.2. `connector.finish`, 7.3). `permissionMode`의 `auto`도 `pc.autoMode`로 확인하며, PC는 7.3 이하의 폰에 `auto`를 `auto_edit`으로 바꿔 보냅니다(7.4).
 - 상태를 바꾸는 요청에는 `id`를 넣습니다. 같은 `id`를 다시 받으면 실행하지 않고 이전 결과를 돌려줍니다.
 
 ## 1. 바깥 봉투
@@ -81,7 +81,7 @@ type Frame = {
 | `message.send` | `roomId`, `text`, `attachments`, `delivery: 'next' \| 'now'` |
 | `message.cancel` | `roomId`, `messageId`. 에이전트가 아직 읽지 않은 지시만 취소 |
 | `run.interrupt` | `roomId`, `runId?`. 아직 시작하지 않은 대기 중인 작업은 `runId` 없이 중단 |
-| `approval.respond` | `requestId`, `decision: 'allow' \| 'deny'`, `note?`(거절하며 남기는 지시, 최대 2,000자), `allowEdits?`(이번 작업의 나머지 편집도 허용. `canAllowEdits`인 요청만), `allowSite?`(다음부터 이 사이트에는 묻지 않고 내 정보를 입력. `canAllowSite`인 요청만) |
+| `approval.respond` | `requestId`, `decision: 'allow' \| 'deny'`, `note?`(거절하며 남기는 지시, 최대 2,000자), `allowEdits?`(이번 작업의 나머지 편집도 허용. `canAllowEdits`인 요청만), `allowSite?`(다음부터 이 사이트에는 묻지 않고 내 정보를 입력. `canAllowSite`인 요청만), `allowSimilar?`(이번 작업 동안 같은 곳의 같은 일도 허용. `grant`가 있는 요청만. 7.4) |
 | `files.undo` | `roomId`, `runId`, `paths`, `overwrite`. 작업 뒤에 바뀐 파일이 있으면 아무것도 바꾸지 않고 `{ status: 'conflict', paths }`로 답함. 사용자에게 확인한 뒤 `overwrite`로 다시 요청 |
 | `question.respond` | `requestId`, `answers: { [questionId]: string[] }` |
 | `secret.respond` | `requestId`, `response`(`values` 또는 `cancelled`). **저장과 로그 금지.** 로그에는 `describeRequest`만 사용 |
@@ -156,10 +156,10 @@ type Frame = {
 | `step.finished` | `stepId`, `status`, `detail?` |
 | `plan.updated` | `items: { text, status }[]` |
 | `card.presented` | `card` |
-| `approval.requested` | `requestId`, `risk`, `title`, `preview`(`facts`, `body?`, `diff?`), `canAllowEdits?`, `canAllowSite?`, `expiresAt` |
+| `approval.requested` | `requestId`, `risk`, `title`, `preview`(`facts`, `body?`, `diff?`), `canAllowEdits?`, `canAllowSite?`, `grant?: { label }`(묶어 허용할 곳. 7.4), `canSwitchToAuto?`(권한이 `auto`면 묻지 않았을 일. 7.4), `expiresAt` |
 | `question.requested` | `requestId`, `questions`, `expiresAt?` |
 | `secret.requested` | `requestId`, `host`, `reason`, `fields`, `expiresAt` |
-| `request.resolved` | `requestId`, `outcome: 'allowed' \| 'denied' \| 'answered' \| 'submitted' \| 'cancelled' \| 'expired'`, `answers?`(질문의 답), `note?`(거절하며 남긴 지시), `allowedEdits?`, `allowedSite?` |
+| `request.resolved` | `requestId`, `outcome: 'allowed' \| 'denied' \| 'answered' \| 'submitted' \| 'cancelled' \| 'expired'`, `answers?`(질문의 답), `note?`(거절하며 남긴 지시), `allowedEdits?`, `allowedSite?`, `allowedSimilar?` |
 | `files.changed` | `runId`, `files: { path, change, additions, deletions, hunks, omitted?, canUndo }[]`. 편집 도구로 바꾼 파일만. 실행이 끝날 때 한 번 |
 | `files.undone` | `runId`, `paths`. 사용자가 되돌린 파일 |
 | `image.captured` | `blobId`, `alt` |
@@ -168,7 +168,7 @@ type Frame = {
 - `step.kind`: `think`, `browser`, `file`, `command`, `connector`, `web`, `agent`, `other`
 - `label`은 "Gmail에서 메일을 찾는 중"처럼 사람이 읽는 문장입니다. 도구의 원래 이름과 입력은 진단 로그에만 가려서 남깁니다.
 - `hunks`는 앞뒤 세 줄을 포함한 바뀐 부분입니다. `omitted`가 `secret`(비밀 값이 있을 수 있는 이름), `binary`면 내용을 담지 않고, `too_large`면 앞부분만 담습니다.
-- `risk`: `edit`, `command`, `send`, `payment`, `delete`, `publish`, `personal`(내 정보가 들어 있음), `change`(외부 서비스의 내용 변경), `schedule`(예약 만들기), `unknown`
+- `risk`: `edit`, `command`, `interact`(웹페이지의 평범한 버튼. 7.4), `send`, `payment`, `delete`, `publish`, `personal`(내 정보가 들어 있음), `change`(외부 서비스의 내용 변경), `schedule`(예약 만들기), `unknown`
 
 ## 5. 응답 카드
 

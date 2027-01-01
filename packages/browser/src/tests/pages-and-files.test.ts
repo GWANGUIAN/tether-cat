@@ -56,7 +56,7 @@ describe('화면과 파일', () => {
     expect(browser.get().state.approvals).toHaveLength(1);
     browser.get().answers.approve = async () => {
       await writeFile(file, 'changed!');
-      return { outcome: 'allowed' };
+      return { outcome: 'allowed', by: 'user' };
     };
     await call('browser_upload', { ref, files: ['report.txt'] });
     await click('button "등록"');

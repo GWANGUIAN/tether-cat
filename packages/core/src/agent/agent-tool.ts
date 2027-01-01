@@ -1,5 +1,6 @@
 import type { ApprovalPreview, Risk, StepKind } from '@tethercat/protocol';
 import type { z } from 'zod';
+import type { AllowedBy, GrantTarget } from '../approvals/decide-approval.js';
 import { visibleText } from '../approvals/visible-text.js';
 import { describeIssues } from './describe-issues.js';
 import { t } from '../messages/index.js';
@@ -25,8 +26,13 @@ export interface InspectedToolCall {
   preview(): ApprovalPreview;
   /** 내 정보를 직접 입력하는 호출이면 그 사이트입니다. 승인할 때 다음부터 묻지 않게 고를 수 있습니다. */
   site?: string;
-  /** 승인을 기다리는 동안 대상이 바뀔 수 있는 도구는 실행하기 직전에 다시 확인합니다. */
-  execute(): Promise<AgentToolResult>;
+  /** 같은 일을 묶어 허용할 때의 대상입니다. 없으면 매번 묻습니다. */
+  grantTarget?: GrantTarget;
+  /**
+   * 승인을 기다리는 동안 대상이 바뀔 수 있는 도구는 실행하기 직전에 다시 확인합니다. `by`는 사용자가
+   * 허용했는지, 묻지 않기로 정해 둔 일이라 지나왔는지입니다.
+   */
+  execute(by: AllowedBy): Promise<AgentToolResult>;
 }
 
 /**

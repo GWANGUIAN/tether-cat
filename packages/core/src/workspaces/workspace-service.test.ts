@@ -23,12 +23,12 @@ function setUp(folders: Record<string, string>) {
 }
 
 describe('폴더 등록', () => {
-  it('실제 경로로 저장하고 기본 권한은 확인 후 실행입니다', async () => {
+  it('실제 경로로 저장하고 기본 권한은 알아서 진행입니다', async () => {
     const { service } = setUp({ 'C:\\link': 'D:\\work\\docs' });
     expect(await service.add('C:\\link')).toMatchObject({
       name: 'docs',
       path: 'D:\\work\\docs',
-      permissionMode: 'ask',
+      permissionMode: 'auto',
     });
   });
 

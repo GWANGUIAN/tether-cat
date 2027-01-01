@@ -72,6 +72,8 @@ it(
     app.runner.script = async (turn) => {
       await turn.say(`결과: ${(await turn.editFile('메모.txt', '글')).outcome}`);
     };
+    // 새 채팅은 묻지 않고 편집하므로 묻게 바꿉니다.
+    for (const { id } of app.store.rooms.list()) app.rooms.update(id, { permissionMode: 'ask' });
     await messageInput(page).focus();
     await page.keyboard.type('메모를 써 줘');
     await page.keyboard.press('Enter');

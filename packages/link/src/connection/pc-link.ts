@@ -3,6 +3,7 @@ import {
   type Ephemeral,
   isCompatibleVersion,
   PROTOCOL_VERSION,
+  type ProtocolVersion,
   type Snapshot,
 } from '@tethercat/protocol';
 import type { Frame } from '@tethercat/protocol/relay';
@@ -166,18 +167,20 @@ export class PcLink {
       staticKeys: identity.linkKeys,
       send: (sent) => this.#transport.send(sent),
     });
+    let version: ProtocolVersion;
     try {
       const input = channel.receive(frame);
       if (input.kind !== 'handshake') throw new LinkSecurityError('malformed');
       const hello = reconnectHelloSchema.safeParse(decodeMessage(input.payload));
       if (!hello.success) throw new LinkSecurityError('malformed');
+      version = hello.data.protocolVersion;
       // 버전이 달라도 답해서 폰이 업데이트 안내를 보여 줄 수 있게 합니다.
       channel.sendHandshake(encodeMessage({ protocolVersion: PROTOCOL_VERSION }));
       const remoteKey = channel.established?.remotePublicKey;
       if (!remoteKey || !equalBytes(remoteKey, phone.linkPublicKey)) {
         throw new LinkSecurityError('authentication_failed');
       }
-      if (!isCompatibleVersion(hello.data.protocolVersion, PROTOCOL_VERSION)) {
+      if (!isCompatibleVersion(version, PROTOCOL_VERSION)) {
         log({ event: 'link.refused', deviceId: phone.deviceId, reason: 'version_mismatch' });
         return;
       }
@@ -187,6 +190,7 @@ export class PcLink {
     }
     const session = new ClientSession({
       deviceId: phone.deviceId,
+      version,
       send: (bytes) => channel.sendMessage(bytes),
       clock: this.#clock,
       log,

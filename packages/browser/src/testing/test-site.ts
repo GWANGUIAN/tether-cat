@@ -187,6 +187,26 @@ export async function startTestSite(): Promise<TestSite> {
             ].join('\n'),
           ),
         );
+      case 'GET /ordinary':
+        // 이름만 보면 평범한 버튼입니다.
+        return send(
+          html(
+            '편집기',
+            [
+              `<label>이름<input name="name" id="name"></label>`,
+              `<button id="save">저장</button>`,
+              `<button id="apply">적용</button>`,
+              `<button id="ok">확인</button>`,
+              `<p id="state">저장 전</p>`,
+              `<form id="hidden" method="post" action="/do/hidden"></form>`,
+              `<script>
+                save.onclick = () => { document.getElementById('state').textContent = '저장함'; };
+                apply.onclick = () => document.getElementById('hidden').submit();
+                ok.onclick = () => { if (confirm('정말 결제할까요?')) fetch('/do/confirmed', { method: 'POST' }); };
+              </script>`,
+            ].join('\n'),
+          ),
+        );
       case 'GET /switching':
         // 승인을 기다리는 동안 하는 일이 바뀌는 버튼입니다.
         return send(

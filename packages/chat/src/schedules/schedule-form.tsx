@@ -12,7 +12,7 @@ import {
 import { Banner, Button, RadioGroup, Select, Switch, TextArea, TextField } from '@tethercat/ui';
 import { type SubmitEvent, useState } from 'react';
 import { errorMessage } from '../errors.js';
-import { permissionOptions } from '../rooms/permission-options.js';
+import { permissionOptionsFor } from '../rooms/permission-options.js';
 import { deviceTimeZone } from '../time-zone.js';
 import { ConnectorSwitches } from '../options/connector-switches.js';
 import { FolderSelect } from '../options/folder-select.js';
@@ -39,6 +39,8 @@ export interface ScheduleFormProps {
   now: number;
   workspaces: Snapshot['workspaces'];
   connectors: Snapshot['connectors'];
+  /** 고를 수 있는 권한이 PC의 버전마다 다릅니다. */
+  pc: Snapshot['pc'] | undefined;
   isOnline: boolean;
   /** 이 화면을 쓰는 기기입니다. 예: "이 폰" */
   deviceName: string;
@@ -51,6 +53,7 @@ export function ScheduleForm({
   now,
   workspaces,
   connectors,
+  pc,
   isOnline,
   deviceName,
   onSave,
@@ -63,6 +66,7 @@ export function ScheduleForm({
     setDraft((current) => ({ ...current, ...changes }));
   };
   const timing = toTiming(draft);
+  const permissionOptions = permissionOptionsFor(pc);
   const canSave = isOnline && timing && draft.name.trim() !== '' && draft.prompt.trim() !== '';
 
   const save = async (event: SubmitEvent) => {

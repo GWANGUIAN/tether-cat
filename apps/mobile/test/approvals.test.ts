@@ -43,7 +43,13 @@ async function openChat(count = 2) {
     {
       risk = 'command',
       ...options
-    }: { risk?: Risk; canAllowEdits?: boolean; canAllowSite?: boolean } = {},
+    }: {
+      risk?: Risk;
+      canAllowEdits?: boolean;
+      canAllowSite?: boolean;
+      grant?: { label: string };
+      canSwitchToAuto?: boolean;
+    } = {},
   ) => {
     const requestId = createId();
     pc.add(roomId, {
@@ -102,6 +108,38 @@ describe('승인', () => {
     await expect.element(page.getByText('포도 메모/a.txt')).toBeVisible();
     await button('이번 작업 동안 이 폴더의 편집 허용').click();
     expect(answers()).toMatchObject([{ decision: 'allow', allowEdits: true }]);
+  });
+
+  it('같은 사이트의 보내기를 이번 작업 동안 묻지 않게 할 수 있습니다', async () => {
+    const { pc, roomId, runId, ask, answers } = await openChat();
+    const requestId = ask(
+      '“보내기” 버튼을 누를까요?',
+      { facts: [] },
+      { risk: 'send', grant: { label: 'mail.example.com' } },
+    );
+    await button('이번 작업 동안 mail.example.com에서 보내기는 묻지 않기').click();
+    expect(answers()).toMatchObject([{ requestId, decision: 'allow', allowSimilar: true }]);
+    const outcome = { outcome: 'allowed', allowedSimilar: true } as const;
+    pc.add(roomId, { type: 'request.resolved', runId, requestId, ...outcome });
+    await expect.element(page.getByText(/이번 작업 동안 같은 일은 묻지 않아요/)).toBeVisible();
+  });
+
+  it('카드에서 이 채팅을 알아서 진행하게 바꿀 수 있고, 바꾸지 못하면 허용하지 않습니다', async () => {
+    const { pc, roomId, ask, answers } = await openChat();
+    const requestId = ask(
+      '이 명령을 실행할까요?',
+      { facts: [], body: 'pnpm test' },
+      { canSwitchToAuto: true },
+    );
+    const allowAndSwitch = button('허용하고 이 채팅은 알아서 진행하기');
+    pc.failNext = new AppErrorException(createAppError('INTERNAL', '바꾸지 못했습니다.'));
+    await allowAndSwitch.click();
+    await expect.element(page.getByText('바꾸지 못했습니다.')).toBeVisible();
+    await expect.element(allowAndSwitch).toBeEnabled();
+    expect(answers()).toEqual([]);
+    await allowAndSwitch.click();
+    await expect.poll(answers).toMatchObject([{ requestId, decision: 'allow' }]);
+    expect(pc.rooms.get(roomId)?.permissionMode).toBe('auto');
   });
 
   it('내 정보를 처음 넣는 사이트는 다음부터 묻지 않게 할 수 있습니다', async () => {
@@ -240,4 +278,21 @@ it('방 설정에서 권한을 바꿉니다', async () => {
   await expect.element(page.getByRole('radio', { name: '확인 후 실행' })).toBeChecked();
   await page.getByRole('radio', { name: '읽기 전용' }).click();
   await expect.poll(() => pc.rooms.get(roomId)?.permissionMode).toBe('read_only');
+});
+
+it('새 채팅은 알아서 진행으로 시작하고, 이 권한을 모르는 PC에는 보여 주지 않습니다', async () => {
+  const pc = new FakePc();
+  const app = await openSyncedApp(pc);
+  await button('새 채팅').click();
+  await button('권한: 알아서 진행').click();
+  await expect.element(page.getByRole('radio', { name: '알아서 진행' })).toBeChecked();
+  await app.client.stop();
+
+  const old = new FakePc();
+  old.autoMode = false;
+  await openSyncedApp(old);
+  await button('새 채팅').click();
+  await button('권한: 확인 후 실행').click();
+  await expect.element(page.getByRole('radio', { name: '편집 자동 허용' })).toBeVisible();
+  await expect.element(page.getByRole('radio', { name: '알아서 진행' })).not.toBeInTheDocument();
 });

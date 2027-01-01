@@ -1,5 +1,10 @@
 import { myInfoToken } from '@tethercat/core';
-import { type ApprovalPreview, MY_INFO_ITEMS, myInfoLabels } from '@tethercat/protocol';
+import {
+  type ApprovalPreview,
+  MY_INFO_ITEMS,
+  type MyInfoItem,
+  myInfoLabels,
+} from '@tethercat/protocol';
 import type { Page } from 'playwright-core';
 import { markedMyInfo } from '../page/sensitive-fields.js';
 import type { Target } from '../policy/target.js';
@@ -15,6 +20,16 @@ const shorten = (text: string, length: number) =>
 
 /** 진행 과정과 승인 제목에 쓸 짧은 이름입니다. */
 export const shortName = (name: string): string => shorten(name.replace(/\s+/g, ' ').trim(), 40);
+
+/**
+ * 이 동작으로 나갈 수 있는 내 정보입니다. 폼이 아닌 곳에서 보내는 버튼은 무엇을 보내는지 알 수 없어,
+ * 화면에 넣은 항목을 모두 봅니다.
+ */
+export async function myInfoOn(page: Page, target?: Target): Promise<MyInfoItem[]> {
+  const fields = target?.form?.fields;
+  const marked = fields ? fields.map(({ myInfo }) => myInfo) : await markedMyInfo(page);
+  return MY_INFO_ITEMS.filter((item) => marked.includes(item));
+}
 
 interface PreviewOptions {
   page: Page;
@@ -33,10 +48,8 @@ export async function previewTarget({
   const title = await page.title();
   const url = page.url();
   const form = target?.form;
+  const included = await myInfoOn(page, target);
   const fields = (form?.fields ?? []).filter(({ value }) => value !== '');
-  // 폼이 아닌 곳에서 보내는 버튼은 무엇을 보내는지 알 수 없어, 화면에 넣은 항목을 모두 보여 줍니다.
-  const marked = form ? form.fields.map(({ myInfo }) => myInfo) : await markedMyInfo(page);
-  const included = MY_INFO_ITEMS.filter((item) => marked.includes(item));
   const facts = [
     { label: t('tools.site'), value: hostOf(url) },
     ...(included.length === 0

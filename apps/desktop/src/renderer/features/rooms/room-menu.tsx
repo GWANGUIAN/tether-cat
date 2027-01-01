@@ -9,7 +9,7 @@ import {
   TrashIcon,
   TrayArrowUpIcon,
 } from '@phosphor-icons/react';
-import { ContextUsage, errorMessage, permissionOptions } from '@tethercat/chat';
+import { ContextUsage, errorMessage, permissionLabel } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
 import { DropdownMenuItem, DropdownMenuSeparator, useToast } from '@tethercat/ui';
@@ -61,7 +61,7 @@ export function RoomMenuItems({ client, room, onOpenDialog }: RoomMenuItemsProps
       </DropdownMenuItem>
       <DropdownMenuItem
         icon={<ShieldCheckIcon />}
-        meta={permissionOptions.find(({ value }) => value === room.permissionMode)?.label}
+        meta={permissionLabel(room.permissionMode)}
         onSelect={() => onOpenDialog('permission')}
       >
         {t('rooms.permission')}

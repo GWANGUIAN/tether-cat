@@ -18,7 +18,7 @@ function setUp() {
   return {
     tool,
     shown,
-    present: async (card: unknown) => (await tool.inspect({ card }, { signal })).execute(),
+    present: async (card: unknown) => (await tool.inspect({ card }, { signal })).execute('rule'),
   };
 }
 

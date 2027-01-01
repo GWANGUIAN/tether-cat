@@ -28,6 +28,9 @@ it('새 채팅에서 폴더를 골라 작업하고, 승인하고, 되돌립니�
   );
   await page.getByRole('button', { name: /^작업할 폴더/ }).click();
   await page.getByRole('menuitem', { name: '문서' }).click();
+  // 새 채팅은 묻지 않고 편집하므로, 이 채팅만 묻게 바꿉니다.
+  await page.getByRole('button', { name: /^권한.*알아서 진행/ }).click();
+  await page.getByRole('menuitem', { name: /^확인 후 실행/ }).click();
   await sendText(page, '메모를 고쳐 줘');
 
   const allow = page.locator('[data-allows]').first();

@@ -4,7 +4,8 @@ import {
   type ConnectorSwitchesProps,
   models,
   type NewChatChoice,
-  permissionOptions,
+  permissionLabel,
+  permissionOptionsFor,
 } from '@tethercat/chat';
 import type { Snapshot } from '@tethercat/protocol';
 import {
@@ -27,12 +28,14 @@ const modelOptions = models.map(({ value = NONE, ...rest }) => ({ value, ...rest
 export interface NewChatChipsProps {
   workspaces: Snapshot['workspaces'];
   connectors: Snapshot['connectors'];
+  pc: Snapshot['pc'] | undefined;
   choice: NewChatChoice;
   onChange: (choice: NewChatChoice) => void;
 }
 
 /** 첫 메시지를 보내기 전에 폴더, 권한, 모델, 연동을 고르는 작은 버튼입니다. */
-export function NewChatChips({ workspaces, connectors, choice, onChange }: NewChatChipsProps) {
+export function NewChatChips({ workspaces, connectors, pc, choice, onChange }: NewChatChipsProps) {
+  const permissionOptions = permissionOptionsFor(pc);
   const folder = workspaces.find(({ id }) => id === choice.workspaceId);
   const model = models.find(({ value }) => value === choice.model);
   return (
@@ -58,10 +61,7 @@ export function NewChatChips({ workspaces, connectors, choice, onChange }: NewCh
       <ChoiceChip
         title={t('chat.permission')}
         icon={<ShieldCheckIcon weight="fill" />}
-        text={
-          permissionOptions.find(({ value }) => value === choice.permissionMode)?.label ??
-          t('chat.permission')
-        }
+        text={permissionLabel(choice.permissionMode)}
         options={permissionOptions}
         value={choice.permissionMode}
         onSelect={(value) => {

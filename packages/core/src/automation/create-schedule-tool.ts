@@ -66,6 +66,7 @@ const permissionNames: Record<PermissionMode, string> = {
   read_only: t('automation.read-only'),
   ask: t('automation.ask-first'),
   auto_edit: t('automation.auto-accept-edits'),
+  auto: t('automation.auto'),
 };
 
 /** 채팅에서 예약을 만듭니다. 위험도가 `schedule`이라 어떤 권한에서도 사용자가 승인해야 저장합니다. */

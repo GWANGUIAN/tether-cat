@@ -545,6 +545,7 @@ export class ConnectorService implements ConnectorPort {
   #toHosted(entry: Entry, { id, url }: { id: string; url: string }): HostedConnector {
     return {
       key: toKey(entry.id),
+      name: entry.name,
       server: { id, url },
       inspect: (tool, input) => {
         const call = inspectCall(entry, tool, input);

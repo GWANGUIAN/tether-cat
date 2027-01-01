@@ -37,9 +37,8 @@ const fillContact = async () => {
 const bodyOf = (action = '') => Object.fromEntries(new URLSearchParams(action.split('?')[1]));
 const allowOnly =
   (risk: string) =>
-  async (asked: { risk: string }): Promise<Authorization> => ({
-    outcome: asked.risk === risk ? 'allowed' : 'denied',
-  });
+  async (asked: { risk: string }): Promise<Authorization> =>
+    asked.risk === risk ? { outcome: 'allowed', by: 'user' } : { outcome: 'denied' };
 
 describe('fill_my_info', () => {
   it('예약 양식을 채우고, 값을 돌려주지 않으며, 보내기 전에 항목을 보여 주고 승인받는다', async () => {
@@ -155,13 +154,24 @@ describe('fill_my_info', () => {
     const { answers, site } = browser.get();
     answers.approve = async () => {
       await new Promise((resolve) => setTimeout(resolve, 2_500));
-      return { outcome: 'allowed' };
+      return { outcome: 'allowed', by: 'user' };
     };
     const [ref] = refs(await open('/booking-moves'), 'textbox "예약자 이름"');
     const result = await call('fill_my_info', { fields: [{ item: 'name', refs: [ref] }] });
     expect(result).not.toContain('입력했습니다');
     expect(site.requests.some((request) => request.includes('other.localhost'))).toBe(true);
     expect(await call('browser_read')).not.toContain('[가림]');
+  });
+
+  it('내 정보를 넣은 화면에서는 평범한 버튼도 매번 묻고, 묶어 허용할 수 없다', async () => {
+    const { answers, state } = browser.get();
+    answers.approve = allow;
+    const [ref] = refs(await open('/ordinary'), 'textbox "이름"');
+    await call('fill_my_info', { fields: [{ item: 'name', refs: [ref] }] });
+    state.approvals.length = 0;
+    await browser.click('button "저장"');
+    expect(state.approvals.map(({ risk }) => risk)).toEqual(['personal']);
+    expect(state.approvals[0]?.grantTarget).toBeUndefined();
   });
 
   it('승인을 기다리는 동안 스위치를 끄거나 지우면 넣지 않는다', async () => {
@@ -171,7 +181,7 @@ describe('fill_my_info', () => {
     for (const revoke of [() => myInfo.setEnabled(false), () => myInfo.delete(['name'])]) {
       answers.approve = async () => {
         await revoke();
-        return { outcome: 'allowed' };
+        return { outcome: 'allowed', by: 'user' };
       };
       expect(await fill()).toContain('쓸 수 있는 내 정보에 이름 항목이 없습니다');
       await myInfo.setEnabled(true);

@@ -84,4 +84,4 @@
 | `node scripts/release-notes.mjs <버전>` | 배포할 버전과 `CHANGELOG.md`, `CHANGELOG.en.md`가 맞는지 확인. 배포 방법은 [release.md](docs/release.md) |
 | `pnpm e2e:claude` | 실제 Claude 테스트. Pro 한도를 쓰므로 꼭 필요할 때만 실행 |
 
-안드로이드 빌드의 `JAVA_HOME`은 `C:\Program Files\Android\Android Studio\jbr`, `ANDROID_HOME`은 `%LOCALAPPDATA%\Android\Sdk`입니다.
+안드로이드 빌드의 `JAVA_HOME`은 `C:\Program Files\Android\Android Studio1\jbr`, `ANDROID_HOME`은 `%LOCALAPPDATA%\Android\Sdk`입니다.

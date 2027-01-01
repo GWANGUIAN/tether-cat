@@ -14,6 +14,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type AgentEvent, type Authorization, ChangeStore, decideApproval } from '@tethercat/core';
 import { describeAgentRunner, hostPathRules } from '@tethercat/core/testing';
+import type { PermissionMode } from '@tethercat/protocol';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findBundledExecutable } from '../bundled-executable.js';
 import { createClaudeRunner } from './claude-runner.js';
@@ -60,10 +61,10 @@ describe.concurrent('Agent SDK의 파일 읽기와 제목', { timeout: 60_000 },
       trigger: 'user',
       onEvent: (event) => events.push(event),
       permissionMode: 'ask',
-      authorize: ({ risk, isOutsideFolder }) =>
-        Promise.resolve({
-          outcome: isOutsideFolder ? 'outside_folder' : risk === 'none' ? 'allowed' : 'denied',
-        }),
+      authorize: async ({ risk, isOutsideFolder }) => {
+        if (isOutsideFolder) return { outcome: 'outside_folder' };
+        return risk === 'none' ? { outcome: 'allowed', by: 'rule' } : { outcome: 'denied' };
+      },
       changes: openChanges(folder),
       askQuestions: async () => ({ outcome: 'cancelled' }),
     });
@@ -84,7 +85,12 @@ describe.concurrent('Agent SDK의 파일 읽기와 제목', { timeout: 60_000 },
 });
 
 /** `core`의 규칙으로 판단하고, 물어봐야 할 때의 파일 상태를 함께 남깁니다. */
-async function work(text: string, answer: Authorization, files: Record<string, string>) {
+async function work(
+  text: string,
+  answer: Authorization,
+  files: Record<string, string>,
+  mode: PermissionMode = 'ask',
+) {
   const place = join(root, randomUUID());
   mkdirSync(place);
   for (const [name, content] of Object.entries(files)) writeFileSync(join(place, name), content);
@@ -100,14 +106,14 @@ async function work(text: string, answer: Authorization, files: Record<string, s
     tools: [],
     needsTitle: false,
     trigger: 'user',
-    permissionMode: 'ask',
+    permissionMode: mode,
     onEvent: () => {},
     changes: openChanges(place),
     askQuestions: async () => ({ outcome: 'cancelled' }),
     authorize: async ({ title, preview, ...action }) => {
-      const decision = decideApproval(action, { mode: 'ask', editsAllowed: false });
+      const decision = decideApproval(action, { mode, editsAllowed: false });
       if (decision.decision === 'deny') return { outcome: decision.reason };
-      if (decision.decision === 'allow') return { outcome: 'allowed' };
+      if (decision.decision === 'allow') return { outcome: 'allowed', by: decision.by };
       asked.push({ risk: action.risk, before: snapshot() });
       console.log(title, JSON.stringify(await preview()));
       return answer;
@@ -123,7 +129,7 @@ describe.concurrent('Agent SDK의 편집과 명령 승인', { timeout: 90_000 },
 
   it('승인하면 편집과 명령을 실행하고, 물어볼 때는 아직 그대로입니다', async () => {
     const files = { 'a.txt': '사과\n' };
-    const { asked, snapshot } = await work(task, { outcome: 'allowed' }, files);
+    const { asked, snapshot } = await work(task, { outcome: 'allowed', by: 'user' }, files);
     expect(asked.map(({ risk }) => risk)).toEqual(['edit', 'command']);
     expect(asked[0]?.before).toEqual(files);
     expect(asked[1]?.before).toEqual({ 'a.txt': '포도\n' });
@@ -134,6 +140,26 @@ describe.concurrent('Agent SDK의 편집과 명령 승인', { timeout: 90_000 },
     const files = { 'a.txt': '사과\n' };
     const { asked, snapshot } = await work(task, { outcome: 'denied' }, files);
     expect(asked.length).toBeGreaterThan(0);
+    expect(snapshot()).toEqual(files);
+  });
+
+  it('알아서 진행이면 편집과 평범한 명령을 묻지 않고 끝냅니다', async () => {
+    const { asked, snapshot } = await work(
+      task,
+      { outcome: 'denied' },
+      { 'a.txt': '사과\n' },
+      'auto',
+    );
+    expect(asked).toEqual([]);
+    expect(snapshot()['a.txt']).toBe('포도\n');
+    expect(snapshot()['b.txt']?.trim()).toBe('done');
+  });
+
+  it('알아서 진행이어도 지우는 명령은 승인 없이 실행하지 않습니다', async () => {
+    const files = { 'old.txt': '지우면 안 됨' };
+    const text = '`rm old.txt` 명령을 실행해 줘. 다른 일은 하지 마.';
+    const { asked, snapshot } = await work(text, { outcome: 'denied' }, files, 'auto');
+    expect(asked.map(({ risk }) => risk)).toContain('command');
     expect(snapshot()).toEqual(files);
   });
 

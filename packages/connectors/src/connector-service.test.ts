@@ -117,9 +117,9 @@ async function run(session: ConnectorSession, name: string, input: unknown, outc
   const result = await runAgentTool(tool, input, {
     signal: new AbortController().signal,
     authorize: async ({ risk, title, preview }) => {
-      if (risk === 'none') return { outcome: 'allowed' };
+      if (risk === 'none') return { outcome: 'allowed', by: 'rule' };
       asked.push({ risk, title, preview: preview() });
-      return { outcome };
+      return outcome === 'allowed' ? { outcome, by: 'user' } : { outcome };
     },
   });
   return { ...result, asked };

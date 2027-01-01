@@ -72,13 +72,18 @@ function classifyForm(form: TargetForm, name: string): Risk | 'none' {
     LOGIN.test(bare(name)) && filled.length > 0 && filled.every(({ isFromUser }) => isFromUser);
   if (isLogin) return 'none';
   if (word) return word;
-  if (form.isSearch && form.method !== 'post') return 'none';
-  return 'unknown';
+  if (form.method === 'post') return 'send';
+  if (form.isSearch) return 'none';
+  return ordinary(name);
 }
+
+/** 이름에 위험한 말이 없는 버튼입니다. 이름이 없으면 무엇을 하는지 짐작할 수 없습니다. */
+const ordinary = (name: string): Risk => (bare(name) === '' ? 'unknown' : 'interact');
 
 /**
  * 누르면 생길 일을 짐작합니다. 페이지가 이름을 속일 수 있어 완벽하지 않습니다. 화면만 바꾼다고 볼 근거가
- * 없으면 `unknown`으로 두어 승인받습니다. 남은 한계는 ADR 0011에 있습니다.
+ * 없으면, 이름에 따라 평범한 버튼(`interact`)이나 `unknown`으로 둡니다. 남은 한계는 ADR 0011과 0030에
+ * 있습니다.
  */
 export function classifyClick(target: Target): Risk | 'none' {
   const name = normalize(target.name);
@@ -104,7 +109,7 @@ export function classifyClick(target: Target): Risk | 'none' {
       if (target.isDisclosure || target.isSearch) return 'none';
       // 버튼이 아닌 로그인 버튼도 많습니다. 사용자가 값을 넣은 폼 안에 있을 때만 봅니다.
       if (target.form && classifyForm(target.form, target.name) === 'none') return 'none';
-      return 'unknown';
+      return ordinary(name);
     }
   }
 }
@@ -118,7 +123,8 @@ export function classifyKey(key: 'Enter' | 'Space', target: Target | undefined):
   if (target.isMultiline) return 'send';
   if (target.form) {
     const risk = classifyForm(target.form, target.form.submitName);
-    return risk === 'unknown' && target.isSearch && target.form.method !== 'post' ? 'none' : risk;
+    const isUnclear = risk === 'unknown' || risk === 'interact';
+    return isUnclear && target.isSearch ? 'none' : risk;
   }
   return target.isSearch ? 'none' : 'send';
 }

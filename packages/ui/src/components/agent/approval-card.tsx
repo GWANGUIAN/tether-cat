@@ -1,6 +1,7 @@
 import {
   ClockIcon,
   CreditCardIcon,
+  CursorClickIcon,
   IdentificationCardIcon,
   MegaphoneIcon,
   PaperPlaneTiltIcon,
@@ -20,6 +21,7 @@ import { RequestCard } from './request-card.js';
 export type ApprovalRisk =
   | 'edit'
   | 'command'
+  | 'interact'
   | 'send'
   | 'payment'
   | 'delete'
@@ -59,6 +61,7 @@ export interface ApprovalCardProps {
 const riskStyle = {
   edit: { Icon: PencilSimpleIcon, tone: 'primary' },
   command: { Icon: TerminalWindowIcon, tone: 'accent' },
+  interact: { Icon: CursorClickIcon, tone: 'primary' },
   send: { Icon: PaperPlaneTiltIcon, tone: 'accent' },
   payment: { Icon: CreditCardIcon, tone: 'danger' },
   delete: { Icon: TrashIcon, tone: 'danger' },

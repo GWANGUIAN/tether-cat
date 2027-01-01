@@ -26,7 +26,7 @@ export { useDownload } from './files/use-download.js';
 export { markdownLabels } from './labels.js';
 export { usePageVisible } from './page-visible.js';
 export { toPlainText } from './plain-text.js';
-export { permissionOptions } from './rooms/permission-options.js';
+export { permissionLabel, permissionOptionsFor } from './rooms/permission-options.js';
 export type { RoomEntry } from './rooms/room-list.js';
 export { formatRoomTime } from './rooms/room-time.js';
 export { useRoomList } from './rooms/use-room-list.js';

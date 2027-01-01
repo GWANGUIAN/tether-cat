@@ -75,10 +75,7 @@ export function ChatPage({
   const [isPickingTemplate, setIsPickingTemplate] = useState(false);
   const [openedFile, setOpenedFile] = useState<FileRef>();
   const [openedRun, setOpenedRun] = useState<OpenedRun>();
-  const [choice, setChoice] = useNewChatChoice(
-    snapshot?.workspaces ?? [],
-    snapshot?.connectors ?? [],
-  );
+  const [choice, setChoice] = useNewChatChoice(snapshot);
   const composer = useRef<ComposerHandle>(null);
   const toast = useToast();
   const report = useCallback(
@@ -243,6 +240,7 @@ export function ChatPage({
                   <NewChatChoices
                     workspaces={snapshot?.workspaces ?? []}
                     connectors={snapshot?.connectors ?? []}
+                    pc={snapshot?.pc}
                     choice={choice}
                     onChange={setChoice}
                   />

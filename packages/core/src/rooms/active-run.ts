@@ -14,7 +14,7 @@ import {
   type RunStatus,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
-import { decideApproval } from '../approvals/decide-approval.js';
+import { type ApprovalContext, decideApproval } from '../approvals/decide-approval.js';
 import { createPresentTool } from '../cards/present-tool.js';
 import type { ChangeStore, RunChanges } from '../changes/change-store.js';
 import { createGetMyInfoTool } from '../my-info/get-my-info-tool.js';
@@ -87,10 +87,10 @@ type WithoutRunId<T> = T extends unknown ? Omit<T, 'runId'> : never;
 /** 승인 요청에 대한 사용자의 답입니다. */
 export type ApprovalAnswer =
   /**
-   * `allowedEdits`면 이번 작업의 나머지 편집도, `allowedSite`면 다음부터 그 사이트에 내 정보를 입력하는
-   * 것도 허용합니다.
+   * `allowedEdits`면 이번 작업의 나머지 편집도, `allowedSimilar`면 이번 작업 동안 같은 곳의 같은 일도,
+   * `allowedSite`면 다음부터 그 사이트에 내 정보를 입력하는 것도 허용합니다.
    */
-  | { outcome: 'allowed'; allowedEdits?: true; allowedSite?: true }
+  | { outcome: 'allowed'; allowedEdits?: true; allowedSite?: true; allowedSimilar?: true }
   | { outcome: 'denied'; note?: string };
 interface Answered {
   outcome: 'answered';
@@ -131,6 +131,8 @@ export class ActiveRun {
   #isCutting = false;
   /** 사용자가 이번 작업 동안 폴더 안의 편집을 허용했습니다. */
   #editsAllowed = false;
+  /** 사용자가 이번 작업 동안 묶어 허용한 일입니다. 종류와 대상이 모두 같아야 합니다. 저장하지 않습니다. */
+  readonly #grants = new Set<string>();
   #changes: RunChanges | undefined;
   #browser: BrowserSession | undefined;
   #connected: ConnectorSession | undefined;
@@ -457,6 +459,7 @@ export class ActiveRun {
     signal,
     outgoing,
     site,
+    grantTarget,
     ...action
   }: ToolRequest): Promise<Authorization> {
     const isStopped = () => this.#stopReason !== undefined || this.#isFinished || signal.aborted;
@@ -466,14 +469,23 @@ export class ActiveRun {
     const { myInfo } = this.#deps;
     const leaking = outgoing === undefined ? [] : ((await myInfo?.findIn(outgoing)) ?? []);
     if (isStopped()) return { outcome: 'cancelled' };
+    const hasLeak = leaking.length > 0;
+    const grantKey = grantTarget && JSON.stringify([action.risk, grantTarget.id]);
+    const isGranted = grantKey !== undefined && this.#grants.has(grantKey);
+    const context: ApprovalContext = {
+      mode,
+      editsAllowed: this.#editsAllowed,
+      ...(grantKey !== undefined && { grant: isGranted ? 'given' : 'available' }),
+    };
+    const usual = decideApproval(action, context);
     // 묻지 않던 일도 내 정보가 들어 있으면 묻습니다.
-    const isRaised = leaking.length > 0 && action.risk === 'none';
+    const isRaised = hasLeak && usual.decision === 'allow';
     const risk = isRaised ? 'personal' : action.risk;
-    const context = { mode, editsAllowed: this.#editsAllowed };
-    const decision = decideApproval({ ...action, risk }, context);
+    const decision = isRaised ? decideApproval({ ...action, risk }, context) : usual;
     if (decision.decision === 'deny') return { outcome: decision.reason };
-    if (decision.decision === 'allow' || risk === 'none') return { outcome: 'allowed' };
-    const { canAllowEdits } = decision;
+    if (decision.decision === 'allow') return { outcome: 'allowed', by: decision.by };
+    // 내 정보가 들어 있으면 더 넓게 허용해도 다음에 또 물으므로 제안하지 않습니다.
+    const widen = hasLeak ? undefined : decision.widen;
     const { facts, ...rest } = await createPreview();
     const preview = {
       ...rest,
@@ -482,10 +494,13 @@ export class ActiveRun {
     const answer = await this.#ask(this.#approvals, signal, (requestId, expiresAt) => ({
       type: 'approval.requested',
       requestId,
-      risk,
+      // `none`은 묻지 않으므로 여기에 오지 않습니다. 와도 가장 조심스럽게 보여 줍니다.
+      risk: risk === 'none' ? 'unknown' : risk,
       title: isRaised ? t('rooms.this-includes-your-info-continue') : title,
       preview,
-      ...(canAllowEdits && { canAllowEdits }),
+      ...(widen === 'edits' && { canAllowEdits: true }),
+      ...(widen === 'similar' && grantTarget && { grant: { label: grantTarget.label } }),
+      ...(widen === 'auto' && { canSwitchToAuto: true }),
       ...(site !== undefined && { canAllowSite: true }),
       expiresAt,
     }));
@@ -493,8 +508,9 @@ export class ActiveRun {
     // 허용하는 순간에 중단됐을 수 있습니다.
     if (isStopped()) return { outcome: 'cancelled' };
     if (answer.allowedEdits) this.#editsAllowed = true;
+    if (answer.allowedSimilar && grantKey !== undefined) this.#grants.add(grantKey);
     if (answer.allowedSite && site !== undefined) await myInfo?.allowSite(site);
-    return { outcome: 'allowed' };
+    return { outcome: 'allowed', by: 'user' };
   }
 
   /** 실패하거나 중단한 작업도 이미 바꾼 파일은 되돌릴 수 있게 남깁니다. */

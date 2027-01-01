@@ -4,7 +4,9 @@ import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { refOf, startDriver } from './driver.js';
 import { startTestSite, type TestSite } from './test-site.js';
 
-export const allow = async (): Promise<Authorization> => ({ outcome: 'allowed' });
+export const allow = async (): Promise<Authorization> => ({ outcome: 'allowed', by: 'user' });
+/** 권한이 `auto`라서 묻지 않고 지나온 것처럼 답합니다. */
+export const allowByRule = async (): Promise<Authorization> => ({ outcome: 'allowed', by: 'rule' });
 const deny = async (): Promise<Authorization> => ({ outcome: 'denied' });
 /** 페이지가 늦게 보내는 요청까지 기다립니다. */
 export const settled = () => new Promise((resolve) => setTimeout(resolve, 300));

@@ -3,7 +3,7 @@ import {
   deviceTimeZone,
   errorMessage,
   exportFileName,
-  permissionOptions,
+  permissionOptionsFor,
 } from '@tethercat/chat';
 import type { SyncClient } from '@tethercat/client';
 import type { RoomSummary } from '@tethercat/protocol';
@@ -73,7 +73,8 @@ function Body({
           }}
         />
       );
-    case 'permission':
+    case 'permission': {
+      const permissionOptions = permissionOptionsFor(snapshot?.pc);
       return (
         <RadioGroup
           label={t('rooms.permission')}
@@ -86,6 +87,7 @@ function Body({
           }}
         />
       );
+    }
     case 'connectors':
       return (
         <ConnectorSwitches

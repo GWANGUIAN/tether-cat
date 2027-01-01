@@ -507,7 +507,8 @@ export class RoomService {
     const isTooBroad =
       answer.outcome === 'allowed' &&
       ((answer.allowedEdits && !request.canAllowEdits) ||
-        (answer.allowedSite && !request.canAllowSite));
+        (answer.allowedSite && !request.canAllowSite) ||
+        (answer.allowedSimilar && !request.grant));
     if (isTooBroad) {
       throw failure('INVALID_INPUT', t('rooms.this-request-can-only'));
     }

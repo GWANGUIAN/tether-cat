@@ -46,7 +46,8 @@ export function findHostedTool(
     inspect: (raw) => {
       const input = inputSchema.parse(raw);
       const { label: _, ...call } = connector.inspect(tool, input);
-      return { ...call, input };
+      const grantTarget = { id: `connector ${connector.key}`, label: connector.name };
+      return { ...call, grantTarget, input };
     },
   };
 }

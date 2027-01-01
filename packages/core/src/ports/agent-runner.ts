@@ -9,7 +9,7 @@ import type {
   StepKind,
 } from '@tethercat/protocol';
 import type { AgentTool } from '../agent/agent-tool.js';
-import type { ToolAction } from '../approvals/decide-approval.js';
+import type { AllowedBy, GrantTarget, ToolAction } from '../approvals/decide-approval.js';
 import type { ConnectorSession } from './connectors.js';
 import type { RunChanges } from '../changes/change-store.js';
 
@@ -99,12 +99,14 @@ export interface ToolRequest extends ToolAction {
   outgoing?: string;
   /** 내 정보를 입력할 사이트입니다. 사용자가 다음부터 묻지 않게 고를 수 있습니다. */
   site?: string;
+  /** 이번 작업 동안 같은 일을 묶어 허용할 대상입니다. 없으면 묶어 허용할 수 없습니다. */
+  grantTarget?: GrantTarget;
   /** 도구가 끊기면 울립니다. 기다리던 승인은 `cancelled`로 닫힙니다. */
   signal: AbortSignal;
 }
 
 export type Authorization =
-  | { outcome: 'allowed' }
+  | { outcome: 'allowed'; by: AllowedBy }
   /** `note`는 사용자가 거절하며 남긴 지시입니다. */
   | { outcome: 'denied'; note?: string }
   | { outcome: 'cancelled' | 'expired' }

@@ -18,17 +18,34 @@ export interface ApprovalItemProps {
   isOnline: boolean;
 }
 
-const risks: Record<ApprovalRequest['risk'], { label: string; allow: string }> = {
+interface RiskText {
+  label: string;
+  allow: string;
+  /** 이번 작업 동안 같은 곳의 같은 일을 묻지 않게 하는 버튼입니다. */
+  allowSimilar?: (place: string) => string;
+}
+
+const risks: Record<ApprovalRequest['risk'], RiskText> = {
   edit: { label: t('requests.edit-file'), allow: t('requests.edit') },
   command: { label: t('requests.run-command'), allow: t('requests.run') },
-  send: { label: t('requests.send'), allow: t('requests.send') },
+  interact: { label: t('requests.press-button'), allow: t('requests.press') },
+  send: {
+    label: t('requests.send'),
+    allow: t('requests.send'),
+    allowSimilar: (place) => t('requests.stop-asking-to-send', { place }),
+  },
   payment: { label: t('requests.payment'), allow: t('requests.pay') },
   delete: { label: t('requests.delete'), allow: t('requests.delete-button') },
-  publish: { label: t('requests.post'), allow: t('requests.post-button') },
+  publish: {
+    label: t('requests.post'),
+    allow: t('requests.post-button'),
+    allowSimilar: (place) => t('requests.stop-asking-to-post', { place }),
+  },
   personal: { label: t('requests.use-my-info'), allow: t('requests.allow') },
   change: {
     label: t('requests.change-in-connected-service'),
     allow: t('requests.change'),
+    allowSimilar: (place) => t('requests.stop-asking-to-change', { place }),
   },
   schedule: { label: t('requests.schedule'), allow: t('requests.save-schedule') },
   unknown: { label: t('requests.needs-your-approval'), allow: t('requests.run') },
@@ -40,16 +57,26 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
   const [submitting, setSubmitting] = useState<ApprovalAnswer['decision']>();
   const [isWriting, setIsWriting] = useState(false);
   const { requestId, risk, title, preview, expiresAt, canAllowEdits, canAllowSite } = request;
+  const { grant, canSwitchToAuto } = request;
+  const similarLabel = grant && risks[risk].allowSimilar?.(grant.label);
   const state = approvalState(item.outcome, isOnline && isNext, submitting);
 
-  const respond = (answer: ApprovalAnswer) => {
-    setSubmitting(answer.decision);
+  const submit = (decision: ApprovalAnswer['decision'], send: () => Promise<void>) => {
+    setSubmitting(decision);
     // 받아들여지면 결과 이벤트가 올 때까지 그대로 둡니다.
-    client.respondToApproval(requestId, answer).catch((error: unknown) => {
+    send().catch((error: unknown) => {
       setSubmitting(undefined);
       report(error);
     });
   };
+  const respond = (answer: ApprovalAnswer) =>
+    submit(answer.decision, () => client.respondToApproval(requestId, answer));
+  /** 권한을 먼저 바꿉니다. 바꾸지 못하면 허용하지도 않아, 카드에서 다시 고를 수 있습니다. */
+  const allowAndSwitch = () =>
+    submit('allow', async () => {
+      await client.updateRoom(request.roomId, { permissionMode: 'auto' });
+      await client.respondToApproval(requestId, { decision: 'allow' });
+    });
 
   const card = (
     <ApprovalCard
@@ -91,6 +118,18 @@ export function ApprovalItem({ item, request, isNext, isOnline }: ApprovalItemPr
                 onSelect: () => respond({ decision: 'allow', allowSite: true }),
               },
             ]
+          : []),
+        ...(similarLabel
+          ? [
+              {
+                label: similarLabel,
+                allows: true,
+                onSelect: () => respond({ decision: 'allow', allowSimilar: true }),
+              },
+            ]
+          : []),
+        ...(canSwitchToAuto
+          ? [{ label: t('requests.allow-and-go-auto'), allows: true, onSelect: allowAndSwitch }]
           : []),
         {
           label: t('requests.deny-and-give-instructions'),
@@ -135,7 +174,7 @@ function approvalState(
 
 function statusText(
   state: Exclude<ApprovalState, 'checking'>,
-  { note, allowedEdits, allowedSite }: RequestItem,
+  { note, allowedEdits, allowedSite, allowedSimilar }: RequestItem,
   expiresAt: number,
 ): string {
   switch (state) {
@@ -146,6 +185,7 @@ function statusText(
       return t('requests.sending-your-answer');
     case 'allowed':
       if (allowedSite) return t('requests.allowed-and-this-site-wont');
+      if (allowedSimilar) return t('requests.allowed-similar-for-this-task');
       return allowedEdits ? t('requests.edits-allowed-for-this-task') : t('requests.allowed');
     case 'denied':
       return note === undefined
