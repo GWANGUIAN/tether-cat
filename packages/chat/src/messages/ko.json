@@ -240,6 +240,7 @@
   "rooms.waiting-to-send-text": "보내기 전: {text}",
   "rooms.working": "작업 중",
   "rooms.works-mostly-without-asking": "대부분 묻지 않고 진행해요. 결제, 삭제, 보내기 같은 일만 물어봐요",
+  "rooms.yesterday": "어제",
   "runs.available-once-connected": "연결되면 알 수 있어요",
   "runs.browser-screen-on-your-pc": "PC의 브라우저 화면",
   "runs.changed-files": "바뀐 파일",

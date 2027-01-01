@@ -25,6 +25,8 @@ export function List({ variant = 'plain', reveal = false, className, ...props }:
 
 export interface ListItemProps extends Omit<ComponentPropsWithRef<'li'>, 'title' | 'onSelect'> {
   title: ReactNode;
+  /** 제목을 한 줄로 줄입니다. `meta`는 오른쪽에 남고, 글자가 커서 제목 자리가 모자랄 때만 다음 줄로 갑니다. */
+  truncateTitle?: boolean;
   description?: ReactNode;
   /** 앞에 놓는 `Avatar`나 아이콘입니다. */
   leading?: ReactNode;
@@ -43,6 +45,7 @@ export interface ListItemProps extends Omit<ComponentPropsWithRef<'li'>, 'title'
 
 export function ListItem({
   title,
+  truncateTitle = false,
   description,
   leading,
   meta,
@@ -56,6 +59,14 @@ export function ListItem({
 }: ListItemProps) {
   const descriptionId = useId();
   const hasDescription = description !== undefined;
+  const titleClass = cn('min-w-0 text-body font-medium', truncateTitle && 'flex-1 basis-[8em]');
+  const shownTitle = truncateTitle ? (
+    <span data-allow-clamp className="line-clamp-1 break-all">
+      {title}
+    </span>
+  ) : (
+    title
+  );
   return (
     <li
       className={cn(
@@ -80,14 +91,17 @@ export function ListItem({
               type="button"
               disabled={disabled}
               onClick={onSelect}
-              className="min-w-0 text-left text-body font-medium outline-none after:absolute after:inset-0 after:rounded-md after:outline-2 after:-outline-offset-2 after:outline-transparent focus-visible:after:outline-focus disabled:cursor-not-allowed"
+              className={cn(
+                titleClass,
+                'text-left outline-none after:absolute after:inset-0 after:rounded-md after:outline-2 after:-outline-offset-2 after:outline-transparent focus-visible:after:outline-focus disabled:cursor-not-allowed',
+              )}
               {...(hasDescription && { 'aria-describedby': descriptionId })}
               {...(selected && { 'aria-current': true })}
             >
-              {title}
+              {shownTitle}
             </button>
           ) : (
-            <span className="min-w-0 text-body font-medium">{title}</span>
+            <span className={titleClass}>{shownTitle}</span>
           )}
           {meta !== undefined && (
             <span className="text-caption text-text-muted tabular-nums">{meta}</span>

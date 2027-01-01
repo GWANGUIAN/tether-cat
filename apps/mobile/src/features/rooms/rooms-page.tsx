@@ -42,7 +42,7 @@ export const RoomsPage = memo(function RoomsPage({
           />
         </List>
       )}
-      <div className="pointer-events-none sticky bottom-0 mt-auto flex justify-end pt-2">
+      <div className="pointer-events-none sticky bottom-0 z-2 mt-auto flex justify-end pt-2">
         <Button
           size="lg"
           icon={<PlusIcon weight="bold" />}

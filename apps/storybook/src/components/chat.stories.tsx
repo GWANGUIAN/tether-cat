@@ -303,7 +303,7 @@ export const Rooms: Story = {
           onSelect={fn()}
         />
         <RoomListItem
-          title="가계부 표 만들기"
+          title="12월 지출을 항목별로 나눠서 가계부 표로 만들고 지난달과 비교하기"
           preview="12월 지출을 분류했습니다."
           time="12월 24일"
           unread={{ count: 120, label: '읽지 않은 메시지 120개' }}

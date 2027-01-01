@@ -240,6 +240,7 @@
   "rooms.waiting-to-send-text": "Waiting to send: {text}",
   "rooms.working": "Working",
   "rooms.works-mostly-without-asking": "Works mostly without asking. Only checks with you before things like paying, deleting or sending",
+  "rooms.yesterday": "Yesterday",
   "runs.available-once-connected": "Available once connected",
   "runs.browser-screen-on-your-pc": "Browser screen on your PC",
   "runs.changed-files": "Changed files",
