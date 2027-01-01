@@ -2,7 +2,7 @@
 
 [CHANGELOG.md](CHANGELOG.md)의 영어입니다. 영어로 쓰는 앱의 업데이트 화면에 그대로 보이며, 1.3.1부터 적습니다.
 
-## 다음 버전
+## 1.4.0
 
 - Please update both your PC and your phone. You don’t need to connect them again, and your chats stay as they are.
 - You’ll be asked for approval far less often. New chats start in Auto, which runs ordinary commands, edits files and presses buttons without asking. It still checks with you before things like paying, deleting or sending.
