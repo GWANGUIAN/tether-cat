@@ -37,7 +37,7 @@
 | [S24b](sessions/S24b.md) | 폰에서 직접 로그인·GitHub | S24 | PR | [63](https://github.com/GWANGUIAN/tether-cat/pull/63) |
 | [S25](sessions/S25.md) | 여러 PC 연결 | S24 | 완료* | [59](https://github.com/GWANGUIAN/tether-cat/pull/59) |
 | [S26](sessions/S26.md) | 언어 패키지 분리 | 1.3.1 배포 | PR | [73](https://github.com/GWANGUIAN/tether-cat/pull/73) |
-| [S27](sessions/S27.md) | 승인 요청 줄이기 | S26 | PR | - |
+| [S27](sessions/S27.md) | 승인 요청 줄이기 | S26 | PR | [77](https://github.com/GWANGUIAN/tether-cat/pull/77) |
 
 ## 진행 방법
 
